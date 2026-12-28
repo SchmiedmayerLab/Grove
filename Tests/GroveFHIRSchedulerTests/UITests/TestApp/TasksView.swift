@@ -13,8 +13,8 @@ import UserNotifications
 
 
 struct TasksView: View {
-    /// How many seconds the test has to leave the app before the reminder arrives.
-    private static let delay: TimeInterval = 10
+    /// After how many seconds "Remind Soon" reminds the user.
+    private static let delay = UserDefaults.standard.double(forKey: "reminderDelay")
 
     @Environment(FHIRScheduler.self) private var scheduler
     @Environment(OpenedReminder.self) private var openedReminder
@@ -29,7 +29,7 @@ struct TasksView: View {
     var body: some View {
         List {
             Section("Today") {
-                ForEach(scheduler.occurrences(on: LocalDate(.now))) { occurrence in
+                ForEach(scheduler.occurrences(in: LocalDate(.now)...LocalDate(.now).adding(days: 1)).filter { $0.date == LocalDate(.now) || $0.id.task.value == "walk" }) { occurrence in
                     let title = occurrence.title.localized()
                     Button("\(title): \(occurrence.state == .done ? "Done" : "Open")") {
                         perform {
@@ -90,8 +90,16 @@ struct TasksView: View {
     }
 
     private func registerReminder() async throws {
-        let time = LocalTime(.now.addingTimeInterval(Self.delay))
-        let task = TaskDefinition(id: "walk", title: "Walk", instructions: "Go for a walk.", schedule: .once(), reminder: .at(time))
+        // Shortly before midnight, this is already tomorrow.
+        let date = Date.now.addingTimeInterval(Self.delay)
+        let task = TaskDefinition(
+            id: "walk",
+            title: "Walk",
+            instructions: "Go for a walk.",
+            schedule: .once(on: LocalDate(date)),
+            completionPolicy: .anytime,
+            reminder: .at(LocalTime(date))
+        )
         try await scheduler.register([task], as: "https://example.org/test-app/task-sets/reminder", revision: revision)
     }
 }

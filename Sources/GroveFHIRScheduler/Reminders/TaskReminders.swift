@@ -12,6 +12,9 @@ public import Grove
 import GroveFoundation
 import GroveNotifications
 import OSLog
+#if os(iOS) || os(visionOS)
+public import UIKit
+#endif
 public import UserNotifications
 
 
@@ -31,6 +34,12 @@ public import UserNotifications
 ///
 /// The system only keeps a few scheduled notifications for every app. If the app isn't opened or refreshed for a long time, the reminders run out.
 ///
+/// ### Asking the user
+///
+/// As soon as there is a reminder, the module requests the authorization to deliver notifications quietly, without asking the user. The authorization
+/// status is `provisional` from then on, and not `notDetermined`. An app that asks the user later has to do so for both. The user can also decide on a
+/// quiet notification itself. If they choose to keep them quiet, the app can't ask any more.
+///
 /// ### Refreshing in the background
 ///
 /// Without this, a device can remind the user of something that they already did on another device, and the reminders run out earlier.
@@ -39,7 +48,12 @@ public import UserNotifications
 /// - `fetch` to `UIBackgroundModes`
 /// - `$(PRODUCT_BUNDLE_IDENTIFIER).tasks.refresh` to `BGTaskSchedulerPermittedIdentifiers`
 ///
-/// If the system wakes up your app for another reason, call ``FHIRScheduler/refresh()`` as well.
+/// The scheduler has to be a part of the app's `Configuration` then. The system doesn't accept a refresh from a module that is loaded later.
+///
+/// iOS only keeps one request for such a refresh per app. If your app has its own, don't add the identifier above, and call ``FHIRScheduler/refresh()``
+/// when it runs. An app that also uses the module `GroveScheduler` removes the identifier of that module, `$(PRODUCT_BUNDLE_IDENTIFIER).scheduler.refresh`.
+///
+/// If the system wakes up your app for another reason, such as a silent push notification, call ``FHIRScheduler/refresh()`` as well.
 ///
 /// ### Opening the task
 ///
@@ -99,7 +113,8 @@ public final class TaskReminders: Module, DefaultInitializable, EnvironmentAcces
     ///   - limit: How many reminders are scheduled at the same time. The system allows 64 notifications per app, so this leaves some for others.
     ///   - presentation: How a reminder is shown if it arrives while the user is using the app.
     ///   - startsQuietly: Whether reminders are delivered quietly as long as the user hasn't decided about notifications. They then appear in the
-    ///     Notification Center without a sound or a banner, and the user isn't asked. If this is `false`, there are no reminders until the app has asked.
+    ///     Notification Center without a sound or a banner, and the user isn't asked. The authorization status is `provisional` then. If this is `false`,
+    ///     there are no reminders until the app has asked.
     nonisolated public init(
         wholeDayTime: LocalTime,
         limit: Int = 30,
@@ -157,11 +172,6 @@ extension TaskReminders {
     /// Connects the reminders to the scheduler, when Grove configures it.
     func start(for scheduler: FHIRScheduler) {
         start(for: scheduler, with: SystemReminderCenter(notifications: notifications), constraint: standard as? any TaskRemindersConstraint)
-        #if canImport(BackgroundTasks) && !os(macOS)
-        BackgroundRefresh().register { [weak scheduler] in
-            await scheduler?.refreshInBackground() ?? false
-        }
-        #endif
         for name in [Notification.Name.NSSystemTimeZoneDidChange, .NSCalendarDayChanged] {
             Task { [weak self] in
                 for await _ in NotificationCenter.default.notifications(named: name).map({ _ in }) {
@@ -182,18 +192,23 @@ extension TaskReminders {
         guard scheduledUpdate == nil else {
             return
         }
+        // The user can leave the app right after they have completed a task.
+        let end = center?.beginBackgroundTime()
         scheduledUpdate = Task {
             try? await Task.sleep(for: .milliseconds(200))
             scheduledUpdate = nil
             await update()
+            end?()
         }
     }
 
     /// Removes all reminders of the user who has signed out.
     func userDidSignOut() {
         hasSignedOut = true
+        let end = center?.beginBackgroundTime()
         Task {
             await update()
+            end?()
         }
     }
 
@@ -201,16 +216,22 @@ extension TaskReminders {
         let pending = await center.pending()
         let numberOfOthers = pending.count { !ReminderFormat.isReminder($0.identifier) }
         let limit = max(min(limit, center.limit - numberOfOthers), 0)
-        let reminders = await PlannedReminder.all(in: state, after: now, in: timeZone, wholeDayTime: wholeDayTime, count: limit)
-        let requests = await requests(for: reminders, limit: limit, in: timeZone)
+        let reminders = await PlannedReminder.next(limit, in: state, after: now, in: timeZone, wholeDayTime: wholeDayTime) { occurrence in
+            await constraint?.shouldRemind(of: occurrence) ?? true
+        }
+        let requests = reminders.map { reminder in
+            UNNotificationRequest(reminder, in: timeZone) { content in
+                constraint?.prepareReminder(content, for: reminder.occurrence)
+            }
+        }
         let ids = Set(requests.map(\.identifier))
         await center.removePending(Set(pending.map(\.identifier).filter { ReminderFormat.isReminder($0) && !ids.contains($0) }))
         // A reminder that the user can still see disappears when its occurrence isn't open any more.
         await removeReminders(from: center, pending: false) { occurrence in
             occurrence.flatMap(state.occurrence(_:))?.state != .open
         }
-        #if canImport(BackgroundTasks) && !os(macOS)
-        BackgroundRefresh().schedule(after: Self.nextRefresh(after: now, before: reminders.map(\.date).min()))
+        #if os(iOS) || os(visionOS)
+        BackgroundRefresh.schedule(after: Self.nextRefresh(after: now, before: reminders.map(\.date).min()))
         #endif
         guard !requests.isEmpty, await isAllowed(by: center) else {
             return
@@ -222,19 +243,6 @@ extension TaskReminders {
                 logger.error("The reminder '\(request.identifier)' couldn't be scheduled: \(error)")
             }
         }
-    }
-
-    private func requests(for reminders: [PlannedReminder], limit: Int, in timeZone: TimeZone) async -> [UNNotificationRequest] {
-        var requests: [UNNotificationRequest] = []
-        for reminder in reminders where requests.count < limit {
-            guard await constraint?.shouldRemind(of: reminder.occurrence) ?? true else {
-                continue
-            }
-            requests.append(UNNotificationRequest(reminder, in: timeZone) { content in
-                constraint?.prepareReminder(content, for: reminder.occurrence)
-            })
-        }
-        return requests
     }
 
     private func isAllowed(by center: any ReminderCenter) async -> Bool {
@@ -262,6 +270,29 @@ extension TaskReminders {
         await center.removeDelivered(ids(await center.delivered()))
     }
 }
+
+
+#if os(iOS) || os(visionOS)
+@available(iOS 18, *)
+extension TaskReminders: LifecycleHandler {
+    /// Registers the refresh in the background. Grove only calls this for modules in the app's configuration, and the system doesn't accept it later.
+    @_documentation(visibility: internal)
+    public func willFinishLaunchingWithOptions(_ application: UIApplication, launchOptions: [UIApplication.LaunchOptionsKey: Any]) {
+        guard scheduler != nil else {
+            return
+        }
+        BackgroundRefresh.register {
+            guard let scheduler = self.scheduler else {
+                return false
+            }
+            // The server can need longer to answer than the system waits, so the reminders are updated with the stored data first.
+            await scheduler.waitForData()
+            await self.update()
+            return await scheduler.refresh()
+        }
+    }
+}
+#endif
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)

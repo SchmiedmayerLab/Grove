@@ -7,8 +7,32 @@
 //
 
 #if canImport(Darwin)
+import Grove
 import GroveNotifications
+#if os(iOS) || os(visionOS)
+import UIKit
+#endif
 import UserNotifications
+
+
+#if os(iOS) || os(visionOS)
+/// Time that the system gives the app to finish its work.
+@MainActor
+private final class BackgroundTime {
+    private var identifier = UIBackgroundTaskIdentifier.invalid
+
+    init() {
+        identifier = _Application.shared.beginBackgroundTask(withName: "Task Reminders") {
+            self.end()
+        }
+    }
+
+    func end() {
+        _Application.shared.endBackgroundTask(identifier)
+        identifier = .invalid
+    }
+}
+#endif
 
 
 /// The notification center of the system.
@@ -50,6 +74,14 @@ struct SystemReminderCenter: ReminderCenter {
 
     func removeDelivered(_ ids: Set<String>) async {
         await notifications.removeDeliveredNotifications { ids.contains($0.request.identifier) }
+    }
+
+    func beginBackgroundTime() -> @MainActor () -> Void {
+        #if os(iOS) || os(visionOS)
+        return BackgroundTime().end
+        #else
+        return {}
+        #endif
     }
 }
 #endif

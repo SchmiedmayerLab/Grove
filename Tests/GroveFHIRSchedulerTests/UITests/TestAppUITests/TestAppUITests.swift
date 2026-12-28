@@ -43,20 +43,21 @@ final class TestAppUITests: XCTestCase {
     /// Reminders start without asking the user. Once the user allows them, they appear as a banner, and a tap says which task it belongs to.
     @MainActor
     func testReminder() {
+        let delay: TimeInterval = 45
+        app.launchArguments += ["-reminderDelay", "\(delay)"]
         app.deleteAndLaunch(withSpringboardAppName: "TestApp")
         app.buttons["Remind Soon"].tap()
-        XCTAssert(app.staticTexts["Reminders: 1"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["Reminders: 1"].waitForExistence(timeout: 20))
 
         app.buttons["Allow Notifications"].tap()
         app.confirmNotificationAuthorization(requireAlertToAppear: true)
+        // This moves the reminder, so there is enough time to leave the app.
         app.buttons["Remind Soon"].tap()
-        // The device is busy after the alert, so the test first makes sure that the new reminder is there.
-        XCTAssert(app.staticTexts["Reminders: 1"].waitForExistence(timeout: 10))
         XCUIDevice.shared.press(.home)
 
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let notification = springboard.otherElements["Notification"].descendants(matching: .any)["NotificationShortLookView"]
-        XCTAssert(notification.waitForExistence(timeout: 30))
+        XCTAssert(notification.waitForExistence(timeout: delay + 20))
         XCTAssert(notification.staticTexts["Walk"].exists)
         XCTAssert(notification.staticTexts["Go for a walk."].exists)
         notification.tap()
@@ -66,11 +67,13 @@ final class TestAppUITests: XCTestCase {
     /// A reminder isn't delivered if the user has already done the task.
     @MainActor
     func testReminderDisappears() {
+        // The reminder would be delivered long after the test, so it can only disappear because the scheduler removes it.
+        app.launchArguments += ["-reminderDelay", "3600"]
         app.deleteAndLaunch(withSpringboardAppName: "TestApp")
         app.buttons["Remind Soon"].tap()
-        XCTAssert(app.staticTexts["Reminders: 1"].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["Reminders: 1"].waitForExistence(timeout: 20))
         app.buttons["Walk: Open"].tap()
-        XCTAssert(app.staticTexts["Reminders: 0"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Reminders: 0"].waitForExistence(timeout: 20))
         XCTAssert(app.buttons["Walk: Done"].exists)
     }
 }

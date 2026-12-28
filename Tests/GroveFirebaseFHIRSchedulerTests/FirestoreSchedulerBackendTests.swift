@@ -113,7 +113,9 @@ struct FirestoreSchedulerBackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func firstStartOfflineIsNotCaughtUp() async throws {
-        _ = try await Device().backend(for: user).save([.create(try BackendContract.version("a"))])
+        let other = try Device().backend(for: user)
+        _ = try await other.save([.create(try BackendContract.version("a"))])
+        _ = try await BackendContract.confirmed(by: other)
         let device = try Device()
         try await device.goOffline()
         let backend = device.backend(for: user)
@@ -131,19 +133,88 @@ struct FirestoreSchedulerBackendTests {
     func returningConnectionIsReported() async throws {
         let device = try Device()
         let backend = device.backend(for: user)
-        let updates = backend.updates()
-        let caughtUp = try await backend.catchUp()
+        var updates = backend.updates().makeAsyncIterator()
+        _ = try await backend.catchUp()
         try await device.goOffline()
         await #expect(throws: (any Error).self) {
             try await backend.catchUp()
         }
-        let offline = try await backend.save([.complete(try BackendContract.completion("c"))])
-        #expect(offline.number > caughtUp.number)
-        try await device.goOnline()
-        for await case .snapshot(let snapshot) in updates where snapshot.number > offline.number && snapshot.unconfirmed.isEmpty {
-            break
+        // Everything that was reported before is behind this change, which has no effect.
+        let offline = try await backend.save([.undo(task: "missing", at: "2027-01-05T10:00:00+01:00")])
+        while case .some(let update) = await updates.next() {
+            if case .snapshot(let snapshot) = update, snapshot.number == offline.number {
+                break
+            }
         }
+        try await device.goOnline()
+        guard case .snapshot(let snapshot) = await updates.next() else {
+            Issue.record("The first update isn't a snapshot.")
+            return
+        }
+        #expect(snapshot.number > offline.number)
+        #expect(BackendContract.summary(snapshot).isEmpty)
+        // Now the server can be reached.
         _ = try await backend.catchUp()
+    }
+
+    /// The local cache doesn't know everything if it is only in memory. Nothing may disappear because of it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [true, false])
+    func dataStaysWhileTheDeviceIsOffline(hasPersistentCache: Bool) async throws {
+        let device = try Device(hasPersistentCache: hasPersistentCache)
+        let backend = device.backend(for: user)
+        let connection = backend.updates()
+        defer {
+            withExtendedLifetime(connection) {}
+        }
+        _ = try await backend.save([.create(try BackendContract.version("a"))])
+        _ = try await BackendContract.confirmed(by: backend)
+        // The connection breaks while the backend asks the server.
+        for _ in 0..<20 {
+            _ = try await backend.catchUp()
+            async let answer = try? backend.catchUp()
+            try await device.goOffline()
+            _ = await answer
+            let snapshot = try await backend.save([.undo(task: "missing", at: "2027-01-05T10:00:00+01:00")])
+            #expect(BackendContract.summary(snapshot) == ["a active"])
+            try await device.goOnline()
+        }
+        try await device.goOffline()
+        await #expect(throws: (any Error).self) {
+            try await backend.catchUp()
+        }
+        let snapshot = try await backend.save([.complete(try BackendContract.completion("c"))])
+        #expect(BackendContract.summary(snapshot) == ["a active", "c completed"])
+    }
+
+    /// If the server doesn't let the user read the data any more, the scheduler shows what it has, and connects again by itself.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    @MainActor
+    func lostConnectionIsRestored() async throws {
+        let device = try Device()
+        let environment = FHIRScheduler.Environment(retryDelay: { _ in .milliseconds(50) })
+        let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: device.backend(for: user), environment: environment)
+        let task = TaskDefinition(id: "a", title: "Title", schedule: .daily(), completionPolicy: .anytime)
+        #expect(try await scheduler.register([task], as: "https://example.org/set", revision: 1) == .done)
+        while !scheduler.pendingChanges.isEmpty {
+            try await _Concurrency.Task.sleep(for: .milliseconds(5))
+        }
+        try await FirestoreEmulator.write(#"{"isLocked": {"booleanValue": true}}"#, to: "testUsers/\(user)")
+        #expect(await !scheduler.refresh())
+        #expect(scheduler.occurrences(on: LocalDate(.now)).count == 1)
+        #expect(scheduler.isCaughtUp)
+        while scheduler.issues.isEmpty {
+            try await _Concurrency.Task.sleep(for: .milliseconds(5))
+        }
+        #expect(scheduler.occurrences(on: LocalDate(.now)).count == 1)
+        #expect(scheduler.isCaughtUp)
+        try await FirestoreEmulator.write(nil, to: "testUsers/\(user)")
+        while !scheduler.issues.isEmpty {
+            try await _Concurrency.Task.sleep(for: .milliseconds(5))
+        }
+        #expect(scheduler.occurrences(on: LocalDate(.now)).count == 1)
+        scheduler.disconnect()
     }
 
     /// While both devices are offline, neither can know that the other one was faster. The security rules decide.
@@ -187,22 +258,9 @@ struct FirestoreSchedulerBackendTests {
         let backend = try Device().backend(for: "readonly" + user)
         _ = try await backend.catchUp()
         let changes = [SchedulerChange.complete(try BackendContract.completion("c"))]
-        var wasRefused = false
-        try await update(of: backend) {
+        try await expectRefusal(of: changes, by: backend) {
             let saved = try await backend.save(changes)
             #expect(BackendContract.summary(saved) == ["c completed"])
-        } where: { update -> Void? in
-            switch update {
-            case .problem(.refused(let refused, _)):
-                #expect(refused == changes)
-                wasRefused = true
-                return nil
-            case .snapshot(let snapshot):
-                return wasRefused && snapshot.tasks.isEmpty && snapshot.unconfirmed.isEmpty ? () : nil
-            case .problem(.disconnected(let reason)):
-                Issue.record("\(reason)")
-                return ()
-            }
         }
     }
 
@@ -227,23 +285,54 @@ struct FirestoreSchedulerBackendTests {
         }(device.backend(for: user))
         try await device.restart()
         let backend = device.backend(for: user)
-        var refused: [[SchedulerChange]] = []
-        let snapshot = try await update(of: backend) { update -> SchedulerSnapshot? in
+        let list = try UnconfirmedCalls(user: "grovefirebaseuitests/testUsers/\(user)", directory: device.directory)
+        if isAllowed {
+            let snapshot = try await snapshot(of: backend) { $0.isCaughtUp && $0.unconfirmed.isEmpty }
+            #expect(BackendContract.summary(snapshot) == ["c completed"])
+        } else {
+            try await expectRefusal(of: changes, by: backend)
+        }
+        // It isn't reported a second time.
+        #expect(list.all().isEmpty)
+    }
+
+    /// A refusal must not get lost if the user signs out or closes the app before anyone has heard of it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refusalWaitsUntilSomeoneListens() async throws {
+        let device = try Device()
+        let changes = [SchedulerChange.complete(try BackendContract.completion("c"))]
+        let first = device.backend(for: "readonly" + user)
+        _ = try await first.save(changes)
+        // Nobody listens to the first backend.
+        while try await !first.catchUp().tasks.isEmpty {
+            try await _Concurrency.Task.sleep(for: .milliseconds(5))
+        }
+        try await _Concurrency.Task.sleep(for: .milliseconds(300))
+        let list = try UnconfirmedCalls(user: "grovefirebaseuitests/testUsers/readonly\(user)", directory: device.directory)
+        #expect(list.all().count == 1)
+        try await expectRefusal(of: changes, by: device.backend(for: "readonly" + user))
+        #expect(list.all().isEmpty)
+    }
+
+    /// Waits for a report, and for the snapshot after it that shows what is really stored.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private func expectRefusal(of changes: [SchedulerChange], by backend: any SchedulerBackend, while action: () async throws -> Void = {}) async throws {
+        var wasRefused = false
+        try await update(of: backend, while: action) { update -> Void? in
             switch update {
-            case .problem(.refused(let changes, _)):
-                refused.append(changes)
+            case .problem(.refused(let refused, _)):
+                #expect(refused == changes)
+                #expect(!wasRefused)
+                wasRefused = true
                 return nil
             case .snapshot(let snapshot):
-                return snapshot.isCaughtUp && snapshot.unconfirmed.isEmpty ? snapshot : nil
+                return wasRefused && snapshot.tasks.isEmpty && snapshot.unconfirmed.isEmpty ? () : nil
             case .problem(.disconnected(let reason)):
                 Issue.record("\(reason)")
-                return SchedulerSnapshot(number: 0)
+                return ()
             }
         }
-        #expect(BackendContract.summary(snapshot) == (isAllowed ? ["c completed"] : []))
-        #expect(refused == (isAllowed ? [] : [changes]))
-        // It is reported only once.
-        #expect(try UnconfirmedCalls(user: "grovefirebaseuitests/testUsers/\(user)", directory: device.directory).all().isEmpty)
     }
 
     /// An app that has forgotten the security rules must not look as if there was no data.

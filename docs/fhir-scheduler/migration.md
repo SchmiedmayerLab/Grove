@@ -19,6 +19,8 @@ The new scheduler is a separate module. An app can contain both, and move over s
 The new one is called `GroveFHIRScheduler` ([D14](decisions.md#d14-a-new-module-next-to-the-old-one)).
 The two share no stored data, no notification identifiers and no background task identifiers.
 
+iOS only keeps one request for a refresh in the background per app, so the two would get in each other's way. While an app contains both, it only allows the new one in its `Info.plist`: `<bundle id>.tasks.refresh`, and not `<bundle id>.scheduler.refresh`. The old scheduler then plans its reminders again whenever the app is opened.
+
 Each task belongs to only one of them at a time. Otherwise the user sees it twice and gets two reminders.
 
 ## What is imported

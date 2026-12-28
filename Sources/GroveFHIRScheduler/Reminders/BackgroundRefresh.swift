@@ -6,7 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
-#if canImport(BackgroundTasks) && !os(macOS)
+#if os(iOS) || os(visionOS)
 import BackgroundTasks
 import Foundation
 import OSLog
@@ -15,7 +15,7 @@ import OSLog
 /// Asks the system to wake up the app from time to time.
 @available(iOS 18, macOS 15, watchOS 11, *)
 @MainActor
-struct BackgroundRefresh {
+enum BackgroundRefresh {
     /// One refresh that the system has started.
     @MainActor
     private final class Run {
@@ -52,6 +52,10 @@ struct BackgroundRefresh {
     /// The other scheduler has its own identifier, because the system only allows one handler for each.
     static let identifier = "\(Bundle.main.bundleIdentifier ?? "app").tasks.refresh"
 
+    private static let logger = Logger(subsystem: "org.grovealliance.scheduler", category: "BackgroundRefresh")
+    /// Whether the system knows what to run. Without that, it ends the app when it runs a request.
+    private static var isRegistered = false
+
     /// Whether the app's `Info.plist` allows the refresh.
     private static var isEnabled: Bool {
         let identifiers = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? []
@@ -59,37 +63,47 @@ struct BackgroundRefresh {
         return identifiers.contains(identifier) && modes.contains("fetch")
     }
 
-    private let logger = Logger(subsystem: "org.grovealliance.scheduler", category: "BackgroundRefresh")
-
-    /// Registers what the system should run. This has to happen before the app has finished launching.
+    /// Registers what the system should run. The system only accepts this once, and only before the app has finished launching.
     ///
     /// - Parameter refresh: Refreshes everything, and returns whether that worked.
-    func register(_ refresh: @escaping @MainActor () async -> Bool) {
-        guard Self.isEnabled else {
+    static func register(_ refresh: @escaping @MainActor () async -> Bool) {
+        guard isEnabled else {
             logger.notice(
                 """
-                Tasks aren't refreshed in the background. To turn this on, add '\(Self.identifier, privacy: .public)' to \
+                Tasks aren't refreshed in the background. To turn this on, add '\(identifier, privacy: .public)' to \
                 BGTaskSchedulerPermittedIdentifiers and 'fetch' to UIBackgroundModes.
                 """
             )
             return
         }
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.identifier, using: .main) { task in
+        guard !isRegistered else {
+            return
+        }
+        isRegistered = BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
             MainActor.assumeIsolated {
+                // The request is used up now. The next one has to be there even if this refresh doesn't come to its end.
+                schedule(after: .now.addingTimeInterval(24 * 60 * 60))
                 Run(of: task).start(refresh)
             }
         }
     }
 
     /// Asks the system to run the refresh after a certain date. This replaces an earlier request.
-    func schedule(after date: Date) {
-        guard Self.isEnabled else {
+    static func schedule(after date: Date) {
+        guard isRegistered else {
             return
         }
-        let request = BGAppRefreshTaskRequest(identifier: Self.identifier)
+        let request = BGAppRefreshTaskRequest(identifier: identifier)
         request.earliestBeginDate = date
         do {
             try BGTaskScheduler.shared.submit(request)
+        } catch BGTaskScheduler.Error.tooManyPendingTaskRequests {
+            logger.error(
+                """
+                Tasks aren't refreshed in the background, because the app has already asked for another refresh, and the system only allows one. \
+                Call FHIRScheduler.refresh() when that one runs.
+                """
+            )
         } catch {
             // The simulator doesn't support this, and the user can turn it off.
             logger.notice("The background refresh couldn't be scheduled: \(error)")

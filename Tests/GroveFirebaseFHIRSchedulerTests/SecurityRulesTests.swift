@@ -51,7 +51,14 @@ struct SecurityRulesTests {
                 let read = try await FirestoreEmulator.send("GET", to: "users/\(owner)/\(path)", as: user)
                 #expect(read == (isOwner ? 200 : 403), "\(user ?? "nobody") reads \(path)")
             }
+            // The general rule for the user's documents must not allow what the scheduler's rules forbid.
             #expect(try await FirestoreEmulator.send("DELETE", to: "users/\(owner)/\(path)", as: owner) == 403)
+        }
+        for path in ["", "/answers/1", "/health/1/samples/2"] {
+            for user in [nil, "stranger", owner] {
+                let write = try await FirestoreEmulator.send("PATCH", fields: #"{"a": {"integerValue": "1"}}"#, to: "users/\(owner)\(path)", as: user)
+                #expect(write == (user == owner ? 200 : 403), "\(user ?? "nobody") writes \(path)")
+            }
         }
     }
 }
@@ -141,6 +148,12 @@ extension SecurityRulesTests {
         // Undoing
         Attempt("Undo a completion", isAllowed: true) { _, completion in
             try await completion.updateData(["status": "entered-in-error", "lastModified": "2027-01-05T09:00:00+01:00"])
+        },
+        Attempt("Undo a completion without a time", isAllowed: false) { _, completion in
+            try await completion.updateData(["status": "entered-in-error", "lastModified": FieldValue.delete()])
+        },
+        Attempt("Undo a completion with a time that isn't FHIR", isAllowed: false) { _, completion in
+            try await completion.updateData(["status": "entered-in-error", "lastModified": FieldValue.serverTimestamp()])
         },
         Attempt("Undo a completion twice", isAllowed: false) { _, completion in
             try await completion.updateData(["status": "entered-in-error", "lastModified": "2027-01-05T09:00:00+01:00"])

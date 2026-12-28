@@ -7,6 +7,7 @@
 //
 
 #if canImport(Darwin)
+import GroveNotifications
 public import UserNotifications
 
 
@@ -30,9 +31,15 @@ extension UNNotificationRequest {
     /// - Parameters:
     ///   - reminder: The reminder.
     ///   - timeZone: The time zone in which the user is.
+    ///   - calendar: The calendar of the user.
     ///   - prepare: Changes the content.
     @MainActor
-    convenience init(_ reminder: PlannedReminder, in timeZone: TimeZone, prepare: (UNMutableNotificationContent) -> Void) {
+    convenience init(
+        _ reminder: PlannedReminder,
+        in timeZone: TimeZone,
+        calendar: Calendar = .current,
+        prepare: (UNMutableNotificationContent) -> Void
+    ) {
         let occurrence = reminder.occurrence
         let content = UNMutableNotificationContent()
         content.title = occurrence.title.localized()
@@ -44,14 +51,11 @@ extension UNNotificationRequest {
         }
         prepare(content)
         content.userInfo[ReminderFormat.occurrenceKey] = occurrence.id.userInfo
-        // Without a time zone, the reminder stays at its local time if the user travels.
-        var calendar = Calendar(identifier: .gregorian)
+        // Without a time zone, the reminder stays at its local time if the user travels. The system reads the date in the user's calendar. The components
+        // can't name another one, because a calendar has a time zone too. In some calendars, a year only has a meaning together with its era.
+        var calendar = calendar
         calendar.timeZone = timeZone
-        var components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: reminder.date)
-        if Calendar.current.identifier != .gregorian {
-            // The system would take the year for one of the user's calendar.
-            components.calendar = calendar
-        }
+        let components = calendar.dateComponents([.era, .year, .month, .day, .hour, .minute, .second], from: reminder.date)
         self.init(
             identifier: "\(ReminderFormat.prefix).\(occurrence.id.task).\(occurrence.date)\(occurrence.time.map { "T\($0)" } ?? "")",
             content: content,
@@ -104,6 +108,20 @@ extension UNNotificationRequest {
             && content.interruptionLevel == other.content.interruptionLevel
             && content.categoryIdentifier == other.content.categoryIdentifier
             && content.threadIdentifier == other.content.threadIdentifier
+            && content.targetContentIdentifier == other.content.targetContentIdentifier
+            && content.relevanceScore == other.content.relevanceScore
+            && content.filterCriteria == other.content.filterCriteria
+            && content.attachments.map(\.identifier) == other.content.attachments.map(\.identifier)
+            && content.userInfoOfTheApp.isEqual(to: other.content.userInfoOfTheApp as? [AnyHashable: Any] ?? [:])
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension UNNotificationContent {
+    /// What the app and the scheduler have added, without the date that the `Notifications` module adds.
+    fileprivate var userInfoOfTheApp: NSDictionary {
+        userInfo.filter { $0.key != AnyHashable(Notifications.notificationContentUserInfoKeyScheduledDate) } as NSDictionary
     }
 }
 #endif

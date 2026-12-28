@@ -18,6 +18,7 @@ import Testing
 @available(iOS 18, macOS 15, watchOS 11, *)
 final class Device: Sendable {
     private let name = "device-" + UUID().uuidString
+    private let hasPersistentCache: Bool
     private let instance: Mutex<Firestore>
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
 
@@ -25,17 +26,18 @@ final class Device: Sendable {
         instance.withLock { $0 }
     }
 
-    init() throws {
+    init(hasPersistentCache: Bool = true) throws {
+        self.hasPersistentCache = hasPersistentCache
         FirebaseApp.configure(name: name, options: FirestoreEmulator.options())
-        instance = Mutex(try Self.makeFirestore(of: name))
+        instance = Mutex(try Self.makeFirestore(of: name, hasPersistentCache: hasPersistentCache))
     }
 
-    private static func makeFirestore(of name: String) throws -> Firestore {
+    private static func makeFirestore(of name: String, hasPersistentCache: Bool) throws -> Firestore {
         let firestore = Firestore.firestore(app: try #require(FirebaseApp.app(name: name)))
         let settings = FirestoreSettings()
         settings.host = FirestoreEmulator.host ?? ""
         settings.isSSLEnabled = false
-        settings.cacheSettings = PersistentCacheSettings()
+        settings.cacheSettings = hasPersistentCache ? PersistentCacheSettings() : MemoryCacheSettings()
         settings.dispatchQueue = DispatchQueue(label: name)
         firestore.settings = settings
         return firestore
@@ -48,7 +50,7 @@ final class Device: Sendable {
     /// Closes Firestore and opens it again with the same cache.
     func restart(online: Bool = true) async throws {
         try await firestore.terminate()
-        let restarted = try Self.makeFirestore(of: name)
+        let restarted = try Self.makeFirestore(of: name, hasPersistentCache: hasPersistentCache)
         instance.withLock { $0 = restarted }
         if !online {
             try await restarted.disableNetwork()

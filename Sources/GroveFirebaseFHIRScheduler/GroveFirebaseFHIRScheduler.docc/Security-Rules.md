@@ -69,6 +69,7 @@ function schedulerEndsVersion(before, after) {
 function schedulerUndoesCompletion(before, after) {
   return before.status == 'completed'
     && after.status == 'entered-in-error'
+    && after.lastModified is string
     && schedulerChangesOnly(before, after, ['status', 'lastModified']);
 }
 
@@ -97,15 +98,19 @@ function isUser(userId) {
 
 - Important: Firestore allows a write if **any** rule allows it. If a general rule gives users access to everything below their document, the stricter rules have no effect.
 
-Exclude the two collections from such a rule:
+This also applies to a rule such as `match /users/{userId}/{document=**}`, which includes the user's document and everything below it. Replace a rule like that with these two. The first one is for the document of the user, and the second one for everything below it, except for the two collections:
 
 ```
-match /users/{userId}/{collectionName}/{documentId} {
+match /users/{userId} {
+  allow read, write: if isUser(userId);
+}
+
+match /users/{userId}/{collectionName}/{document=**} {
   allow read, write: if isUser(userId)
     && !(collectionName in ['schedulerServiceRequests', 'schedulerTasks']);
 }
 ```
 
-A rule with a recursive wildcard, such as `match /users/{userId}/{document=**}`, includes the two collections as well.
+The file has to begin with `rules_version = '2';`.
 
 The rules don't apply to servers that use Firebase's admin libraries. They have to follow the same rules by themselves.

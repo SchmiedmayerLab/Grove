@@ -19,7 +19,7 @@ If the user signs in on another device, or reinstalls the app, all tasks and com
 
 ### Connect the scheduler when the user signs in
 
-Create the scheduler without a backend, and connect it to the user's document when they sign in. Every user has their own document, such as `users/<user id>`.
+Add a `FHIRScheduler` without a backend to the configuration of your app. When a user signs in, connect it to their document, and register the tasks. Do the same when the app starts and the user is still signed in. Every user has their own document, such as `users/<user id>`.
 
 ```swift
 import FirebaseFirestore
@@ -27,13 +27,18 @@ import GroveFHIRScheduler
 import GroveFirebaseFHIRScheduler
 
 @MainActor
-func userDidSignIn(userID: String, scheduler: FHIRScheduler) {
+func userDidSignIn(userID: String, scheduler: FHIRScheduler) async throws {
     let user = Firestore.firestore().collection("users").document(userID)
     scheduler.connect(to: FirestoreSchedulerBackend(user: user))
+    try await scheduler.register(
+        [TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .daily(at: "09:00"), reminder: .atStart)],
+        as: "https://example.org/my-app/task-sets/main",
+        revision: 1
+    )
 }
 ```
 
-Call `disconnect()` on the scheduler when the user signs out.
+Call `disconnect()` on the scheduler when the user signs out, before you sign them out of Firebase. Also call it if nobody is signed in when the app starts.
 
 - Important: Don't clear Firestore's local cache when a user signs out. It contains all changes that weren't sent yet, also those of other parts of the app.
     Firestore keeps the changes of different users apart by itself.

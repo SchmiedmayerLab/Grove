@@ -12,7 +12,7 @@
 
 Schedule tasks for a user, record when they were done, and share both between their devices as FHIR resources.
 
-> Important: This module is being built and isn't ready for apps yet. Reminders, a backend for Firebase, a user interface and the migration from the module `GroveScheduler` are missing.
+> Important: This module is being built and isn't ready for apps yet. A user interface, texts from the string catalog of an app, the use in `GroveStudy` and the migration from the module `GroveScheduler` are missing.
 
 ## Overview
 
@@ -92,13 +92,17 @@ The scheduler doesn't tell the app that a new day has begun. A view that shows t
 
 ### Reminders
 
-A task with a ``TaskDefinition/reminder`` reminds the user of every open occurrence. This needs no other code. Until the user has decided about notifications, reminders arrive quietly in the notification center. Ask for the permission when it makes sense in your app.
+A task with a ``TaskDefinition/reminder`` reminds the user of every open occurrence. This needs no other code. Until the user has decided about notifications, reminders arrive quietly in the notification center. Ask for the permission when it makes sense in your app. ``TaskReminders`` explains why the authorization status isn't `notDetermined` any more then.
 
 The settings, single exceptions, the refresh in the background and what happens when the user taps a reminder are described in ``TaskReminders``.
 
 ### Where the data is stored
 
-A ``SchedulerBackend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. For Firebase, there is `FirestoreSchedulerBackend` in the module `GroveFirebaseFHIRScheduler`. An app with accounts creates the scheduler without a backend, and calls ``FHIRScheduler/connect(to:)`` when the user signs in and ``FHIRScheduler/disconnect()`` when they sign out.
+A ``SchedulerBackend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. For Firebase, there is `FirestoreSchedulerBackend` in the module `GroveFirebaseFHIRScheduler`. An app with accounts creates the scheduler without a backend:
+
+- When a user signs in, and when the app starts with a user who is still signed in, it calls ``FHIRScheduler/connect(to:)`` and then registers the tasks.
+- When the user signs out, it calls ``FHIRScheduler/disconnect()``. The scheduler then forgets which tasks were registered, because they can belong to the user.
+- If nobody is signed in when the app starts, it calls ``FHIRScheduler/disconnect()`` too, so that no reminders are left.
 
 Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task, and a `Task` for every completion. The format, the calculation of occurrences and the reasons behind them are described in the design documents in the directory `docs/fhir-scheduler` of the Grove repository. Read them before you change this module, because data that is already stored has to stay readable, and other platforms have to get the same results.
 

@@ -36,5 +36,10 @@ protocol ReminderCenter {
     func add(_ request: UNNotificationRequest) async throws
     func removePending(_ ids: Set<String>) async
     func removeDelivered(_ ids: Set<String>) async
+
+    /// Asks the system to let the app finish its work, also if it goes to the background.
+    ///
+    /// - Returns: What to call when the work is done.
+    func beginBackgroundTime() -> @MainActor () -> Void
 }
 #endif

@@ -144,6 +144,8 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// The backend to connect to when Grove configures the module.
     @ObservationIgnored private var initialBackend: (any SchedulerBackend)?
     @ObservationIgnored private var connection: Connection?
+    /// Whether the app has said that nobody is signed in.
+    @ObservationIgnored private var hasDisconnected = false
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
 
     /// Operations that wait for the server, in the order in which they have to run.
@@ -164,6 +166,8 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     @ObservationIgnored private var refusals: [[String]: Int] = [:]
     /// Refused changes to completions, until the next snapshot shows what is really stored.
     @ObservationIgnored private var refusedCompletions: [(changes: [SchedulerChange], reason: String)] = []
+    /// Whether the backend has lost its connection. Without a new one, nothing arrives any more.
+    @ObservationIgnored private var hasLostConnection = false
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var numberOfFailures = 0
     /// Whether changes couldn't be stored on this device. A snapshot is no reason to try again then.
@@ -256,6 +260,7 @@ extension FHIRScheduler {
             disconnect()
         }
         initialBackend = nil
+        hasDisconnected = false
         let connection = Connection(backend)
         self.connection = connection
         updatesTask = Task { [weak self] in
@@ -275,6 +280,7 @@ extension FHIRScheduler {
     /// This also removes the reminders of the user. If nobody is signed in when the app starts, for example because the server has ended the session, call
     /// this as well. Otherwise, the reminders from before stay.
     public func disconnect() {
+        hasDisconnected = true
         updatesTask?.cancel()
         updatesTask = nil
         connection = nil
@@ -288,6 +294,7 @@ extension FHIRScheduler {
         blockedTaskSets = []
         refusals = [:]
         refusedCompletions = []
+        hasLostConnection = false
         stopRetrying()
         #if canImport(Darwin)
         reminders?.userDidSignOut()
@@ -298,10 +305,14 @@ extension FHIRScheduler {
     ///
     /// Call this whenever the system wakes up the app in the background, so that the device learns what the user did on other devices.
     ///
-    /// - Returns: Whether the server could be reached. If not, the reminders are updated with what is stored on this device.
+    /// An app with accounts can still be about to call ``connect(to:)`` then. This waits up to ten seconds for it, unless the app has called
+    /// ``disconnect()``.
+    ///
+    /// - Returns: Whether the server could be reached. If not, the reminders are updated with what is stored on this device. It is also `false` if nobody is
+    ///     signed in.
     @discardableResult
     public func refresh() async -> Bool {
-        connectToInitialBackend()
+        await wait { connection != nil }
         let isCaughtUp = await catchUpAndRunOperations(.refresh)
         #if canImport(Darwin)
         await reminders?.update()
@@ -309,16 +320,19 @@ extension FHIRScheduler {
         return isCaughtUp
     }
 
-    #if canImport(Darwin)
-    /// Refreshes everything when the system has started the app in the background. An app with accounts can still be about to connect the scheduler then.
-    func refreshInBackground() async -> Bool {
-        connectToInitialBackend()
-        for _ in 0..<50 where connection == nil && !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(200))
-        }
-        return await refresh()
+    /// Waits until the data of the user is there, for example after the system has started the app in the background.
+    func waitForData() async {
+        await wait { isConnected }
     }
-    #endif
+
+    /// Waits for a condition that depends on the connection, unless nobody is signed in.
+    private func wait(until condition: () -> Bool) async {
+        connectToInitialBackend()
+        let deadline = ContinuousClock.now + environment.connectionTimeout
+        while !condition(), !hasDisconnected, !Task.isCancelled, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
 
     private func connectToInitialBackend() {
         if let backend = initialBackend, connection == nil {
@@ -344,6 +358,7 @@ extension FHIRScheduler {
             handleRefusal(of: changes, reason: reason)
         case .problem(.disconnected(let reason)):
             report(.disconnected(reason: reason))
+            hasLostConnection = true
             retryLater(connection)
             return
         }
@@ -392,7 +407,7 @@ extension FHIRScheduler {
 
     /// Tries again after a while, if something is still missing. The delay grows with every failure in a row.
     private func retryLater(_ connection: Connection) {
-        guard self.connection === connection, retryTask == nil, snapshot == nil || hasOperations else {
+        guard self.connection === connection, retryTask == nil, snapshot == nil || hasOperations || hasLostConnection else {
             return
         }
         let delay = environment.retryDelay(numberOfFailures)
@@ -540,6 +555,7 @@ extension FHIRScheduler {
         let operations = waitingOperations.map(\.id)
         do {
             await apply(try await connection.backend.catchUp(), from: connection)
+            hasLostConnection = false
         } catch {
             logger.notice("The scheduler couldn't catch up: \(error)")
             retryLater(connection)
@@ -798,6 +814,8 @@ extension FHIRScheduler {
         var timeZone: @Sendable () -> TimeZone = { .current }
         /// How long to wait before trying again, after a number of failures in a row.
         var retryDelay: @Sendable (_ numberOfFailures: Int) -> Duration = { .seconds(5 * (1 << min($0, 6))) }
+        /// How long to wait for the app to connect the scheduler.
+        var connectionTimeout = Duration.seconds(10)
     }
 }
 

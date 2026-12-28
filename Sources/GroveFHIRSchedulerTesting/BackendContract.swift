@@ -27,7 +27,7 @@ package enum BackendContract: CaseIterable, Sendable {
     case dataSurvivesARestart
     /// A backend only contains the resources of its user (B8).
     case usersAreSeparated
-    /// Calls at the same time don't disturb each other.
+    /// Calls at the same time don't disturb each other, and each one sees its own change (B2).
     case simultaneousCalls
     /// The scheduler can register, change, complete, undo and end tasks.
     case schedulerWorks
@@ -208,7 +208,13 @@ extension BackendContract {
             for index in 0..<50 {
                 let change = SchedulerChange.complete(try completion("c\(index)"))
                 group.addTask {
-                    try await backend.save([change])
+                    let snapshot = try await backend.save([change])
+                    #expect(snapshot.tasks.contains { "Task/" + ($0.id?.value?.string ?? "") == change.reference })
+                }
+            }
+            for _ in 0..<10 {
+                group.addTask {
+                    _ = try await backend.catchUp()
                 }
             }
             // Only one of these can have an effect.

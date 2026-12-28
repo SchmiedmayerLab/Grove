@@ -6,6 +6,8 @@
 // SPDX-License-Identifier: MIT
 //
 
+// swiftlint:disable file_length
+
 public import FirebaseFirestore
 import Foundation
 import GroveFHIRContract
@@ -43,18 +45,27 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         }
     }
 
-    /// What the backend knows about a collection since it has connected to it.
+    /// The connection to a collection.
     private struct Connection {
         /// Listens to the collection as long as it exists.
         var listener: Listener
-        /// The listener whose documents have been read completely.
+        /// The listener whose documents have been read.
         var readListener: Listener.ID?
+        /// The listener of which the server has confirmed a result.
+        var confirmedListener: Listener.ID?
         /// Whether the server has confirmed the last result. It hasn't as long as the device is offline.
         var isUpToDate = false
-        /// Whether the server has ever confirmed a result.
-        var wasUpToDate = false
-        /// The resources with changes that the server hasn't confirmed yet.
-        var unconfirmed: Set<String> = []
+    }
+
+    /// A call that the server may not have stored.
+    private struct OpenCall {
+        let call: UnconfirmedCalls.Call
+        let changes: [SchedulerChange]
+        /// Whether Firestore still has to say what became of the call. It doesn't do this for calls from an earlier start of the app.
+        var isWaitingForAnswer: Bool
+        /// Why the server has refused the call, if Firestore has said so.
+        var refusal: String?
+        var isBeingChecked = false
     }
 
     /// Everything that Firestore reports, in the order in which it happens.
@@ -81,14 +92,16 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
     private var store = ResourceStore()
     private var number = 0
     private var connections: [Collection: Connection] = [:]
-    /// The calls of this backend that the server hasn't answered yet.
-    private var ownCalls: [UnconfirmedCalls.Call.ID: [SchedulerChange]] = [:]
-    /// The calls from earlier starts of the app that the server hadn't answered yet.
-    private var earlierCalls: [UnconfirmedCalls.Call] = []
-    private var hasReadEarlierCalls = false
+    /// The collections of which the server has confirmed a result since the backend was opened.
+    private var caughtUpCollections: Set<Collection> = []
+    /// The resources with changes that the server hasn't confirmed yet.
+    private var unconfirmed: Set<String> = []
+    private var openCalls: [UnconfirmedCalls.Call.ID: OpenCall] = [:]
+    /// Increases when the backend is closed. The app can shut down Firestore afterwards, so nothing may use it any more.
+    private var session = 0
     private var waitingForData: [CheckedContinuation<Void, any Error>] = []
     private var waitingForEvents: [UUID: CheckedContinuation<Void, any Error>] = [:]
-    /// Only one call may check and change the resources at a time.
+    /// Only one call may check and change the resources at a time. The listeners must not be replaced meanwhile, or the call wouldn't see its own changes.
     private let saveLock = AsyncSemaphore()
     private let catchUpLock = AsyncSemaphore()
 
@@ -100,8 +113,8 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
     private var snapshot: SchedulerSnapshot {
         store.snapshot(
             number: number,
-            isCaughtUp: Collection.allCases.allSatisfy { connections[$0]?.wasUpToDate == true },
-            unconfirmed: connections.values.reduce(into: []) { $0.formUnion($1.unconfirmed) }
+            isCaughtUp: caughtUpCollections.count == Collection.allCases.count,
+            unconfirmed: unconfirmed
         )
     }
 
@@ -137,7 +150,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
             return await self.hasData ? self.snapshot : nil
         } onClose: { [weak self] in
             Task {
-                await self?.disconnectIfUnused()
+                await self?.closeIfUnused()
             }
         }
     }
@@ -148,6 +161,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
             saveLock.signal()
         }
         try await waitForData()
+        let session = session
         let updated: [ResourceStore.Entry]
         do {
             updated = try store.result(of: changes)
@@ -169,10 +183,16 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         }
         // The call has to be in the list before Firestore can send it. Otherwise, nobody would notice that it was refused.
         let call = try unconfirmedCalls.get().add(updated)
-        ownCalls[call.id] = changes
+        openCalls[call.id] = OpenCall(call: call, changes: changes, isWaitingForAnswer: true)
         commit(batch, for: call.id)
         // This doesn't wait for the server, which can be out of reach for days. Firestore first stores the changes on the device, and then reports them.
         await waitForListeners()
+        if !hasData, session == self.session {
+            // The connection was lost in the meantime, so no listener has reported the changes.
+            store.load(updated)
+            unconfirmed.formUnion(call.references)
+            publish()
+        }
         return snapshot
     }
 
@@ -188,6 +208,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
             catchUpLock.signal()
         }
         connect()
+        await saveLock.wait()
         // While Firestore listens to a query, it answers it with what it already knows, without asking the server. This can be out of date if the app
         // was in the background. A new listener makes it ask, and the server only sends what has changed.
         for collection in Collection.allCases where connections[collection]?.isUpToDate == true {
@@ -195,6 +216,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
             connections[collection]?.listener = listen(to: collection)
             connections[collection]?.isUpToDate = false
         }
+        saveLock.signal()
         // The listeners were there first, so the backend has read their documents when it gets this answer.
         for collection in Collection.allCases {
             try await waitForEvent { event in
@@ -256,27 +278,33 @@ extension FirestoreSchedulerBackend {
     }
 
     private func connect() {
-        if !hasReadEarlierCalls, let calls = try? unconfirmedCalls.get().all() {
-            earlierCalls = calls.filter { ownCalls[$0.id] == nil }
-            hasReadEarlierCalls = true
+        guard connections.isEmpty else {
+            return
         }
-        for collection in Collection.allCases where connections[collection] == nil {
+        for collection in Collection.allCases {
             connections[collection] = Connection(listener: listen(to: collection))
+        }
+        for call in (try? unconfirmedCalls.get().all()) ?? [] where openCalls[call.id] == nil {
+            openCalls[call.id] = OpenCall(call: call, changes: call.changes, isWaitingForAnswer: false)
         }
     }
 
-    private func disconnectIfUnused() {
+    /// Closes the backend when nobody listens to it any more, and forgets the data of the user.
+    private func closeIfUnused() {
         guard subscribers.isEmpty else {
             return
         }
-        disconnect(reason: "The backend was closed.")
+        session += 1
+        stopListening(reason: "The backend was closed.")
+        store = ResourceStore()
+        caughtUpCollections = []
+        unconfirmed = []
+        openCalls = openCalls.filter(\.value.isWaitingForAnswer)
     }
 
-    private func disconnect(reason: String) {
+    /// Ends the connections. The backend keeps what it knows, so that the user doesn't lose anything from sight.
+    private func stopListening(reason: String) {
         connections = [:]
-        store = ResourceStore()
-        earlierCalls = []
-        hasReadEarlierCalls = false
         for continuation in waitingForData {
             continuation.resume(throwing: Disconnected(reason: reason))
         }
@@ -316,17 +344,16 @@ extension FirestoreSchedulerBackend {
                 return
             }
             let reason = "Firestore has closed the connection to '\(collection.rawValue)': \(error.localizedDescription)"
-            disconnect(reason: reason)
+            stopListening(reason: reason)
             subscribers.send(.problem(.disconnected(reason: reason)))
         case let .finished(id, error):
-            try? unconfirmedCalls.get().remove(id)
-            guard let changes = ownCalls.removeValue(forKey: id), let error else {
+            guard let error else {
+                close(id)
                 return
             }
-            // This needs events, so the backend can't wait for it here.
-            Task {
-                await report(changes, refusedBecauseOf: error)
-            }
+            openCalls[id]?.isWaitingForAnswer = false
+            openCalls[id]?.refusal = error.localizedDescription
+            check(id)
         case let .reached(event, error):
             guard let continuation = waitingForEvents.removeValue(forKey: event) else {
                 return
@@ -336,25 +363,6 @@ extension FirestoreSchedulerBackend {
             } else {
                 continuation.resume()
             }
-        }
-    }
-
-    /// Reports that the server has refused changes, as soon as the resources show what it has stored instead.
-    ///
-    /// The change of another device that was faster can arrive after the refusal. Until then, it looks as if nothing was stored.
-    private func report(_ changes: [SchedulerChange], refusedBecauseOf error: any Error) async {
-        for reference in Set(changes.map(\.reference)) {
-            // If the server can't be reached any more, there is nothing better to report.
-            try? await waitForEvent { event in
-                document(for: reference).getDocument(source: .server) { [events] _, error in
-                    events.yield(.reached(event, error))
-                }
-            }
-        }
-        await waitForListeners()
-        subscribers.send(.problem(.refused(changes, reason: error.localizedDescription)))
-        if hasData {
-            publish()
         }
     }
 
@@ -373,36 +381,36 @@ extension FirestoreSchedulerBackend {
         guard connections[collection]?.listener.id == listener else {
             return
         }
-        // The first result of a listener contains all documents, and says nothing about deleted ones.
-        let isComplete = connections[collection]?.readListener != listener
-        let changes = isComplete ? [] : snapshot.documentChanges(includeMetadataChanges: true)
-        let documents = isComplete ? snapshot.documents : changes.filter { $0.type != .removed }.map(\.document)
+        // The first result of a listener contains all documents, and later ones say what has changed.
+        let isFirst = connections[collection]?.readListener != listener
+        let changes = isFirst ? [] : snapshot.documentChanges(includeMetadataChanges: true)
+        let documents = isFirst ? snapshot.documents : changes.filter { $0.type != .removed }.map(\.document)
         let entries = await entries(for: documents, in: collection)
-        // The backend can have been closed in the meantime.
+        // The connection can have ended in the meantime.
         guard connections[collection]?.listener.id == listener else {
             return
         }
-        if isComplete {
-            let references = Set(entries.map(\.reference))
-            store.remove { collection.contains($0) && !references.contains($0) }
-            connections[collection]?.unconfirmed = []
-        } else {
-            let references = Set(changes.filter { $0.type == .removed }.map { collection.reference(of: $0.document) })
-            store.remove { references.contains($0) }
-            connections[collection]?.unconfirmed.subtract(references)
+        let removed = Set(changes.filter { $0.type == .removed }.map { collection.reference(of: $0.document) })
+        if !snapshot.metadata.isFromCache, connections[collection]?.confirmedListener != listener {
+            // Only the server knows which documents don't exist any more. The cache can have lost some.
+            let existing = Set(snapshot.documents.map(collection.reference(of:)))
+            store.remove { collection.contains($0) && !existing.contains($0) }
+            connections[collection]?.confirmedListener = listener
         }
+        store.remove { removed.contains($0) }
         store.load(entries)
+        unconfirmed = unconfirmed.filter { !removed.contains($0) && !(isFirst && collection.contains($0)) }
+        for document in documents {
+            if document.metadata.hasPendingWrites {
+                unconfirmed.insert(collection.reference(of: document))
+            } else {
+                unconfirmed.remove(collection.reference(of: document))
+            }
+        }
         connections[collection]?.readListener = listener
         connections[collection]?.isUpToDate = !snapshot.metadata.isFromCache
         if !snapshot.metadata.isFromCache {
-            connections[collection]?.wasUpToDate = true
-        }
-        for document in documents {
-            if document.metadata.hasPendingWrites {
-                connections[collection]?.unconfirmed.insert(collection.reference(of: document))
-            } else {
-                connections[collection]?.unconfirmed.remove(collection.reference(of: document))
-            }
+            caughtUpCollections.insert(collection)
         }
         guard hasData else {
             return
@@ -411,7 +419,7 @@ extension FirestoreSchedulerBackend {
             continuation.resume()
         }
         waitingForData = []
-        reportEarlierRefusals()
+        checkOpenCalls()
         publish()
     }
 
@@ -434,19 +442,76 @@ extension FirestoreSchedulerBackend {
         }
     }
 
-    /// Reports calls from earlier starts of the app that the server has refused in the meantime. Firestore doesn't do this.
-    private func reportEarlierRefusals() {
-        guard !earlierCalls.isEmpty, Collection.allCases.allSatisfy({ connections[$0]?.isUpToDate == true }) else {
+    /// Looks for calls that the server has refused. For calls from an earlier start of the app, Firestore doesn't say this.
+    private func checkOpenCalls() {
+        guard Collection.allCases.allSatisfy({ connections[$0]?.isUpToDate == true }) else {
             return
         }
-        let unconfirmed = connections.values.reduce(into: Set<String>()) { $0.formUnion($1.unconfirmed) }
-        for call in earlierCalls where call.references.isDisjoint(with: unconfirmed) {
-            earlierCalls.removeAll { $0.id == call.id }
-            try? unconfirmedCalls.get().remove(call.id)
-            if !store.contains(call) {
-                subscribers.send(.problem(.refused(call.changes, reason: "The server has refused this while the app wasn't running.")))
+        for (id, open) in openCalls where !open.isWaitingForAnswer && open.call.references.isDisjoint(with: unconfirmed) {
+            if open.refusal == nil, store.contains(open.call) {
+                close(id)
+            } else {
+                check(id)
             }
         }
+    }
+
+    private func check(_ id: UnconfirmedCalls.Call.ID) {
+        guard openCalls[id]?.isBeingChecked == false else {
+            return
+        }
+        openCalls[id]?.isBeingChecked = true
+        // This waits for events, so it can't be a part of handling one.
+        Task {
+            await reportIfRefused(id)
+            openCalls[id]?.isBeingChecked = false
+        }
+    }
+
+    /// Reports a call that the server has refused, as soon as the resources show what it has stored instead.
+    ///
+    /// The change of another device that was faster can arrive after the refusal. Until then, it looks as if nothing was stored. If the server can't be
+    /// reached, or if nobody listens any more, the call stays in the list and is checked again later.
+    private func reportIfRefused(_ id: UnconfirmedCalls.Call.ID) async {
+        guard let open = openCalls[id] else {
+            return
+        }
+        let session = session
+        for reference in open.call.references {
+            guard session == self.session else {
+                return
+            }
+            // This also fails if another user has signed in. Firestore then hides changes that it hasn't sent yet, which looks as if they were refused.
+            guard (try? await waitForEvent({ event in
+                document(for: reference).getDocument(source: .server) { [events] _, error in
+                    events.yield(.reached(event, error))
+                }
+            })) != nil else {
+                return
+            }
+        }
+        await saveLock.wait()
+        defer {
+            saveLock.signal()
+        }
+        guard session == self.session else {
+            return
+        }
+        await waitForListeners()
+        guard session == self.session, hasData, !subscribers.isEmpty, open.call.references.isDisjoint(with: unconfirmed) else {
+            return
+        }
+        close(id)
+        if let reason = open.refusal ?? (store.contains(open.call) ? nil : "The server has refused this while the app wasn't running.") {
+            subscribers.send(.problem(.refused(open.changes, reason: reason)))
+            publish()
+        }
+    }
+
+    /// Forgets a call when it is clear what became of it.
+    private func close(_ id: UnconfirmedCalls.Call.ID) {
+        openCalls[id] = nil
+        try? unconfirmedCalls.get().remove(id)
     }
 
     private func publish() {

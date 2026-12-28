@@ -76,7 +76,7 @@ struct FHIRSchedulerTests {
 
     @available(iOS 18, macOS 15, watchOS 11, *)
     fileprivate static func makeScheduler(_ clock: Clock, backend: (any SchedulerBackend)? = nil) -> FHIRScheduler {
-        let environment = FHIRScheduler.Environment(now: { clock.now }, timeZone: { clock.timeZone })
+        let environment = FHIRScheduler.Environment(now: { clock.now }, timeZone: { clock.timeZone }, connectionTimeout: .milliseconds(50))
         return FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: backend, environment: environment)
     }
 

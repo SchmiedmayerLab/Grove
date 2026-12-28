@@ -40,7 +40,7 @@ extension PlannedReminder {
         self.init(occurrence: occurrence, date: date)
     }
 
-    /// The reminders that are due after a point in time, the most important ones first.
+    /// The reminders that a device should schedule after a point in time, the most important ones first.
     ///
     /// A device can only schedule a few reminders in advance. The next one of every task comes first, so that a daily task doesn't leave out the reminder
     /// for a survey that is due in three weeks. All others follow in the order of their dates.
@@ -48,43 +48,65 @@ extension PlannedReminder {
     /// This implements "Reminders" in `docs/fhir-scheduler/behavior.md`.
     ///
     /// - Parameters:
+    ///   - count: How many reminders the device can schedule.
     ///   - state: The tasks and completions of the user.
     ///   - now: The current point in time.
     ///   - timeZone: The time zone in which the user is.
     ///   - wholeDayTime: When the user is reminded of an occurrence that takes the whole day.
-    ///   - count: How many reminders are needed. There can be more in the result.
-    @concurrent
-    static func all(
+    ///   - isIncluded: Whether the app wants a reminder for an occurrence.
+    @MainActor
+    static func next(
+        _ count: Int,
         in state: SchedulerState,
         after now: Date,
         in timeZone: TimeZone,
         wholeDayTime: LocalTime,
-        count: Int
+        where isIncluded: (TaskOccurrence) async -> Bool = { _ in true }
     ) async -> [PlannedReminder] {
-        let today = LocalDate(now, in: timeZone)
         var reminders: [PlannedReminder] = []
         for days in horizons {
-            reminders = state.occurrences(in: today...today.adding(days: days)).compactMap { occurrence in
-                PlannedReminder(of: occurrence, after: now, in: timeZone, wholeDayTime: wholeDayTime)
+            var included: [PlannedReminder] = []
+            let candidates = await all(in: state, after: now, in: timeZone, wholeDayTime: wholeDayTime, days: days)
+            for reminder in candidates where await isIncluded(reminder.occurrence) {
+                included.append(reminder)
             }
+            reminders = prioritized(included)
             if reminders.count >= count {
                 break
             }
         }
-        var tasks: Set<TaskIdentifier> = []
+        return Array(reminders.prefix(count))
+    }
+
+    /// The reminders for all open occurrences in the next days, in the order of their dates.
+    @concurrent
+    private static func all(
+        in state: SchedulerState,
+        after now: Date,
+        in timeZone: TimeZone,
+        wholeDayTime: LocalTime,
+        days: Int
+    ) async -> [PlannedReminder] {
+        let today = LocalDate(now, in: timeZone)
+        // The occurrences are already in the order of their dates and times, which Swift's sorting keeps for equal dates.
+        return state.occurrences(in: today...today.adding(days: days))
+            .compactMap { PlannedReminder(of: $0, after: now, in: timeZone, wholeDayTime: wholeDayTime) }
+            .sorted { $0.date < $1.date }
+    }
+
+    /// Moves the next reminder of every task to the front.
+    private static func prioritized(_ reminders: [PlannedReminder]) -> [PlannedReminder] {
         var latest: [TaskIdentifier: Date] = [:]
         var next: [PlannedReminder] = []
         var others: [PlannedReminder] = []
-        // The occurrences are already in the order of their dates and times, which Swift's sorting keeps for equal dates.
-        for reminder in reminders.sorted(by: { $0.date < $1.date }) {
-            let task = reminder.occurrence.id.task
-            // A task with several times a day can have a single time for its reminder. One reminder is enough then.
-            guard latest.updateValue(reminder.date, forKey: task) != reminder.date else {
-                continue
-            }
-            if tasks.insert(task).inserted {
+        for reminder in reminders {
+            switch latest.updateValue(reminder.date, forKey: reminder.occurrence.id.task) {
+            case nil:
                 next.append(reminder)
-            } else {
+            case reminder.date:
+                // A task with several times a day can have a single time for its reminder. One reminder is enough then.
+                continue
+            default:
                 others.append(reminder)
             }
         }

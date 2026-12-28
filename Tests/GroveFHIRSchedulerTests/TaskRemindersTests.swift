@@ -10,6 +10,7 @@
 import Foundation
 import Grove
 @testable import GroveFHIRScheduler
+import GroveNotifications
 import Testing
 import UserNotifications
 
@@ -27,6 +28,8 @@ struct TaskRemindersTests {
         var visible: [String: UNNotificationContent] = [:]
         /// The identifiers of all notifications that were added.
         var added: [String] = []
+        /// How often the system is asked for time in the background at the moment.
+        var numberOfBackgroundTimes = 0
 
         /// The titles and times of the pending notifications, in the order of their dates.
         var summary: [String] {
@@ -68,6 +71,11 @@ struct TaskRemindersTests {
             visible = visible.filter { !ids.contains($0.key) }
         }
 
+        func beginBackgroundTime() -> @MainActor () -> Void {
+            numberOfBackgroundTimes += 1
+            return { self.numberOfBackgroundTimes -= 1 }
+        }
+
         /// Delivers the next notification.
         func deliverNext() throws -> TaskOccurrence.ID {
             let request = try #require(requests.values.min { $0.identifier < $1.identifier })
@@ -87,6 +95,15 @@ struct TaskRemindersTests {
         func prepareReminder(_ content: UNMutableNotificationContent, for occurrence: TaskOccurrence) {
             content.title += "!"
             content.userInfo = [:]
+        }
+    }
+
+    private actor LinkStandard: Standard, TaskRemindersConstraint {
+        @MainActor var link = "one"
+
+        @MainActor
+        func prepareReminder(_ content: UNMutableNotificationContent, for occurrence: TaskOccurrence) {
+            content.userInfo["link"] = link
         }
     }
 
@@ -298,17 +315,76 @@ struct TaskRemindersTests {
         let reminders = TaskReminders()
         reminders.start(for: other, with: center, constraint: nil)
         other.use(reminders)
-        #expect(await other.refreshInBackground())
+        #expect(await other.refresh())
         #expect(center.summary.count == 3)
         // The user completes the task on the first device.
         try await scheduler.complete(try #require(scheduler.occurrences(on: "2027-01-04").first))
         while center.summary.count != 2 {
             try await _Concurrency.Task.sleep(for: .milliseconds(10))
         }
+        // The user can leave the app right after they have completed a task or signed out.
         other.disconnect()
-        while !center.requests.isEmpty {
+        #expect(center.numberOfBackgroundTimes > 0)
+        while !center.requests.isEmpty || center.numberOfBackgroundTimes > 0 {
             try await _Concurrency.Task.sleep(for: .milliseconds(10))
         }
+    }
+
+    /// The app can change everything in a reminder, also what the user doesn't see.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func changesOfTheAppReachScheduledReminders() async throws {
+        let center = try #require(center as? Center)
+        let scheduler = makeScheduler()
+        let reminders = TaskReminders()
+        let standard = LinkStandard()
+        reminders.start(for: scheduler, with: center, constraint: standard)
+        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        await reminders.update()
+        standard.link = "two"
+        await reminders.update()
+        #expect(center.requests.values.map { $0.content.userInfo["link"] as? String } == ["two"])
+        #expect(center.added.count == 2)
+        // The module for notifications adds the current date, which isn't a change.
+        for request in center.requests.values {
+            let content = try #require(request.content.mutableCopy() as? UNMutableNotificationContent)
+            content.userInfo[Notifications.notificationContentUserInfoKeyScheduledDate] = Date.now
+            center.requests[request.identifier] = UNNotificationRequest(identifier: request.identifier, content: content, trigger: request.trigger)
+        }
+        await reminders.update()
+        #expect(center.added.count == 2)
+    }
+
+    /// The system reads the date in the user's calendar. A calendar in the components would tie the reminder to a time zone.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [(Calendar.Identifier.gregorian, 2027), (.buddhist, 2570), (.persian, 1405), (.japanese, 9)])
+    func dateInTheCalendarOfTheUser(calendar: Calendar.Identifier, year: Int) async throws {
+        let scheduler = makeScheduler()
+        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-04").first)
+        let reminder = PlannedReminder(occurrence: occurrence, date: occurrence.start(in: Self.timeZone))
+        let request = UNNotificationRequest(reminder, in: Self.timeZone, calendar: Calendar(identifier: calendar)) { _ in }
+        let components = try #require((request.trigger as? UNCalendarNotificationTrigger)?.dateComponents)
+        #expect(components.year == year)
+        #expect(components.era != nil)
+        #expect(components.hour == 9)
+        #expect(components.calendar == nil)
+        #expect(components.timeZone == nil)
+    }
+
+    /// When the system starts the app in the background, an app with accounts doesn't know at once who is signed in.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refreshWaitsForTheConnection() async throws {
+        let scheduler = makeScheduler(nil)
+        async let isRefreshed = scheduler.refresh()
+        try await _Concurrency.Task.sleep(for: .milliseconds(50))
+        scheduler.connect(to: InMemorySchedulerBackend())
+        #expect(await isRefreshed)
+        scheduler.disconnect()
+        let start = ContinuousClock.now
+        #expect(await !scheduler.refresh())
+        #expect(ContinuousClock.now - start < .seconds(5))
     }
 
     /// Shortly before a reminder, the device should learn what the user did elsewhere.

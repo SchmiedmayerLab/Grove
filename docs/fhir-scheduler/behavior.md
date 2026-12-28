@@ -224,7 +224,7 @@ The app has to make sure of three things, because only it knows whether the user
 
 1. The run, and the date on which each earlier run ended, are stored once per user, like the date of the enrollment.
 2. While the set is ended, the app doesn't register it.
-3. Every device that learns that a run was ended calls `end` for it, also if the set has already been resumed. It does this before it registers the next run, and starts with the lowest run if there are several. Another device may have added tasks to an old run in the meantime.
+3. Every device that learns that a run was ended calls `end` for it, also if the set has already been resumed. It does this whenever the app starts, before it registers the next run, and begins with the lowest run if there are several. Another device may have added tasks to an old run in the meantime. The scheduler can only repeat a refused change if the app has asked for it since it was started.
 
 The days between two runs aren't covered by any version, so nothing was missed on them.
 **Accepted:** if a change by a device that didn't know about the end arrives late, some of these days can stay covered and show up as missed.
@@ -290,8 +290,9 @@ Every device schedules its own reminders from what it knows. Nothing about them 
 
 - There is a reminder for every open occurrence whose task has one, if the time of the reminder is in the future.
 - A reminder for a task that takes the whole day comes at 9:00, unless the task sets another time. An app can change this time for all its tasks (D27). It isn't stored, so the apps for all platforms have to use the same time.
-- If several occurrences of a task have the same time for their reminder, there is only one. An example is a task that is due at 10:00 and at 18:00 and always reminds at 9:30.
-- The reminder disappears when the device learns that the occurrence isn't open any more, or that its task has changed or ended. This also applies to a reminder that was delivered and that the user can still see. If a completion is undone before the reminder was due, it comes back.
+- If several occurrences of a task have the same time for their reminder, there is only one, which belongs to the earliest open occurrence. An example is a task that is due at 10:00 and at 18:00 and always reminds at 9:30.
+- A scheduled reminder disappears when the device learns that the occurrence isn't open any more, or that the task has ended or doesn't remind any more. If its text or its time has changed, it is replaced.
+- A reminder that was delivered and that the user can still see disappears when its occurrence isn't open any more, or doesn't exist any more. If a completion is undone before the reminder was due, it comes back.
 - All reminders of a task form one group (D28).
 - The reminder's text is chosen when it's scheduled, so reminders are scheduled again when the language or the time zone changes.
 - Its identifier is built from the task identifier and the occurrence. It doesn't contain the module's name (R13).
@@ -306,7 +307,7 @@ An app can leave out or change single reminders, and find out which occurrence a
 On Apple platforms, the system only keeps 64 scheduled notifications per app. The scheduler schedules up to 30, and fewer if the rest of the app needs the space.
 
 The next reminder of every task comes first, and the others follow in the order of their dates. Otherwise, a few daily tasks would leave out the reminder of a survey that is due in three weeks.
-The scheduler looks four weeks ahead, or a year if there are only a few reminders in that time.
+The scheduler looks four weeks ahead, or a year if there are fewer reminders in that time than it can schedule. Reminders that the app leaves out don't count.
 
 If the app isn't opened or refreshed for a long time, the reminders run out. A user with three daily reminders gets them for ten days.
 
@@ -316,7 +317,11 @@ The scheduler has one refresh function. It asks the backend to catch up with the
 If the server can't be reached, it updates the reminders from what is stored on the device.
 The scheduler's own background refresh calls it, and an app should call it whenever the system wakes it up in the background.
 
+The system can stop the refresh early. The reminders are therefore updated with the stored data before the server is asked, and the next refresh is requested at the beginning.
+
 On iOS, the scheduler asks to be woken up an hour before the next reminder, so that it knows whether the user has already done the task on another device. It asks for at least one refresh per day and at most one per hour. The system decides whether and when this really happens.
+
+iOS only keeps one request for such a refresh per app. An app that has its own calls the scheduler's refresh function when it runs, and doesn't turn on the scheduler's.
 
 A device that hasn't refreshed can remind the user of something they already did on another device. This is accepted for now.
 A server could prevent most of these cases with a silent push to the other devices, which would call the same refresh function. This is planned as a recommendation, not as a requirement.

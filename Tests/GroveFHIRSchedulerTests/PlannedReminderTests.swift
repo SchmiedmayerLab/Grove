@@ -25,7 +25,8 @@ struct PlannedReminderTests {
         count: Int,
         after now: Date = now,
         in timeZone: TimeZone = berlin,
-        completing completed: [LocalDate] = []
+        completing completed: [LocalDate] = [],
+        where isIncluded: (TaskOccurrence) async -> Bool = { _ in true }
     ) async throws -> [String] {
         let environment = FHIRScheduler.Environment(now: { Self.now }, timeZone: { timeZone })
         let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: InMemorySchedulerBackend(), environment: environment)
@@ -34,7 +35,7 @@ struct PlannedReminderTests {
             try await scheduler.complete(occurrence)
         }
         let state = try #require(scheduler.connectedState)
-        let reminders = await PlannedReminder.all(in: state, after: now, in: timeZone, wholeDayTime: "09:00", count: count)
+        let reminders = await PlannedReminder.next(count, in: state, after: now, in: timeZone, wholeDayTime: "09:00", where: isIncluded)
         let style = Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day().dateSeparator(.dash).time(includingFractionalSeconds: false)
         return reminders.map { "\($0.occurrence.id.task.value) \($0.date.formatted(style))" }
     }
@@ -72,7 +73,7 @@ struct PlannedReminderTests {
     func nextReminderOfEveryTaskComesFirst() async throws {
         let survey: LocalDate = "2027-01-25"
         let tasks = [task("daily", .daily(at: "09:00")), task("evening", .daily(at: "18:00")), task("survey", .once(on: survey))]
-        #expect(try await reminders(for: tasks, count: 5).prefix(6) == [
+        #expect(try await reminders(for: tasks, count: 6) == [
             "daily 2027-01-04T09:00:00", "evening 2027-01-04T18:00:00", "survey 2027-01-25T09:00:00",
             "daily 2027-01-05T09:00:00", "evening 2027-01-05T18:00:00", "daily 2027-01-06T09:00:00"
         ])
@@ -85,7 +86,7 @@ struct PlannedReminderTests {
         let far: LocalDate = "2027-12-01"
         let tooFar: LocalDate = "2028-06-01"
         #expect(try await reminders(for: [task("a", .once(on: far)), task("b", .once(on: tooFar))], count: 5) == ["a 2027-12-01T09:00:00"])
-        #expect(try await reminders(for: [task("a", .monthly())], count: 5).count == 13)
+        #expect(try await reminders(for: [task("a", .monthly())], count: 20).count == 13)
     }
 
     /// A task that is due twice a day, but has one time for its reminder, needs only one.
@@ -107,5 +108,19 @@ struct PlannedReminderTests {
     func timeThatDoesNotExist() async throws {
         let date: LocalDate = "2027-03-28"
         #expect(try await reminders(for: [task("a", .once(on: date, at: "02:30"))], count: 5) == ["a 2027-03-28T03:30:00"])
+    }
+
+    /// Reminders that the app leaves out don't take the place of others.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func excludedRemindersMakeRoomForOthers() async throws {
+        let survey: LocalDate = "2027-03-01"
+        let twice = task("a", TaskSchedule(rhythm: .daily(every: 1), times: ["10:00", "18:00"], end: .after(occurrences: 200)), .at("09:30"))
+        let tasks = [twice, task("survey", .once(on: survey))]
+        // The scheduler looks further ahead if the app doesn't want the ones that it finds first.
+        #expect(try await reminders(for: tasks, count: 10) { $0.id.task.value != "a" } == ["survey 2027-03-01T09:00:00"])
+        // The occurrence in the evening gets the reminder if the app leaves out the one in the morning.
+        #expect(try await reminders(for: [twice], count: 2) { $0.time != "10:00" } == ["a 2027-01-04T09:30:00", "a 2027-01-05T09:30:00"])
+        #expect(try await reminders(for: tasks, count: 0).isEmpty)
     }
 }
