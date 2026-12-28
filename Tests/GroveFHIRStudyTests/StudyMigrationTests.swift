@@ -128,11 +128,49 @@ struct StudyMigrationTests {
         // The ECG stays in the old scheduler, because only that one can create the next one.
         #expect(try device.oldEvents == ["130 0"])
         try device.completeOldEvents(130)
+        // `StudyManager` starts to listen a moment after it was created, and creates the next one a moment after the completion.
+        for _ in 0..<1000 where try device.oldEvents.count < 2 {
+            try await _Concurrency.Task.sleep(for: .milliseconds(5))
+        }
         #expect(try device.oldEvents == ["130 0 done", "131 5"])
         #expect(try device.migration.unimportedOutcomes().count == 1)
 
         #expect(try await device.migration.register(study, for: participation) == .done)
         #expect(device.newOccurrences().count == 4)
+    }
+
+    /// The user has left and joined again before this device is updated. Nothing in between was missed.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func resumingBeforeTheFirstMigration() async throws {
+        let device = Device()
+        let study = try study()
+        try await device.manager.enroll(in: study, enrollmentDate: Device.date(-60))
+        try device.completeOldEvents(120)
+        var participation = StudyParticipation(joinedOn: device.today.adding(days: -60))
+        participation.leave(on: device.today.adding(days: -30))
+        participation.rejoin(on: device.today.adding(days: -5), .resume)
+        #expect(try await device.migration.register(study, for: participation) == .done)
+        #expect(device.newOccurrences() == ["120 -60 done", "110 -4", "110 10"])
+    }
+
+    /// The tasks end, but nothing is imported. The app can find that out before it deletes the old data.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func userWhoHasLeft() async throws {
+        let device = Device()
+        let study = try study()
+        try await device.manager.enroll(in: study, enrollmentDate: Device.date(-18))
+        try device.completeOldEvents(110)
+        var participation = StudyParticipation(joinedOn: device.today.adding(days: -18))
+        participation.leave(on: device.today)
+        #expect(try await device.migration.register(study, for: participation) == .done)
+        #expect(device.newOccurrences().isEmpty)
+        #expect(try device.migration.unimportedOutcomes().count == 2)
+        // They are still there if the user comes back.
+        participation.rejoin(on: device.today, .resume)
+        #expect(try await device.migration.register(study, for: participation) == .done)
+        #expect(device.newOccurrences().filter { $0.hasSuffix("done") } == ["110 -18 done", "110 -4 done"])
     }
 
     /// A device that hasn't been used since the user started over still has old data.

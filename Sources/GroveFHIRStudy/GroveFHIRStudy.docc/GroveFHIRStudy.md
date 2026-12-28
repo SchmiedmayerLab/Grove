@@ -44,7 +44,7 @@ try await scheduler.connect(to: backend)
 try await scheduler.register(study, for: participation)
 ```
 
-If your app has used `StudyManager` before, call `register(_:for:)` of `SchedulerMigration` in the same way instead. What the user has done before then stays done. You can keep `StudyManager`. It still collects health data, and still schedules the tasks that this module leaves out.
+If your app has used `StudyManager` before, call `register(_:for:)` of `SchedulerMigration` in the same way instead. What the user has done before then stays done. You can keep `StudyManager`. It still collects health data, and still schedules the tasks that this module leaves out. When the user leaves the study, call its `unenroll(from:)` too.
 
 These are the tasks that start when the user has done something else, such as a walk test 14 days after the last one, and all other tasks of the component that has to be done before. The log says which schedules are left out.
 
@@ -62,6 +62,8 @@ func component(for occurrence: TaskOccurrence) -> StudyDefinition.Component? {
 ```
 
 If this returns `nil`, the user can't do the task on this device, because the study doesn't have it any more, because it belongs to an earlier enrollment, or because another device already has a newer version of the study. Don't show such an occurrence if it is still open.
+
+This only applies to the tasks of the study. For all others, such as your app's own ones, ``StudyTaskID`` is `nil`, and you can show them as usual.
 
 The rules by which a study becomes tasks are described in the design document `docs/fhir-scheduler/studies.md` in the Grove repository. Read it before you change this module, because other platforms have to get the same tasks.
 

@@ -12,6 +12,18 @@ import GroveScheduler
 public import GroveStudyDefinition
 
 
+#if !canImport(Darwin)
+/// The reason why a study with a walking or running test can't be registered on this platform.
+struct TitleIsUnavailable: Error, CustomStringConvertible {
+    let test: TimedWalkingTestConfiguration
+
+    var description: String {
+        "The titles of walking and running tests are only available on Apple platforms."
+    }
+}
+#endif
+
+
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition {
     /// Turns a schedule of a study into a task.
@@ -40,12 +52,15 @@ extension TaskDefinition {
     }
 
     private static func texts(of component: StudyDefinition.Component, in study: StudyBundle) throws -> (title: Text, instructions: Text?) {
-        #if canImport(Darwin)
         if case .timedWalkingTest(let component) = component {
+            #if canImport(Darwin)
             // The title comes from a string catalog, so it may be a different one on other platforms.
             return (Text(localized: component.test.displayTitle), nil)
+            #else
+            // Leaving out the task would end it on the user's other devices.
+            throw TitleIsUnavailable(test: component.test)
+            #endif
         }
-        #endif
         guard let texts = try study.texts(for: component), let title = texts.title else {
             throw StudyTasks.Omission.hasNoTitle
         }
@@ -167,7 +182,7 @@ extension TaskSchedule {
             return (date, try LocalTime(orOmit: hour, components.minute ?? 0, components.second ?? 0))
         case let .event(.enrollment, offsetInDays, time), let .event(.activation, offsetInDays, time):
             // The app decides whether a new installation starts a new enrollment, so there is no difference between the two.
-            let date = enrollment.start.adding(days: offsetInDays)
+            let date = try enrollment.start.adding(DateComponents(day: offsetInDays))
             guard let time else {
                 return (date, nil)
             }
@@ -188,13 +203,13 @@ extension LocalDate {
         guard others == DateComponents() else {
             throw .isInvalid("An offset can only have years, months, weeks and days: \(offset)")
         }
-        let (years, months, days) = (offset.year ?? 0, offset.month ?? 0, offset.day ?? 0)
-        let weeks = (offset.weekOfYear ?? 0) + (offset.weekOfMonth ?? 0)
-        let limit = 1_000_000
-        guard [years, months, weeks, days].allSatisfy({ (-limit...limit).contains($0) }), let date = adding(months: years * 12 + months) else {
-            throw .isInvalid("The offset is too large: \(offset)")
+        let numbers = [offset.year, offset.month, offset.weekOfYear, offset.weekOfMonth, offset.day].map { Int64($0 ?? 0) }
+        // This only prevents an overflow. Far smaller numbers already give a date that doesn't exist.
+        guard numbers.allSatisfy({ abs($0 / 1_000_000_000) == 0 }),
+              let date = adding(months: numbers[0] * 12 + numbers[1])?.adding(days: (numbers[2] + numbers[3]) * 7 + numbers[4]) else {
+            throw .isInvalid("The offset leads to a date that doesn't exist: \(offset)")
         }
-        return date.adding(days: weeks * 7 + days)
+        return date
     }
 }
 

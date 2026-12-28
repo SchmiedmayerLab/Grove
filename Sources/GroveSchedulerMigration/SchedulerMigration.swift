@@ -41,6 +41,19 @@ import SwiftData
 @available(iOS 18, macOS 15, watchOS 11, *)
 @MainActor
 public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultInitializable {
+    /// Which part of the old data doesn't belong to the tasks that are registered.
+    package struct Limits: Hashable, Sendable {
+        /// What the user did before this date stays in the old scheduler.
+        let completedSince: LocalDate?
+        /// Occurrences of repeating tasks from before this date aren't missed.
+        let missedSince: LocalDate?
+
+        package init(completedSince: LocalDate? = nil, missedSince: LocalDate? = nil) {
+            self.completedSince = completedSince
+            self.missedSince = missedSince
+        }
+    }
+
     @Dependency(Scheduler.self) private var earlierScheduler
     @Dependency(FHIRScheduler.self) package var scheduler
 
@@ -131,19 +144,22 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         run: Int = 1,
         renamed: [String: String] = [:]
     ) async throws -> FHIRScheduler.TaskSetStatus {
-        try await register(tasks, as: set, revision: revision, run: run, renamed: renamed, completedSince: nil)
+        try await register(tasks, as: set, revision: revision, run: run, renamed: renamed, afterEnding: [], limits: Limits())
     }
 
-    /// Registers all tasks of a task set, and moves those that the old scheduler has, but not everything that the user has done.
+    /// Registers all tasks of a task set, and moves those that the old scheduler has, but not everything that is in there.
     ///
-    /// - Parameter earliestDate: What the user did before this date stays in the old scheduler.
+    /// - Parameters:
+    ///   - endedRuns: Earlier runs of the set that end before that, the first one first.
+    ///   - limits: What doesn't move.
     package func register( // swiftlint:disable:this function_parameter_count
         _ tasks: [TaskDefinition],
         as set: String,
         revision: Int,
         run: Int,
         renamed: [String: String],
-        completedSince earliestDate: LocalDate?
+        afterEnding endedRuns: [FHIRScheduler.EndedRun],
+        limits: Limits
     ) async throws -> FHIRScheduler.TaskSetStatus {
         let ids = Set(tasks.map(\.id))
         if let missing = renamed.values.sorted().first(where: { !ids.contains($0) }) {
@@ -152,9 +168,9 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         // An old id that is listed belongs to the task it was renamed to, also if a new task uses the same id.
         let newIDs = Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }).merging(renamed) { $1 }
         try FHIRScheduler.TaskSetRevision(set: set, run: run, revision: revision).validate(tasks)
-        let movingTasks = MovingTasks(scheduler: earlierScheduler, newIDs: newIDs, earliestDate: earliestDate)
+        let movingTasks = MovingTasks(scheduler: earlierScheduler, newIDs: newIDs, limits: limits)
         self.movingTasks[set] = movingTasks
-        return try await scheduler.register(tasks, as: set, revision: revision, run: run, from: movingTasks)
+        return try await scheduler.register(tasks, as: set, revision: revision, run: run, afterEnding: endedRuns, from: movingTasks)
     }
 
     /// The outcomes in the old scheduler that belong to the user who is signed in, but aren't in the new one.

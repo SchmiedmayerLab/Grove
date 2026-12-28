@@ -24,7 +24,7 @@ extension StudyBundle {
         package struct Text: Hashable, Sendable {
             /// The text in the ``ComponentTexts/language`` of the component.
             package let text: String
-            /// The translations of the text by the BCP 47 tag of their language, without those that are the same as the text.
+            /// The translations of the text by the BCP 47 tag of their language.
             package let translations: [String: String]
         }
 
@@ -57,8 +57,7 @@ extension StudyBundle {
             guard let text = texts[language] else {
                 return nil
             }
-            // Swift treats different ways of writing a character such as "é" as equal, but other platforms don't.
-            return Text(text: text, translations: texts.filter { $0.key != language && !$0.value.unicodeScalars.elementsEqual(text.unicodeScalars) })
+            return Text(text: text, translations: texts.filter { $0.key != language })
         }
 
         private static func trimmed(_ text: String) -> String {

@@ -31,41 +31,61 @@ extension FHIRScheduler {
     /// - Parameters:
     ///   - study: The study.
     ///   - participation: When the user takes part in it. It has to be the same on all of their devices.
-    /// - Returns: Whether the changes were made. If one of them is still waiting, for example for the server, this is `TaskSetStatus.waiting`.
+    /// - Returns: Whether the changes were made. If one of them is still waiting, for example for the server, this is `TaskSetStatus.waiting`. If the user has
+    ///     signed out in the meantime, or a later call for the same study was faster, nothing was done, and this is `TaskSetStatus.cancelled`.
     /// - Throws: An error if a file of the study is missing or can't be read, if the study's revision is too high, or if the tasks couldn't be stored on this
     ///     device. In the last case, the scheduler tries again by itself.
     @discardableResult
     public func register(_ study: StudyBundle, for participation: StudyParticipation) async throws -> TaskSetStatus {
-        try await register(study, for: participation) { tasks, _, set, run in
-            try await self.register(tasks.definitions, as: set, revision: tasks.revision, run: run)
+        try await register(study, for: participation) { tasks, _, set, run, endedRuns in
+            try await self.register(tasks.definitions, as: set, revision: tasks.revision, run: run, afterEnding: endedRuns, from: nil)
         }
     }
 
     /// Ends the periods that are over, and registers the tasks if the user is taking part.
     ///
-    /// - Parameter register: Registers the tasks of an enrollment as a run of a task set.
+    /// - Parameter register: Registers the tasks of an enrollment as a run of a task set, after ending the earlier runs.
     func register(
         _ study: StudyBundle,
         for participation: StudyParticipation,
-        with register: (_ tasks: StudyTasks, _ enrollment: StudyTasks.Enrollment, _ set: String, _ run: Int) async throws -> TaskSetStatus
+        with register: (StudyTasks, StudyTasks.Enrollment, _ set: String, _ run: Int, _ endedRuns: [EndedRun]) async throws -> TaskSetStatus
     ) async throws -> TaskSetStatus {
         let set = StudyTasks.set(of: study.id)
-        let today = today
-        var statuses: Set<TaskSetStatus> = []
-        // Every device does this for all periods, because another one can have added tasks to them before it knew that they were over.
-        for (index, period) in participation.periods.enumerated() {
-            if let end = period.end, end <= today {
-                statuses.insert(try await self.end(set, run: index + 1, on: end))
-            }
-        }
+        let periods = participation.periods
         let enrollment = StudyTasks.Enrollment(of: participation)
-        if enrollment.end.map({ today < $0 }) ?? true {
-            let tasks = try await StudyTasks.read(from: study, for: enrollment, today: today)
+        let today = today
+        // Every device does this for all periods, because another one can have added tasks to them before it knew that they were over. If another period
+        // follows, the user has left in any case. It can still be the day before on this device.
+        let endedRuns = periods.enumerated().compactMap { index, period in
+            period.end.flatMap { $0 <= today || index < periods.count - 1 ? EndedRun(run: index + 1, date: $0) : nil }
+        }
+        let preparation = beginPreparing()
+        guard endedRuns.count < periods.count else {
+            // An earlier call that still reads the study must not register it afterwards.
+            _ = endPreparing(preparation, of: set)
+            return try await end(set, runs: endedRuns)
+        }
+        let result: Result<StudyTasks, any Error>
+        do {
+            result = .success(try await StudyTasks.read(from: study, for: enrollment, today: today))
+        } catch {
+            result = .failure(error)
+        }
+        // The user can have signed out while the study was read, or a later call can have been faster.
+        guard endPreparing(preparation, of: set) else {
+            return .cancelled
+        }
+        switch result {
+        case .success(let tasks):
             for (schedule, omission) in tasks.omissions {
                 logger.notice("The schedule \(schedule) of the study \(study.id) is left out: \(String(describing: omission))")
             }
-            statuses.insert(try await register(tasks, enrollment, set, participation.periods.count))
+            return try await register(tasks, enrollment, set, periods.count, endedRuns)
+        case .failure(let error):
+            if !endedRuns.isEmpty {
+                try await end(set, runs: endedRuns)
+            }
+            throw error
         }
-        return statuses.contains(.cancelled) ? .cancelled : statuses.contains(.waiting) ? .waiting : .done
     }
 }

@@ -62,6 +62,21 @@ struct StudyParticipationTests {
         #expect(periods(participation) == ["1: 2027-01-05 to 2027-02-01"])
     }
 
+    /// The user leaves where it is already tomorrow, and joins again somewhere else.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func joiningAgainOnTheDayBefore() {
+        var participation = StudyParticipation(joinedOn: "2027-01-05")
+        participation.leave(on: "2027-03-02")
+        participation.rejoin(on: "2027-03-01", .resume)
+        #expect(periods(participation) == ["1: 2027-01-05 to 2027-03-02", "1: 2027-03-02 to now"])
+
+        participation = StudyParticipation(joinedOn: "2027-01-05")
+        participation.leave(on: "2027-03-02")
+        participation.rejoin(on: "2027-03-01", .startOver)
+        #expect(periods(participation) == ["1: 2027-01-05 to 2027-03-01", "2: 2027-03-01 to now"])
+    }
+
     /// The clock of a device can be wrong, or it is in another time zone.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

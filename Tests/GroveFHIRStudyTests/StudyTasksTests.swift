@@ -9,6 +9,7 @@
 import Foundation
 import GroveFHIRScheduler
 @testable import GroveFHIRStudy
+import GroveLocalization
 @testable import GroveStudyDefinition
 import Testing
 
@@ -200,7 +201,10 @@ struct StudyTasksTests {
             .repeated(.daily(hour: 24)),
             .repeated(.monthly(day: 32, hour: 9)),
             .repeated(.daily(hour: 9), offset: DateComponents(hour: 12)),
-            .repeated(.daily(hour: 9), offset: DateComponents(year: 2_000_000)),
+            .repeated(.daily(hour: 9), offset: DateComponents(year: 8000)),
+            .repeated(.daily(hour: 9), offset: DateComponents(day: -800_000)),
+            .repeated(.daily(hour: 9), offset: DateComponents(month: 2_000_000_000)),
+            .once(.event(.enrollment, offsetInDays: 10_000_000)),
             .once(.date(DateComponents(year: 2027, month: 2, day: 30))),
             .once(.date(DateComponents(year: 2027, month: 2))),
             .once(.event(.studyEnd)),
@@ -209,9 +213,8 @@ struct StudyTasksTests {
             .repeated(.daily(hour: 10))
         )
         #expect(tasks.definitions.map(\.schedule) == [.daily(at: "10:00", starting: .on("2027-01-05"))])
-        #expect(tasks.omissions.count == 10)
-        #expect(tasks.omissions[TestStudy.uuid(107)] == .unsupportedEvent)
-        #expect(tasks.omissions[TestStudy.uuid(108)] == .unsupportedEvent)
+        #expect(tasks.omissions.count == 13)
+        #expect(tasks.omissions.values.count { $0 == .unsupportedEvent } == 2)
     }
 
     /// If a device can't register the tasks on the day on which the user joined, they still have to see what was due then.
@@ -224,6 +227,14 @@ struct StudyTasksTests {
         #expect(try tasks(of: study, today: "2027-01-05").definitions.map(\.firstDay) == ["2027-01-05"])
         #expect(try tasks(of: study, today: "2027-01-11").definitions.map(\.firstDay) == ["2027-01-05"])
         #expect(try tasks(of: study, today: "2027-01-12").definitions.map(\.firstDay) == [nil])
+
+        // After a break, the days on which the user didn't take part aren't missed.
+        var participation = StudyParticipation(joinedOn: "2027-01-05")
+        participation.leave(on: "2027-01-06")
+        participation.rejoin(on: "2027-01-08", .resume)
+        #expect(try tasks(of: study, for: participation, today: "2027-01-08").definitions.map(\.firstDay) == [nil])
+        participation.rejoin(on: "2027-01-09", .startOver)
+        #expect(try tasks(of: study, for: participation, today: "2027-01-10").definitions.map(\.firstDay) == ["2027-01-09"])
     }
 
     // MARK: Other properties
@@ -269,16 +280,36 @@ struct StudyTasksTests {
         study.addSchedule(10, of: 1, .repeated(.daily(hour: 9)))
         study.addSchedule(20, of: 2, .repeated(.daily(hour: 9)))
         let tasks = try tasks(of: study).definitions
-        // A translation that is the same as the text is left out.
-        #expect(tasks[0].title == TaskDefinition.Text("Welcome", language: "en-US", translations: ["de-DE": "Willkommen"]))
+        #expect(tasks[0].title == TaskDefinition.Text("Welcome", language: "en-US", translations: ["de-DE": "Willkommen", "es-US": "Welcome"]))
         #expect(tasks[0].instructions == TaskDefinition.Text(
             "Start here",
             language: "en-US",
             translations: ["de-DE": "Hier beginnen", "es-US": "Empieza aquí"]
         ))
-        // The title and the instructions have the same language, also if the title isn't translated.
+        // The title and the instructions have the same language, also if the title isn't translated. The bundle doesn't keep translations of a questionnaire
+        // that are the same as the text.
         #expect(tasks[1].title == TaskDefinition.Text("GAD-7", language: "en-GB"))
         #expect(tasks[1].instructions == TaskDefinition.Text("About your worries", language: "en-GB", translations: ["de-DE": "Über deine Sorgen"]))
+    }
+
+    /// Swift itself writes some of these languages differently.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func languagesWithAScript() throws {
+        var study = TestStudy()
+        let titles = ["en-US": "Welcome", "zh-TW": "歡迎", "zh-HK": "歡迎你", "zh-Hans-HK": "欢迎", "zh-CN": "欢迎你", "sr-Latn-RS": "Dobrodošli"]
+        try study.addArticle(1, titles.mapValues { ($0, nil) })
+        try study.addQuestionnaire(2, titles.mapValues { ($0, nil) })
+        var title = LocalizationsDictionary<String>()
+        for (language, text) in titles {
+            title[try #require(LocalizationKey(language))] = text
+        }
+        study.components.append(.customActiveTask(.init(id: TestStudy.uuid(3), activeTask: .init(identifier: "test", title: title))))
+        for number in 1...3 {
+            study.addSchedule(number * 10, of: number, .repeated(.daily(hour: 9)))
+        }
+        let expected = TaskDefinition.Text("Welcome", language: "en-US", translations: titles.filter { $0.key != "en-US" })
+        #expect(try tasks(of: study).definitions.map(\.title) == [expected, expected, expected])
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -289,7 +320,8 @@ struct StudyTasksTests {
         try study.addArticle(1, ["fr-FR": ("Bienvenue", ""), "es-ES": ("Bienvenido", " \t"), "de-DE": ("", "Hier beginnen")])
         try study.addArticle(2, ["en-US": ("Title", nil), "es-US": ("Título", "Solo en español")])
         try study.addArticle(3, ["en-US": (nil, "Without a title")])
-        try study.addArticle(4, ["en-US": ("  Spaces around it ", "\tand here  ")])
+        // Platforms don't agree on what else is a space.
+        try study.addArticle(4, ["en-US": ("  Spaces around it ", "\t\u{A0}and here\u{A0}  ")])
         for number in 1...4 {
             study.addSchedule(number * 10, of: number, .repeated(.daily(hour: 9)))
         }
@@ -299,7 +331,7 @@ struct StudyTasksTests {
             TaskDefinition.Text("Title", language: "en-US", translations: ["es-US": "Título"]),
             TaskDefinition.Text("Spaces around it", language: "en-US")
         ])
-        #expect(tasks.definitions.map(\.instructions) == [nil, nil, TaskDefinition.Text("and here", language: "en-US")])
+        #expect(tasks.definitions.map(\.instructions) == [nil, nil, TaskDefinition.Text("\u{A0}and here\u{A0}", language: "en-US")])
         #expect(tasks.omissions == [TestStudy.uuid(30): .hasNoTitle])
     }
 

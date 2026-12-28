@@ -22,22 +22,25 @@ extension SchedulerMigration {
     /// If the user has started over, only what they have done since then counts for their new tasks. What they did before stays in the old scheduler if it hasn't
     /// moved yet, see `unimportedOutcomes()`.
     ///
+    /// If the user has left the study, this only ends the tasks. What they did with `StudyManager` stays in the old scheduler then, see `unimportedOutcomes()`.
+    ///
     /// - Parameters:
     ///   - study: The study.
     ///   - participation: When the user takes part in it. It has to be the same on all of their devices.
-    /// - Returns: Whether the tasks were registered and everything was imported.
+    /// - Returns: Whether the tasks were registered or ended, and everything was imported that belongs to them.
     /// - Throws: An error if a file of the study is missing or can't be read, if the study's revision is too high, if the old data can't be read, or if the new
     ///     data couldn't be stored.
     @discardableResult
     public func register(_ study: StudyBundle, for participation: StudyParticipation) async throws -> FHIRScheduler.TaskSetStatus {
-        try await scheduler.register(study, for: participation) { tasks, enrollment, set, run in
+        try await scheduler.register(study, for: participation) { tasks, enrollment, set, run, endedRuns in
             try await self.register(
                 tasks.definitions,
                 as: set,
                 revision: tasks.revision,
                 run: run,
                 renamed: tasks.newIDs,
-                completedSince: enrollment.number > 1 ? enrollment.start : nil
+                afterEnding: endedRuns,
+                limits: Limits(completedSince: enrollment.number > 1 ? enrollment.start : nil, missedSince: enrollment.resumedOn)
             )
         }
     }

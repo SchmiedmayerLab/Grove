@@ -22,7 +22,7 @@ public import GroveFHIRScheduler
 /// participation.rejoin(on: LocalDate(.now), .startOver)
 /// ```
 ///
-/// Two devices can change it at the same time. Store it in a way that a period is never overwritten once it exists, and that its end is only set once, for
+/// Two devices can change it at the same time. Store it in a way that a period is never overwritten once it exists, and that the earliest end counts, for
 /// example with a transaction on the server. Only use a value that the server has confirmed.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public struct StudyParticipation: Hashable, Sendable {
@@ -57,6 +57,8 @@ public struct StudyParticipation: Hashable, Sendable {
         /// The user gets new tasks, which count from the day on which they join. What they did before stays as history.
         case startOver
         /// The tasks of the last enrollment come back, and keep their rhythm. Tasks that were due once and whose day is over don't come back.
+        ///
+        /// If the user has data from `StudyManager` that hasn't moved yet, tasks that are due once and are still open there do come back.
         case resume
     }
 
@@ -116,9 +118,10 @@ public struct StudyParticipation: Hashable, Sendable {
 
     /// Ends the participation, because the user leaves the study.
     ///
-    /// This has no effect if the user has left already.
+    /// This has no effect if the user has left before that day already.
     ///
-    /// - Parameter date: The day on which the user leaves. The study's tasks don't apply on this day any more.
+    /// - Parameter date: The day on which the user leaves. The study's tasks don't apply on this day any more. If it is in the future, repeating tasks that are
+    ///     stored already only end when that day has come, or with the next revision of the study.
     public mutating func leave(on date: LocalDate) {
         guard last.end.map({ date < $0 }) ?? true else {
             return
@@ -131,15 +134,20 @@ public struct StudyParticipation: Hashable, Sendable {
     /// If the user is still taking part, ``RejoinBehavior/resume`` has no effect, and ``RejoinBehavior/startOver`` starts a new enrollment. An app can use this
     /// if the user has installed it again, and it wants them to start from the beginning.
     ///
+    /// An end that is only one day ahead counts as reached, because it can already be tomorrow in the time zone in which the user has left. The new period then
+    /// starts on that day.
+    ///
     /// - Parameters:
     ///   - date: The day on which the user joins.
     ///   - behavior: What happens to the tasks of the study.
     public mutating func rejoin(on date: LocalDate, _ behavior: RejoinBehavior) {
-        if last.end.map({ date < $0 }) ?? true {
-            guard behavior == .startOver else {
+        switch behavior {
+        case .startOver:
+            leave(on: date)
+        case .resume:
+            guard let end = last.end, end <= date.adding(days: 1) else {
                 return
             }
-            leave(on: date)
         }
         periods.append(Period(
             enrollment: behavior == .startOver ? last.enrollment + 1 : last.enrollment,

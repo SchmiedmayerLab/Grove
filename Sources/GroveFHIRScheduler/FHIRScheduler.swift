@@ -78,6 +78,18 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
         case cancelled
     }
 
+    /// A run of a task set that is over.
+    package struct EndedRun: Hashable, Sendable {
+        let run: Int
+        /// The first day on which the tasks don't apply any more.
+        let date: LocalDate
+
+        package init(run: Int, date: LocalDate) {
+            self.run = run
+            self.date = date
+        }
+    }
+
     /// A connection to the data of one user.
     ///
     /// Everything that waits belongs to a connection. A call that was started for one user therefore never continues with the data of the next one,
@@ -169,6 +181,12 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// The scheduler doesn't try again by itself. It looks again when the app changes a task set or refreshes, and sends the refused changes again only
     /// after the app was started again.
     @ObservationIgnored private var blockedTaskSets: Set<String> = []
+    /// The number of calls to ``beginPreparing()``.
+    @ObservationIgnored private(set) var numberOfPreparations = 0
+    /// The last of these calls that belongs to a user who has signed out since.
+    @ObservationIgnored private var lastDiscardedPreparation = 0
+    /// The last of these calls that has registered or ended a task set.
+    @ObservationIgnored private var lastPreparations: [String: Int] = [:]
     /// The operations whose callers are waiting for a result.
     @ObservationIgnored private var awaitedOperations: Set<UUID> = []
     /// What the app has registered for the current user, by the URI of the task set.
@@ -349,6 +367,8 @@ extension FHIRScheduler {
         registeredTasks = [:]
         taskSetsToRunAgain = []
         blockedTaskSets = []
+        lastDiscardedPreparation = numberOfPreparations
+        lastPreparations = [:]
         refusals = [:]
         refusedCompletions = []
         numberOfLostConnections = 0
@@ -559,9 +579,33 @@ extension FHIRScheduler {
         try await register(tasks, as: set, revision: revision, run: run, from: nil)
     }
 
+    /// Has to be called before the tasks of a set are prepared, for example by reading files, if they are registered afterwards.
+    ///
+    /// - Returns: A number for ``endPreparing(_:of:)``.
+    package func beginPreparing() -> Int {
+        numberOfPreparations += 1
+        return numberOfPreparations
+    }
+
+    /// Whether prepared tasks can still be registered. Call this right before, without waiting for anything else in between.
+    ///
+    /// - Parameters:
+    ///   - preparation: The number from ``beginPreparing()``.
+    ///   - set: The URI of the task set.
+    /// - Returns: `false` if the user has signed out since then, or if a call that began later has already registered or ended the set.
+    package func endPreparing(_ preparation: Int, of set: String) -> Bool {
+        guard preparation > lastDiscardedPreparation, preparation > lastPreparations[set] ?? 0 else {
+            return false
+        }
+        lastPreparations[set] = preparation
+        return true
+    }
+
     /// Registers all tasks of a task set, and imports what another scheduler has recorded for them.
     ///
-    /// - Parameter earlierScheduler: The other scheduler, or `nil` if there is none. The import runs right after the tasks were registered, also if that
+    /// - Parameters:
+    ///   - endedRuns: Earlier runs of the set that end before that, the first one first.
+    ///   - earlierScheduler: The other scheduler, or `nil` if there is none. The import runs right after the tasks were registered, also if that
     ///     happens later.
     @discardableResult
     package func register(
@@ -569,6 +613,7 @@ extension FHIRScheduler {
         as set: String,
         revision: Int,
         run: Int,
+        afterEnding endedRuns: [EndedRun] = [],
         from earlierScheduler: (any EarlierScheduler)?
     ) async throws -> TaskSetStatus {
         let revision = TaskSetRevision(set: set, run: run, revision: revision)
@@ -580,7 +625,8 @@ extension FHIRScheduler {
         // If nothing has to be stored, there is no snapshot that would update them.
         reminders?.updateSoon()
         #endif
-        var operations = [Operation(set: set, kind: .register(tasks, as: revision, from: earlierScheduler))]
+        var operations = endedRuns.map { Operation(set: set, kind: .end(run: $0.run, date: $0.date)) }
+        operations.append(Operation(set: set, kind: .register(tasks, as: revision, from: earlierScheduler)))
         // An import that fails must not keep an app from registering its tasks without the other scheduler.
         cancelImports(for: set)
         if let earlierScheduler {
@@ -617,9 +663,19 @@ extension FHIRScheduler {
     ///     store them again by itself.
     @discardableResult
     public func end(_ set: String, run: Int, on date: LocalDate) async throws -> TaskSetStatus {
-        try TaskSetRevision(set: set, run: run, revision: nil).validate([])
-        cancelRegistrations(of: set, run: run)
-        return try await schedule([Operation(set: set, kind: .end(run: run, date: date))])
+        try await end(set, runs: [EndedRun(run: run, date: date)])
+    }
+
+    /// Ends several runs of a task set, the first one first.
+    @discardableResult
+    package func end(_ set: String, runs: [EndedRun]) async throws -> TaskSetStatus {
+        for run in runs {
+            try TaskSetRevision(set: set, run: run.run, revision: nil).validate([])
+        }
+        for run in runs {
+            cancelRegistrations(of: set, run: run.run)
+        }
+        return try await schedule(runs.map { Operation(set: set, kind: .end(run: $0.run, date: $0.date)) })
     }
 
     private func cancelRegistrations(of set: String, run: Int? = nil) {

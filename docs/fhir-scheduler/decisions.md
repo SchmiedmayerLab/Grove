@@ -191,7 +191,7 @@ If there is a completion as well, the occurrence counts as done.
 A task applies from the day on which it is registered for the first time, even if its start date is earlier.
 Otherwise, days on which the user couldn't know about the task would show up as missed.
 
-The exception is a schedule that the user already had elsewhere, such as in the old scheduler. The app can pass its first day.
+The exceptions are the first days of an enrollment in a [study](studies.md#registering), and a schedule that the user already had elsewhere, such as in the old scheduler. The app can pass its first day.
 
 ### D25: A second result is stored too
 
@@ -308,7 +308,7 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | **A24** | The mark that ends a version contains an id for the change, so that a server can tell a slower device from a repeated change. | [Registration mark](data-format.md#registration-mark) |
 | **A25** | A completion points to its version with `focus`, and not with `basedOn`. | [A completion (`Task`)](data-format.md#a-completion-task) |
 | **A26** | The data of the old scheduler belongs to the first user who signs in, and what it records later to whoever is signed in then. | [Whose data it is](migration.md#whose-data-it-is) |
-| **A27** | During the first 7 days of an enrollment, tasks also apply on the days before they were registered. | [Registering](studies.md#registering) |
+| **A27** | During the first 7 days of an enrollment without a break, tasks also apply on the days before they were registered. | [Registering](studies.md#registering) |
 | **A28** | The names, the numbers and the rules by which a study becomes tasks. | [Studies](studies.md) |
 
 ## Open questions

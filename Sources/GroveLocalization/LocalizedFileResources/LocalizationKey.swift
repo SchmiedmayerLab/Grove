@@ -160,8 +160,19 @@ extension LocalizationKey: Hashable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension LocalizationKey: LosslessStringConvertible {
+    /// The language and the region as a BCP 47 tag, such as `en-US`.
+    ///
+    /// The script is only part of it if it isn't the usual one for the language in this region, such as in `zh-Hans-HK`.
     public var description: String {
-        language.minimalIdentifier + "-" + region.identifier
+        guard let code = language.languageCode?.identifier, language.region == nil else {
+            return language.minimalIdentifier + "-" + region.identifier
+        }
+        // The minimal identifier can contain another region instead of the script: it is `zh-TW` for `zh-Hant`.
+        let tag = code + "-" + region.identifier
+        guard let script = language.script, Locale.Language(identifier: tag).script != script else {
+            return tag
+        }
+        return code + "-" + script.identifier + "-" + region.identifier
     }
 
     /// Attempts to create a Localization Key, by parsing the input.

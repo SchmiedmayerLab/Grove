@@ -54,12 +54,12 @@ struct StudyRegistrationTests {
             }
         }
 
-        init(_ server: SimulatedServer, _ today: Today) async throws {
+        init(_ server: SimulatedServer, _ today: Today, in timeZone: TimeZone = .gmt) async throws {
             backend = await SimulatedServerBackend(server: server)
             await backend.setSendsBeforeCatchingUp(true)
             scheduler = FHIRScheduler(
                 identifierSystem: "https://example.org/tasks",
-                environment: FHIRScheduler.Environment(now: { today.now }, timeZone: { .gmt }, retryDelay: { _ in .milliseconds(1) })
+                environment: FHIRScheduler.Environment(now: { today.now }, timeZone: { timeZone }, retryDelay: { _ in .milliseconds(1) })
             )
             try await scheduler.connect(to: backend)
         }
@@ -242,6 +242,113 @@ struct StudyRegistrationTests {
         participation.leave(on: "2027-01-10")
         try await otherApp.start(study(), participation)
         #expect(otherApp.occurrences == ["1 110 2027-01-05 open"])
+    }
+
+    // MARK: Calls at the same time
+
+    /// Starts to register a study, and returns while its files are being read.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private func startRegistering(
+        _ study: StudyBundle,
+        _ participation: StudyParticipation,
+        with scheduler: FHIRScheduler
+    ) async -> Task<FHIRScheduler.TaskSetStatus, any Error> {
+        let numberOfPreparations = scheduler.numberOfPreparations
+        let call = Task {
+            try await scheduler.register(study, for: participation)
+        }
+        while scheduler.numberOfPreparations == numberOfPreparations {
+            await Task.yield()
+        }
+        return call
+    }
+
+    /// The study of a user must never end up in the data of the next one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true])
+    func userSignsOutWhileTheStudyIsRead(hasLeftBefore: Bool) async throws {
+        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        var participation = StudyParticipation(joinedOn: "2027-01-01")
+        if hasLeftBefore {
+            participation.leave(on: "2027-01-02")
+            participation.rejoin(on: "2027-01-03", .startOver)
+        }
+        let call = try await startRegistering(study(), participation, with: app.scheduler)
+        app.scheduler.disconnect()
+        let nextServer = SimulatedServer()
+        let nextBackend = await SimulatedServerBackend(server: nextServer)
+        try await app.scheduler.connect(to: nextBackend)
+        #expect(try await call.value == .cancelled)
+        #expect(await app.scheduler.refresh())
+        await nextBackend.send()
+        #expect(app.occurrences.isEmpty)
+        #expect(await nextBackend.numberOfCalls == 0)
+    }
+
+    /// The end of the last enrollment waits for the server when the user signs out.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func userSignsOutWhileAnEarlierEnrollmentEnds() async throws {
+        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        var participation = StudyParticipation(joinedOn: "2027-01-01")
+        try await app.start(study(), participation)
+        await app.backend.setOnline(false)
+        participation.rejoin(on: "2027-01-05", .startOver)
+        #expect(try await app.scheduler.register(study(), for: participation) == .waiting)
+        let nextBackend = await SimulatedServerBackend(server: SimulatedServer())
+        try await app.scheduler.connect(to: nextBackend)
+        #expect(await app.scheduler.refresh())
+        #expect(app.occurrences.isEmpty)
+        #expect(await nextBackend.numberOfCalls == 0)
+    }
+
+    /// The first call reads a large study, and the second one has nothing to read or is faster.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true])
+    func laterCallCounts(hasLeft: Bool) async throws {
+        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        var participation = StudyParticipation(joinedOn: "2027-01-05")
+        let large = try study { study in
+            for number in 40..<80 {
+                try study.addArticle(number, ["en-US": ("Title", nil), "de-DE": ("Titel", nil), "es-US": ("Título", nil)])
+                study.addSchedule(100 + number, of: number, .repeated(.daily(hour: 9)))
+            }
+        }
+        let small = try study(revision: 2)
+        let earlier = await startRegistering(large, participation, with: app.scheduler)
+        if hasLeft {
+            participation.leave(on: "2027-01-05")
+        }
+        let later = await startRegistering(small, participation, with: app.scheduler)
+        _ = try await (earlier.value, later.value)
+        // Whatever is still waiting now has everything that it needs.
+        for _ in 0..<3 {
+            await app.backend.send()
+            await app.update()
+        }
+        #expect(!app.occurrences.contains { $0.hasPrefix("1 14") })
+        #expect(app.occurrences.isEmpty == hasLeft)
+    }
+
+    /// It is still the day before on this device, but the next enrollment shows that the user has left in any case.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func earlierPeriodEndsTomorrow() async throws {
+        let server = SimulatedServer()
+        let today = Today("2027-01-10")
+        let app = try await App(server, today, in: #require(TimeZone(secondsFromGMT: -13 * 3600)))
+        let study = try study { $0.addSchedule(121, of: 2, .repeated(.daily(hour: 9))) }
+        var participation = StudyParticipation(joinedOn: "2027-01-05")
+        try await app.start(study, participation)
+        #expect(app.scheduler.today == "2027-01-09")
+        participation = try StudyParticipation(periods: [
+            StudyParticipation.Period(enrollment: 1, start: "2027-01-05", end: "2027-01-10"),
+            StudyParticipation.Period(enrollment: 2, start: "2027-01-10")
+        ])
+        try await app.start(study, participation)
+        #expect(app.occurrences.contains("1 121 2027-01-09 open"))
+        #expect(!app.occurrences.contains("1 121 2027-01-10 open"))
+        #expect(app.occurrences.contains("2 121 2027-01-10 open"))
     }
 
     /// The study's files may be there on another device. If this one can't read them, it must not end the tasks for all.

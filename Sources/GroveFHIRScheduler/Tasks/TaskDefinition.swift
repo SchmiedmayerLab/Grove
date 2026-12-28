@@ -43,7 +43,7 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     public var reminder: Reminder?
     /// The canonical URL of the study component that the task comes from, for example `urn:uuid:` with the id of the component.
     public var component: String?
-    /// The first day on which the task applies, if the user already had it before, for example in another scheduler.
+    /// The first day on which the task applies, if the user already had it before, for example in another scheduler, or if they have only just joined a study.
     ///
     /// Without one, the task applies from the day on which it is registered for the first time, and nothing before that day is missed. If the ``schedule``
     /// has no start date, it counts from the first day.

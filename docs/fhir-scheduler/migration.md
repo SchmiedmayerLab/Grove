@@ -27,7 +27,7 @@ Each task belongs to only one of them at a time. Otherwise the user sees it twic
 
 ## What is imported
 
-The old data only exists on the device, so every device that still has it imports it.
+The old data only exists on the device, so every device that still has it imports it. For a study, this only happens while the user takes part in it.
 If a user has two devices, their completions are added together.
 
 | Old data | What happens |
@@ -226,13 +226,16 @@ These need [relative schedules](occurrences.md#relative-schedules-planned), whic
 Until then, both tasks stay in the old scheduler, together with the first ECG and the first walk test, because the old scheduler only reacts to its own completions. `GroveFHIRStudy` [leaves them out](studies.md#which-schedules-become-tasks). The other 14 tasks can move.
 
 **When a user takes part.** The app has to store [the periods](studies.md#when-a-user-takes-part) in which a user takes part, once per user and as plain dates.
-Today, it stores the point in time at which the account was created, and its server records when the user leaves and joins again.
-When a user of an earlier version updates, the first device stores the list. Two devices can do this at the same time, so only the first list may count.
+Today, the server stores the point in time at which the account was created, and records when the user leaves and joins again.
+For existing users, the first `start` is the local date of `StudyEnrollment.enrollmentDate` on the device that stores the list, because `StudyManager` has counted from this day. With another day, the rhythm of all repeating tasks would change.
+Two devices can store the list at the same time, so only the first one may count.
 
 **Joining again.** Today, all one-time tasks start again when a user joins again or installs the app again, and the repeating ones keep their rhythm. The new scheduler offers either to [start over or to continue](studies.md#leaving-and-joining-again). Starting over is closer to what happens today.
 
 **Tasks of an earlier version of the study.** Today, `StudyManager` deletes them. In the new scheduler, open ones stay visible, so the app has to [hide them](studies.md#names-and-numbers).
 
-**Skipped tasks.** The app completes an ECG with a note if the participant can't record one, and doesn't count it as done. Such an outcome would be imported as done, and that can't be corrected later. How an app says that an outcome means "skipped" is open ([Q17](decisions.md#open-questions)).
+**Everything that reads completions.** Achievements, for example, count completed tasks and read articles in the old scheduler. They have to include the completions of the new one.
+
+**Skipped tasks.** The app completes an ECG with a note if the participant can't record one, and doesn't count it as done. This doesn't matter yet, because the ECGs stay in the old scheduler. It has to be solved before they move, because such an outcome would be imported as done, and that can't be corrected later. How an app says that an outcome means "skipped" is open ([Q17](decisions.md#open-questions)).
 
 **A task without a time.** One task is due 2 days after the activation without a time of day. In `GroveScheduler`, it gets the time of the activation. In the new scheduler, it takes the whole day.

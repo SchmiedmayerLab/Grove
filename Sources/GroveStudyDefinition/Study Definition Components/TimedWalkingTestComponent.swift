@@ -90,7 +90,8 @@ extension TimedWalkingTestConfiguration {
 
     /// A textual description of the Timed Walking Test, localized for the specified locale.
     ///
-    /// The number of minutes is written in the language in which the resource is resolved, also if that is another one than `locale`.
+    /// The number of minutes is written for the locale of the resource, and changes with it if it is set to another one. This also applies if the string
+    /// catalog has no text in its language.
     public func displayTitle(in locale: Locale) -> LocalizedStringResource {
         let minutes = duration.totalSeconds / 60
         var title: LocalizedStringResource = switch kind {

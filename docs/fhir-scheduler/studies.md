@@ -37,16 +37,20 @@ The tasks of a study depend on when the user takes part in it. This is a list of
 | `start` | The day on which the user joined or joined again. |
 | `end` | The day on which the user left. The study's tasks don't apply on this day any more. Without it, the user is still taking part. |
 
+Every period except the last one has an `end`. No `end` is before its `start`, and no `start` is before the `end` of the period before.
+A device can break these rules without a mistake, because it can still be the day before in its time zone, or its clock is wrong. If its own date is too early, it takes the later date instead. A device refuses a list that breaks them.
+
 All dates are local dates without a time zone. A point in time would be a different day in another time zone, and the tasks would move back and forth between two devices.
 If joining takes several days, `start` is the day on which the user has finished, and not the one on which their account was created. Otherwise, tasks of the days before are missed.
 
 **The app stores this list once per user** ([D35](decisions.md#d35-the-app-stores-when-a-user-takes-part-in-a-study)), for example with the other data of their account. It has to make sure of two things, because two devices can change it at the same time:
 
-1. A period is never overwritten once it exists, and its end is only set once. The first one counts. A server can do this with a transaction.
+1. A period is never overwritten once it exists. The end of the last period can only move to an earlier day, so the earliest one counts. Once another period follows, it never changes. A server can do this with a transaction.
 2. The app only registers tasks with a list that the server has confirmed.
 
 **An end in the future** is possible, for example if everyone takes part for 90 days. The period has only ended when this day has come.
 Until then, the tasks are registered. Repeating ones end on the day before, and those that are due once on this day or later are left out.
+It should be there when the period is added. If it is set or moved after the tasks were registered, repeating tasks only get it with the next revision of the study, or when the day has come. Until then, the scheduler reports that the revision wasn't increased.
 
 ### Leaving and joining again
 
@@ -66,15 +70,18 @@ All enrollments of a user share one task set, and the **run** is the position of
 An app does this whenever it starts, right after the user has joined, and whenever the study or the list has changed:
 
 1. It tries to load the current version of the study.
-2. For every period whose end is today or earlier, the first one first, it [ends the run](behavior.md#ending-and-resuming-a-task-set).
+2. For every period that has ended, the first one first, it [ends the run](behavior.md#ending-and-resuming-a-task-set). A period has ended if its end is today or earlier, or if another one follows. In the second case, the end can still be tomorrow on this device.
 3. If the last period hasn't ended, it registers the tasks with the number of periods as the run.
 
 Every device does step 2 for all periods, not only the one on which the user has left. Another device can have added a task before it knew that the period was over.
 Because the enrollments share a task set, step 3 also ends what is left of an earlier enrollment if step 2 was never done.
 
 If a file of the study is missing or can't be read, the device registers nothing. It would otherwise end the task on all devices, although they can read the file.
+The same applies if a platform can't tell what a task looks like. Grove does this on Linux if a study has a walking or running test, because their titles are only available on Apple platforms.
 
-**The first days.** During the first 7 days of an enrollment, tasks that aren't stored yet get its first day as their [first day](behavior.md#writing-a-first-version) (**assumption A27**).
+Reading the study takes time. If the user signs out while a device does this, or the app has registered or ended the same study in the meantime, the device stops.
+
+**The first days.** During the first 7 days of an enrollment, tasks that aren't stored yet get its first day as their [first day](behavior.md#writing-a-first-version), unless the enrollment has had a break (**assumption A27**).
 A user can join at 23:50, and the tasks are only registered after midnight. They would then never see what is due on the day on which they joined, and a survey that is due every 6 months would come 6 months later.
 This is an exception from [D24](decisions.md#d24-a-new-task-has-no-occurrences-in-the-past), which is about days on which the user couldn't know about the task.
 
@@ -93,11 +100,11 @@ All UUIDs are written in lowercase. Swift writes them in uppercase and Kotlin in
 - **The rules version** is **1**. It is the version of the rules in this document and increases whenever they change, on all platforms.
   It counts before the revision of the study. Otherwise, a device with an old release of the app, but a new version of the study, would end all tasks that only the newer rules know.
   In return, an old release doesn't change tasks any more once a newer one has written them.
-- **The revision of a study** can be at most 999,999, so that the result fits into FHIR's `unsignedInt`.
+- **The revision of a study** can be at most 999,999. A higher one would look like a newer version of the rules.
 
 A component can be missing when an app looks for it, because the study doesn't have it any more, or because another device already has a newer version of the study.
 The app then hides open occurrences, because the user can't do them, and shows completed ones without an action.
-The same applies to open occurrences of an earlier enrollment.
+The same applies to open occurrences of an earlier enrollment. Tasks that don't come from the study, such as the app's own ones, aren't affected.
 
 ## Which schedules become tasks
 
@@ -117,6 +124,7 @@ A platform must not leave out others, for example because the user can't do a ta
 It registers them, and hides them in its user interface.
 
 The follow-ups will be supported by a later version of the rules. Until then, My Heart Counts can use the new scheduler for 14 of its 18 schedules.
+Until then, a study also must not add a follow-up to a component whose other schedules are already in use. They would end in the new scheduler, and the old one would keep hiding them, because they have moved. If a study needs this, these schedules get new ids.
 
 ## Schedules
 
@@ -125,13 +133,13 @@ The first day of the enrollment is the `start` of the first period that has its 
 | Study | Task |
 |---|---|
 | Every few days at a time | The same, with a start date |
-| Every few weeks on a weekday | The same. Without a weekday, it is the one of the start date. |
-| Every few months on a day | The same. Without a day, it is the one of the start date. |
+| Every few weeks on a weekday | The same. Without a weekday, the task has none either, so the one of the start date applies. |
+| Every few months on a day | The same. Without a day, the task has none either, so the one of the start date applies. |
 | Once, on a date | Once, on this date. If the study has an hour, at this time, otherwise the whole day. |
 | Once, a number of days after the enrollment or the activation | Once, counted from the first day of the enrollment. If the study has a time, at this time, otherwise the whole day. |
 
 - **The start date** of a repeating task is the first day of the enrollment plus the offset. It is a certain date and not an initial one, so if the study changes the offset, the task moves for everyone ([D18](decisions.md#d18-when-a-study-moves-a-task-it-moves-for-everyone)).
-- **An offset** can have years, months, weeks and days, also negative ones. Years and months are added as one number of months. If that month is shorter, the result is its last day. Then, weeks and days are added as one number of days. For example, 1 year and 1 month after 29 February 2028 is 29 March 2029.
+- **An offset** can have years, months, weeks and days, also negative ones. Years and months are added as one number of months. If that month is shorter, the result is its last day. Then, weeks and days are added as one number of days. For example, 1 year and 1 month after 29 February 2028 is 29 March 2029. If the result is outside of the years 1 to 9999, the schedule is left out.
 - **A date** needs a year, a month and a day. A time zone is ignored, because tasks are always due in local time.
 - **The activation** was the day on which the study was set up on a device. It now means the same as the enrollment, because the app decides whether a new installation starts a new one.
 - **The duration** is never set, so an occurrence lasts until the end of its day.
@@ -147,12 +155,13 @@ The first day of the enrollment is the `start` of the first period that has its 
 | Custom active task | its title | its subtitle |
 | Walking or running test | such as "Six-Minute Walk Test", from the string catalog of `GroveStudyDefinition` | none |
 
-- **Languages:** a text gets all languages that its own component has. If one is missing, nothing takes its place.
-- **Base language:** the title and the instructions need the same one. For a questionnaire, it is the `language` of the merged resource in the bundle. For the others, it is US English if there is a title in it, otherwise the first language in alphabetical order that has a title.
-- **Missing texts:** an empty text counts as missing. Instructions that don't exist in the base language are left out, together with their translations. A translation that is the same as the text in the base language is left out too.
+- **Languages:** a text gets all languages that its own component has. If one is missing, nothing takes its place. The files of a questionnaire are merged when the bundle is created, and translations that are the same as the text are lost there.
+- **Names of languages** are used as they are in the bundle: the part of the file name after the `+`, the key in the study definition, or the `language` in the questionnaire. They have the form `en-US`. The script is only part of it if it isn't the usual one for the language in this region, such as in `zh-Hans-HK`.
+- **Base language:** the title and the instructions need the same one. For a questionnaire, it is the `language` of the merged resource in the bundle. For an article or a custom active task, it is US English if there is a title in it, otherwise the first language in alphabetical order that has a title.
+- **Missing texts:** an empty text counts as missing. Instructions that don't exist in the base language are left out, together with their translations.
 - **Spaces:** spaces, tabs and line breaks at both ends of a text are removed.
 - **The header of an article** isn't YAML, although it looks like it. Every line has the form `key: value`. The value is the rest of the line, and quotes and backslashes are normal characters.
-- **The titles of walking and running tests** come from a string catalog, so they can be different on another platform ([D34](decisions.md#d34-texts-from-a-string-catalog-change-without-a-new-revision)).
+- **The titles of walking and running tests** follow the rules for [texts from a string catalog](behavior.md#texts-from-a-string-catalog), so they can be different on another platform ([D34](decisions.md#d34-texts-from-a-string-catalog-change-without-a-new-revision)).
 
 ## Other fields
 
@@ -172,8 +181,11 @@ The first day of the enrollment is the `start` of the first period that has its 
 `StudyManager` registers the tasks of a study in the old scheduler. An app that has used it registers the study with the [migration](migration.md) instead:
 
 - The old id of a task is `studyComponentTask.<study id>.<component id>.<schedule id>`, with the UUIDs in uppercase. It becomes the new identifier of the current enrollment.
-- **One-time tasks** that counted from the activation have another date now. If they were done, they stay done. If they weren't, they stay open ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)).
+- **One-time tasks** that counted from the activation have another date now. If they were done, they stay done, unless the user did them ahead of time and the new date is still to come. If they weren't, they stay open ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)), also if the user has had a break since.
+- **After a break**, repeating tasks aren't missed on days before the user joined again.
 - **After starting over**, only what the user has done since the first day of the current enrollment is imported. The rest stays in the old scheduler, unless it has moved before.
+- **If the user has left**, nothing is imported.
 - `StudyManager` can keep registering the study. The old scheduler [doesn't show the moved tasks](migration.md#stopping-the-old-scheduler), and still creates the follow-ups.
+- **When the user leaves or signs out**, the app also has to call `StudyManager.unenroll(from:)`. The old scheduler would otherwise keep showing the tasks that haven't moved. `StudyManager` doesn't know an end in the future either, so the app does the same when that day has come. This deletes what the user did in the old scheduler, so the app first checks whether everything [was imported](migration.md#whose-data-it-is).
 
 [Before My Heart Counts can switch](migration.md#before-my-heart-counts-can-switch) lists what this app has to do.

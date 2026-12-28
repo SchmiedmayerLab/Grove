@@ -81,7 +81,7 @@ struct StudyTasks: Sendable {
                     throw Omission.hasFollowUp
                 }
                 var task = try TaskDefinition(schedule, of: study, for: enrollment)
-                if today < enrollment.start.adding(days: 7) {
+                if enrollment.resumedOn == nil, today < enrollment.start.adding(days: 7) {
                     // The user has just joined, so they have to see all tasks since then, also if this device couldn't register them on the same day.
                     task.firstDay = enrollment.start
                 }
@@ -116,6 +116,8 @@ extension StudyTasks {
         let number: Int
         /// Its first day, from which the tasks count.
         let start: LocalDate
+        /// The day on which the user joined again after a break, or `nil` if there was none.
+        let resumedOn: LocalDate?
         /// The first day on which the user won't take part any more, if it is known.
         let end: LocalDate?
 
@@ -123,6 +125,7 @@ extension StudyTasks {
             let last = participation.periods[participation.periods.count - 1]
             self.number = last.enrollment
             self.start = participation.periods.first { $0.enrollment == last.enrollment }?.start ?? last.start
+            self.resumedOn = last.start == start ? nil : last.start
             self.end = last.end
         }
     }

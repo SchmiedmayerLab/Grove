@@ -24,8 +24,7 @@ struct MovingTasks: EarlierScheduler {
     let scheduler: Scheduler
     /// The new ids of the tasks, by the ids that they have in the old scheduler.
     let newIDs: [String: String]
-    /// Completions from before this date don't move.
-    let earliestDate: LocalDate?
+    let limits: SchedulerMigration.Limits
 
     func adapt(_ definition: TaskDefinition, today: LocalDate, for user: String) throws -> TaskDefinition {
         try scheduler.userDidSignIn(user)
@@ -51,7 +50,7 @@ struct MovingTasks: EarlierScheduler {
             definition.schedule.start = .initially(startDate)
         }
         if definition.firstDay == nil, let firstDay = firstDay(of: definition, replacing: versions, today: today) {
-            definition.firstDay = isOnce ? firstDay : max(firstDay, signInDay ?? firstDay)
+            definition.firstDay = isOnce ? firstDay : max(firstDay, signInDay ?? firstDay, limits.missedSince ?? firstDay)
         }
         return definition
     }
@@ -69,7 +68,7 @@ struct MovingTasks: EarlierScheduler {
             // Reading a schedule is slow, and many outcomes have the same one.
             let eventTimes = times[task.persistentModelID] ?? EventTimes(task.schedule)
             times[task.persistentModelID] = eventTimes
-            if let earliestDate, LocalDate(outcome.completionDate, in: eventTimes.timeZone) < earliestDate {
+            if let earliestDate = limits.completedSince, LocalDate(outcome.completionDate, in: eventTimes.timeZone) < earliestDate {
                 return nil
             }
             return EarlierCompletion(

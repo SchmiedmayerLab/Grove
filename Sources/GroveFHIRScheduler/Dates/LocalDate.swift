@@ -138,9 +138,15 @@ public struct LocalDate: Hashable, Sendable {
     /// The date that is a number of months after this one, or before it if the number is negative.
     ///
     /// If that month is shorter, this is its last day. The result is `nil` if it is outside of the years 1 to 9999.
-    package func adding(months: Int) -> LocalDate? {
-        let (sum, overflow) = monthNumber.addingReportingOverflow(Int64(months))
+    package func adding(months: Int64) -> LocalDate? {
+        let (sum, overflow) = monthNumber.addingReportingOverflow(months)
         return overflow ? nil : LocalDate(monthNumber: sum, day: day)
+    }
+
+    /// The date that is a number of days after this one like ``adding(days:)``, but `nil` if it is outside of the years 1 to 9999.
+    package func adding(days: Int64) -> LocalDate? {
+        let (sum, overflow) = dayNumber.addingReportingOverflow(days)
+        return overflow ? nil : LocalDate(dayNumber: sum)
     }
 }
 
