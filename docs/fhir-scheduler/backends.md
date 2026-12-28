@@ -178,7 +178,9 @@ The store uses the library [GRDB](https://github.com/groue/GRDB.swift), which us
 It doesn't make the start of the app faster: most of that time is spent on decoding JSON.
 
 **One table with JSON and not a column for every field.** Columns could be searched, for example by status or day. But every type of resource would need tables of its own, with further ones for all fields that repeat, and every new field would need a new version of the tables. Fields that an older app doesn't know would get lost.
-If something has to be searched later, a single field can become an indexed column that SQLite calculates from the JSON. Nothing that is stored has to change for that.
+If something has to be searched later, a single field can become an indexed column that SQLite calculates from the JSON. A store for all kinds of resources would get one table for each kind of value instead, such as codes, dates and references, and not for each type of resource. Both can be filled from the JSON that is already there. What can't be added later is what isn't stored now: earlier versions of a resource, and when it was stored.
+
+**JSON as text and not in SQLite's binary form (JSONB).** SQLite's JSON functions work with text too. JSONB needs SQLite 3.45, which iOS 18 doesn't have. It would make searching inside the JSON faster, but reading whole resources slower, and that is what the scheduler does.
 
 Some details that aren't obvious:
 

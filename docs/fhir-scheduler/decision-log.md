@@ -162,6 +162,7 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L76** | Do all users share a database? | One database for each user (recommended) | As recommended. | [D33](decisions.md#d33-the-data-on-the-device-is-in-an-sqlite-database) |
 | **L77** | How does an app choose where the data is kept? | A parameter `persistence`, as in the old scheduler (recommended) | As recommended. Data in memory lasts as long as the backend. | [On the device](backends.md#on-the-device) |
 | **L78** | What happens with a database that can't be read? | It is an error, and never treated as empty (recommended) | As recommended, also for a database from a newer version of the app. | [On the device](backends.md#on-the-device) |
+| **L79** | Does the store keep one table with JSON text, or does it get tables for searching now? | One table, and search tables when something needs them (recommended) · Search tables now | One table. Nothing needs to be searched yet. | [Why this form](backends.md#why-this-form) |
 
 ## Left open on purpose
 
