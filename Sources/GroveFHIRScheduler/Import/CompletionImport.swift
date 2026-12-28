@@ -61,13 +61,12 @@ struct CompletionImport: Sendable {
         }
         // Each of these can lead to the next one, so they have to be assigned in the order in which the user did them.
         state.add(resources)
-        let imported = Set(followUps.map(\.id))
         for completion in followUps.filter({ !state.recordIDs.contains($0.id) }).sorted(by: { ($0.completedAt, $0.id) < ($1.completedAt, $1.id) }) {
             let task = TaskIdentifier(system: identifierSystem, value: completion.task)
             guard let history = state.histories[task] else {
                 continue
             }
-            let occurrence = followUp(for: completion, of: task, in: history, imported: imported)
+            let occurrence = followUp(for: completion, of: task, in: history)
             if let resource = resource(for: completion, of: occurrence, in: history) {
                 state.add([resource])
                 resources.append(resource)
@@ -112,14 +111,7 @@ struct CompletionImport: Sendable {
     /// The occurrence for the completion of a task that follows others.
     ///
     /// The old date doesn't help, because a study can have changed the number of days since. What the event followed is the same in both schedulers.
-    ///
-    /// - Parameter imported: The ids of all completions from this device.
-    private func followUp(
-        for completion: EarlierCompletion,
-        of task: TaskIdentifier,
-        in history: TaskHistory,
-        imported: Set<String>
-    ) -> TaskOccurrence.ID {
+    private func followUp(for completion: EarlierCompletion, of task: TaskIdentifier, in history: TaskHistory) -> TaskOccurrence.ID {
         let triggerDay = completion.triggeredAt.map { LocalDate($0, in: completion.timeZone) }
         func distance(to date: LocalDate) -> Int64 {
             let days = if let triggerDay {
@@ -129,7 +121,8 @@ struct CompletionImport: Sendable {
             }
             return days.map(abs).min() ?? .max
         }
-        let taken = Set(history.records.values.joined().filter { imported.contains($0.id) }.map(\.occurrence))
+        // This also counts what the other scheduler has deleted since it was imported.
+        let taken = Set(history.records.values.joined().filter(\.isImported).map(\.occurrence))
         let nearest = history.followUps.keys
             // In another time zone, the user can have done the trigger on another day.
             .filter { distance(to: $0) <= 1 }

@@ -211,8 +211,7 @@ extension MovingTasks {
         guard earliestDate.map({ $0 <= LocalDate(version.effectiveFrom) }) ?? true else {
             return false
         }
-        let owner = scheduler.movedTasks.owner(ofVersionFrom: version.effectiveFrom, inTaskFrom: version.firstVersion.effectiveFrom, id: version.id)
-        return owner?.hasID(user) ?? true
+        return scheduler.movedTasks.owner(ofVersionFrom: version.effectiveFrom, of: version.id)?.hasID(user) ?? true
     }
 
     /// Reads a task that follows others.

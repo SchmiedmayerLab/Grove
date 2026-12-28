@@ -148,7 +148,7 @@ Nothing is restored for an event for which something was imported before, also i
 **The first day** is the local date on which the first of these versions was created. No trigger before that day led to a follow-up. It isn't moved to the last time that the user has joined, because the task would then not know the last trigger from before.
 
 **The occurrence** of a completion is found with the day on which the user did the trigger, and not with the old date. The study can have changed the number of days since, and `StudyManager` keeps the date of an event that is still to come.
-The completions of all these tasks are assigned in the order in which the user made them, because each one can lead to the next. Each one gets the free follow-up whose trigger was on the same day, or at most one day away from it, because the user can have been in another time zone. If there are several, it is the nearest day, and then the earliest date. If there is none, it gets the day of the trigger plus the number of days.
+The completions of all these tasks are assigned in the order in which the user made them, because each one can lead to the next. Each one gets the follow-up without an imported completion whose trigger was on the same day, or at most one day away from it, because the user can have been in another time zone. If there are several, it is the nearest day, and then the earliest date. If there is none, it gets the day of the trigger plus the number of days.
 
 If the user did two ECGs on the same day, the old scheduler has never shown another one, because the next event would have been the same. In the new scheduler, they go on.
 
@@ -198,7 +198,7 @@ The old store doesn't record which user it belongs to. The device therefore reco
 This doesn't compare when something was completed, because the clock of the device can have been wrong. The owner is stored with the old completion.
 If the sign-in can't be recorded at that moment, it is recorded as soon as possible. Only then does the time decide who completed what in the meantime.
 
-A restored completion has no owner of its own. It belongs to whoever was signed in when the version was created that shows it. For this, the device also records which versions there were when someone signed in. If the task was deleted and created again since, all of its versions belong to the user who is signed in then.
+A restored completion has no owner of its own. It belongs to whoever was signed in when the version was created that shows it. For this, the device also records which versions there were when someone signed in.
 
 A completion is only imported for its owner, whenever that is. So it doesn't matter whether the first user ever reached the server.
 

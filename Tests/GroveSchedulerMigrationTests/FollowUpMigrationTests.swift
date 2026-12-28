@@ -362,6 +362,31 @@ struct FollowUpMigrationTests {
         #expect(participant.occurrences == ["first -8 done", "ecg -3 done", "ecg 2 done", "ecg 6 open"])
     }
 
+    /// The record of the users couldn't be read when the next user signed in, so only the time tells whose a version is. The clock was ahead before that.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func ownerIsKnownAfterADelayedSignIn() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+        let first = OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory)
+        let participant = try Participant(joinedOn: -13, backend: first, persistence: .onDisk(directory: directory))
+        try participant.device.createOldTask("ecg", since: 1, .daily(hour: 12, minute: 0, startingAt: Device.date(1)))
+        try participant.complete("first", on: -12, hour: 9)
+        try participant.complete(on: -7, hour: 9)
+        try participant.complete(on: -2, hour: 9)
+        let old = participant.device.old
+        // A folder in place of the file can't be written to.
+        let file = directory.appending(component: "moved-tasks.json")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file.appending(component: "x"), withIntermediateDirectories: true)
+        #expect(throws: (any Error).self) {
+            try old.userDidSignIn("Patient/b")
+        }
+        try FileManager.default.removeItem(at: file)
+        try await participant.device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
+        try await participant.migrate()
+        #expect(participant.occurrences.isEmpty)
+    }
+
     /// An app can delete the latest version of a task, and keep the ones before it.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -407,13 +432,11 @@ struct FollowUpMigrationTests {
     }
 
     /// `StudyManager` deletes all tasks when a user leaves the study, and creates them again for the next one.
-    ///
-    /// In the second case, the clock was ahead when the first user did an ECG, so a version of theirs has the same date as one of the next user.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test(arguments: [[-12, -10, -7, -2], [-12, -10, 6, 11]])
-    func nextUserHasTheirOwnSeries(days: [Int]) async throws {
+    @Test
+    func nextUserHasTheirOwnSeries() async throws {
         let participant = try Participant(joinedOn: -13, backend: OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory))
-        for day in days {
+        for day in [-12, -10, -7, -2] {
             try participant.complete(day == -12 ? "first" : "ecg", on: day, hour: 9)
         }
         let device = participant.device
@@ -493,6 +516,13 @@ struct FollowUpMigrationTests {
         #expect(try participant.device.old.context.fetch(.init(predicate: #Predicate<Outcome> { _ in true })).count == 1)
         try await participant.migrate()
         #expect(participant.occurrences == (isUndone ? ["first -2 done", "ecg 3 open"] : ["first -2 done", "ecg 3 skipped", "ecg 8 open"]))
+
+        // An app that has gone back to the old scheduler for a while.
+        try participant.device.old.showMovedTasksAgain()
+        try participant.complete(on: 4, hour: 9)
+        try await participant.migrate()
+        let next = isUndone ? ["ecg 3 done", "ecg 9 open"] : ["ecg 3 skipped", "ecg 8 done", "ecg 9 open"]
+        #expect(participant.occurrences == ["first -2 done"] + next)
     }
 
     /// The ECG was a daily task before the study changed it.
