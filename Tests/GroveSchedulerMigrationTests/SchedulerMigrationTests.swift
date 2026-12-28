@@ -1,0 +1,335 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+@testable import GroveFHIRScheduler
+@_spi(APISupport) @_spi(TestingSupport) @testable import GroveScheduler
+@testable import GroveSchedulerMigration
+import Testing
+
+
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct SchedulerMigrationTests {
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private func eventually(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () async throws -> Bool) async rethrows {
+        let end = ContinuousClock.now + .seconds(20)
+        while try await !condition() {
+            guard ContinuousClock.now < end else {
+                Issue.record("The condition never became true.", sourceLocation: sourceLocation)
+                return
+            }
+            try? await Swift::Task.sleep(for: .milliseconds(2))
+        }
+    }
+
+    // MARK: What the user sees
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func historyStaysTheSame() async throws {
+        let device = Device()
+        try device.createOldTask(since: -4, .daily(hour: 9, minute: 0, startingAt: Device.date(-4)))
+        try device.completeOldEvents(on: -4, -2)
+        let events = try device.oldEvents
+        #expect(events == ["bp -4 09:00 done", "bp -3 09:00", "bp -2 09:00 done", "bp -1 09:00", "bp 0 09:00"])
+
+        #expect(try await device.migrate(TaskDefinition("bp", .daily(at: "09:00"))) == .done)
+        #expect(device.newOccurrences == events)
+        #expect(try device.oldEvents.isEmpty)
+        #expect(try device.migration.unimportedOutcomes().isEmpty)
+        // The old scheduler keeps its data.
+        #expect(try device.old.queryAllOutcomes().count == 2)
+        #expect(try await device.migrate(TaskDefinition("bp", .daily(at: "09:00"))) == .done)
+        #expect(device.newOccurrences == events)
+        #expect(device.new.issues.isEmpty)
+    }
+
+    /// The new scheduler only knows the current schedule, so it can't say what was missed before it changed.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func missedOccurrencesGoBackToTheLastChangeOfTheSchedule() async throws {
+        let device = Device()
+        try device.createOldTask(since: -9, .daily(interval: 2, hour: 9, minute: 0, startingAt: Device.date(-9)))
+        try device.completeOldEvents(on: -9, -5)
+        try device.createOldTask(since: -4, .daily(interval: 3, hour: 9, minute: 0, startingAt: Device.date(-4)))
+        try device.completeOldEvents(on: -1)
+        #expect(try device.oldEvents == ["bp -9 09:00 done", "bp -7 09:00", "bp -5 09:00 done", "bp -4 09:00", "bp -1 09:00 done"])
+
+        try await device.migrate(TaskDefinition("bp", .daily(every: 3, at: "09:00")))
+        #expect(device.newOccurrences == ["bp -9 09:00 done", "bp -5 09:00 done", "bp -4 09:00", "bp -1 09:00 done"])
+    }
+
+    /// A study creates new versions of its tasks when the language changes, and some apps let their tasks start today whenever they are launched.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func newVersionWithTheSameTimesIsNoChange() async throws {
+        let device = Device()
+        for day in -5...0 {
+            try device.createOldTask(since: day, .daily(hour: 9, minute: 0, startingAt: Device.date(day)))
+        }
+        try device.completeOldEvents(on: -5, -3)
+        let events = try device.oldEvents
+        #expect(events.count == 6)
+        // The time of the task changes in the same release.
+        try await device.migrate(TaskDefinition("bp", .daily(at: "11:00")))
+        #expect(device.newOccurrences == events.map { $0.replacing("09:00", with: "11:00") })
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func rhythmStaysTheSame() async throws {
+        let device = Device()
+        // It isn't due on the start date in the old scheduler.
+        let weekday = LocalDate(Device.date(-2)).weekday
+        let schedule = Schedule.weekly(interval: 2, weekday: weekday, hour: 9, minute: 0, startingAt: Device.date(-40))
+        try device.createOldTask(since: -40, schedule)
+        let events = try device.oldEvents
+        #expect(events.count >= 2)
+        try await device.migrate(TaskDefinition("bp", .weekly(every: 2, on: weekday, at: "09:00")))
+        #expect(device.newOccurrences == events)
+        let upcoming = try #require(schedule.occurrences(in: Device.date(1)..<Device.date(20)).first { _ in true })
+        let next = try #require(device.new.occurrences(in: device.today.adding(days: 1)...device.today.adding(days: 20)).first)
+        #expect(next.start() == upcoming.start)
+    }
+
+    /// The task is due every 2 days, and a new version has changed on which of them.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func rhythmOfTheLastVersionCounts() async throws {
+        let device = Device()
+        for day in [-9, -6, -4] {
+            try device.createOldTask(since: day, .daily(interval: 2, hour: 9, minute: 0, startingAt: Device.date(day)))
+        }
+        #expect(try device.oldEvents.map { $0.split(separator: " ")[1] } == ["-9", "-7", "-6", "-4", "-2", "0"])
+        try await device.migrate(TaskDefinition("bp", .daily(every: 2, at: "09:00")))
+        #expect(device.newOccurrences == ["bp -6 09:00", "bp -4 09:00", "bp -2 09:00", "bp 0 09:00"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func startDateThatTheAppKnowsIsNotReplaced() async throws {
+        let device = Device()
+        try device.createOldTask(since: -5, .daily(interval: 2, hour: 9, minute: 0, startingAt: Device.date(-5)))
+        try await device.migrate(TaskDefinition("bp", .daily(every: 2, at: "09:00", starting: .on(device.today.adding(days: -4)))))
+        // The old and the new schedule never agree, so nothing was missed.
+        #expect(device.newOccurrences == ["bp 0 09:00"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [true, false])
+    func taskThatIsDueOnceStaysOpenOrDone(isDone: Bool) async throws {
+        let device = Device()
+        try device.createOldTask(since: -9, .once(at: Device.date(-7, hour: 14, minute: 37)))
+        if isDone {
+            try device.completeOldEvents(on: -7)
+        }
+        // A study has moved it by two days since.
+        try await device.migrate(TaskDefinition("bp", .once(on: device.today.adding(days: -5))))
+        #expect(device.newOccurrences == [isDone ? "bp -5 all day done" : "bp -5 all day"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func wholeDays() async throws {
+        let device = Device()
+        try device.createOldTask(since: -3, Schedule(startingAt: Device.date(-3), duration: .allDay, recurrence: .daily(calendar: .current)))
+        try device.completeOldEvents(on: -2)
+        try await device.migrate(TaskDefinition("bp", .daily()))
+        #expect(device.newOccurrences == ["bp -3 all day", "bp -2 all day done", "bp -1 all day", "bp 0 all day"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func newTasksHaveNoPast() async throws {
+        let device = Device()
+        try await device.migrate(TaskDefinition("new", .daily(at: "09:00", starting: .on(device.today.adding(days: -5)))))
+        #expect(device.newOccurrences == ["new 0 09:00"])
+    }
+
+    // MARK: Which tasks move
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func renamedTasks() async throws {
+        let device = Device()
+        for id in ["blood-pressure", "blood-pressure-2", "bp", "walk", "gone"] {
+            try device.createOldTask(id, since: -2, .daily(hour: 9, minute: 0, startingAt: Device.date(-2)))
+        }
+        try device.completeOldEvents("blood-pressure", on: -2)
+        try device.completeOldEvents("blood-pressure-2", on: -1)
+        try device.completeOldEvents("bp", on: -2)
+        try device.completeOldEvents("walk", on: -2)
+        try device.completeOldEvents("gone", on: -2)
+        // The old "bp" was another task, which is called "pressure" now.
+        try await device.migrate(
+            TaskDefinition("bp", .daily(at: "09:00")),
+            TaskDefinition("pressure", .daily(at: "09:00")),
+            TaskDefinition("walk", .daily(at: "09:00")),
+            renamed: ["blood-pressure": "bp", "blood-pressure-2": "bp", "bp": "pressure"]
+        )
+        #expect(device.newOccurrences.filter { $0.hasSuffix("done") } == [
+            "bp -2 09:00 done",
+            "pressure -2 09:00 done",
+            "walk -2 09:00 done",
+            "bp -1 09:00 done"
+        ])
+        #expect(Set(try device.oldEvents) == ["gone -2 09:00 done", "gone -1 09:00", "gone 0 09:00"])
+        #expect(try device.migration.unimportedOutcomes().map(\.task.id) == ["gone"])
+
+        await #expect(throws: InvalidTaskSet.self) {
+            try await device.migrate(TaskDefinition("bp", .daily()), renamed: ["old": "other"], revision: 2)
+        }
+    }
+
+    /// Without a version, the completions would have nothing to point to.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatTheNewSchedulerDoesNotStoreStaysInTheOldOne() async throws {
+        let device = Device()
+        try device.createOldTask(since: -2, .daily(hour: 9, minute: 0, startingAt: Device.date(-2)))
+        try device.completeOldEvents(on: -2)
+        let events = try device.oldEvents
+        let isOver = TaskDefinition("bp", .daily(at: "09:00", ending: .on(device.today.adding(days: -9))))
+        #expect(try await device.migrate(isOver, TaskDefinition("walk", .daily())) == .done)
+        #expect(device.newOccurrences == ["walk 0 all day"])
+        #expect(try device.oldEvents == events)
+        #expect(try device.migration.unimportedOutcomes().count == 1)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func tasksCanMoveInALaterRelease() async throws {
+        let device = Device()
+        for id in ["bp", "walk"] {
+            try device.createOldTask(id, since: -1, .daily(hour: 9, minute: 0, startingAt: Device.date(-1)))
+            try device.completeOldEvents(id, on: -1)
+        }
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
+        #expect(try device.oldEvents == ["walk -1 09:00 done", "walk 0 09:00"])
+        #expect(device.newOccurrences == ["bp -1 09:00 done", "bp 0 09:00"])
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")), TaskDefinition("walk", .daily(at: "09:00")), revision: 2)
+        #expect(try device.oldEvents.isEmpty)
+        #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
+    }
+
+    /// The old scheduler still shows a task until the new one has it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func tasksStayInTheOldSchedulerUntilSomeoneIsSignedIn() async throws {
+        let device = Device(nil)
+        try device.createOldTask(since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
+        try device.completeOldEvents(on: 0)
+        #expect(try await device.migrate(TaskDefinition("bp", .daily(at: "09:00"))) == .waiting)
+        #expect(try device.oldEvents == ["bp 0 09:00 done"])
+        #expect(try device.migration.unimportedOutcomes().count == 1)
+        device.new.connect(to: InMemorySchedulerBackend())
+        try await eventually { try device.oldEvents.isEmpty }
+        #expect(device.newOccurrences == ["bp 0 09:00 done"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func eventThatIsCompletedAfterItsTaskHasMoved() async throws {
+        let device = Device()
+        try device.createOldTask(since: -1, .daily(hour: 9, minute: 0, startingAt: Device.date(-1)))
+        // A screen that is still open.
+        let events = try device.old.queryEvents(for: Device.date(-1)..<Device.date(1))
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
+        #expect(device.newOccurrences == ["bp -1 09:00", "bp 0 09:00"])
+        for event in events {
+            try event.complete(ignoreCompletionPolicy: true)
+        }
+        await eventually { device.newOccurrences == ["bp -1 09:00 done", "bp 0 09:00 done"] }
+    }
+
+    // MARK: Whose data it is
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func dataNeverMovesToAnotherUser() async throws {
+        let device = Device(InMemorySchedulerBackend(subject: "Patient/a"))
+        for id in ["bp", "walk"] {
+            try device.createOldTask(id, since: -1, .daily(hour: 9, minute: 0, startingAt: Device.date(-1)))
+            try device.completeOldEvents(id, on: -1)
+        }
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
+        #expect(device.newOccurrences == ["bp -1 09:00 done", "bp 0 09:00"])
+
+        device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        let tasks = [TaskDefinition("bp", .daily(at: "09:00")), TaskDefinition("walk", .daily(at: "09:00"))]
+        try await device.migration.register(tasks, as: Device.set, revision: 2)
+        #expect(device.newOccurrences == ["bp 0 09:00", "walk 0 09:00"])
+
+        // What the old scheduler records after its data was deleted belongs to the next user.
+        try device.migration.deleteEarlierData()
+        #expect(try device.old.queryAllTasks().isEmpty)
+        #expect(try device.old.queryAllOutcomes().isEmpty)
+        try device.createOldTask("run", since: -1, .daily(hour: 9, minute: 0, startingAt: Device.date(-1)))
+        try device.completeOldEvents("run", on: -1)
+        try await device.migration.register(tasks + [TaskDefinition("run", .daily(at: "09:00"))], as: Device.set, revision: 3)
+        #expect(device.newOccurrences == ["run -1 09:00 done", "bp 0 09:00", "run 0 09:00", "walk 0 09:00"])
+    }
+
+    /// `StudyManager` deletes the tasks of a study when the user leaves it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func nextUserGetsTheirDataIfTheAppDeletedTheLastOnes() async throws {
+        let device = Device(InMemorySchedulerBackend(subject: "Patient/a"))
+        try device.createOldTask(since: -1, .daily(hour: 9, minute: 0, startingAt: Device.date(-1)))
+        try device.completeOldEvents(on: -1)
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
+        try device.old.deleteAllTasks()
+
+        device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
+        #expect(device.old.movedTasks.owner == "Patient/b")
+        try device.createOldTask("walk", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
+        try device.completeOldEvents("walk", on: 0)
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")), TaskDefinition("walk", .daily(at: "09:00")), revision: 2)
+        #expect(device.newOccurrences == ["bp 0 09:00", "walk 0 09:00 done"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func continuesAfterTheAppWasStartedAgain() async throws {
+        // The old scheduler can still use it after this test.
+        let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+        let backend = InMemorySchedulerBackend()
+        do {
+            let device = Device(backend, persistence: .onDisk(directory: directory))
+            try device.createOldTask(since: -1, .daily(hour: 9, minute: 0, startingAt: Device.date(-1)))
+            try device.completeOldEvents(on: -1)
+            try device.old.context.save()
+            try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
+        }
+        let device = Device(backend, persistence: .onDisk(directory: directory))
+        #expect(try device.oldEvents.isEmpty)
+        #expect(try device.old.queryAllOutcomes().count == 1)
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
+        #expect(device.newOccurrences == ["bp -1 09:00 done", "bp 0 09:00"])
+    }
+
+    // MARK: Time zones
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [("Asia/Tokyo", 0), ("America/Los_Angeles", 0), ("Asia/Tokyo", 6), ("America/Los_Angeles", -7)])
+    func timesAreConvertedInTheTimeZoneOfTheTask(timeZone: String, hoursOfTheDevice: Int) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: timeZone))
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 9, second: 3)))
+        let schedule = Schedule(startingAt: start, recurrence: .daily(calendar: calendar))
+        #expect(EventTimes(schedule).date(of: start) == "2026-03-08")
+        #expect(EventTimes(schedule).time(of: start) == "09:00:03")
+        // The device was in another time zone when it calculated the midnight.
+        let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 8))).addingTimeInterval(TimeInterval(hoursOfTheDevice * 3600))
+        let wholeDay = EventTimes(Schedule(startingAt: start, duration: .allDay, recurrence: .daily(calendar: calendar)))
+        #expect(wholeDay.date(of: midnight) == "2026-03-08")
+        #expect(wholeDay.time(of: midnight) == nil)
+    }
+}

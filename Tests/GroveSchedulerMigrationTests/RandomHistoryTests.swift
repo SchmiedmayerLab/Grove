@@ -1,0 +1,121 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+@testable import GroveFHIRScheduler
+@_spi(APISupport) @_spi(TestingSupport) @testable import GroveScheduler
+@testable import GroveSchedulerMigration
+import Testing
+
+
+/// Lets old tasks with random histories move, and checks what the user sees afterwards.
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct RandomHistoryTests {
+    /// Random numbers that are the same for the same seed (SplitMix64).
+    private struct Generator: RandomNumberGenerator {
+        var state: UInt64
+
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var value = state
+            value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
+            return value ^ (value >> 31)
+        }
+    }
+
+    /// A schedule in both schedulers.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private struct Rhythm {
+        let old: Schedule
+        let new: TaskSchedule
+
+        @MainActor
+        static func random(startingOn day: Int, using generator: inout Generator) -> Rhythm {
+            let start = Device.date(day)
+            let hour = [6, 9, 18].randomElement(using: &generator) ?? 9
+            let time = LocalTime(hour: hour) ?? .midnight
+            switch Int.random(in: 0..<4, using: &generator) {
+            case 0:
+                let interval = Int.random(in: 1...4, using: &generator)
+                return Rhythm(old: .daily(interval: interval, hour: hour, minute: 0, startingAt: start), new: .daily(every: interval, at: time))
+            case 1:
+                let interval = Int.random(in: 1...3, using: &generator)
+                let weekday = Locale.Weekday.mondayFirst.randomElement(using: &generator) ?? .monday
+                return Rhythm(
+                    old: .weekly(interval: interval, weekday: weekday, hour: hour, minute: 0, startingAt: start),
+                    new: .weekly(every: interval, on: weekday, at: time)
+                )
+            case 2:
+                let dayOfMonth = Int.random(in: 1...31, using: &generator)
+                return Rhythm(
+                    old: .monthly(day: dayOfMonth, hour: hour, minute: 0, startingAt: start),
+                    new: .monthly(onDay: dayOfMonth, at: time)
+                )
+            default:
+                return Rhythm(old: .once(at: Device.date(day, hour: hour)), new: .once(at: time))
+            }
+        }
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func nothingIsLostAndNothingDoneIsMissed() async throws {
+        for seed in 0..<UInt64(60) {
+            var generator = Generator(state: seed)
+            let device = Device()
+            var day = -Int.random(in: 0...120, using: &generator)
+            var new: TaskSchedule = .daily()
+            var changes = 0
+            repeat {
+                // The tasks of a study count from the enrollment, which is before most of their versions.
+                let rhythm = Rhythm.random(startingOn: day - Int.random(in: 0...20, using: &generator), using: &generator)
+                try device.createOldTask(since: day, rhythm.old)
+                new = rhythm.new
+                changes += 1
+                day += Int.random(in: 1...60, using: &generator)
+            } while day <= 0
+            let events = try device.old.queryEvents(for: Device.date(-10_000)..<Device.date(1)).filter { _ in Bool.random(using: &generator) }
+            for event in events {
+                try event.complete(ignoreCompletionPolicy: true)
+            }
+            let before = try device.old.queryEvents(for: Device.date(-10_000)..<Device.date(1)).map { event in
+                (date: EventTimes(event.task.schedule).date(of: event.occurrence.start), isDone: event.isCompleted)
+            }
+
+            #expect(try await device.migrate(TaskDefinition("bp", new)) == .done)
+            let after = device.new.occurrences(in: device.today.adding(days: -10_000)...device.today)
+            // Another start of the app changes nothing.
+            try await device.migrate(TaskDefinition("bp", new))
+            #expect(device.new.occurrences(in: device.today.adding(days: -10_000)...device.today) == after, "seed \(seed)")
+            // Every completion is there exactly once.
+            #expect(after.flatMap(\.completions).count == events.count, "seed \(seed)")
+            #expect(after.count { $0.state == .done } == events.count, "seed \(seed)")
+            #expect(try device.migration.unimportedOutcomes().isEmpty, "seed \(seed)")
+            let missed = after.filter { $0.state == .open && $0.date < device.today }
+            if new.rhythm == .once {
+                // It stays open on its day, until the user has done it.
+                #expect(missed.isEmpty || events.isEmpty, "seed \(seed)")
+                continue
+            }
+            #expect(after.filter { $0.state == .done }.map(\.date) == before.filter(\.isDone).map(\.date).sorted(), "seed \(seed)")
+            // What is shown as missed was open in the old scheduler too.
+            var open = before.filter { !$0.isDone }.map(\.date)
+            for occurrence in missed {
+                let index = open.firstIndex(of: occurrence.date)
+                #expect(index != nil, "seed \(seed): \(occurrence.date) wasn't open")
+                index.map { _ = open.remove(at: $0) }
+            }
+            // Without any change of the schedule, nothing is left out. The two schedulers only differ in short months.
+            if changes == 1, ![29, 30, 31].contains(where: { new.rhythm == .monthly(every: 1, day: $0) }) {
+                #expect(!open.contains { $0 < device.today }, "seed \(seed)")
+            }
+        }
+    }
+}

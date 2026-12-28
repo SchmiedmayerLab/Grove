@@ -71,7 +71,7 @@ test_products = ["XCTestExtensions"]
 traits = ["DSTU2"]
 
 [GroveFHIRScheduler]
-app_products = ["Grove", "GroveFHIRScheduler"]
+app_products = ["Grove", "GroveFHIRScheduler", "GroveScheduler", "GroveSchedulerMigration"]
 test_products = ["XCTestExtensions", "XCTGroveNotifications"]
 [GroveFHIRScheduler.app_settings]
 "INFOPLIST_FILE" = "TestApp/Info.plist"

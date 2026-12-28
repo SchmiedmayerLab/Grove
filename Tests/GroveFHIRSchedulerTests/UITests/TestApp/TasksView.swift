@@ -55,6 +55,7 @@ struct TasksView: View {
                     }
                 }
             }
+            OldTasksSection()
             Section("State") {
                 Text("Reminders: \(numberOfReminders)")
                 Text("Opened: \(openedReminder.occurrence?.task.value ?? "none")")

@@ -14,6 +14,8 @@ Schedule and observe tasks for your users to complete, such as taking surveys or
 
 ## Overview
 
+> Tip: [`GroveFHIRScheduler`](../../GroveFHIRScheduler/GroveFHIRScheduler.docc/GroveFHIRScheduler.md) shares tasks between all devices of a user. An app can move its tasks there with [`GroveSchedulerMigration`](../../GroveSchedulerMigration/GroveSchedulerMigration.docc/GroveSchedulerMigration.md).
+
 The Scheduler module allows the scheduling and observation of ``Task``s adhering to a specific ``Schedule``.
 
 A ``Task`` is an potentially repeated action or work that a user is supposed to perform. An ``Event`` represents a single

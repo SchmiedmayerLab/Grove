@@ -313,6 +313,7 @@ var products: [Product] = [
 #if canImport(Darwin)
 products += [
     // MARK: GroveScheduler
+    .library(name: "GroveSchedulerMigration", targets: ["GroveSchedulerMigration"]),
     .library(name: "GroveSchedulerUI", targets: ["GroveSchedulerUI"]),
     // MARK: GroveStudy
     .library(name: "GroveStudy", targets: ["GroveStudy"]),
@@ -1911,6 +1912,30 @@ targets += [
         exclude: targetExcludes("GroveSchedulerUI"),
         resources: [
             .process("Resources")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    // MARK: GroveScheduler
+    .target(
+        name: "GroveSchedulerMigration",
+        dependencies: [
+            .target(name: "Grove"),
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveScheduler")
+        ],
+        exclude: targetExcludes("GroveSchedulerMigration"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveSchedulerMigrationTests",
+        dependencies: [
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveScheduler"),
+            .target(name: "GroveSchedulerMigration"),
+            .target(name: "GroveTesting"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins

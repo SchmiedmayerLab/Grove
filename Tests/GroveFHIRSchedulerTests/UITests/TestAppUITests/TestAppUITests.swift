@@ -40,6 +40,29 @@ final class TestAppUITests: XCTestCase {
         XCTAssert(open.waitForExistence(timeout: 5))
     }
 
+    /// A task that moves disappears from the lists and the reminders of the old scheduler, also after a restart.
+    @MainActor
+    func testMovingFromTheOldScheduler() {
+        app.deleteAndLaunch(withSpringboardAppName: "TestApp")
+        app.buttons["Create Old Tasks"].tap()
+        XCTAssert(app.staticTexts["Reminders: 2"].waitForExistence(timeout: 20))
+        app.buttons["Old medication: Open"].tap()
+        XCTAssert(app.buttons["Old medication: Done"].waitForExistence(timeout: 5))
+
+        app.buttons["Move Medication"].tap()
+        XCTAssert(app.buttons["Medicine: Done"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Old medication: Done"].waitForNonExistence(timeout: 10))
+        XCTAssert(app.buttons["Old stretching: Open"].exists)
+        XCTAssert(app.staticTexts["Reminders: 1"].waitForExistence(timeout: 20))
+
+        app.terminate()
+        app.launchArguments = []
+        XCTAssert(app.launchAndWait())
+        XCTAssert(app.buttons["Medicine: Done"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Old stretching: Open"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Old medication: Done"].exists)
+    }
+
     /// Reminders start without asking the user. Once the user allows them, they appear as a banner, and a tap says which task it belongs to.
     @MainActor
     func testReminder() {

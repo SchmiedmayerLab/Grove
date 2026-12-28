@@ -106,8 +106,8 @@ linuxTargets = ["GroveFHIRContract", "GroveProviderFHIR"]
 
 [GroveFHIRScheduler]
 platforms = ["iOS", "macOS", "watchOS", "Linux"]
-targets = ["GroveFHIRScheduler", "GroveFHIRSchedulerTesting"]
-tests = ["GroveFHIRSchedulerTests"]
+targets = ["GroveFHIRScheduler", "GroveFHIRSchedulerTesting", "GroveSchedulerMigration"]
+tests = ["GroveFHIRSchedulerTests", "GroveSchedulerMigrationTests"]
 uiTests = ["iOS"]
 linuxTargets = ["GroveFHIRScheduler"]
 

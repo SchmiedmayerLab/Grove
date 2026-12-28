@@ -216,6 +216,13 @@
     {
       "target": {
         "containerPath": "container:",
+        "identifier": "GroveSchedulerMigrationTests",
+        "name": "GroveSchedulerMigrationTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
         "identifier": "GroveSchedulerTests",
         "name": "GroveSchedulerTests"
       }

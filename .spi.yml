@@ -79,5 +79,6 @@ builder:
         - RuntimeAssertionsTesting
         - XCTestApp
         - XCTestExtensions
+        - GroveSchedulerMigration
         - GroveSchedulerUI
         - GroveStudy

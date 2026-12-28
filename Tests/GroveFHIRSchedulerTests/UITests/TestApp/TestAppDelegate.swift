@@ -9,17 +9,23 @@
 import Foundation
 import Grove
 import GroveFHIRScheduler
+import GroveScheduler
+import GroveSchedulerMigration
 import UserNotifications
 
 
 class TestAppDelegate: GroveAppDelegate {
     override var configuration: Configuration {
         let directory = URL.applicationSupportDirectory.appending(path: "Tasks", directoryHint: .isDirectory)
+        let oldDirectory = URL.applicationSupportDirectory.appending(path: "Old Tasks", directoryHint: .isDirectory)
         if CommandLine.arguments.contains("--reset") {
             try? FileManager.default.removeItem(at: directory)
+            try? FileManager.default.removeItem(at: oldDirectory)
         }
         return Configuration {
             FHIRScheduler(identifierSystem: "https://example.org/test-app/tasks", backend: OnDeviceSchedulerBackend(directory: directory))
+            Scheduler(persistence: .onDisk(directory: oldDirectory))
+            SchedulerMigration()
             OpenedReminder()
         }
     }
