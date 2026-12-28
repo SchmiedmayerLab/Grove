@@ -172,9 +172,10 @@ struct FirestoreSchedulerBackendTests {
         // The connection breaks while the backend asks the server.
         for _ in 0..<20 {
             _ = try await backend.catchUp()
-            async let answer = try? backend.catchUp()
-            try await device.goOffline()
-            _ = await answer
+            // The backend must not know yet that the device is offline, so this doesn't wait for it.
+            async let isOffline: Void = device.goOffline()
+            _ = try? await backend.catchUp()
+            try await isOffline
             let snapshot = try await backend.save([.undo(task: "missing", at: "2027-01-05T10:00:00+01:00")])
             #expect(BackendContract.summary(snapshot) == ["a active"])
             try await device.goOnline()
@@ -250,6 +251,55 @@ struct FirestoreSchedulerBackendTests {
     }
 
     // MARK: Refused changes
+
+    /// If two devices undo a completion at the same time, one of them is refused. The change of the other one can arrive later than the refusal.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func snapshotAfterARefusalShowsTheChangeOfTheOtherDevice() async throws {
+        let (first, second) = (try Device().backend(for: user), try Device().backend(for: user))
+        // The backends stay connected as long as someone listens to them.
+        let connections = [first.updates(), second.updates()]
+        defer {
+            withExtendedLifetime(connections) {}
+        }
+        for index in 0..<15 {
+            let id = "c\(index)"
+            _ = try await first.save([.complete(try BackendContract.completion(id))])
+            _ = try await BackendContract.confirmed(by: first)
+            _ = try await second.catchUp()
+            async let refusals = withThrowingTaskGroup(of: Bool.self) { group in
+                for backend in [first, second] {
+                    group.addTask {
+                        try await isShownAfterRefusal(id, by: backend)
+                    }
+                }
+                // Only one of them is refused.
+                defer {
+                    group.cancelAll()
+                }
+                return try await group.next()
+            }
+            try await _Concurrency.Task.sleep(for: .milliseconds(5))
+            _ = try await first.save([.undo(task: id, at: "2027-01-05T10:00:00+01:00")])
+            _ = try await second.save([.undo(task: id, at: "2027-01-05T11:00:00+01:00")])
+            #expect(try await refusals == true)
+        }
+    }
+
+    /// Waits until a backend reports a refusal, and checks whether the next snapshot shows that a completion was undone.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private func isShownAfterRefusal(_ id: String, by backend: any SchedulerBackend) async throws -> Bool {
+        var wasRefused = false
+        return try await update(of: backend) { update in
+            switch update {
+            case .problem:
+                wasRefused = true
+                return nil
+            case .snapshot(let snapshot):
+                return wasRefused ? BackendContract.summary(snapshot).contains("\(id) entered-in-error") : nil
+            }
+        }
+    }
 
     /// The report comes before the snapshot that shows what is really stored.
     @available(iOS 18, macOS 15, watchOS 11, *)

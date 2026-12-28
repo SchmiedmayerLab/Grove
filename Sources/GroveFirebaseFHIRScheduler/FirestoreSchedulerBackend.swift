@@ -392,7 +392,7 @@ extension FirestoreSchedulerBackend {
         }
         let removed = Set(changes.filter { $0.type == .removed }.map { collection.reference(of: $0.document) })
         if !snapshot.metadata.isFromCache, connections[collection]?.confirmedListener != listener {
-            // Only the server knows which documents don't exist any more. The cache can have lost some.
+            // Only the server knows which documents don't exist any more.
             let existing = Set(snapshot.documents.map(collection.reference(of:)))
             store.remove { collection.contains($0) && !existing.contains($0) }
             connections[collection]?.confirmedListener = listener
