@@ -99,7 +99,7 @@ package final class FHIRStore: Sendable {
     @discardableResult
     private static func checkedFormat(of database: Database) throws -> Int {
         let found = try Int.fetchOne(database, sql: "PRAGMA user_version") ?? 0
-        guard found <= format else {
+        guard (0...format).contains(found) else {
             throw NewerFormat()
         }
         return found

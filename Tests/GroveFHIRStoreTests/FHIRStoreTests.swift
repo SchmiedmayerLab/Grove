@@ -262,11 +262,11 @@ struct FHIRStoreTests {
         #expect(stores.allSatisfy { $0.isInPlace })
     }
 
-    @Test
-    func fileFromANewerVersionIsLeftAsItIs() async throws {
+    @Test(arguments: [2, -1])
+    func fileFromANewerVersionIsLeftAsItIs(version: Int) async throws {
         let fixture = Fixture()
         try await fixture.open().update { try $0.save([Self.resource("a")]) }
-        try fixture.execute("PRAGMA user_version = 2")
+        try fixture.execute("PRAGMA user_version = \(version)")
         #expect(throws: FHIRStore.NewerFormat.self) {
             try fixture.open()
         }
@@ -274,7 +274,7 @@ struct FHIRStoreTests {
         let store = try fixture.open()
         #expect(Self.ids(try await store.resources(changedAfter: 0)) == ["a"])
         // Another process can change the file while it is open.
-        try fixture.execute("PRAGMA user_version = 2")
+        try fixture.execute("PRAGMA user_version = \(version)")
         await #expect(throws: FHIRStore.NewerFormat.self) {
             try await store.resources(changedAfter: 0)
         }
