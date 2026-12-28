@@ -90,9 +90,15 @@ Tasks are due at local dates and times, which ``LocalDate`` and ``LocalTime`` re
 
 The scheduler doesn't tell the app that a new day has begun. A view that shows today has to pass the new date when the app gets `NSCalendarDayChanged` or `NSSystemTimeZoneDidChange`. The same applies to ``TaskOccurrence/isMissed(at:in:)`` and ``CompletionPolicy/allowsCompletion(of:at:in:)``, which depend on the current time.
 
+### Reminders
+
+A task with a ``TaskDefinition/reminder`` reminds the user of every open occurrence. This needs no other code. Until the user has decided about notifications, reminders arrive quietly in the notification center. Ask for the permission when it makes sense in your app.
+
+The settings, single exceptions, the refresh in the background and what happens when the user taps a reminder are described in ``TaskReminders``.
+
 ### Where the data is stored
 
-A ``SchedulerBackend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. An app with accounts creates the scheduler without a backend, and calls ``FHIRScheduler/connect(to:)`` when the user signs in and ``FHIRScheduler/disconnect()`` when they sign out.
+A ``SchedulerBackend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. For Firebase, there is `FirestoreSchedulerBackend` in the module `GroveFirebaseFHIRScheduler`. An app with accounts creates the scheduler without a backend, and calls ``FHIRScheduler/connect(to:)`` when the user signs in and ``FHIRScheduler/disconnect()`` when they sign out.
 
 Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task, and a `Task` for every completion. The format, the calculation of occurrences and the reasons behind them are described in the design documents in the directory `docs/fhir-scheduler` of the Grove repository. Read them before you change this module, because data that is already stored has to stay readable, and other platforms have to get the same results.
 
@@ -111,7 +117,6 @@ Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task,
 - ``TaskCategory``
 - ``TaskSchedule``
 - ``CompletionPolicy``
-- ``TaskReminder``
 - ``InvalidTaskSet``
 
 ### Showing tasks
@@ -120,6 +125,12 @@ Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task,
 - ``TaskCompletion``
 - ``TaskVersion``
 - ``TaskIdentifier``
+
+### Reminding the user
+
+- ``TaskReminder``
+- ``TaskReminders``
+- ``TaskRemindersConstraint``
 
 ### Dates and times
 

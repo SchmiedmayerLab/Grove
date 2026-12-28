@@ -129,6 +129,7 @@ Such an import would also have to move the completions that were already migrate
 | Every N hours | any N | several times a day, if N divides 24 |
 | Day 29, 30 or 31 in a shorter month | the month is skipped | last day of the month |
 | Every year on 29 February | 1 March in other years | 28 February in other years |
+| Reminder of a task with a time | breaks through a Focus if the app is allowed to | a normal notification. The app can change it with `TaskRemindersConstraint`. |
 | Start of the week | depends on the user's region | Monday |
 | Completion policy `sameDay` | doesn't restrict anything, because it only checks that today is today | only on the day of the occurrence |
 | Completion policy `sameDayAfterStart` | from the start on, without an end, for the same reason | from the start until the end of that date |
@@ -143,11 +144,11 @@ These features of `GroveScheduler` don't have an equivalent yet:
 | Queries with SwiftData predicates, and tags | open question [Q13](decisions.md#open-questions) |
 | Values attached to a task or an outcome, also after completing it | open question [Q5](decisions.md#open-questions) |
 | Creating or changing a single task at any time | open question [Q8](decisions.md#open-questions) |
-| Grouping reminders into threads | open question [Q9](decisions.md#open-questions), used by My Heart Counts |
-| Changing or suppressing single reminders, and opening the task from a tapped reminder | needed, not designed yet |
+| Grouping reminders together or under a custom name | not planned, [D28](decisions.md#d28-reminders-are-grouped-by-task) |
+| Repeating notifications, which never run out | possible later, see [How many reminders](behavior.md#how-many-reminders) |
 | Completing something although the policy doesn't allow it | not planned |
 
-New reminder identifiers must not start with `<bundle id>.scheduler.notification`, because the old scheduler removes all pending notifications with that prefix.
+Reminder identifiers must not start with `<bundle id>.scheduler.notification`, because the old scheduler removes all pending notifications with that prefix.
 
 ## Before My Heart Counts can switch
 

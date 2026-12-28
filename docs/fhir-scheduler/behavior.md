@@ -289,18 +289,34 @@ This is current behavior and not a guarantee: the undone `Task` keeps its refere
 Every device schedules its own reminders from what it knows. Nothing about them is stored except the setting in the task's definition.
 
 - There is a reminder for every open occurrence whose task has one, if the time of the reminder is in the future.
-- A reminder for a task that takes the whole day comes at 9:00, unless the task sets another time (**assumption A16**). This is the default in `GroveScheduler` too.
-- The reminder disappears when the device learns that the occurrence isn't open any more, or that its task has changed or ended. If a completion is undone before the reminder was due, it comes back.
+- A reminder for a task that takes the whole day comes at 9:00, unless the task sets another time. An app can change this time for all its tasks (D27). It isn't stored, so the apps for all platforms have to use the same time.
+- If several occurrences of a task have the same time for their reminder, there is only one. An example is a task that is due at 10:00 and at 18:00 and always reminds at 9:30.
+- The reminder disappears when the device learns that the occurrence isn't open any more, or that its task has changed or ended. This also applies to a reminder that was delivered and that the user can still see. If a completion is undone before the reminder was due, it comes back.
+- All reminders of a task form one group (D28).
 - The reminder's text is chosen when it's scheduled, so reminders are scheduled again when the language or the time zone changes.
 - Its identifier is built from the task identifier and the occurrence. It doesn't contain the module's name (R13).
+- When the user signs out, all reminders disappear. As long as the scheduler doesn't know the data of the user after a start, the reminders from before stay.
 
-On Apple platforms, the system only keeps 64 scheduled notifications per app. The scheduler therefore only schedules the next ones, as `GroveScheduler` does today, and adds more whenever it refreshes.
+As long as the user hasn't decided about notifications, reminders are delivered quietly where the system supports it (D29).
+
+An app can leave out or change single reminders, and find out which occurrence a tapped reminder belongs to.
+
+### How many reminders
+
+On Apple platforms, the system only keeps 64 scheduled notifications per app. The scheduler schedules up to 30, and fewer if the rest of the app needs the space.
+
+The next reminder of every task comes first, and the others follow in the order of their dates. Otherwise, a few daily tasks would leave out the reminder of a survey that is due in three weeks.
+The scheduler looks four weeks ahead, or a year if there are only a few reminders in that time.
+
+If the app isn't opened or refreshed for a long time, the reminders run out. A user with three daily reminders gets them for ten days.
 
 ### Refreshing in the background
 
 The scheduler has one refresh function. It asks the backend to catch up with the server, updates the reminders, and then returns.
 If the server can't be reached, it updates the reminders from what is stored on the device.
 The scheduler's own background refresh calls it, and an app should call it whenever the system wakes it up in the background.
+
+On iOS, the scheduler asks to be woken up an hour before the next reminder, so that it knows whether the user has already done the task on another device. It asks for at least one refresh per day and at most one per hour. The system decides whether and when this really happens.
 
 A device that hasn't refreshed can remind the user of something they already did on another device. This is accepted for now.
 A server could prevent most of these cases with a silent push to the other devices, which would call the same refresh function. This is planned as a recommendation, not as a requirement.

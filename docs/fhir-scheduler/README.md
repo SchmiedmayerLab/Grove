@@ -57,8 +57,8 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | [Registering](behavior.md#registering-tasks), changing, removing, [ending and resuming](behavior.md#ending-and-resuming-a-task-set) tasks | implemented |
 | [Completing](behavior.md#completing-an-occurrence) and [undoing](behavior.md#undoing-a-completion) | implemented |
 | Backends [in memory](backends.md#in-memory) and [on the device](backends.md#on-the-device) | implemented |
-| [Firebase backend](backends.md#firebase) | not yet |
-| [Reminders](behavior.md#reminders) and refreshing in the background | not yet. The setting is stored, but no device reminds the user. |
+| [Firebase backend](backends.md#firebase) with its security rules | implemented in `GroveFirebaseFHIRScheduler`, and tested with the Firestore emulator |
+| [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS. On macOS and watchOS, there are reminders, but no refresh in the background. |
 | Texts from an app's [string catalog](behavior.md#texts-and-translations) | not yet |
 | User interface, [migration](migration.md) and the use in `GroveStudy` | not yet |
 
@@ -122,7 +122,7 @@ R13 still has to be confirmed (assumption A19).
 |---|---|
 | all stored resources and their fields | names and shape of the programming interface |
 | calculating occurrences, versions and states | how the user interface learns about changes |
-| what registering, completing and undoing writes, except where it's [not guaranteed](behavior.md#what-happens-to-each-task) | how reminders are delivered, and how many at a time |
+| what registering, completing and undoing writes, except where it's [not guaranteed](behavior.md#what-happens-to-each-task) | how reminders are delivered, and how many at a time. The time for tasks that take the whole day has to be the same. |
 | what a backend has to guarantee | which backends exist |
 | choosing a translation from the stored ones (not decided, [Q4](decisions.md#open-questions)) | how fixed texts are looked up in the app |
 

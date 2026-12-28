@@ -9,7 +9,7 @@
 /// When a device reminds the user of an open occurrence.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public enum TaskReminder: Hashable, Sendable {
-    /// When the occurrence starts. If it takes the whole day, this is at 9:00.
+    /// When the occurrence starts. If it takes the whole day, this is at 9:00, unless the app has chosen another time.
     case atStart
     /// At a certain time on the date of the occurrence.
     case at(LocalTime)

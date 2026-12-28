@@ -16,6 +16,39 @@ import OSLog
 @available(iOS 18, macOS 15, watchOS 11, *)
 @MainActor
 struct BackgroundRefresh {
+    /// One refresh that the system has started.
+    @MainActor
+    private final class Run {
+        private let task: BGTask
+        private var isCompleted = false
+
+        init(of task: BGTask) {
+            self.task = task
+        }
+
+        func start(_ refresh: @escaping @MainActor () async -> Bool) {
+            let refreshing = Task {
+                complete(success: await refresh())
+            }
+            // The system stops the app if it doesn't answer in time. It doesn't say on which thread it calls this.
+            task.expirationHandler = {
+                Task { @MainActor in
+                    refreshing.cancel()
+                    self.complete(success: false)
+                }
+            }
+        }
+
+        private func complete(success: Bool) {
+            guard !isCompleted else {
+                return
+            }
+            isCompleted = true
+            task.expirationHandler = nil
+            task.setTaskCompleted(success: success)
+        }
+    }
+
     /// The other scheduler has its own identifier, because the system only allows one handler for each.
     static let identifier = "\(Bundle.main.bundleIdentifier ?? "app").tasks.refresh"
 
@@ -43,7 +76,7 @@ struct BackgroundRefresh {
         }
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.identifier, using: .main) { task in
             MainActor.assumeIsolated {
-                run(refresh, for: task)
+                Run(of: task).start(refresh)
             }
         }
     }
@@ -60,27 +93,6 @@ struct BackgroundRefresh {
         } catch {
             // The simulator doesn't support this, and the user can turn it off.
             logger.notice("The background refresh couldn't be scheduled: \(error)")
-        }
-    }
-
-    private func run(_ refresh: @escaping @MainActor () async -> Bool, for task: BGTask) {
-        var isCompleted = false
-        func complete(success: Bool) {
-            guard !isCompleted else {
-                return
-            }
-            isCompleted = true
-            task.setTaskCompleted(success: success)
-        }
-        let refreshing = Task {
-            complete(success: await refresh())
-        }
-        // The system stops the app if it doesn't answer in time.
-        task.expirationHandler = {
-            MainActor.assumeIsolated {
-                refreshing.cancel()
-                complete(success: false)
-            }
         }
     }
 }

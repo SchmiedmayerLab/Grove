@@ -189,6 +189,26 @@ The exception is a schedule that the user already had elsewhere, such as in the 
 If the user does something again that is already done, and the app passes a new result, the scheduler writes another completion.
 The occurrence still counts as done once, and no result is lost.
 
+### D26: The Firestore collections are called `schedulerServiceRequests` and `schedulerTasks`
+
+They are below the user's document. iOS, Android and servers use the same names.
+
+*Rejected:* the plain FHIR names `ServiceRequest` and `Task`. The scheduler reads everything in its collections, so an app couldn't use these names for anything else.
+
+### D27: Tasks that take the whole day remind at 9:00, and an app can change this
+
+It is one setting per app, and a task can still have its own time. The setting isn't stored with the tasks, so all platforms have to use the same one.
+
+### D28: Reminders are grouped by task
+
+All reminders of a task form one stack in the notification center. The format needs no field for this.
+
+*Rejected:* letting each task choose its group, as in `GroveScheduler`. It would need a field in the format that is hard to remove later.
+
+### D29: Reminders start quietly
+
+As long as the user hasn't decided about notifications, the scheduler asks iOS for the permission to deliver quietly. The user isn't asked, and reminders appear in the notification center without a sound or a banner. This is how `GroveScheduler` does it too. An app can turn it off.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -202,13 +222,14 @@ These were decided one way, but may be changed later. Don't build anything that 
 | The server's version stays if a server and an app both change a task. | Any other rule. | D5 |
 | Tasks follow local time. | A task can have a fixed time zone. | D7 |
 | Reminders don't use a server push. | Servers can send a silent push after a completion. | D10 |
+| Every reminder is scheduled on its own, so they run out if the app isn't opened for a long time. | A task without an end that is due every day could use one repeating notification. It would also remind on days on which the task is already done. | [How many reminders](behavior.md#how-many-reminders) |
 | The migration imports no old versions. | An "import everything" mode. | D11 |
 
 ## Assumptions
 
 These details were filled in while writing these documents.
 Confirm or change them, and then move them to the decisions. Until the first app ships with the scheduler, all of them can still be changed.
-Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A17 became part of D3, A18 part of D8, and A20 became D25.
+Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A16 became D27, A17 became part of D3, A18 part of D8, and A20 became D25.
 
 | | Assumption | Where |
 |---|---|---|
@@ -219,7 +240,6 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | **A12** | Every platform calculates dates with its own implementation of the rules, not with its calendar library. | [Calculating occurrences](occurrences.md#calculating-occurrences) |
 | **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. An occurrence never ends before it starts. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |
 | **A14** | A task that comes from the old scheduler can have an initial start date, which is never compared later. | [The start date](behavior.md#the-start-date) |
-| **A16** | A reminder for a task that takes the whole day comes at 9:00. | [Reminders](behavior.md#reminders) |
 | **A19** | No stored name contains the name of the Swift module (R13). | [Rules](README.md#rules-that-must-not-be-broken) |
 | **A21** | A task set has a run, which increases when the set is resumed. Runs count before revisions. | [Ending and resuming a task set](behavior.md#ending-and-resuming-a-task-set) |
 | **A22** | When a user signs out, the scheduler forgets which task sets were registered. | [Accounts](behavior.md#accounts) |
@@ -227,7 +247,7 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 
 ## Open questions
 
-Q6 has been decided and became D19, and Q10 became part of D14.
+Q6 has been decided and became D19, Q9 became D28, Q10 became part of D14, and Q16 became D26.
 
 ### Affect the data format
 
@@ -238,8 +258,6 @@ Q6 has been decided and became D19, and Q10 became part of D14.
 - **Q5: What can an app attach to a task or a completion?** `GroveScheduler` allows any `Codable` value, and tags. Studies can use `instantiatesCanonical` to name the study component. Whether apps need more isn't clear.
 - **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The date of the enrollment has to be stored once per user, so that all devices calculate the same start dates. The revision has to increase when the app maps the same study definition to other tasks, for example while its tasks [move step by step](migration.md#moving-tasks-step-by-step). `GroveStudy` also has to store once per user whether the user is taking part, which enrollment is the current one, its run, and when each earlier run ended. `ResearchSubject` is a candidate for this.
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.
-- **Q9: Are reminders grouped?** `GroveScheduler` can group them by task or by a custom name. This may need a field in the format.
-- **Q16: What are the two Firestore collections called?** iOS, Android and servers have to use the same names.
 
 ### Affect the implementation
 
@@ -255,7 +273,7 @@ Q6 has been decided and became D19, and Q10 became part of D14.
 ## To be tested before the format is final
 
 - The JSON examples with the official FHIR validator, once the profiles exist. So far, they have only been checked against the definitions of FHIR R4, and read and written again with FHIRModels.
-- The complete Firestore backend with its security rules in the Firebase emulator, see [Firebase](backends.md#firebase). So far, only the rule for ending a version has been tried there.
+- The Firestore backend with a real Firebase project. So far, it has only been tested with the emulator, see [Firebase](backends.md#firebase).
 - A trial import of real `GroveScheduler` data.
 - Whether scheduled notifications without a time zone move along when the user travels.
 - Whether Swift and Kotlin agree on local times that don't exist or exist twice.
