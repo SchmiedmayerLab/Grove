@@ -254,6 +254,43 @@ struct TaskRemindersTests {
         #expect(center.summary == ["01-04 09:00 Other", "01-05 09:00 Other"])
     }
 
+    /// The app registers its tasks while an update with the stored texts is running.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func registeringDuringAnUpdate() async throws {
+        let center = Center()
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        func startApp() async throws -> (FHIRScheduler, TaskReminders) {
+            let (scheduler, reminders) = (makeScheduler(nil), TaskReminders())
+            reminders.start(for: scheduler, with: center, constraint: nil)
+            try await scheduler.connect(to: backend)
+            return (scheduler, reminders)
+        }
+        func definition(_ title: String) throws -> TaskDefinition {
+            var definition = task("a", title: try StringCatalog(["en": ["KEY": title]]).text("KEY"), count: 1)
+            definition.instructions = nil
+            return definition
+        }
+        let (first, firstReminders) = try await startApp()
+        try await first.register([definition("Old")], as: Self.set, revision: 1)
+        try await first.register([definition("New")], as: Self.set, revision: 1)
+        await firstReminders.update()
+        #expect(center.summary == ["01-04 09:00 New"])
+
+        // The update has to remove this reminder, which takes until the app has registered its tasks.
+        try await center.add(UNNotificationRequest(identifier: ReminderFormat.prefix + ".old", content: UNNotificationContent(), trigger: nil))
+        center.isRemovalSlow = true
+        let (second, secondReminders) = try await startApp()
+        let update = Task { await secondReminders.update() }
+        while center.removing == nil {
+            await Task.yield()
+        }
+        try await second.register([definition("New")], as: Self.set, revision: 1)
+        center.removing?.resume()
+        await update.value
+        #expect(center.summary == ["01-04 09:00 New"])
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func contentOfAReminder() async throws {

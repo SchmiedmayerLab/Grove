@@ -64,6 +64,8 @@ struct SchedulerState: Sendable {
     private(set) var unsupported: [FHIRScheduler.Issue.UnsupportedResource] = []
     /// The ids of everything that is stored about occurrences, also of records that are `entered-in-error` or not supported.
     private(set) var recordIDs: Set<String> = []
+    /// The tasks that the app has registered since it was started. The texts of all others are the stored ones.
+    private(set) var registeredTasks: Set<TaskIdentifier> = []
 
     init() {
         subject = ""
@@ -163,6 +165,7 @@ extension SchedulerState {
         }
         for definition in definitions {
             let task = TaskIdentifier(system: system, value: definition.id)
+            registeredTasks.insert(task)
             guard let version = StoredTask(histories[task]).latest, version.status == .active,
                   let registration = version.registration, registration.set == revision.set, registration.isSameRevision(as: revision),
                   let content = version.supported, definition.hasSameContent(as: content, exceptForCatalogTexts: true) else {

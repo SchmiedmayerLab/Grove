@@ -275,7 +275,7 @@ extension TaskReminders {
             let current = pending.first { $0.identifier == newRequest.identifier }
             // If the system has started the app in the background, the app may not have registered its tasks. The texts from its string catalog are only known
             // in the reminders then, and the stored ones can be older.
-            let request = scheduler?.hasRegistered(reminder.occurrence.id.task) == true ? newRequest : newRequest.withTexts(of: current)
+            let request = state.registeredTasks.contains(reminder.occurrence.id.task) ? newRequest : newRequest.withTexts(of: current)
             if current?.isEquivalent(to: request) == true {
                 continue
             }

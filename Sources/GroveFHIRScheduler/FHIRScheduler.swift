@@ -617,11 +617,6 @@ extension FHIRScheduler {
         return try await schedule([Operation(set: set, kind: .end(run: run, date: date))])
     }
 
-    /// Whether the app has registered a task for the current user since it was started.
-    func hasRegistered(_ task: TaskIdentifier) -> Bool {
-        task.system == identifierSystem && registeredTasks.values.contains { $0.definitions.contains { $0.id == task.value } }
-    }
-
     private func cancelRegistrations(of set: String, run: Int? = nil) {
         func isCancelled(_ operation: Operation) -> Bool {
             guard operation.set == set, case .register(_, let revision, _) = operation.kind else {
