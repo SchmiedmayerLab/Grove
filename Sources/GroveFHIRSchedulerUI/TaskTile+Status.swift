@@ -18,17 +18,19 @@ extension TaskTile {
         case open(isAllowedNow: Bool)
         /// The user hasn't completed the occurrence, and can't do so any more.
         case missed
-        case done
+        /// The user can take the completion back as long as they could complete the occurrence again. Only the app knows what belongs to a result.
+        case done(canBeUndone: Bool)
         case skipped
         case failed
 
         init(of occurrence: TaskOccurrence, at now: Date, in timeZone: TimeZone) {
+            let isAllowedNow = occurrence.completionPolicy.allowsCompletion(of: occurrence, at: now, in: timeZone)
             switch occurrence.state {
             case .open:
-                let isAllowedNow = occurrence.completionPolicy.allowsCompletion(of: occurrence, at: now, in: timeZone)
-                self = isAllowedNow || !occurrence.isMissed(at: now, in: timeZone) ? .open(isAllowedNow: isAllowedNow) : .missed
+                // Every policy allows the start, or something before it. So nothing that isn't allowed after the start will be allowed later.
+                self = isAllowedNow || now < occurrence.start(in: timeZone) ? .open(isAllowedNow: isAllowedNow) : .missed
             case .done:
-                self = .done
+                self = .done(canBeUndone: isAllowedNow && occurrence.completions.allSatisfy(\.results.isEmpty))
             case .skipped:
                 self = .skipped
             case .failed:

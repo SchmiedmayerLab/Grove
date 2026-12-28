@@ -131,6 +131,12 @@ final class TestAppUITests: XCTestCase {
         app.tabBars.buttons["Today"].tap()
         XCTAssert(complete.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Answer Questions: Questions"].exists)
+
+        // Tomorrow, nothing is done yet, and the user has to wait to complete it.
+        app.buttons["Show Tomorrow"].tap()
+        XCTAssert(app.buttons["Answer Questions: Questions"].waitForExistence(timeout: 5))
+        XCTAssert(complete.exists)
+        XCTAssertFalse(complete.isEnabled)
     }
 
     /// The button becomes available at the start of the occurrence, also if the app was in the background then.

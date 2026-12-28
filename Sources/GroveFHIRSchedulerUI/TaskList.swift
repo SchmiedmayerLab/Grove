@@ -21,8 +21,8 @@ public import SwiftUI
 /// }
 /// ```
 ///
-/// The list uses the `FHIRScheduler` of your app. It updates when a task or a completion changes, also if that happened on another device, and when a new day
-/// begins.
+/// The list uses the `FHIRScheduler` of your app. It updates when a task or a completion changes, also if that happened on another device. Without a date, it
+/// also moves on when a new day begins. A list with a date stays on that date.
 ///
 /// By default, the user completes every task with a button. To do something else for some of the tasks, such as asking questions, create their tiles yourself:
 ///
@@ -60,7 +60,7 @@ public struct TaskList<Tile: View>: View {
     ///
     /// - Parameters:
     ///   - date: The day, or `nil` for the current one.
-    ///   - tile: Creates the view for an occurrence, usually a ``TaskTile``.
+    ///   - tile: Creates the view for an occurrence, usually a ``TaskTile``. This isn't a filter: return a view for every occurrence.
     public init(on date: LocalDate? = nil, @ViewBuilder tile: @escaping (TaskOccurrence) -> Tile) {
         self.date = date
         self.tile = tile
@@ -100,7 +100,7 @@ private struct TasksOfDay<Tile: View>: View {
             #endif
             .overlay {
                 if occurrences.isEmpty {
-                    NoTasks(isLoading: scheduler.user != nil && !scheduler.isConnected, isComplete: scheduler.user == nil || scheduler.isCaughtUp)
+                    NoTasks(reason: EmptyReason(of: scheduler))
                 }
             }
     }
@@ -109,13 +109,19 @@ private struct TasksOfDay<Tile: View>: View {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct NoTasks: View {
-    /// Whether the data on the device is still being read, which only takes a moment.
-    let isLoading: Bool
-    /// Whether everything that the server has is there.
-    let isComplete: Bool
+    let reason: EmptyReason
+
+    private var description: Text? {
+        switch reason {
+        case .loading, .signedOut: nil
+        case .unreadable: Text("Your tasks can't be loaded at the moment.", bundle: .module)
+        case .notLoaded: Text("Your tasks haven't been loaded yet. This can take a moment, and your device has to be online.", bundle: .module)
+        case .nothingToDo: Text("There is nothing to do on this day.", bundle: .module)
+        }
+    }
 
     var body: some View {
-        if isLoading {
+        if reason == .loading {
             ProgressView()
         } else {
             ContentUnavailableView {
@@ -126,11 +132,7 @@ private struct NoTasks: View {
                         .accessibilityHidden(true)
                 }
             } description: {
-                if isComplete {
-                    Text("There is nothing to do on this day.", bundle: .module)
-                } else {
-                    Text("Your tasks haven't been loaded yet. They appear here as soon as your device is online.", bundle: .module)
-                }
+                description
             }
         }
     }

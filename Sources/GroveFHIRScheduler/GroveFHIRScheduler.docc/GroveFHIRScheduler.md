@@ -44,10 +44,10 @@ let bloodPressure = TaskDefinition(
 try await scheduler.register([bloodPressure], as: "https://example.org/my-app/task-sets/main", revision: 1)
 ```
 
-The scheduler calculates when the tasks are due. The module `GroveFHIRSchedulerUI` has a list that shows them. You can also build your own: a SwiftUI view that asks for the occurrences updates when a task or a completion changes, also if that happened on another device:
+The scheduler calculates when the tasks are due. The view `TaskList` in the module `GroveFHIRSchedulerUI` shows them. You can also build your own: a SwiftUI view that asks for the occurrences updates when a task or a completion changes, also if that happened on another device:
 
 ```swift
-struct TaskList: View {
+struct MyTasksView: View {
     @Environment(FHIRScheduler.self) private var scheduler
     @State private var errorMessage: String?
     let date: LocalDate

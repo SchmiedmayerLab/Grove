@@ -927,7 +927,8 @@ var targets: [Target] = [
         name: "GroveFHIRSchedulerUITests",
         dependencies: [
             .target(name: "GroveFHIRScheduler"),
-            .target(name: "GroveFHIRSchedulerUI")
+            .target(name: "GroveFHIRSchedulerUI"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins

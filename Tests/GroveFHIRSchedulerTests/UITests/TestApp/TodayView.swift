@@ -15,10 +15,11 @@ import SwiftUI
 struct TodayView: View {
     @Environment(FHIRScheduler.self) private var scheduler
     @State private var presented: TaskOccurrence?
+    @State private var date: LocalDate?
 
     var body: some View {
         NavigationStack {
-            TaskList { occurrence in
+            TaskList(on: date) { occurrence in
                 if occurrence.version?.category == .questionnaire {
                     TaskTile(occurrence, buttonTitle: "Answer Questions") {
                         presented = occurrence
@@ -27,8 +28,11 @@ struct TodayView: View {
                     TaskTile(occurrence)
                 }
             }
-                .navigationTitle("Today")
+                .navigationTitle(date == nil ? "Today" : "Tomorrow")
                 .toolbar {
+                    Button("Show Tomorrow") {
+                        date = LocalDate(.now).adding(days: 1)
+                    }
                     Button("Add Tasks") {
                         Task {
                             try await addTasks()

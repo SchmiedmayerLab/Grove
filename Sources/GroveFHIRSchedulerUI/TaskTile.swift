@@ -52,9 +52,8 @@ public struct TaskTile: View {
             switch Status(of: occurrence, at: now, in: timeZone) {
             case .open(let isAllowedNow):
                 OpenTile(occurrence: occurrence, action: action, isAllowedNow: isAllowedNow)
-            case .done:
-                // The app knows what belongs to a completion that it has made itself, so only the app can take it back.
-                DoneTile(occurrence: occurrence, canUndo: action == nil && occurrence.completions.allSatisfy(\.results.isEmpty))
+            case .done(let canBeUndone):
+                DoneTile(occurrence: occurrence, canUndo: canBeUndone && action == nil)
             case .missed:
                 ClosedTile(occurrence: occurrence, status: LocalizedStringResource("Missed", bundle: .module))
             case .skipped:
@@ -65,7 +64,9 @@ public struct TaskTile: View {
         }
     }
 
-    /// Creates a tile with a button that completes the occurrence. The user can take this back.
+    /// Creates a tile with a button that completes the occurrence.
+    ///
+    /// The user can take this back as long as they could complete the occurrence again, unless the completion has a result.
     ///
     /// - Parameter occurrence: The occurrence.
     public init(_ occurrence: TaskOccurrence) {
@@ -80,7 +81,7 @@ public struct TaskTile: View {
     /// - Parameters:
     ///   - occurrence: The occurrence.
     ///   - buttonTitle: The title of the button.
-    ///   - action: What the button does. The tile shows an alert if it throws an error.
+    ///   - action: What the button does. The tile shows an alert if it throws an error. The action goes on if the tile disappears.
     public init(_ occurrence: TaskOccurrence, buttonTitle: LocalizedStringResource, action: @escaping @MainActor () async throws -> Void) {
         self.occurrence = occurrence
         self.action = Action(title: buttonTitle, perform: action)
@@ -100,8 +101,10 @@ private struct OpenTile: View {
                 CategoryIcon(category: occurrence.version?.category)
             } title: {
                 Text(occurrence.title.localized())
+                    .fixedSize(horizontal: false, vertical: true)
             } subheadline: {
                 Details(occurrence: occurrence)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         } body: {
             if let instructions = occurrence.instructions?.localized(), !instructions.isEmpty {
@@ -111,29 +114,33 @@ private struct OpenTile: View {
         } footer: {
             if let action {
                 TileButton(title: action.title, task: occurrence.title.localized(), action: action.perform)
-                    .disabled(!isAllowedNow)
             } else {
                 CompleteButton(occurrence: occurrence)
-                    .disabled(!isAllowedNow)
             }
         }
+            // VoiceOver reads the tile as one element, so the button alone isn't enough.
+            .disabled(!isAllowedNow)
     }
 }
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct DoneTile: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let occurrence: TaskOccurrence
     let canUndo: Bool
 
     var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         SimpleTile {
-            HStack {
+            layout {
                 CompletedTileHeader {
                     Text(occurrence.title.localized())
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if canUndo {
-                    Spacer()
                     UndoButton(occurrence: occurrence)
                 }
             }
@@ -154,6 +161,7 @@ private struct ClosedTile: View {
                 CategoryIcon(category: occurrence.version?.category)
             } title: {
                 Text(occurrence.title.localized())
+                    .fixedSize(horizontal: false, vertical: true)
             } subheadline: {
                 Text(status)
             }
@@ -176,11 +184,16 @@ private struct Details: View {
             return nil
         }
         let start = occurrence.start(in: timeZone)
+        let timeFormat = Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: timeZone)
         guard occurrence.duration != nil else {
-            return Text(start, format: Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: timeZone))
+            return Text(start, format: timeFormat)
         }
-        let format = Date.IntervalFormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: timeZone)
-        return Text(start..<occurrence.end(in: timeZone), format: format)
+        let end = occurrence.end(in: timeZone)
+        if LocalDate(end, in: timeZone) != occurrence.date, end.timeIntervalSince(start) < 86_400 {
+            // The format below would add both dates.
+            return Text("\(Text(start, format: timeFormat)) – \(Text(end, format: timeFormat))", bundle: .module, comment: "The start and the end of a task")
+        }
+        return Text(start..<end, format: Date.IntervalFormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: timeZone))
     }
 
     var body: some View {

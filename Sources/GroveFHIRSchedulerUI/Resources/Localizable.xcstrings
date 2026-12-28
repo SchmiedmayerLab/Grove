@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ – %@" : {
+      "comment" : "The start and the end of a task",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
     "%@, %@" : {
       "comment" : "The category and the time of a task",
       "localizations" : {
@@ -14,23 +31,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, %2$@"
-          }
-        }
-      }
-    },
-    "%@: %@" : {
-      "comment" : "The title of a button, and the task that it belongs to",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@: %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@: %2$@"
           }
         }
       }
@@ -227,18 +227,34 @@
         }
       }
     },
-    "Your tasks haven't been loaded yet. They appear here as soon as your device is online." : {
+    "Your tasks can't be loaded at the moment." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Aufgaben wurden noch nicht geladen. Sie erscheinen hier, sobald dein Gerät online ist."
+            "value" : "Deine Aufgaben können gerade nicht geladen werden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus tareas aún no se han cargado. Aparecerán aquí en cuanto tu dispositivo tenga conexión."
+            "value" : "Tus tareas no se pueden cargar en este momento."
+          }
+        }
+      }
+    },
+    "Your tasks haven't been loaded yet. This can take a moment, and your device has to be online." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Aufgaben wurden noch nicht geladen. Das kann einen Moment dauern, und dein Gerät muss online sein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus tareas aún no se han cargado. Puede tardar un momento, y tu dispositivo debe tener conexión."
           }
         }
       }

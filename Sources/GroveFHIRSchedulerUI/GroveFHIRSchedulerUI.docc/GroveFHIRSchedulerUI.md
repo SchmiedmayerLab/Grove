@@ -34,9 +34,11 @@ The list needs the `FHIRScheduler` in the configuration of your app, which Grove
 
 ### Do something before a task is done
 
-By default, the user completes a task with a button, and can take that back. For a task that your app has to do something for, create a tile with a button of your own, and complete the occurrence when the user has finished:
+By default, the user completes a task with a button, and can take that back while the task can still be completed. For a task that your app has to do something for, create a tile with a button of your own, and complete the occurrence when the user has finished:
 
 ```swift
+import GroveFHIRScheduler
+
 struct TodayView: View {
     @Environment(FHIRScheduler.self) private var scheduler
     @State private var presentedOccurrence: TaskOccurrence?
@@ -61,11 +63,11 @@ struct TodayView: View {
 }
 ```
 
-`QuestionsView` stands for a view of your app that passes on a FHIR reference to the answers.
+`QuestionsView` stands for a view of your app that passes on a FHIR reference to the answers. Import only this type with `import class ModelsR4.Reference`, because FHIR also has types called `Task` and `Observation`.
 
 ### Build your own views
 
-A view that needs more than this can use the scheduler directly. `FHIRScheduler.occurrences(in:)` returns all occurrences of several days, and a view that calls it updates by itself. ``TaskTile`` works in every list.
+A view that needs more than this can use the scheduler directly. `FHIRScheduler.occurrences(in:)` returns all occurrences of several days, and a view that calls it updates by itself when a task or a completion changes. If it shows the current day, pass the new date when your app gets `NSCalendarDayChanged` or `NSSystemTimeZoneDidChange`. ``TaskTile`` works in every list.
 
 ## Topics
 

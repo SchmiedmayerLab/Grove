@@ -136,6 +136,8 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// The system of the identifiers of all tasks that are registered with this scheduler.
     public let identifierSystem: String
 
+    /// The reference to the user who is signed in.
+    package private(set) var user: String?
     private var state = SchedulerState()
     /// The latest snapshot without its resources.
     private var snapshot: Snapshot?
@@ -202,9 +204,9 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
         snapshot?.isCaughtUp ?? false
     }
 
-    /// The reference to the user who is signed in.
-    package var user: String? {
-        connection?.backend.subject
+    /// Whether anything is stored about tasks of the user, also if they are over.
+    package var hasTasks: Bool {
+        !state.histories.isEmpty
     }
 
     /// The ids of everything that is stored about occurrences, also of undone completions.
@@ -299,6 +301,7 @@ extension FHIRScheduler {
         initialBackend = nil
         let connection = Connection(backend)
         self.connection = connection
+        user = backend.subject
         // The stream has to be open before anyone can use the connection. Otherwise, a refusal could get lost.
         let updates = backend.updates
         updatesTask = Task { [weak self] in
@@ -334,6 +337,7 @@ extension FHIRScheduler {
         connection?.hasData.send()
         connection?.hasAnswered.send()
         connection = nil
+        user = nil
         snapshot = nil
         state = SchedulerState()
         taskSetIssues = [:]

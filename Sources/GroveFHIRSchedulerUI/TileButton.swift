@@ -20,17 +20,19 @@ struct TileButton: View {
     @State private var viewState: ViewState = .idle
 
     let title: LocalizedStringResource
-    /// The title of the task. A list can have several buttons with the same title, so VoiceOver reads this too.
+    /// The title of the task, so that UI tests can tell the buttons of a list apart.
     let task: String
     let action: @MainActor () async throws -> Void
 
     var body: some View {
-        AsyncButton(state: $viewState, action: action) {
+        AsyncButton(state: $viewState) {
+            try await perform(action)
+        } label: {
             Text(title)
                 .frame(maxWidth: .infinity, minHeight: 30)
         }
             .buttonStyleGlassProminent()
-            .accessibilityLabel(Text("\(Text(title)): \(task)", bundle: .module, comment: "The title of a button, and the task that it belongs to"))
+            .accessibilityIdentifier("\(title.key): \(task)")
             .viewStateAlert(state: $viewState)
     }
 }
@@ -44,9 +46,7 @@ struct CompleteButton: View {
 
     var body: some View {
         TileButton(title: LocalizedStringResource("Complete", bundle: .module), task: occurrence.title.localized()) {
-            try await withReadableErrors {
-                _ = try await scheduler.complete(occurrence)
-            }
+            _ = try await scheduler.complete(occurrence)
         }
     }
 }
@@ -60,27 +60,33 @@ struct UndoButton: View {
     let occurrence: TaskOccurrence
 
     var body: some View {
-        let title = Text("Undo", bundle: .module)
         AsyncButton(state: $viewState) {
-            try await withReadableErrors {
+            try await perform {
                 _ = try await scheduler.undoCompletion(of: occurrence)
             }
         } label: {
-            title
+            Text("Undo", bundle: .module)
+                #if !os(macOS)
+                .frame(minWidth: 44, minHeight: 44)
+                #endif
+                .contentShape(.rect)
         }
             .buttonStyle(.borderless)
-            .accessibilityLabel(Text("\(title): \(occurrence.title.localized())", bundle: .module))
+            .accessibilityIdentifier("Undo: \(occurrence.title.localized())")
             .viewStateAlert(state: $viewState)
     }
 }
 
 
-/// Replaces the errors of the scheduler with ones that say something to the user.
+/// Runs the action of a button, and replaces the errors of the scheduler with ones that say something to the user.
 @available(iOS 18, macOS 15, watchOS 11, *)
 @MainActor
-private func withReadableErrors(_ action: () async throws -> Void) async throws {
+private func perform(_ action: @escaping @MainActor () async throws -> Void) async throws {
     do {
-        try await action()
+        // `AsyncButton` cancels its action when the button disappears, for example when the user opens another tab.
+        try await Task {
+            try await action()
+        }.value
     } catch let error as FHIRScheduler.CompletionError {
         throw ReadableError(error: error)
     }
