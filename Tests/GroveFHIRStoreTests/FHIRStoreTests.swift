@@ -147,6 +147,18 @@ struct FHIRStoreTests {
         #expect(Self.ids(try await store.resources(changedAfter: 0)) == ["b", "a", "c"])
     }
 
+    /// Otherwise, whoever remembers the last number would miss the new resource.
+    @Test
+    func numbersOfDeletedResourcesAreNotUsedAgain() async throws {
+        let fixture = Fixture()
+        let store = try fixture.open()
+        try await store.update { try $0.save([Self.resource("a"), Self.resource("b")]) }
+        let last = try #require(try await store.resources(changedAfter: 0).last).change
+        try fixture.execute("DELETE FROM resource")
+        try await store.update { try $0.save([Self.resource("c")]) }
+        #expect(Self.ids(try await store.resources(changedAfter: last)) == ["c"])
+    }
+
     @Test(arguments: Kind.allCases)
     func refusedUpdateStoresNothing(kind: Kind) async throws {
         let fixture = Fixture()
