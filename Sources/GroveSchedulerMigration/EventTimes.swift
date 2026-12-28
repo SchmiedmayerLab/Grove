@@ -90,32 +90,29 @@ final class EventTimes {
         case .unknownTimeZone:
             date = Self.date(ofNearestMidnight: start, in: timeZone)
         case let .rule(containsHour, containsDay):
-            let event = event(movedTo: start, containsHour: containsHour)
-            // Without a day in the rule, the old scheduler has moved the start back as well, so the event is late by less than a day.
-            let isLate = !containsDay && event.time > time(from: self.start)
+            let event = event(movedTo: start)
+            // If the time and the day come from the start, it has moved back with the events, so they are late by less than a day.
+            let isLate = !containsHour && !containsDay && event.time > time(from: self.start)
             date = isLate ? event.date.adding(days: 1) : event.date
         }
         // The start can also have moved to the day before, and a clock change can move an event by a day.
         return [0, 1, -1].map { date.adding(days: $0) }.first { isDue(on: $0) } ?? date
     }
 
-    /// The local date and time that the recurrence rule gives for an event, before the old scheduler moves it back to midnight where the user is.
-    private func event(movedTo midnight: Date, containsHour: Bool) -> (date: LocalDate, time: LocalTime) {
-        func lastMidnight(before date: Date) -> Date {
-            currentTimeZone.start(of: LocalDate(date, in: currentTimeZone))
-        }
+    /// The local date and time that the recurrence rule gives for an event, before the old scheduler moves it back to midnight where the user was.
+    private func event(movedTo midnight: Date) -> (date: LocalDate, time: LocalTime) {
         let date = LocalDate(midnight, in: timeZone)
-        let dates = [date, date.adding(days: 1)]
-        // This is certain if the user is still in the same time zone, also if the clocks have changed there.
-        let currentTime = time(from: lastMidnight(before: start))
-        if let date = dates.first(where: { lastMidnight(before: timeZone.date(of: $0, at: currentTime)) == midnight }) {
-            return (date, currentTime)
+        // It isn't stored where the user was. They probably were at home, or are still in the same place. Both include the clock changes there.
+        // If this was somewhere else, midnight was at the same time every day.
+        let places: [(Date) -> Date] = [timeZone, currentTimeZone].map { place in { place.start(of: LocalDate($0, in: place)) } }
+            + [{ midnight.addingTimeInterval(($0.timeIntervalSince(midnight) / 86_400).rounded(.down) * 86_400) }]
+        for lastMidnight in places {
+            let time = time(from: lastMidnight(start))
+            if let date = [date, date.adding(days: 1)].first(where: { lastMidnight(timeZone.date(of: $0, at: time)) == midnight }) {
+                return (date, time)
+            }
         }
-        // Otherwise, the time is the one of the midnight, unless the rule contains it.
-        guard containsHour else {
-            return (date, LocalTime(midnight, in: timeZone))
-        }
-        return (timeZone.date(of: date, at: currentTime) >= midnight ? dates[0] : dates[1], currentTime)
+        return (date, LocalTime(midnight, in: timeZone))
     }
 
     /// The time of the events if the schedule starts at a point in time.
