@@ -42,6 +42,13 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     public var reminder: TaskReminder?
     /// The canonical URL of the study component that the task comes from, for example a questionnaire of the study.
     public var component: String?
+    /// The first day on which the task applies, if the user already had it before, for example in another scheduler.
+    ///
+    /// Without one, the task applies from the day on which it is registered for the first time, and nothing before that day is missed. If the ``schedule``
+    /// has no start date, it counts from the first day.
+    ///
+    /// The first day is only used if the task isn't stored yet. A day in the future has no effect, and neither has one before the start date.
+    public var firstDay: LocalDate?
 
     /// Creates a definition.
     ///
@@ -54,6 +61,7 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     ///   - completionPolicy: When the user may complete an occurrence.
     ///   - reminder: Whether and when a device reminds the user.
     ///   - component: The canonical URL of the study component that the task comes from.
+    ///   - firstDay: The first day on which the task applies, if the user already had it before.
     public init(
         id: String,
         title: TaskText,
@@ -62,7 +70,8 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
         schedule: TaskSchedule,
         completionPolicy: CompletionPolicy = .sameDay,
         reminder: TaskReminder? = nil,
-        component: String? = nil
+        component: String? = nil,
+        firstDay: LocalDate? = nil
     ) {
         self.id = id
         self.title = title
@@ -72,6 +81,7 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
         self.completionPolicy = completionPolicy
         self.reminder = reminder
         self.component = component
+        self.firstDay = firstDay
     }
 }
 

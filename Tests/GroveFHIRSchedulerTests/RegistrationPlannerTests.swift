@@ -144,6 +144,50 @@ struct RegistrationPlannerTests {
         }
     }
 
+    /// The user already had the task before, for example in another scheduler.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        ("2026-12-01", "2026-12-20", "2026-12-20"),
+        ("2026-12-01", "2026-11-20", "2026-12-01"),
+        ("2026-12-01", "2027-01-20", "2027-01-05"),
+        ("2027-01-20", "2026-12-20", "2027-01-20")
+    ])
+    func firstVersionBeginsOnTheFirstDayThatTheAppSets(startDate: String, firstDay: String, expected: String) throws {
+        var device = Device(today: "2027-01-05")
+        var definition = Device.definition("v1", .daily(every: 2, starting: .initially(try #require(LocalDate(startDate)))))
+        definition.firstDay = LocalDate(firstDay)
+        try device.register([definition], revision: 1)
+        #expect(device.versions.first?.supported?.firstDay == LocalDate(expected))
+        // It is only used once.
+        definition.firstDay = "2026-12-02"
+        #expect(try device.register([definition], revision: 2).isEmpty)
+        definition.title = "v3"
+        try device.register([definition], revision: 3)
+        #expect(device.versions.last?.supported?.firstDay == "2027-01-05")
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func countsFromTheFirstDayWithoutAStartDate() throws {
+        var device = Device(today: "2027-01-05")
+        var definition = Device.definition("v1", .daily(every: 3))
+        definition.firstDay = "2027-01-01"
+        try device.register([definition], revision: 1)
+        let version = try #require(device.versions.first?.supported)
+        #expect(version.schedule.start == .on("2027-01-01"))
+        #expect(version.firstDay == "2027-01-01")
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatIsOverIsWrittenIfItAppliedBefore() throws {
+        var device = Device(today: "2027-01-05")
+        var definition = Device.definition("v1", .once(on: "2027-01-02"))
+        definition.firstDay = "2027-01-01"
+        #expect(try device.register([definition], revision: 1).count == 1)
+        #expect(device.versions.first?.supported?.firstDay == "2027-01-02")
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func versionThatWouldNeverBeDueIsNotWritten() throws {

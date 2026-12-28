@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+package import Foundation
 import GroveFHIRContract
 
 
@@ -42,6 +43,16 @@ public struct LocalTime: Hashable, Sendable {
             return nil
         }
         self.secondOfDay = hour * 3600 + minute * 60 + second
+    }
+
+    /// Creates the time that clocks show at a point in time.
+    ///
+    /// - Parameters:
+    ///   - date: The point in time.
+    ///   - timeZone: The time zone in which to look at a clock.
+    package init(_ date: Date, in timeZone: TimeZone) {
+        let localSeconds = Int64(date.timeIntervalSince1970.rounded(.down)) + Int64(timeZone.secondsFromGMT(for: date))
+        self.secondOfDay = Int(ExchangeInstant.floorDivide(localSeconds, by: 86_400).remainder)
     }
 }
 

@@ -64,6 +64,8 @@ struct SchedulerState: Sendable {
     private let subject: String
     private(set) var histories: [TaskIdentifier: TaskHistory] = [:]
     private(set) var unsupported: [UnsupportedResource] = []
+    /// The ids of everything that is stored about occurrences, also of records that are `entered-in-error` or not supported.
+    private(set) var recordIDs: Set<String> = []
 
     init() {
         subject = ""
@@ -102,6 +104,9 @@ struct SchedulerState: Sendable {
     }
 
     private mutating func add(_ task: ModelsR4.Task) {
+        if let id = task.id?.value?.string {
+            recordIDs.insert(id)
+        }
         guard task.status.value != .enteredInError else {
             return
         }
@@ -128,6 +133,9 @@ struct SchedulerState: Sendable {
             }
         case "Task":
             let isRecord = json["extension"]?.elements.contains { $0["url"]?.text == SchedulerFormat.occurrenceURL } ?? false
+            if let id = json["id"]?.text {
+                recordIDs.insert(id)
+            }
             if isRecord, json["status"]?.text != TaskStatus.enteredInError.rawValue {
                 report(reference, reason: resource.reason)
             }
@@ -153,6 +161,11 @@ extension SchedulerState {
             .sorted { $0.id < $1.id }
     }
 
+    /// The ids of all tasks with an identifier system that have at least one version.
+    func registeredTasks(system: String) -> Set<String> {
+        Set(histories.lazy.filter { $0.key.system == system && !$0.value.versions.isEmpty }.map(\.key.value))
+    }
+
     /// The occurrence with an id, if there is one.
     func occurrence(_ id: TaskOccurrence.ID) -> TaskOccurrence? {
         histories[id.task]?.occurrences(of: id.task, in: id.date...id.date, subject: subject).first { $0.id == id }
@@ -162,6 +175,14 @@ extension SchedulerState {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskHistory {
+    /// The occurrences that the schedule of the task has on a date, without completions that don't fit it.
+    func scheduledOccurrences(of task: TaskIdentifier, on date: LocalDate) -> [TaskOccurrence.ID] {
+        guard let schedule = version(on: date)?.supported?.storedSchedule, schedule.dueDates.contains(date) else {
+            return []
+        }
+        return schedule.occurrenceTimes.map { TaskOccurrence.ID(task: task, date: date, time: $0) }
+    }
+
     /// The occurrences in a range of dates, in no particular order.
     ///
     /// This implements "Calculating occurrences" in `docs/fhir-scheduler/occurrences.md`.
@@ -173,8 +194,7 @@ extension TaskHistory {
                 continue
             }
             for date in version.storedSchedule.dueDates.dates(in: range) where self.version(on: date)?.id == version.id {
-                let times: [LocalTime?] = version.storedSchedule.times.isEmpty ? [nil] : version.storedSchedule.times
-                for time in times {
+                for time in version.storedSchedule.occurrenceTimes {
                     let id = TaskOccurrence.ID(task: task, date: date, time: time)
                     scheduled.insert(id)
                     occurrences.append(occurrence(id, version: version, subject: subject))

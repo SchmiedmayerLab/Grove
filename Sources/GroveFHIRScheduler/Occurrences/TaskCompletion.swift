@@ -75,14 +75,23 @@ extension ModelsR4.Task {
     ///   - versionID: The id of the version that the user saw.
     ///   - subject: The exact text for the user's reference.
     ///   - completedAt: When the user completed the occurrence, with the UTC offset of their device.
+    ///   - writtenAt: When the resource is written, if that is later.
     ///   - result: A reference to the result.
-    init(completing occurrence: TaskOccurrence.ID, id: String, versionID: String, subject: String, at completedAt: DateTime, result: Reference?) {
+    init(
+        completing occurrence: TaskOccurrence.ID,
+        id: String,
+        versionID: String,
+        subject: String,
+        at completedAt: DateTime,
+        writtenAt: DateTime? = nil,
+        result: Reference?
+    ) {
         var parts = [Extension(url: SchedulerFormat.Part.date, value: .date(FHIRPrimitive(FHIRDate(occurrence.date))))]
         if let time = occurrence.time {
             parts.append(Extension(url: SchedulerFormat.Part.time, value: .time(FHIRPrimitive(FHIRTime(time)))))
         }
         self.init(
-            authoredOn: FHIRPrimitive(completedAt),
+            authoredOn: FHIRPrimitive(writtenAt ?? completedAt),
             executionPeriod: Period(end: FHIRPrimitive(completedAt)),
             extension: [Extension(extension: parts, url: SchedulerFormat.Extension.occurrence)],
             focus: Reference(
@@ -92,7 +101,7 @@ extension ModelsR4.Task {
             for: Reference(reference: FHIRPrimitive(FHIRString(subject))),
             id: FHIRPrimitive(FHIRString(id)),
             intent: "order",
-            lastModified: FHIRPrimitive(completedAt),
+            lastModified: FHIRPrimitive(writtenAt ?? completedAt),
             output: result.map { [TaskOutput(type: CodeableConcept(text: "Result"), value: .reference($0))] },
             status: FHIRPrimitive(.completed)
         )

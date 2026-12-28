@@ -116,8 +116,10 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// Something that the app wants to do with a task set.
     private struct Operation {
         enum Kind {
-            case register([TaskDefinition], as: TaskSetRevision)
+            case register([TaskDefinition], as: TaskSetRevision, from: (any EarlierScheduler)?)
             case end(run: Int, date: LocalDate)
+            /// Imports what another scheduler has recorded for the tasks of the set.
+            case importCompletions(from: any EarlierScheduler)
         }
 
         let id = UUID()
@@ -190,6 +192,11 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// Until then, tasks and completions can be missing, for example after the app was reinstalled.
     public var isCaughtUp: Bool {
         snapshot?.isCaughtUp ?? false
+    }
+
+    /// The ids of everything that is stored about occurrences, also of undone completions.
+    package var recordIDs: Set<String> {
+        state.recordIDs
     }
 
     /// The resources with changes that the server hasn't confirmed yet, such as `Task/1234`.
@@ -472,6 +479,11 @@ extension FHIRScheduler {
         return snapshot.isCaughtUp && !snapshot.unconfirmed.contains { $0.hasPrefix("ServiceRequest/") }
     }
 
+    private func isReady(for operation: Operation) -> Bool {
+        // An import only adds completions. It doesn't wait until the server has confirmed the tasks, so that the user never sees them without these.
+        if case .importCompletions = operation.kind { isCaughtUp } else { isReadyForOperations }
+    }
+
     /// Registers all tasks of a task set.
     ///
     /// An app registers its complete task set whenever it starts. The scheduler stores new tasks, creates a new version of tasks that have changed,
@@ -491,6 +503,21 @@ extension FHIRScheduler {
     ///     then tries to store them again by itself.
     @discardableResult
     public func register(_ tasks: [TaskDefinition], as set: String, revision: Int, run: Int = 1) async throws -> TaskSetStatus {
+        try await register(tasks, as: set, revision: revision, run: run, from: nil)
+    }
+
+    /// Registers all tasks of a task set, and imports what another scheduler has recorded for them.
+    ///
+    /// - Parameter earlierScheduler: The other scheduler, or `nil` if there is none. The import runs right after the tasks were registered, also if that
+    ///     happens later.
+    @discardableResult
+    package func register(
+        _ tasks: [TaskDefinition],
+        as set: String,
+        revision: Int,
+        run: Int,
+        from earlierScheduler: (any EarlierScheduler)?
+    ) async throws -> TaskSetStatus {
         try TaskSetRevision(set: set, run: run, revision: revision).validate()
         var ids: Set<String> = []
         for task in tasks {
@@ -500,7 +527,20 @@ extension FHIRScheduler {
             }
         }
         cancelRegistrations(of: set)
-        return try await schedule(Operation(set: set, kind: .register(tasks, as: TaskSetRevision(set: set, run: run, revision: revision))))
+        let revision = TaskSetRevision(set: set, run: run, revision: revision)
+        var operations = [Operation(set: set, kind: .register(tasks, as: revision, from: earlierScheduler))]
+        if let earlierScheduler {
+            cancelImports(for: set)
+            operations.append(Operation(set: set, kind: .importCompletions(from: earlierScheduler)))
+        }
+        return try await schedule(operations)
+    }
+
+    /// Imports what another scheduler has recorded for tasks that are registered already.
+    @discardableResult
+    package func importCompletions(from earlierScheduler: any EarlierScheduler, for set: String) async throws -> TaskSetStatus {
+        cancelImports(for: set)
+        return try await schedule([Operation(set: set, kind: .importCompletions(from: earlierScheduler))])
     }
 
     /// Ends all tasks of a task set, for example when a participant leaves a study.
@@ -521,35 +561,50 @@ extension FHIRScheduler {
     public func end(_ set: String, run: Int, on date: LocalDate) async throws -> TaskSetStatus {
         try TaskSetRevision(set: set, run: run, revision: nil).validate()
         cancelRegistrations(of: set, run: run)
-        return try await schedule(Operation(set: set, kind: .end(run: run, date: date)))
+        return try await schedule([Operation(set: set, kind: .end(run: run, date: date))])
     }
 
     private func cancelRegistrations(of set: String, run: Int? = nil) {
         func isCancelled(_ operation: Operation) -> Bool {
-            guard operation.set == set, case .register(_, let revision) = operation.kind else {
+            guard operation.set == set, case .register(_, let revision, _) = operation.kind else {
                 return false
             }
             return run.map { $0 == revision.run } ?? true
         }
+        cancelOperations(where: isCancelled)
+    }
+
+    /// A later import reads everything again, so it replaces an earlier one.
+    private func cancelImports(for set: String) {
+        cancelOperations { operation in
+            if case .importCompletions = operation.kind { operation.set == set } else { false }
+        }
+    }
+
+    private func cancelOperations(where isCancelled: (Operation) -> Bool) {
         waitingOperations.removeAll(where: isCancelled)
         finishedOperations.removeAll(where: isCancelled)
     }
 
-    private func schedule(_ operation: Operation) async throws -> TaskSetStatus {
+    /// Runs operations of one task set in their order, now or as soon as it is possible.
+    private func schedule(_ operations: [Operation]) async throws -> TaskSetStatus {
         connectToInitialBackend()
-        waitingOperations.append(operation)
-        blockedTaskSets.remove(operation.set)
-        awaitedOperations.insert(operation.id)
+        let ids = operations.map(\.id)
+        waitingOperations += operations
+        blockedTaskSets.subtract(operations.map(\.set))
+        awaitedOperations.formUnion(ids)
         // The task is independent of the caller, so that a view that disappears doesn't cancel the registration.
         _ = await Task {
             await catchUpAndRunOperations(.operation)
         }.value
-        awaitedOperations.remove(operation.id)
-        if let result = results.removeValue(forKey: operation.id) {
-            try result.get()
-            return .done
+        awaitedOperations.subtract(ids)
+        let results = ids.map { results.removeValue(forKey: $0) }
+        try results.forEach { try $0?.get() }
+        return if waitingOperations.contains(where: { ids.contains($0.id) }) {
+            .waiting
+        } else {
+            results.contains { $0 == nil } ? .cancelled : .done
         }
-        return waitingOperations.contains { $0.id == operation.id } ? .waiting : .cancelled
     }
 
     /// Catches up with the server, and then runs the waiting operations. The ones that can't run yet keep waiting.
@@ -608,10 +663,14 @@ extension FHIRScheduler {
         var stoppedSets: Set<String> = []
         var isStored = true
         for id in operations {
-            guard self.connection === connection, isReadyForOperations else {
+            guard self.connection === connection else {
                 break
             }
             guard let operation = waitingOperations.first(where: { $0.id == id }), !stoppedSets.contains(operation.set) else {
+                continue
+            }
+            guard isReady(for: operation) else {
+                stoppedSets.insert(operation.set)
                 continue
             }
             do {
@@ -665,6 +724,9 @@ extension FHIRScheduler {
 
     /// Makes the changes that an operation needs.
     private func perform(_ operation: Operation, with connection: Connection) async throws -> Outcome {
+        if case .importCompletions(let earlierScheduler) = operation.kind {
+            return try await importCompletions(from: earlierScheduler, with: connection)
+        }
         let plan = try plan(for: operation, with: connection)
         for issue in plan.issues where taskSetIssues[operation.set]?.contains(issue) != true {
             logger.error("\(String(describing: issue))")
@@ -681,6 +743,37 @@ extension FHIRScheduler {
         return remaining.isEmpty ? .complete : remaining.allSatisfy(isBlocked) ? .blocked : .refused
     }
 
+    /// Stores the completions of another scheduler that aren't stored yet.
+    ///
+    /// The user can complete something there while this runs, so it looks again after storing until there is nothing new.
+    private func importCompletions(from earlierScheduler: any EarlierScheduler, with connection: Connection) async throws -> Outcome {
+        var stored: Set<String> = []
+        while true {
+            let date = environment.now()
+            let timeZone = environment.timeZone()
+            let planner = CompletionImport(
+                subject: connection.backend.subject,
+                identifierSystem: identifierSystem,
+                today: LocalDate(date, in: timeZone),
+                now: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)
+            )
+            let resources = planner.resources(for: try earlierScheduler.completions(of: connection.backend.subject), in: state)
+                .filter { stored.insert($0.id?.value?.string ?? "").inserted }
+            guard !resources.isEmpty else {
+                try earlierScheduler.didImportCompletions(of: state.registeredTasks(system: identifierSystem))
+                return .complete
+            }
+            // Servers limit how much can be stored at once.
+            for start in stride(from: 0, to: resources.count, by: 100) {
+                let changes = resources[start..<min(start + 100, resources.count)].map { SchedulerChange.complete($0) }
+                await apply(try await connection.backend.save(changes), from: connection)
+                guard self.connection === connection else {
+                    return .refused
+                }
+            }
+        }
+    }
+
     private func plan(for operation: Operation, with connection: Connection) throws -> RegistrationPlanner.Plan {
         let date = environment.now()
         let timeZone = environment.timeZone()
@@ -691,11 +784,27 @@ extension FHIRScheduler {
             now: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)
         )
         return switch operation.kind {
-        case let .register(tasks, revision):
-            planner.plan(registering: tasks, as: revision, in: state)
+        case let .register(tasks, revision, earlierScheduler):
+            planner.plan(registering: try adapt(tasks, from: earlierScheduler, today: planner.today, for: planner.subject), as: revision, in: state)
         case let .end(run, date):
             planner.plan(ending: operation.set, run: run, on: date, in: state)
+        case .importCompletions:
+            RegistrationPlanner.Plan()
         }
+    }
+
+    /// Adds what the user already had to the tasks that aren't stored yet.
+    private func adapt(
+        _ tasks: [TaskDefinition],
+        from earlierScheduler: (any EarlierScheduler)?,
+        today: LocalDate,
+        for user: String
+    ) throws -> [TaskDefinition] {
+        guard let earlierScheduler else {
+            return tasks
+        }
+        let registered = state.registeredTasks(system: identifierSystem)
+        return try tasks.map { registered.contains($0.id) ? $0 : try earlierScheduler.adapt($0, today: today, for: user) }
     }
 
     /// Whether the server has refused the same changes twice. The scheduler only tries again the next time the app starts.

@@ -29,6 +29,11 @@ struct StoredSchedule: Hashable, Sendable {
         DueDates(rhythm: rhythm, startDate: startDate)
     }
 
+    /// The times of the occurrences on each due day. One that takes the whole day has no time.
+    var occurrenceTimes: [LocalTime?] {
+        times.isEmpty ? [nil] : times
+    }
+
     /// Whether the schedule has an occurrence in its active period.
     var hasOccurrence: Bool {
         guard let first = dueDates.first(notBefore: period.firstDay) else {

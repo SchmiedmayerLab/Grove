@@ -251,4 +251,17 @@ extension TaskSchedule {
             DueDates(rhythm: rhythm, startDate: startDate).date(at: count / max(times.count, 1) - 1)
         }
     }
+
+    /// How often the task is due on each date of a range. Dates on which it isn't due are left out.
+    ///
+    /// - Parameters:
+    ///   - range: The range of dates.
+    ///   - startDate: The date from which the schedule counts.
+    package func numberOfOccurrences(in range: ClosedRange<LocalDate>, startDate: LocalDate) -> [LocalDate: Int] {
+        guard let range = ActivePeriod(firstDay: range.lowerBound, lastDay: lastDay(startDate: startDate)).clamped(to: range) else {
+            return [:]
+        }
+        let dates = DueDates(rhythm: rhythm, startDate: startDate).dates(in: range)
+        return Dictionary(uniqueKeysWithValues: dates.map { ($0, max(times.count, 1)) })
+    }
 }
