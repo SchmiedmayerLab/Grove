@@ -57,7 +57,7 @@ public final class Outcome {
     /// We use the occurrence date to match the outcome to the ``Occurrence`` instance.
     /// `Date` is independent of any specific calendar or time zone, representing a time interval relative to an absolute reference date.
     /// Therefore, you can think of this property as an occurrence index that is monotonic but not necessarily continuous.
-    private(set) var occurrenceStartDate: Date
+    package private(set) var occurrenceStartDate: Date
 
     /// The associated task of the outcome.
     public private(set) var task: Task

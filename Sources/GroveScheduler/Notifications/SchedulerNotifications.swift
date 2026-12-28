@@ -493,7 +493,7 @@ extension SchedulerNotifications {
     // swiftlint:disable function_body_length
     /// Adds the notification requests for the upcoming events of the given tasks.
     ///
-    /// Leaves out every task for which the Standard's ``SchedulerNotificationsConstraint/shouldScheduleNotifications(for:)`` returns `false`.
+    /// Leaves out tasks that have moved to another scheduler, and every task for which the Standard's ``SchedulerNotificationsConstraint/shouldScheduleNotifications(for:)`` returns `false`.
     /// A request that can't be added is logged and skipped, so that it doesn't keep the remaining tasks from getting their notifications.
     /// - Parameters:
     ///   - tasks: The tasks that have notifications enabled.
@@ -512,7 +512,7 @@ extension SchedulerNotifications {
         let now = range.lowerBound
         let constraint = standard as? any SchedulerNotificationsConstraint
         var upcomingEventsByTask: [[Event]] = []
-        for task in tasks {
+        for task in tasks where !scheduler.movedTasks.ids.contains(task.id) {
             if let constraint, await !constraint.shouldScheduleNotifications(for: task) {
                 continue
             }

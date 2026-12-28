@@ -190,6 +190,14 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
     /// Observer closures that are called in response to new ``Outcome``s being added to the Scheduler.
     /// - Note: the `UUID` only serves as a means of identifying the individual closures, so that we can remove them upon termination
     private var outcomeObservers: [UUID: @MainActor (Outcome) -> Void] = [:]
+    /// The tasks that another scheduler shows now.
+    package private(set) var movedTasks = MovedTasks()
+    private let movedTasksSubject = PassthroughSubject<Void, Never>()
+    /// Sends a value when ``movedTasks`` changes, which changes nothing in the database.
+    var movedTasksDidChange: some Publisher<Void, Never> {
+        movedTasksSubject
+    }
+
     /// Creates a new Scheduler, using on-disk persistence.
     nonisolated public convenience init() {
         self.init(persistence: .onDisk)
@@ -209,6 +217,7 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
                 _container = .failure(DataError.invalidContainer(SchedulerStorageUnavailableError()))
                 return
             }
+            movedTasks = MovedTasks(in: directory)
             let iOS26MigrationFlagUrl = directory.appending(component: Self.didPerformIOS26MigrationFlagFilename)
             if fileManager.itemExists(at: persistentStorageUrl) {
                 if !fileManager.itemExists(at: iOS26MigrationFlagUrl) {
@@ -690,6 +699,7 @@ extension Scheduler {
     /// - Returns: The list of events that occurred in the given date `range` for tasks that fulfill the provided `taskPredicate` returned as a list that is sorted by the events
     ///     ``Event/occurrence`` in ascending order.
     public func queryEvents(for range: Range<Date>, predicate taskPredicate: Predicate<Task> = .true) throws -> [Event] {
+        let taskPredicate = withoutMovedTasks(taskPredicate)
         let tasks = try queryTasks(for: range, predicate: taskPredicate)
         let outcomes = try queryOutcomes(for: range, predicate: taskPredicate)
         return assembleEvents(for: range, tasks: tasks, outcomes: outcomes)
@@ -713,6 +723,9 @@ extension Scheduler {
     /// Query all upcoming events for a specific task version, in a specific time period.
     public func queryEvents(for task: Task, in range: Range<Date>) throws -> [Event] {
         let taskId = task.id
+        guard !movedTasks.ids.contains(taskId) else {
+            return []
+        }
         let outcomes = try queryOutcomes(for: range, predicate: #Predicate { $0.id == taskId })
         return assembleEvents(for: range, tasks: CollectionOfOne(task), outcomes: outcomes)
     }
@@ -817,6 +830,7 @@ extension Scheduler {
     }
 
     func queryEventsAnchor(for range: Range<Date>, predicate taskPredicate: Predicate<Task> = .true) throws -> Set<PersistentIdentifier> {
+        let taskPredicate = withoutMovedTasks(taskPredicate)
         let taskIdentifier = try queryTaskIdentifiers(with: Task.inRangePredicate(for: range), combineWith: taskPredicate)
         let outcomeIdentifiers = try queryOutcomeIdentifiers(for: range, predicate: taskPredicate)
 
@@ -878,7 +892,7 @@ extension Scheduler {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Scheduler {
     func hasTasksWithNotifications(for range: PartialRangeFrom<Date>) throws -> Bool {
-        let rangePredicate = Task.inPartialRangeFromPredicate(for: range)
+        let rangePredicate = withoutMovedTasks(Task.inPartialRangeFromPredicate(for: range))
         var descriptor = FetchDescriptor<Task>(
             predicate: #Predicate { task in
                 rangePredicate.evaluate(task) && task.scheduleNotifications
@@ -950,6 +964,43 @@ extension Scheduler {
             }
         )
         return try Set(context.fetchIdentifiers(descriptor))
+    }
+}
+
+
+// MARK: Moved Tasks
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension Scheduler {
+    /// Changes which tasks another scheduler shows, and updates the events and the notifications of this one.
+    ///
+    /// - Throws: An error if this can't be stored. Nothing changes then.
+    package func updateMovedTasks(_ update: (inout MovedTasks) -> Void) throws {
+        var updated = movedTasks
+        update(&updated)
+        guard updated != movedTasks else {
+            return
+        }
+        if case .onDisk(let directory) = persistence {
+            try updated.write(to: directory)
+        }
+        let hasSameTasks = updated.ids == movedTasks.ids
+        movedTasks = updated
+        if !hasSameTasks {
+            movedTasksSubject.send()
+            manuallyScheduleNotificationRefresh()
+        }
+    }
+
+    /// Lets a predicate leave out moved tasks. It stays as it is if nothing has moved.
+    private func withoutMovedTasks(_ predicate: Predicate<Task>) -> Predicate<Task> {
+        guard !movedTasks.ids.isEmpty else {
+            return predicate
+        }
+        let moved = Array(movedTasks.ids)
+        return #Predicate { task in
+            !moved.contains(task.id) && predicate.evaluate(task)
+        }
     }
 }
 
