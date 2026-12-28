@@ -13,8 +13,12 @@ import SwiftUI
 struct UITestsApp: App {
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
-                ChatTestView()
+            if ProcessInfo.processInfo.arguments.contains("--interventions") {
+                InterventionsTestView()
+            } else {
+                NavigationStack {
+                    ChatTestView()
+                }
             }
         }
     }

@@ -365,6 +365,52 @@
         }
       }
     },
+    "DISMISS_INTERVENTION %@": {
+      "comment": "Accessibility label of the button that dismisses a notice. The argument is the notice's text.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinweis ausblenden: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss Notice: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar aviso: %@"
+          }
+        }
+      }
+    },
+    "DISMISS_INTERVENTION_INPUT_LABEL": {
+      "comment": "What to say in Voice Control to tap the button that dismisses a notice.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinweis ausblenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss Notice"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar aviso"
+          }
+        }
+      }
+    },
     "EDIT_QUEUED_MESSAGE": {
       "localizations": {
         "de": {
