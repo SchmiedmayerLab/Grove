@@ -18,6 +18,12 @@ import UserNotifications
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct TaskRemindersTests {
+    private enum SlowResult: CaseIterable {
+        case isPending
+        case isDelivered
+        case fails
+    }
+
     /// Keeps the notifications instead of delivering them.
     @available(iOS 18, macOS 15, watchOS 11, *)
     private final class Center: ReminderCenter {
@@ -28,8 +34,8 @@ struct TaskRemindersTests {
         var visible: [String: UNNotificationContent] = [:]
         /// The identifiers of all notifications that were added.
         var added: [String] = []
-        /// Whether adding a notification takes until the test continues it.
-        var isSlow = false
+        /// What happens to the next notification that is added, after the test has continued it.
+        var slowResult: SlowResult?
         var adding: CheckedContinuation<Void, Never>?
         /// How often the system is asked for time in the background at the moment.
         var numberOfBackgroundTimes = 0
@@ -62,9 +68,18 @@ struct TaskRemindersTests {
         }
 
         func add(_ request: UNNotificationRequest) async throws {
-            if isSlow {
-                isSlow = false
+            if let slowResult {
+                self.slowResult = nil
                 await withCheckedContinuation { adding = $0 }
+                switch slowResult {
+                case .isPending:
+                    break
+                case .isDelivered:
+                    visible[request.identifier] = request.content
+                    return
+                case .fails:
+                    throw CancellationError()
+                }
             }
             requests[request.identifier] = request
             added.append(request.identifier)
@@ -361,26 +376,54 @@ struct TaskRemindersTests {
 
     /// The system can still be adding a reminder when the user signs out.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func reminderThatIsAddedWhileTheUserSignsOutIsRemoved() async throws {
+    @Test(arguments: SlowResult.allCases)
+    private func reminderThatIsAddedWhileTheUserSignsOutIsRemoved(result: SlowResult) async throws {
         let center = try #require(center as? Center)
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
         try await scheduler.register([task("a")], as: Self.set, revision: 1)
-        center.isSlow = true
+        center.slowResult = result
         let update = _Concurrency.Task { await reminders.update() }
         while center.adding == nil {
             await _Concurrency.Task.yield()
         }
         scheduler.disconnect()
         reminders.userDidSignOut()
-        // The reminders of the user are removed before the slow one arrives.
+        // The next user has the same task, and their reminders are there before the slow one arrives.
+        scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
+        try await scheduler.register([task("a", title: "New", count: 1)], as: Self.set, revision: 1)
         await reminders.update()
+        #expect(center.summary == ["01-04 09:00 New"])
+        let count = center.added.count
         center.adding?.resume()
         await update.value
-        #expect(center.requests.isEmpty)
-        #expect(center.added.count == 1)
+        #expect(center.summary == ["01-04 09:00 New"])
+        #expect(center.visible.isEmpty)
+        // Only a reminder that has replaced the one of the next user makes it necessary to add that one again.
+        #expect(center.added.count == (result == .isPending ? count + 2 : result == .isDelivered ? count + 1 : count))
+    }
+
+    /// The answer to a refresh is for the user who was signed in when it began.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refreshOfAUserWhoSignsOutIsCancelled() async throws {
+        let center = try #require(center as? Center)
+        let scheduler = makeScheduler()
+        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        let reminders = TaskReminders()
+        let standard = SlowStandard()
+        reminders.start(for: scheduler, with: center, constraint: standard)
+        scheduler.use(reminders)
+        let refresh = _Concurrency.Task { await scheduler.refresh() }
+        while standard.waiting == nil {
+            await _Concurrency.Task.yield()
+        }
+        // The server has answered by now, but the app is still deciding.
+        try await _Concurrency.Task.sleep(for: .milliseconds(50))
+        scheduler.disconnect()
+        standard.waiting?.resume()
+        #expect(await !refresh.value)
     }
 
     /// The app can need a while to decide about a reminder. The refresh of the next user doesn't wait for a decision about the last one.

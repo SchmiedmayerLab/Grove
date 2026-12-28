@@ -325,7 +325,7 @@ extension FHIRScheduler {
         let isCaughtUp = await catchUpAndRunOperations(.refresh)
         await isUpdated
         await updateReminders(for: connection)
-        return isCaughtUp
+        return isCaughtUp && self.connection === connection
     }
 
     /// Updates the reminders of a user as soon as their data is there, which can take a moment after the start of the app.

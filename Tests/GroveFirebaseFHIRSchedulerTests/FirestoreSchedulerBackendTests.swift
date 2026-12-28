@@ -379,13 +379,14 @@ struct FirestoreSchedulerBackendTests {
             _ = try await backend.save([.undo(task: "c\(index)", at: "2027-01-05T10:00:00+01:00")])
         }
         try await device.goOnline()
-        // Nobody listens to the backend, so nothing is reported.
-        for _ in 0..<20 {
-            let snapshot = try? await backend.catchUp()
-            #expect(snapshot?.tasks.allSatisfy { $0.status.value == .enteredInError } != false)
-            try await _Concurrency.Task.sleep(for: .milliseconds(10))
+        // Nobody listens to the backend, so nothing is reported. The answers for the calls arrive one after the other.
+        let end = ContinuousClock.now + .milliseconds(300)
+        while ContinuousClock.now < end {
+            let snapshot = try await backend.save([])
+            #expect(snapshot.tasks.count == 10)
+            #expect(snapshot.tasks.allSatisfy { $0.status.value == .enteredInError })
+            #expect(snapshot.unconfirmed.count == 10)
         }
-        #expect(try await backend.catchUp().tasks.count == 10)
     }
 
     /// Every database has its own queue of unsent writes. A call that waits in one of them is not refused because it is missing in the other one.
