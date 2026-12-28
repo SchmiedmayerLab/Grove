@@ -60,11 +60,16 @@ extension StudyBundle {
     /// A renderer then picks the language to show.
     public func questionnaire(for fileRef: FileReference) -> Questionnaire? {
         do {
-            return try Self.merged(try localizedQuestionnaires(for: fileRef))?.questionnaire
+            return try mergedQuestionnaire(for: fileRef)
         } catch {
             Self.logger.error("Unable to load questionnaire '\(fileRef)': \(error)")
             return nil
         }
+    }
+
+    /// Loads a questionnaire resource like ``questionnaire(for:)``, but throws if one of its files can't be read.
+    func mergedQuestionnaire(for fileRef: FileReference) throws -> Questionnaire? {
+        try Self.merged(try localizedQuestionnaires(for: fileRef))?.questionnaire
     }
 
     /// Loads the questionnaire resource with the specified filename.
@@ -109,21 +114,15 @@ extension StudyBundle {
         return fileRefs.sorted(using: [KeyPathComparator(\.category.rawValue), KeyPathComparator(\.filename)])
     }
 
-    /// Every per-locale file of the questionnaire, in no particular order.
+    /// Every per-locale file of the questionnaire, in the alphabetical order of their names.
     func localizedQuestionnaires(for fileRef: FileReference) throws -> [LocalizedQuestionnaire] {
-        let urls = (try? FileManager.default.contentsOfDirectory(
-            at: Self.folderUrl(for: fileRef.category, relativeTo: bundleUrl),
-            includingPropertiesForKeys: nil
-        )) ?? []
-        return try LocalizedFileResolution
-            .selectCandidatesIgnoringLocalization(matching: LocalizedFileResource(fileRef), from: urls)
-            .map { candidate in
-                LocalizedQuestionnaire(
-                    questionnaire: try JSONDecoder().decode(Questionnaire.self, from: Data(contentsOf: candidate.url)),
-                    localization: candidate.localization,
-                    url: candidate.url
-                )
-            }
+        try files(for: fileRef).map { file in
+            LocalizedQuestionnaire(
+                questionnaire: try JSONDecoder().decode(Questionnaire.self, from: Data(contentsOf: file.url)),
+                localization: file.localization,
+                url: file.url
+            )
+        }
     }
 
     /// Rewrites every questionnaire as one multilingual file in its base file's place, removing the other per-locale files.

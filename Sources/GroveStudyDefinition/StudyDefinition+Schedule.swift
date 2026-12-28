@@ -273,3 +273,18 @@ extension StudyLifecycleEvent: CustomDebugStringConvertible {
         }
     }
 }
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension StudyDefinition {
+    /// The prefix of the ids that the tasks of studies have in `GroveScheduler`.
+    ///
+    /// Deliberately carries no vendor name: this is a primary key in the scheduler store, and every
+    /// outcome a participant records hangs off a row keyed by it.
+    package static let schedulerTaskIDPrefix = "studyComponentTask."
+
+    /// The id that the task of a schedule has in `GroveScheduler`.
+    package func schedulerTaskID(of schedule: ComponentSchedule) -> String {
+        "\(Self.schedulerTaskIDPrefix)\(id.uuidString).\(schedule.componentId).\(schedule.id)"
+    }
+}

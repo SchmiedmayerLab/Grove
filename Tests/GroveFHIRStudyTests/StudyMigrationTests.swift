@@ -1,0 +1,166 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+#if canImport(Darwin)
+import Foundation
+import Grove
+@testable import GroveFHIRScheduler
+@testable import GroveFHIRStudy
+import GroveHealthKit
+@_spi(APISupport) @_spi(TestingSupport) import GroveScheduler
+import GroveSchedulerMigration
+import GroveStudy
+import GroveStudyDefinition
+import GroveTesting
+import Testing
+
+
+private actor TestStandard: Standard, HealthKitConstraint {
+    func handleNewSamples<Sample>(
+        _ addedSamples: some Collection<Sample>,
+        ofType sampleType: SampleType<Sample>
+    ) async -> HealthKitAnchorCommitAction? {
+        nil
+    }
+
+    func handleDeletedObjects<Sample>(
+        _ deletedObjects: some Collection<HKDeletedObject>,
+        ofType sampleType: SampleType<Sample>,
+        deletedAfter: Date?
+    ) async -> HealthKitAnchorCommitAction? {
+        nil
+    }
+}
+
+
+/// Users who have taken part in a study with `StudyManager`. It always uses the current time, so all dates are relative to today.
+@Suite(.serialized, .timeLimit(.minutes(1)))
+@MainActor
+struct StudyMigrationTests {
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @MainActor
+    private final class Device {
+        let old = Scheduler(persistence: .inMemory)
+        let manager = StudyManager(persistence: .inMemory)
+        let new = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: OnDeviceSchedulerBackend(persistence: .inMemory))
+        let migration = SchedulerMigration()
+        let today = LocalDate(.now)
+
+        /// The tasks in the old scheduler until in 3 weeks, such as `110 -4 done` with the number of the schedule.
+        var oldEvents: [String] {
+            get throws {
+                try old.queryEvents(for: Self.date(-100)..<Self.date(22)).map { event in
+                    let schedule = event.task.id.split(separator: ".").last.flatMap { UUID(uuidString: String($0)) }
+                    return describe(schedule, LocalDate(event.occurrence.start), isDone: event.isCompleted)
+                }
+            }
+        }
+
+        init() {
+            withDependencyResolution(standard: TestStandard()) {
+                old
+                manager
+                new
+                migration
+            }
+        }
+
+        static func date(_ days: Int) -> Date {
+            let calendar = Calendar.current
+            return calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: .now)) ?? .now
+        }
+
+        func newOccurrences(enrollment: Int = 1) -> [String] {
+            new.occurrences(in: today.adding(days: -100)...today.adding(days: 21)).compactMap { occurrence in
+                let id = StudyTaskID(occurrence.id.task)
+                return id?.enrollment == enrollment ? describe(id?.schedule, occurrence.date, isDone: occurrence.state == .done) : nil
+            }
+        }
+
+        private func describe(_ schedule: UUID?, _ date: LocalDate, isDone: Bool) -> String {
+            let number = (100...199).first { TestStudy.uuid($0) == schedule } ?? 0
+            let days = (-200...200).first { today.adding(days: $0) == date } ?? 999
+            return "\(number) \(days)" + (isDone ? " done" : "")
+        }
+
+        func completeOldEvents(_ schedule: Int) throws {
+            for event in try old.queryEvents(for: Self.date(-100)..<Date.now) where event.task.id.hasSuffix(TestStudy.uuid(schedule).uuidString) {
+                try event.complete()
+            }
+        }
+    }
+
+    /// A task every 2 weeks, one that is due once, and an ECG that leads to another one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private func study() throws -> StudyBundle {
+        var study = TestStudy()
+        try study.addArticle(1, ["en-US": ("Every 2 weeks", nil)])
+        try study.addArticle(2, ["en-US": ("Once", nil)])
+        try study.addArticle(3, ["en-US": ("ECG", nil)])
+        study.addSchedule(110, of: 1, .repeated(.weekly(interval: 2, weekday: nil, hour: 0)))
+        study.addSchedule(120, of: 2, .once(.event(.activation, time: .midnight)))
+        study.addSchedule(130, of: 3, .once(.event(.activation, time: .midnight)))
+        study.addSchedule(131, of: 3, .once(.event(.completedTask(componentId: TestStudy.uuid(3)), offsetInDays: 5, time: .midnight)))
+        return try study.bundle()
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func everythingThatTheSchedulerSupportsMoves() async throws {
+        let device = Device()
+        let study = try study()
+        // The user joined 18 days ago, and has installed the app again today.
+        try await device.manager.enroll(in: study, enrollmentDate: Device.date(-18))
+        #expect(try device.oldEvents == ["110 -18", "110 -4", "120 0", "130 0", "110 10"].sorted { $0.numbers.day < $1.numbers.day })
+        try device.completeOldEvents(110)
+        try device.completeOldEvents(120)
+
+        let participation = StudyParticipation(joinedOn: device.today.adding(days: -18))
+        #expect(try await device.migration.register(study, for: participation) == .done)
+        // What was done stays done, also if its day is another one now.
+        #expect(device.newOccurrences() == ["110 -18 done", "120 -18 done", "110 -4 done", "110 10"].sorted { $0.numbers.day < $1.numbers.day })
+        #expect(device.new.issues.isEmpty)
+        // The ECG stays in the old scheduler, because only that one can create the next one.
+        #expect(try device.oldEvents == ["130 0"])
+        try device.completeOldEvents(130)
+        #expect(try device.oldEvents == ["130 0 done", "131 5"])
+        #expect(try device.migration.unimportedOutcomes().count == 1)
+
+        #expect(try await device.migration.register(study, for: participation) == .done)
+        #expect(device.newOccurrences().count == 4)
+    }
+
+    /// A device that hasn't been used since the user started over still has old data.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func oldCompletionsDoNotCountAfterStartingOver() async throws {
+        let device = Device()
+        let study = try study()
+        try await device.manager.enroll(in: study, enrollmentDate: Device.date(-18))
+        try device.completeOldEvents(110)
+        let outcomes = try device.old.queryAllOutcomes().count
+        #expect(outcomes == 2)
+
+        var participation = StudyParticipation(joinedOn: device.today.adding(days: -18))
+        participation.rejoin(on: device.today.adding(days: 1), .startOver)
+        #expect(try await device.migration.register(study, for: participation) == .done)
+        #expect(device.newOccurrences(enrollment: 2) == ["110 1", "120 1", "110 15"])
+        #expect(try device.oldEvents == ["130 0"])
+        #expect(try device.migration.unimportedOutcomes().count == outcomes)
+    }
+}
+
+
+extension String {
+    /// The numbers in the description of an event.
+    fileprivate var numbers: (schedule: Int, day: Int) {
+        let parts = split(separator: " ").compactMap { Int($0) }
+        return (parts[0], parts[1])
+    }
+}
+#endif

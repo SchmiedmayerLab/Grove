@@ -1,0 +1,79 @@
+# ``GroveFHIRStudy``
+
+<!--
+
+This source file is part of the Grove open-source project.
+
+SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+
+SPDX-License-Identifier: MIT
+
+-->
+
+Turns a study into tasks of the FHIR scheduler, in the same way on all devices of a user.
+
+> Important: Don't use this module in an app that is released yet, because the format of the stored data can still change.
+
+## Overview
+
+A [`StudyBundle`](../../GroveStudyDefinition/GroveStudyDefinition.docc/GroveStudyDefinition.md) says what participants have to do and when. This module registers these tasks with [`FHIRScheduler`](../../GroveFHIRScheduler/GroveFHIRScheduler.docc/GroveFHIRScheduler.md), which shares them between the devices of a user.
+
+### Remember when the user takes part
+
+``StudyParticipation`` contains the days on which a user has joined and left the study. Your app stores it once per user, because all of their devices need the same one:
+
+```swift
+// The user has finished joining.
+var participation = StudyParticipation(joinedOn: LocalDate(.now))
+
+// The user leaves.
+participation.leave(on: LocalDate(.now))
+
+// The user joins again, and gets new tasks that count from today.
+participation.rejoin(on: LocalDate(.now), .startOver)
+```
+
+When the user installs your app again or uses another device, load the participation from your server. If you don't change it, everything continues. If you want them to start from the beginning, call ``StudyParticipation/rejoin(on:_:)`` with ``StudyParticipation/RejoinBehavior/startOver``. This applies to all of their devices.
+
+### Register the tasks
+
+Register the study whenever the app starts, right after the user has joined, and whenever the study or the participation has changed. Do this also when the user has left the study, because this is what ends the tasks:
+
+```swift
+try await scheduler.connect(to: backend)
+try await scheduler.register(study, for: participation)
+```
+
+If your app has used `StudyManager` before, call `register(_:for:)` of `SchedulerMigration` in the same way instead. What the user has done before then stays done. You can keep `StudyManager`. It still collects health data, and still schedules the tasks that this module leaves out.
+
+These are the tasks that start when the user has done something else, such as a walk test 14 days after the last one, and all other tasks of the component that has to be done before. The log says which schedules are left out.
+
+### Show the tasks
+
+The tasks appear in the scheduler like all others. ``StudyTaskID`` tells which component of the study a task comes from:
+
+```swift
+func component(for occurrence: TaskOccurrence) -> StudyDefinition.Component? {
+    guard let id = StudyTaskID(occurrence.id.task), id.enrollment == participation.periods.last?.enrollment else {
+        return nil
+    }
+    return study.studyDefinition.component(withId: id.component)
+}
+```
+
+If this returns `nil`, the user can't do the task on this device, because the study doesn't have it any more, because it belongs to an earlier enrollment, or because another device already has a newer version of the study. Don't show such an occurrence if it is still open.
+
+The rules by which a study becomes tasks are described in the design document `docs/fhir-scheduler/studies.md` in the Grove repository. Read it before you change this module, because other platforms have to get the same tasks.
+
+## Topics
+
+### Taking part in a study
+
+- ``StudyParticipation``
+- ``StudyParticipation/Period``
+- ``StudyParticipation/RejoinBehavior``
+- ``StudyParticipation/InvalidPeriods``
+
+### Tasks of a study
+
+- ``StudyTaskID``

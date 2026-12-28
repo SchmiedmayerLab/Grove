@@ -13,7 +13,7 @@ SPDX-License-Identifier: MIT
 This document describes how existing data moves to the new scheduler, and what is different for apps that switch.
 For the terms used here, see the [overview](README.md#terms).
 
-The module `GroveSchedulerMigration` implements it. Only the part for the tasks of a study is missing, see [Before My Heart Counts can switch](#before-my-heart-counts-can-switch).
+The module `GroveSchedulerMigration` implements it. For the tasks of a study, `GroveFHIRStudy` [adds what is needed](studies.md#moving-from-studymanager).
 
 ## Both schedulers side by side
 
@@ -80,8 +80,7 @@ If the old store can't be read, the app gets an error, and the scheduler tries a
 A task that moves in a later release of the app is imported then.
 This changes the task set, so the release needs a higher revision than the one before. Otherwise, an older release on another device would treat the new task as removed and end it.
 
-A study that only uses the revision of its study definition doesn't fulfill this: two releases of the app can use the same study definition and move different tasks.
-How the revision of a study is built is part of [Q7](decisions.md#open-questions).
+The tasks of a study can't move step by step. All of them move together, except those that [the rules leave out](studies.md#which-schedules-become-tasks).
 
 ### Stopping the old scheduler
 
@@ -121,7 +120,7 @@ The first day is only used if the task isn't stored yet. If a new device of the 
 
 ### Converting a completion
 
-- **Task:** the app says which new task each old task became, because only the app knows this. `GroveStudy` will do it for study tasks.
+- **Task:** the app says which new task each old task became, because only the app knows this. `GroveFHIRStudy` does it for the tasks of a study.
 - **Date and time:** the old scheduler stored the start of an event as a point in time. It is converted to a local date and time in the time zone of the old version's recurrence rule, which contains the one it was created in. A one-time task has no such rule, so the device's current time zone is used. The same applies to all other old dates.
 - **Whole-day events:** the old scheduler moves the start of the task back to the last midnight where the user is, lets the rule count from there, and then moves every event back to midnight too. While the user is in another time zone than the one of the rule, an event therefore starts at another point in time than at home. Where the user was isn't stored. The date is found in two steps:
   1. This depends on whether the rule contains the days of the week, of the month or of the year:
@@ -224,10 +223,15 @@ My Heart Counts is an app for a heart study, and the reason for this redesign. I
 
 **Tasks that follow a completion.** Every completed ECG leads to another ECG 5 days later, and every completed 6-minute walk test to another one 14 days later.
 These need [relative schedules](occurrences.md#relative-schedules-planned), which aren't part of the first iteration.
-Until then, both tasks have to stay in the old scheduler, together with the first ECG and the first walk test, because the old scheduler only reacts to its own completions. The other tasks can move.
+Until then, both tasks stay in the old scheduler, together with the first ECG and the first walk test, because the old scheduler only reacts to its own completions. `GroveFHIRStudy` [leaves them out](studies.md#which-schedules-become-tasks). The other 14 tasks can move.
 
-**Tasks that start with the activation.** Other tasks are due a number of days after the study was activated on a device.
-For several devices to agree, the activation has to happen once per user instead of once per installation, or become a [recorded event](occurrences.md#recorded-events).
+**When a user takes part.** The app has to store [the periods](studies.md#when-a-user-takes-part) in which a user takes part, once per user and as plain dates.
+Today, it stores the point in time at which the account was created, and its server records when the user leaves and joins again.
+When a user of an earlier version updates, the first device stores the list. Two devices can do this at the same time, so only the first list may count.
+
+**Joining again.** Today, all one-time tasks start again when a user joins again or installs the app again, and the repeating ones keep their rhythm. The new scheduler offers either to [start over or to continue](studies.md#leaving-and-joining-again). Starting over is closer to what happens today.
+
+**Tasks of an earlier version of the study.** Today, `StudyManager` deletes them. In the new scheduler, open ones stay visible, so the app has to [hide them](studies.md#names-and-numbers).
 
 **Skipped tasks.** The app completes an ECG with a note if the participant can't record one, and doesn't count it as done. Such an outcome would be imported as done, and that can't be corrected later. How an app says that an outcome means "skipped" is open ([Q17](decisions.md#open-questions)).
 

@@ -134,6 +134,14 @@ public struct LocalDate: Hashable, Sendable {
         let clamped = overflow ? (days < 0 ? supported.lowerBound : supported.upperBound) : min(max(sum, supported.lowerBound), supported.upperBound)
         return LocalDate(dayNumber: clamped) ?? self
     }
+
+    /// The date that is a number of months after this one, or before it if the number is negative.
+    ///
+    /// If that month is shorter, this is its last day. The result is `nil` if it is outside of the years 1 to 9999.
+    package func adding(months: Int) -> LocalDate? {
+        let (sum, overflow) = monthNumber.addingReportingOverflow(Int64(months))
+        return overflow ? nil : LocalDate(monthNumber: sum, day: day)
+    }
 }
 
 
@@ -177,6 +185,25 @@ extension LocalDate: LosslessStringConvertible, ExpressibleByStringLiteral {
             preconditionFailure("'\(value)' is not a date in the form 2027-01-04.")
         }
         self = date
+    }
+}
+
+
+/// A date is encoded as text in the form `2027-01-04`.
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension LocalDate: Codable {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let text = try container.decode(String.self)
+        guard let date = LocalDate(text) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "'\(text)' is not a date in the form 2027-01-04.")
+        }
+        self = date
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(description)
     }
 }
 

@@ -41,7 +41,7 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     public var completionPolicy: CompletionPolicy
     /// Whether and when a device reminds the user.
     public var reminder: Reminder?
-    /// The canonical URL of the study component that the task comes from, for example a questionnaire of the study.
+    /// The canonical URL of the study component that the task comes from, for example `urn:uuid:` with the id of the component.
     public var component: String?
     /// The first day on which the task applies, if the user already had it before, for example in another scheduler.
     ///
@@ -89,7 +89,8 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition {
-    func validate() throws(FHIRScheduler.InvalidTaskSet) {
+    /// Checks whether the scheduler can store this task.
+    package func validate() throws(FHIRScheduler.InvalidTaskSet) {
         let problem: String? = if !TaskIdentifier.isValid(id) {
             "The id may only contain ASCII characters without spaces."
         } else if let problem = title.problem ?? instructions?.problem {

@@ -129,6 +129,22 @@ extension StudyBundle {
         )
     }
     
+    /// Every per-locale file that a ``FileReference`` stands for, in the alphabetical order of their names.
+    ///
+    /// Throws if the files exist but can't be listed, so that this isn't mistaken for a bundle without them.
+    func files(for fileRef: FileReference) throws -> [LocalizedFileResource.Resolved] {
+        let folderUrl = Self.folderUrl(for: fileRef.category, relativeTo: bundleUrl)
+        guard FileManager.default.fileExists(atPath: folderUrl.path) else {
+            return []
+        }
+        return LocalizedFileResolution
+            .selectCandidatesIgnoringLocalization(
+                matching: LocalizedFileResource(fileRef),
+                from: try FileManager.default.contentsOfDirectory(at: folderUrl, includingPropertiesForKeys: nil)
+            )
+            .sorted { $0.url.lastPathComponent.unicodeScalars.lexicographicallyPrecedes($1.url.lastPathComponent.unicodeScalars) }
+    }
+
     /// Resolves a `FileReference`, based on a locale.
     ///
     /// This function will fetch a list of all resources matching the ``FileReference``, and select the one with the best-matching locale.

@@ -26,6 +26,7 @@ builder:
         - GroveProviderFHIR
         - GroveFHIRScheduler
         - GroveFHIRSchedulerUI
+        - GroveFHIRStudy
         - EDFFormat
         - GroveFirebaseAccount
         - GroveFirebaseConfiguration

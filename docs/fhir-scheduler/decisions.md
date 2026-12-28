@@ -153,13 +153,16 @@ An older app can then tell that a newer one has already updated the tasks, and u
 If a new study revision changes on which day after the enrollment a task is due, this also applies to participants who are already in the study.
 All participants then follow the same revision.
 
-The catch is that someone who has already done a one-time task can get it again.
+The catch is that someone who has already done a one-time task can get it again. If the new day is over already, someone who hasn't done it doesn't get it any more.
 See [Possible later changes](#possible-later-changes).
 
 ### D19: The app decides what happens when a participant joins a study again
 
 The scheduler only offers to end a task set and to resume it.
-Whether a participant starts over or continues is a question for the study, so `GroveStudy` offers both, and the app chooses. See [Ending and resuming a task set](behavior.md#ending-and-resuming-a-task-set).
+Whether a participant starts over or continues is a question for the study, so `GroveFHIRStudy` offers both, and the app chooses. See [Leaving and joining again](studies.md#leaving-and-joining-again).
+
+The same applies when a participant installs the app again or uses another device: the app decides whether everything continues or starts over.
+In `GroveStudy`, every installation starts some of the tasks again, because the scheduler has lost its data.
 
 ### D20: In a short month, a task is due on the last day
 
@@ -261,6 +264,13 @@ If a text changes in a later release, the app shows the new one without a new re
 
 *Rejected:* storing only the key of the text, because no other platform and no server could show it. Requiring a new revision for every change of a text.
 
+### D35: The app stores when a user takes part in a study
+
+All devices of a user need the same dates for when they joined and left, or they create different tasks.
+Apps with accounts often have these dates on their server already. The app therefore stores them and passes them to the scheduler, see [When a user takes part](studies.md#when-a-user-takes-part).
+
+*Rejected:* Grove stores a FHIR `ResearchSubject` next to the tasks. Apps would get this for free, but some would have the dates in two places that can contradict each other, and every backend would need a third kind of resource. This can still be added later.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -275,6 +285,7 @@ These were decided one way, but may be changed later. Don't build anything that 
 | Tasks follow local time. | A task can have a fixed time zone. | D7 |
 | Reminders don't use a server push. | Servers can send a silent push after a completion. | D10 |
 | Every reminder is scheduled on its own, so they run out if the app isn't opened for a long time. | A task without an end that is due every day could use one repeating notification. It would also remind on days on which the task is already done. | [How many reminders](behavior.md#how-many-reminders) |
+| The app stores when a user takes part in a study. | Grove can store it too, as a `ResearchSubject`. | D35 |
 | The migration imports no old versions. | An "import everything" mode. | D11 |
 
 ## Assumptions
@@ -297,19 +308,20 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | **A24** | The mark that ends a version contains an id for the change, so that a server can tell a slower device from a repeated change. | [Registration mark](data-format.md#registration-mark) |
 | **A25** | A completion points to its version with `focus`, and not with `basedOn`. | [A completion (`Task`)](data-format.md#a-completion-task) |
 | **A26** | The data of the old scheduler belongs to the first user who signs in, and what it records later to whoever is signed in then. | [Whose data it is](migration.md#whose-data-it-is) |
+| **A27** | During the first 7 days of an enrollment, tasks also apply on the days before they were registered. | [Registering](studies.md#registering) |
+| **A28** | The names, the numbers and the rules by which a study becomes tasks. | [Studies](studies.md) |
 
 ## Open questions
 
-Q6 has been decided and became D19, Q9 became D28, Q10 became part of D14, and Q16 became D26.
+Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 became D28, Q10 became part of D14, Q15 became part of D19, and Q16 became D26.
 
 ### Affect the data format
 
 - **Q1: Does a server have to accept a completion before it counts?** Some study platforms may need this. Backends can already report changes that the server hasn't confirmed, so an app could show them differently. Raised in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83).
-- **Q2: How does this fit the study guide?** Either the guide changes where the two [don't fit together](data-format.md#relation-to-the-grove-study-guide), or the scheduler converts its data. Also raised in Grove#83.
+- **Q2: How does this fit the study guide?** Either the guide changes where the two [don't fit together](data-format.md#relation-to-the-grove-study-guide), or the scheduler converts its data. The guide also only allows `http` and `https` URLs for study components, but [the scheduler uses](studies.md#names-and-numbers) `urn:uuid:`. Changing this later creates a new version of every task. Also raised in Grove#83.
 - **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on.
 - **Q4: How does a device choose a translation?** The [current rule](behavior.md#texts-and-translations) hasn't been compared with other platforms yet. It is the one of the system on Apple devices, and Android has its own, for example for a user who prefers European Portuguese if there is only a Brazilian translation.
 - **Q5: What can an app attach to a task or a completion?** `GroveScheduler` allows any `Codable` value, and tags. Studies can use `instantiatesCanonical` to name the study component. Whether apps need more isn't clear.
-- **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The date of the enrollment has to be stored once per user, so that all devices calculate the same start dates. The revision has to increase when the app maps the same study definition to other tasks, for example while its tasks [move step by step](migration.md#moving-tasks-step-by-step). `GroveStudy` also has to store once per user whether the user is taking part, which enrollment is the current one, its run, and when each earlier run ended. `ResearchSubject` is a candidate for this.
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.
 
 ### Affect the implementation
@@ -322,7 +334,6 @@ Q6 has been decided and became D19, Q9 became D28, Q10 became part of D14, and Q
 ### Specific to My Heart Counts
 
 - **Q14: Are completions restored that were lost in earlier reinstalls?** The server still has the questionnaire answers and other results, so some of them could be rebuilt.
-- **Q15: What replaces the activation of a study per installation?** See [Migration](migration.md#before-my-heart-counts-can-switch).
 - **Q17: How does an app migrate outcomes that don't mean "done"?** My Heart Counts marks an ECG that a participant can't record as skipped. The format has `cancelled` for this ([D23](#d23-a-server-can-close-an-occurrence)), but only servers write it so far. The app would have to say what each outcome means.
 
 ## To be tested before the format is final

@@ -101,13 +101,13 @@ This task belongs to revision 4 of an app's task set. It asks the user to measur
 | `intent` | yes | Always `order`. |
 | `code.text` | yes | The title. |
 | `patientInstruction` | no | The instructions. |
-| `category` | no | The kind of task, for example to choose an icon. The codes are `questionnaire`, `measurement` and `medication`. An app uses its own code system for others. |
+| `category` | no | The kind of task, for example to choose an icon. The codes are `questionnaire`, `measurement`, `medication`, `article`, `walking-test` and `running-test`. An app uses its own code system for others. |
 | `subject` | yes | The user. FHIR requires it, so an app without accounts uses one fixed reference. |
 | `occurrenceTiming` | yes | The schedule and the active period. See [Schedules and occurrences](occurrences.md). |
 | `occurrenceTiming.repeat.boundsPeriod` | `start` yes, `end` if the version was ended | The active period. `end` is included. While the status is `active`, it is the end of the schedule, if there is one. A version with the status `revoked` or `completed` without an `end` is unsupported, because nobody can say until when it applied. |
 | `replaces` | when there is one | The version that this one replaces. |
 | `authoredOn` | yes | When this version was written, with a time and a UTC offset. |
-| `instantiatesCanonical` | no | The study component that the task comes from, for example a questionnaire of the study. |
+| `instantiatesCanonical` | no | The [study component](studies.md#names-and-numbers) that the task comes from. |
 | `language` | no | The language of the title and the instructions, without their translations. |
 
 Dates are always complete (`2027-01-04`). Local times always have the form `09:00:00`, without fractions of a second, from `00:00:00` to `23:59:59`.

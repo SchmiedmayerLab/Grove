@@ -244,6 +244,7 @@ var products: [Product] = [
     // MARK: GroveFHIRScheduler
     .library(name: "GroveFHIRScheduler", targets: ["GroveFHIRScheduler"]),
     .library(name: "GroveFHIRSchedulerUI", targets: ["GroveFHIRSchedulerUI"]),
+    .library(name: "GroveFHIRStudy", targets: ["GroveFHIRStudy"]),
     // MARK: GroveFileFormats
     .library(name: "EDFFormat", targets: ["EDFFormat"]),
     // MARK: GroveFoundation
@@ -954,6 +955,46 @@ var targets: [Target] = [
             .target(name: "GroveFHIRSchedulerUI"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .target(
+        name: "GroveFHIRStudy",
+        dependencies: { () -> [Target.Dependency] in
+            var deps: [Target.Dependency] = [
+                .target(name: "GroveFHIRScheduler"),
+                .target(name: "GroveFoundation"),
+                .target(name: "GroveScheduler"),
+                .target(name: "GroveStudyDefinition")
+            ]
+            #if canImport(Darwin)
+            deps.append(.target(name: "GroveSchedulerMigration"))
+            #endif
+            return deps
+        }(),
+        exclude: targetExcludes("GroveFHIRStudy"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveFHIRStudyTests",
+        dependencies: { () -> [Target.Dependency] in
+            var deps: [Target.Dependency] = [
+                .target(name: "GroveFHIRScheduler"),
+                .target(name: "GroveFHIRSchedulerTesting"),
+                .target(name: "GroveFHIRStudy"),
+                .target(name: "GroveScheduler"),
+                .target(name: "GroveStudyDefinition")
+            ]
+            #if canImport(Darwin)
+            deps += [
+                .target(name: "GroveSchedulerMigration"),
+                .target(name: "GroveStudy"),
+                .target(name: "GroveTesting")
+            ]
+            #endif
+            return deps
+        }(),
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),

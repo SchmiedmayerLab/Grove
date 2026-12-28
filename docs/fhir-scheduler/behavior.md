@@ -55,7 +55,7 @@ Anything the scheduler reports, such as an unsupported resource or a refused cha
 
 An app registers its complete task set whenever it starts.
 It passes an identifier for the set and a revision, which is a whole number that it increases whenever something in the set changes.
-A study uses the revision of its study definition, as long as the app always registers all tasks of the study (see [Moving tasks step by step](migration.md#moving-tasks-step-by-step)).
+For the tasks of a study, both are [the same in every app](studies.md#names-and-numbers).
 
 All apps that register the same set share one count, also across platforms.
 The same revision has to mean the same tasks with the same content on iOS and on Android.
@@ -154,8 +154,7 @@ A task has been registered if a revision has written a version of it, also if th
 **A study** sets a start date, which is the date of the enrollment plus an offset.
 If a new study revision changes the offset, the task moves for all participants, also for those who are already in the study. Someone who has already done a one-time task gets it again if its new day isn't over yet.
 
-This only works if all devices calculate the same date. The enrollment therefore has to be stored once per user as a plain date, not as a point in time. Otherwise, two devices in different time zones get different dates, and the task moves back and forth.
-Where this date is stored is part of [Q7](decisions.md#open-questions).
+This only works if all devices calculate the same date. The enrollment therefore has to be stored once per user as a plain date, see [When a user takes part](studies.md#when-a-user-takes-part).
 
 **An initial start date** is only for tasks that come from the old scheduler, see [Migration](migration.md#the-start-date). Every device has its own old start date there, and the first one that is stored applies to all of them.
 
@@ -209,7 +208,7 @@ The old versions still end.
 ### Ending and resuming a task set
 
 When a participant leaves a study, all of its tasks have to end, although the study's revision hasn't changed. They may also come back later.
-The scheduler offers two functions for this. When they are used is up to the app or to `GroveStudy` (**assumption A21** for how they work).
+The scheduler offers two functions for this (**assumption A21** for how they work). [Studies](studies.md#registering) explains when a study uses them.
 
 ```swift
 try await scheduler.end("https://example.org/my-app/task-sets/main", run: 1, on: lastDate)
@@ -237,20 +236,6 @@ The app has to make sure of three things, because only it knows whether the user
 
 The days between two runs aren't covered by any version, so nothing was missed on them.
 **Accepted:** if a change by a device that didn't know about the end arrives late, some of these days can stay covered and show up as missed.
-
-**Joining a study again.** `GroveStudy` lets the app choose what happens:
-
-```swift
-enum RejoinBehavior {
-    /// The participant gets new tasks, counted from the new enrollment. Earlier completions stay as history.
-    case startOver
-    /// The tasks of the earlier enrollment come back with their old rhythm.
-    case resume
-}
-```
-
-- **`startOver`** needs nothing special from the scheduler. The enrollment is part of the task set and of the task identifiers, so a new enrollment has new tasks.
-- **`resume`** keeps the enrollment, ends the earlier run and registers the set with the next one.
 
 ### Planned or open
 

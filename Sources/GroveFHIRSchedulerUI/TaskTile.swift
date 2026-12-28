@@ -245,6 +245,9 @@ extension TaskDefinition.Category {
         case .questionnaire: LocalizedStringResource("Questionnaire", bundle: .module)
         case .measurement: LocalizedStringResource("Measurement", bundle: .module)
         case .medication: LocalizedStringResource("Medication", bundle: .module)
+        case .article: LocalizedStringResource("Article", bundle: .module)
+        case .walkingTest: LocalizedStringResource("Walking Test", bundle: .module)
+        case .runningTest: LocalizedStringResource("Running Test", bundle: .module)
         default: nil
         }
     }
@@ -254,6 +257,9 @@ extension TaskDefinition.Category {
         case .questionnaire: "heart.text.clipboard.fill"
         case .measurement: "heart.text.square.fill"
         case .medication: "pills.circle.fill"
+        case .article: "text.rectangle.page.fill"
+        case .walkingTest: "figure.walk.circle.fill"
+        case .runningTest: "figure.run.circle.fill"
         default: nil
         }
     }

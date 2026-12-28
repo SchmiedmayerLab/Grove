@@ -60,6 +60,13 @@
       }
     },
     {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveFHIRStudyTests",
+        "name": "GroveFHIRStudyTests"
+      }
+    },
+    {
       "target" : {
         "containerPath" : "container:",
         "identifier" : "GroveHealthKitFHIRTests",

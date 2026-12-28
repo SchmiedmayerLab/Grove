@@ -519,6 +519,11 @@ extension FHIRScheduler {
         !taskSetsToRunAgain.isEmpty || waitingOperations.contains { !blockedTaskSets.contains($0.set) }
     }
 
+    /// The current date on this device.
+    package var today: LocalDate {
+        LocalDate(environment.now(), in: environment.timeZone())
+    }
+
     /// Whether the stored versions are up to date, and the server has confirmed or refused all changes that this device has made to them.
     private var isReadyForOperations: Bool {
         guard let snapshot else {

@@ -60,9 +60,9 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | [Firebase backend](backends.md#firebase) with its security rules | implemented in `GroveFirebaseFHIRScheduler`, and tested with the Firestore emulator |
 | [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS. On macOS and watchOS, there are reminders, but no refresh in the background. |
 | Texts from an app's [string catalog](behavior.md#texts-from-a-string-catalog) | implemented |
-| [Migration](migration.md) from `GroveScheduler` | implemented in `GroveSchedulerMigration`, and tested with the old scheduler's own database. A study's tasks can't move yet, because `GroveStudy` doesn't use the new scheduler. |
+| [Migration](migration.md) from `GroveScheduler` | implemented in `GroveSchedulerMigration`, and tested with the old scheduler's own database |
 | User interface | A list for one day and a tile for one task, in `GroveFHIRSchedulerUI`. What else apps need is open ([Q18](decisions.md#open-questions)). |
-| Use in `GroveStudy` | not yet |
+| [The tasks of a study](studies.md) | implemented in `GroveFHIRStudy`, except those that follow another task. `GroveStudy` itself still uses the old scheduler, and both can be used together. |
 
 ## Documents
 
@@ -71,6 +71,7 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | [Data format](data-format.md) | Which resources and fields are stored, and which fields may ever change? |
 | [Schedules and occurrences](occurrences.md) | Which schedules are supported, and how are occurrences calculated from them? |
 | [Behavior](behavior.md) | What happens when an app registers, completes or undoes a task? How do reminders, texts and accounts work? |
+| [Studies](studies.md) | Which tasks does a study have, and what do all platforms have to do in the same way? |
 | [Backends](backends.md) | What must a storage backend do, and what may it leave out? |
 | [Migration](migration.md) | How does data move over from `GroveScheduler`, and what is different? |
 | [Decisions and open questions](decisions.md) | Why was it designed this way, what was rejected, and what is still undecided? |
@@ -94,7 +95,8 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | **Trigger** | Something that happened and that a task's schedule counts from, such as the completion of another task. Planned. |
 | **Recorded event** | A stored note that something happened, which can be a trigger. Planned. |
 | **Study component** | One part of a study that a participant gets as a task, such as a questionnaire or a walking test. |
-| **Enrollment, activation** | The day a participant joins a study, and the day the study is set up on a device. |
+| **Enrollment** | The time from the day on which a participant joins a study until they start over. It can have breaks, see [When a user takes part](studies.md#when-a-user-takes-part). |
+| **Activation** | In study definitions, the day on which the study was set up on a device. The new scheduler treats it like the enrollment. |
 
 ## Rules that must not be broken
 

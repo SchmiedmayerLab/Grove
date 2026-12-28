@@ -42,7 +42,7 @@ import SwiftData
 @MainActor
 public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultInitializable {
     @Dependency(Scheduler.self) private var earlierScheduler
-    @Dependency(FHIRScheduler.self) private var scheduler
+    @Dependency(FHIRScheduler.self) package var scheduler
 
     private let logger = Logger(subsystem: "org.grovealliance.scheduler", category: "SchedulerMigration")
     /// The task sets that were registered since the app started.
@@ -131,6 +131,20 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         run: Int = 1,
         renamed: [String: String] = [:]
     ) async throws -> FHIRScheduler.TaskSetStatus {
+        try await register(tasks, as: set, revision: revision, run: run, renamed: renamed, completedSince: nil)
+    }
+
+    /// Registers all tasks of a task set, and moves those that the old scheduler has, but not everything that the user has done.
+    ///
+    /// - Parameter earliestDate: What the user did before this date stays in the old scheduler.
+    package func register( // swiftlint:disable:this function_parameter_count
+        _ tasks: [TaskDefinition],
+        as set: String,
+        revision: Int,
+        run: Int,
+        renamed: [String: String],
+        completedSince earliestDate: LocalDate?
+    ) async throws -> FHIRScheduler.TaskSetStatus {
         let ids = Set(tasks.map(\.id))
         if let missing = renamed.values.sorted().first(where: { !ids.contains($0) }) {
             throw FHIRScheduler.InvalidTaskSet.task(id: missing, reason: "An old task should move to it, but it isn't part of the set.")
@@ -138,7 +152,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         // An old id that is listed belongs to the task it was renamed to, also if a new task uses the same id.
         let newIDs = Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }).merging(renamed) { $1 }
         try FHIRScheduler.TaskSetRevision(set: set, run: run, revision: revision).validate(tasks)
-        let movingTasks = MovingTasks(scheduler: earlierScheduler, newIDs: newIDs)
+        let movingTasks = MovingTasks(scheduler: earlierScheduler, newIDs: newIDs, earliestDate: earliestDate)
         self.movingTasks[set] = movingTasks
         return try await scheduler.register(tasks, as: set, revision: revision, run: run, from: movingTasks)
     }

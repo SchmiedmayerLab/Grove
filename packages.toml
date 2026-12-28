@@ -106,10 +106,10 @@ linuxTargets = ["GroveFHIRContract", "GroveProviderFHIR"]
 
 [GroveFHIRScheduler]
 platforms = ["iOS", "macOS", "watchOS", "Linux"]
-targets = ["GroveFHIRScheduler", "GroveFHIRSchedulerTesting", "GroveFHIRSchedulerUI", "GroveFHIRStore", "GroveSchedulerMigration"]
-tests = ["GroveFHIRSchedulerTests", "GroveFHIRSchedulerUITests", "GroveFHIRStoreTests", "GroveSchedulerMigrationTests"]
+targets = ["GroveFHIRScheduler", "GroveFHIRSchedulerTesting", "GroveFHIRSchedulerUI", "GroveFHIRStore", "GroveFHIRStudy", "GroveSchedulerMigration"]
+tests = ["GroveFHIRSchedulerTests", "GroveFHIRSchedulerUITests", "GroveFHIRStoreTests", "GroveFHIRStudyTests", "GroveSchedulerMigrationTests"]
 uiTests = ["iOS"]
-linuxTargets = ["GroveFHIRScheduler", "GroveFHIRStoreTests"]
+linuxTargets = ["GroveFHIRScheduler", "GroveFHIRStoreTests", "GroveFHIRStudy"]
 
 [GroveFileFormats]
 platforms = ["iOS", "macOS", "watchOS", "visionOS", "tvOS"]

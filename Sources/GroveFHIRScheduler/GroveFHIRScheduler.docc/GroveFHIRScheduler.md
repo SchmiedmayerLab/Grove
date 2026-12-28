@@ -12,7 +12,7 @@
 
 Schedule tasks for a user, record when they were done, and share both between their devices as FHIR resources.
 
-> Important: Don't use this module in an app that is released yet, because the format of the stored data can still change. The use in `GroveStudy` is missing.
+> Important: Don't use this module in an app that is released yet, because the format of the stored data can still change.
 
 ## Overview
 
@@ -87,6 +87,10 @@ Increase the revision whenever something in the set changes. The scheduler ends 
 You don't have to increase it if you only correct a text or a translation in your string catalog, see ``TaskDefinition/Text/init(localized:)``.
 
 All devices that register the same revision have to pass the same tasks, whatever their language and their platform are. An older app that isn't updated yet recognizes a newer revision and changes nothing. If a task has changed but the revision hasn't, the change is ignored, and it is in ``FHIRScheduler/issues``.
+
+### Studies
+
+The module `GroveFHIRStudy` registers the tasks of a study, so that they are the same on all devices and platforms.
 
 ### Local time
 

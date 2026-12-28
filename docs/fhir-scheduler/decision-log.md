@@ -170,6 +170,13 @@ The first draft of these documents contained 20 assumptions. The five most impor
 |---|---|---|---|---|
 | **L80** | A text in an app's string catalog changes. Does the app have to increase the revision? | Yes, like for any other change (recommended) · No, the app shows the new text by itself | No. This would be too easy to miss. | [D34](decisions.md#d34-texts-from-a-string-catalog-change-without-a-new-revision) |
 
+## 28 December 2026: the tasks of a study
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L81** | Who stores the days on which a user joined and left a study? | The app (recommended) · Grove, as a FHIR `ResearchSubject` next to the tasks | The app. | [D35](decisions.md#d35-the-app-stores-when-a-user-takes-part-in-a-study) |
+| **L82** | A participant installs the app again, or signs in on a second device. Do they get the one-time tasks of the study again? | No, everything continues (recommended) · Yes, every installation starts them again | The app decides, as in L47. | [D19](decisions.md#d19-the-app-decides-what-happens-when-a-participant-joins-a-study-again) |
+
 ## Left open on purpose
 
 | Topic | State |
@@ -177,7 +184,7 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | Localization | How a device chooses a translation is still open ([Q4](decisions.md#open-questions)). The rest is decided (L80). |
 | A server and an app both change a task | Undefined (L25). |
 | The result of an undone completion | Left to the app (L33). |
-| Joining a study again | Left to the app (L47). |
+| Joining a study again, or installing the app again | Left to the app (L47, L82). |
 | Whether a server has to accept a completion, and how the format fits the study guide | Waits for an answer in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83) (L39). |
 | A task follows another task that repeats. Does every completion get its own follow-up, or only the first one? | This was asked, but not answered. Until it is, "every completion" is part of assumption [A9](decisions.md#assumptions). |
 

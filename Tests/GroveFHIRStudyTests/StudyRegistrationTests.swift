@@ -1,0 +1,288 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+@testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
+@testable import GroveFHIRStudy
+import GroveStudyDefinition
+import Synchronization
+import Testing
+
+
+/// Several devices of a user who takes part in a study.
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct StudyRegistrationTests {
+    /// The current date on all devices.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private final class Today: Sendable {
+        private let date: Mutex<String>
+
+        var now: Date {
+            let date = date.withLock { $0 }
+            return (try? Date("\(date)T12:00:00Z", strategy: .iso8601)) ?? .distantPast
+        }
+
+        init(_ date: String) {
+            self.date = Mutex(date)
+        }
+
+        func set(_ date: String) {
+            self.date.withLock { $0 = date }
+        }
+    }
+
+    /// An app on one of the user's devices.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @MainActor
+    private struct App {
+        let backend: SimulatedServerBackend
+        let scheduler: FHIRScheduler
+
+        /// The tasks that are due between two dates, such as `1 10 2027-01-05 done` with the enrollment and the number of the schedule.
+        var occurrences: [String] {
+            scheduler.occurrences(in: "2027-01-01"..."2027-03-31").map { occurrence in
+                let id = StudyTaskID(occurrence.id.task)
+                let schedule = (100...199).first { TestStudy.uuid($0) == id?.schedule }
+                return "\(id?.enrollment ?? 0) \(schedule ?? 0) \(occurrence.date) \(occurrence.state)"
+            }
+        }
+
+        init(_ server: SimulatedServer, _ today: Today) async throws {
+            backend = await SimulatedServerBackend(server: server)
+            await backend.setSendsBeforeCatchingUp(true)
+            scheduler = FHIRScheduler(
+                identifierSystem: "https://example.org/tasks",
+                environment: FHIRScheduler.Environment(now: { today.now }, timeZone: { .gmt }, retryDelay: { _ in .milliseconds(1) })
+            )
+            try await scheduler.connect(to: backend)
+        }
+
+        /// Registers a study as an app does when it starts, and waits until the server has everything.
+        func start(_ study: StudyBundle, _ participation: StudyParticipation) async throws {
+            var status = try await scheduler.register(study, for: participation)
+            for _ in 0..<1000 where status == .waiting {
+                await backend.send()
+                status = try await scheduler.register(study, for: participation)
+            }
+            #expect(status == .done)
+            await backend.send()
+            #expect(scheduler.issues.isEmpty)
+        }
+
+        /// Receives what other devices have done.
+        func update() async {
+            #expect(await scheduler.refresh())
+        }
+
+        func complete(_ schedule: Int, on date: LocalDate) async throws {
+            let occurrence = try #require(scheduler.occurrences(on: date).first { StudyTaskID($0.id.task)?.schedule == TestStudy.uuid(schedule) })
+            _ = try await scheduler.complete(occurrence)
+            await backend.send()
+        }
+    }
+
+    /// A study with a task every 2 weeks and one that is due once, 6 days after the enrollment.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private func study(revision: UInt = 1, _ change: (inout TestStudy) throws -> Void = { _ in }) throws -> StudyBundle {
+        var study = TestStudy()
+        study.revision = revision
+        try study.addArticle(1, ["en-US": ("Every 2 weeks", nil)])
+        try study.addArticle(2, ["en-US": ("Once", nil)])
+        study.addSchedule(110, of: 1, .repeated(.weekly(interval: 2, weekday: nil, hour: 6)))
+        study.addSchedule(120, of: 2, .once(.event(.activation, offsetInDays: 6)))
+        try change(&study)
+        return try study.bundle()
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func allDevicesShowTheSame() async throws {
+        let server = SimulatedServer()
+        let today = Today("2027-01-05")
+        let (phone, tablet) = (try await App(server, today), try await App(server, today))
+        let participation = StudyParticipation(joinedOn: "2027-01-05")
+        try await phone.start(study(), participation)
+        try await phone.complete(110, on: "2027-01-05")
+        let calls = await tablet.backend.numberOfCalls
+        try await tablet.start(study(), participation)
+        #expect(await tablet.backend.numberOfCalls == calls)
+        let expected = [
+            "1 110 2027-01-05 done", "1 120 2027-01-11 open", "1 110 2027-01-19 open", "1 110 2027-02-02 open", "1 110 2027-02-16 open",
+            "1 110 2027-03-02 open", "1 110 2027-03-16 open", "1 110 2027-03-30 open"
+        ]
+        #expect(phone.occurrences == expected)
+        #expect(tablet.occurrences == expected)
+        // The app has been installed again.
+        #expect(try await App(server, today).occurrences == expected)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func resuming() async throws {
+        let server = SimulatedServer()
+        let today = Today("2027-01-05")
+        let app = try await App(server, today)
+        var participation = StudyParticipation(joinedOn: "2027-01-05")
+        try await app.start(study(), participation)
+        try await app.complete(110, on: "2027-01-05")
+
+        today.set("2027-01-08")
+        participation.leave(on: "2027-01-08")
+        try await app.start(study(), participation)
+        #expect(app.occurrences == ["1 110 2027-01-05 done"])
+
+        // The rhythm stays the same, and the task that would have been due in the meantime doesn't come back.
+        today.set("2027-02-20")
+        participation.rejoin(on: "2027-02-20", .resume)
+        try await app.start(study(), participation)
+        #expect(app.occurrences == ["1 110 2027-01-05 done", "1 110 2027-03-02 open", "1 110 2027-03-16 open", "1 110 2027-03-30 open"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func startingOver() async throws {
+        let server = SimulatedServer()
+        let today = Today("2027-01-05")
+        let app = try await App(server, today)
+        var participation = StudyParticipation(joinedOn: "2027-01-05")
+        try await app.start(study(), participation)
+        try await app.complete(110, on: "2027-01-05")
+        today.set("2027-01-12")
+        try await app.complete(120, on: "2027-01-11")
+
+        // The user has installed the app again, and it lets them start over.
+        today.set("2027-03-05")
+        participation.rejoin(on: "2027-03-05", .startOver)
+        let newInstallation = try await App(server, today)
+        try await newInstallation.start(study(), participation)
+        let expected = [
+            "1 110 2027-01-05 done", "1 120 2027-01-11 done", "1 110 2027-01-19 open", "1 110 2027-02-02 open", "1 110 2027-02-16 open",
+            "1 110 2027-03-02 open", "2 110 2027-03-05 open", "2 120 2027-03-11 open", "2 110 2027-03-19 open"
+        ]
+        #expect(newInstallation.occurrences == expected)
+        await app.update()
+        #expect(app.occurrences == expected)
+    }
+
+    /// The app is closed before it has ended the earlier enrollment, and another device doesn't know yet that it is over.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func earlierEnrollmentNeverStaysActive() async throws {
+        let server = SimulatedServer()
+        let today = Today("2027-01-05")
+        let (phone, tablet) = (try await App(server, today), try await App(server, today))
+        let old = StudyParticipation(joinedOn: "2027-01-05")
+        try await phone.start(study(), old)
+        try await tablet.start(study(), old)
+
+        today.set("2027-01-20")
+        var new = old
+        new.rejoin(on: "2027-01-20", .startOver)
+        try await phone.start(study(), new)
+        // This device adds a task to the earlier enrollment.
+        let newerStudy = try study(revision: 2) { study in
+            try study.addArticle(3, ["en-US": ("New", nil)])
+            study.addSchedule(130, of: 3, .repeated(.weekly(weekday: nil, hour: 6)))
+        }
+        try await tablet.start(newerStudy, old)
+        await phone.update()
+        #expect(phone.occurrences.contains { $0.hasPrefix("1 130") })
+        try await phone.start(study(), new)
+        #expect(!phone.occurrences.contains { $0.hasPrefix("1 130") })
+        try await tablet.start(newerStudy, new)
+        await phone.update()
+        #expect(tablet.occurrences == phone.occurrences)
+        #expect(tablet.occurrences.filter { $0.hasPrefix("1") } == ["1 110 2027-01-05 open", "1 120 2027-01-11 open", "1 110 2027-01-19 open"])
+        #expect(tablet.occurrences.contains { $0.hasPrefix("2 130") })
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func registeringLateOnTheFirstDays() async throws {
+        let today = Today("2027-01-05")
+        let participation = StudyParticipation(joinedOn: "2027-01-03")
+        let app = try await App(SimulatedServer(), today)
+        let study = try study { $0.addSchedule(121, of: 2, .once(.event(.enrollment))) }
+        try await app.start(study, participation)
+        #expect(app.occurrences.prefix(3) == ["1 121 2027-01-03 open", "1 110 2027-01-03 open", "1 120 2027-01-09 open"])
+
+        // Someone who joined long ago doesn't see everything as missed.
+        today.set("2027-02-20")
+        let laterApp = try await App(SimulatedServer(), today)
+        try await laterApp.start(study, participation)
+        #expect(laterApp.occurrences == ["1 110 2027-02-28 open", "1 110 2027-03-14 open", "1 110 2027-03-28 open"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func endThatIsKnownInAdvance() async throws {
+        let server = SimulatedServer()
+        let today = Today("2027-01-05")
+        let app = try await App(server, today)
+        var participation = StudyParticipation(joinedOn: "2027-01-05", until: "2027-02-02")
+        try await app.start(study(), participation)
+        let all = ["1 110 2027-01-05 open", "1 120 2027-01-11 open", "1 110 2027-01-19 open"]
+        #expect(app.occurrences == all)
+        today.set("2027-02-02")
+        try await app.start(study(), participation)
+        #expect(app.occurrences == all)
+
+        // Leaving earlier is possible.
+        let otherApp = try await App(SimulatedServer(), today)
+        today.set("2027-01-05")
+        try await otherApp.start(study(), participation)
+        today.set("2027-01-10")
+        participation.leave(on: "2027-01-10")
+        try await otherApp.start(study(), participation)
+        #expect(otherApp.occurrences == ["1 110 2027-01-05 open"])
+    }
+
+    /// The study's files may be there on another device. If this one can't read them, it must not end the tasks for all.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func unreadableStudyChangesNothing() async throws {
+        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        var participation = StudyParticipation(joinedOn: "2027-01-05")
+        try await app.start(study(), participation)
+        let occurrences = app.occurrences
+        let broken = try study(revision: 2)
+        try FileManager.default.removeItem(at: broken.bundleUrl.appending(path: "article/Article1+en-US.md"))
+        await #expect(throws: (any Error).self) {
+            try await app.scheduler.register(broken, for: participation)
+        }
+        #expect(app.occurrences == occurrences)
+
+        // The user can leave anyway.
+        participation.leave(on: "2027-01-05")
+        try await app.start(broken, participation)
+        #expect(app.occurrences.isEmpty)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func removedComponent() async throws {
+        let today = Today("2027-01-05")
+        let app = try await App(SimulatedServer(), today)
+        let participation = StudyParticipation(joinedOn: "2027-01-05")
+        try await app.start(study(), participation)
+        today.set("2027-01-20")
+        var smaller = TestStudy()
+        smaller.revision = 2
+        try smaller.addArticle(1, ["en-US": ("Every 2 weeks", nil)])
+        smaller.addSchedule(110, of: 1, .repeated(.weekly(interval: 2, weekday: nil, hour: 6)))
+        let study = try smaller.bundle()
+        try await app.start(study, participation)
+        // The missed one stays in the history. An app can tell that the study doesn't have it any more.
+        let occurrence = try #require(app.scheduler.occurrences(on: "2027-01-11").first)
+        let id = try #require(StudyTaskID(occurrence.id.task))
+        #expect(id.component == TestStudy.uuid(2))
+        #expect(study.studyDefinition.component(withId: id.component) == nil)
+    }
+}

@@ -59,7 +59,7 @@ A one-time task whose start date is outside of its active period has no occurren
 In the third example, the Wednesday of the enrollment week is already over, so the first occurrence is three weeks after that Wednesday.
 
 A study passes in the date of the enrollment, plus an offset if it has one, as the [start date](behavior.md#the-start-date).
-The scheduler itself doesn't know what an enrollment is.
+The scheduler itself doesn't know what an enrollment is. [Studies](studies.md#schedules) explains which date it is.
 
 ### Planned schedules
 

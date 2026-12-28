@@ -44,6 +44,8 @@ try await migration.register(
 
 A task moves if the old scheduler has one with the same id, or with an id that is listed in `renamed`. As soon as it has moved, `@EventQuery`, `Scheduler.queryEvents(for:predicate:)` and the reminders of the old scheduler leave it out. You don't have to change them.
 
+For the tasks of a study, the module `GroveFHIRStudy` calls this function with the right ids.
+
 You can let your tasks move one after another, in different releases of the app. Increase the revision whenever another one moves, and always register all tasks that have moved so far.
 
 ### What the user sees

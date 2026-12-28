@@ -16,6 +16,12 @@ extension TaskDefinition {
         public static let measurement = Category(system: SchedulerFormat.categorySystem, code: "measurement")
         /// Taking a medication.
         public static let medication = Category(system: SchedulerFormat.categorySystem, code: "medication")
+        /// Reading an article.
+        public static let article = Category(system: SchedulerFormat.categorySystem, code: "article")
+        /// Walking for a certain time, such as in a six-minute walk test.
+        public static let walkingTest = Category(system: SchedulerFormat.categorySystem, code: "walking-test")
+        /// Running for a certain time.
+        public static let runningTest = Category(system: SchedulerFormat.categorySystem, code: "running-test")
 
         /// The code system that defines the code.
         public let system: String
