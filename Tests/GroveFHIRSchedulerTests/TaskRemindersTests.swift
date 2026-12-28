@@ -28,6 +28,9 @@ struct TaskRemindersTests {
         var visible: [String: UNNotificationContent] = [:]
         /// The identifiers of all notifications that were added.
         var added: [String] = []
+        /// Whether adding a notification takes until the test continues it.
+        var isSlow = false
+        var adding: CheckedContinuation<Void, Never>?
         /// How often the system is asked for time in the background at the moment.
         var numberOfBackgroundTimes = 0
 
@@ -59,6 +62,10 @@ struct TaskRemindersTests {
         }
 
         func add(_ request: UNNotificationRequest) async throws {
+            if isSlow {
+                isSlow = false
+                await withCheckedContinuation { adding = $0 }
+            }
             requests[request.identifier] = request
             added.append(request.identifier)
         }
@@ -307,6 +314,73 @@ struct TaskRemindersTests {
         }
         await backend.release()
         #expect(await refresh.value)
+    }
+
+    /// If the server can't be reached, the refresh still ends only after the reminders were updated, because the system ends the app then.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refreshWaitsForTheStoredDataIfTheServerCannotBeReached() async throws {
+        let center = try #require(center as? Center)
+        let stored = ControllableBackend()
+        try await makeScheduler(stored).register([task("a")], as: Self.set, revision: 1)
+        let snapshot = try await stored.catchUp()
+        let (stream, updates) = AsyncStream.makeStream(of: SchedulerBackendUpdate.self)
+        let scheduler = makeScheduler(UnreachableBackend(stream: stream))
+        let reminders = TaskReminders()
+        reminders.start(for: scheduler, with: center, constraint: nil)
+        scheduler.use(reminders)
+        let refresh = _Concurrency.Task {
+            let isCaughtUp = await scheduler.refresh()
+            return (isCaughtUp, center.requests.count)
+        }
+        // The first snapshot arrives after the server has turned out to be unreachable.
+        try await _Concurrency.Task.sleep(for: .milliseconds(100))
+        updates.yield(.snapshot(snapshot))
+        #expect(await refresh.value == (false, 3))
+    }
+
+    /// The app can remove the scheduler right after it has signed out the user.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func signingOutRemovesTheRemindersWithoutAScheduler() async throws {
+        let center = try #require(center as? Center)
+        let reminders = TaskReminders()
+        do {
+            let scheduler = makeScheduler()
+            reminders.start(for: scheduler, with: center, constraint: nil)
+            try await scheduler.register([task("a")], as: Self.set, revision: 1)
+            await reminders.update()
+            #expect(center.requests.count == 3)
+            scheduler.disconnect()
+            reminders.userDidSignOut()
+        }
+        while !center.requests.isEmpty {
+            await _Concurrency.Task.yield()
+        }
+    }
+
+    /// The system can still be adding a reminder when the user signs out.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func reminderThatIsAddedWhileTheUserSignsOutIsRemoved() async throws {
+        let center = try #require(center as? Center)
+        let scheduler = makeScheduler()
+        let reminders = TaskReminders()
+        reminders.start(for: scheduler, with: center, constraint: nil)
+        try await scheduler.register([task("a")], as: Self.set, revision: 1)
+        center.isSlow = true
+        let update = _Concurrency.Task { await reminders.update() }
+        while center.adding == nil {
+            await _Concurrency.Task.yield()
+        }
+        scheduler.disconnect()
+        reminders.userDidSignOut()
+        // The reminders of the user are removed before the slow one arrives.
+        await reminders.update()
+        center.adding?.resume()
+        await update.value
+        #expect(center.requests.isEmpty)
+        #expect(center.added.count == 1)
     }
 
     /// The app can need a while to decide about a reminder. The refresh of the next user doesn't wait for a decision about the last one.

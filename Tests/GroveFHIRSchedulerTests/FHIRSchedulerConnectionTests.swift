@@ -373,6 +373,25 @@ struct FHIRSchedulerConnectionTests {
         await eventually { await backend.numberOfCatchUps > numberOfCatchUps }
     }
 
+    /// The connection can be lost again before the scheduler has read the answer of the server.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func connectsAgainIfTheConnectionIsLostWhileItCatchesUp() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        await backend.hold()
+        let refresh = Task { await scheduler.refresh() }
+        await eventually { await backend.numberOfHeldCalls == 1 }
+        await backend.loseConnection()
+        await eventually { !scheduler.issues.isEmpty }
+        await backend.release()
+        #expect(await refresh.value)
+        await eventually { await backend.numberOfCatchUps == 2 }
+        // Now it is restored.
+        await settle()
+        #expect(await backend.numberOfCatchUps == 2)
+    }
+
     /// An answer for the last user must not make the scheduler forget that the next one has lost their connection.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -403,25 +422,9 @@ struct FHIRSchedulerConnectionTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func refusalsOfTheSameCompletionAreAllReported() async throws {
-        struct Backend: SchedulerBackend {
-            let subject = "Patient/x"
-            let stream: AsyncStream<SchedulerBackendUpdate>
-
-            func updates() -> AsyncStream<SchedulerBackendUpdate> {
-                stream
-            }
-
-            func save(_ changes: [SchedulerChange]) throws -> SchedulerSnapshot {
-                throw CancellationError()
-            }
-
-            func catchUp() throws -> SchedulerSnapshot {
-                throw CancellationError()
-            }
-        }
         let (stream, updates) = AsyncStream.makeStream(of: SchedulerBackendUpdate.self)
         let scheduler = try Self.makeScheduler(retryDelay: .seconds(100))
-        scheduler.connect(to: Backend(stream: stream))
+        scheduler.connect(to: UnreachableBackend(stream: stream))
         let completion = SchedulerChange.complete(try BackendContract.completion("c"))
         let undo = SchedulerChange.undo(task: "c", at: "2027-01-05T10:00:00+01:00")
         var store = ResourceStore()

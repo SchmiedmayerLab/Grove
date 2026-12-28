@@ -366,6 +366,28 @@ struct FirestoreSchedulerBackendTests {
         #expect(try device.unconfirmedCalls(of: "readonly" + user).isEmpty)
     }
 
+    /// If a completion and its undo are both refused, the later one counts until they are reported.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func laterOneOfTwoRefusedChangesIsShown() async throws {
+        let device = try Device()
+        let backend = device.backend(for: "readonly" + user)
+        _ = try await backend.catchUp()
+        try await device.goOffline()
+        for index in 0..<10 {
+            _ = try await backend.save([.complete(try BackendContract.completion("c\(index)"))])
+            _ = try await backend.save([.undo(task: "c\(index)", at: "2027-01-05T10:00:00+01:00")])
+        }
+        try await device.goOnline()
+        // Nobody listens to the backend, so nothing is reported.
+        for _ in 0..<20 {
+            let snapshot = try? await backend.catchUp()
+            #expect(snapshot?.tasks.allSatisfy { $0.status.value == .enteredInError } != false)
+            try await _Concurrency.Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try await backend.catchUp().tasks.count == 10)
+    }
+
     /// Every database has its own queue of unsent writes. A call that waits in one of them is not refused because it is missing in the other one.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

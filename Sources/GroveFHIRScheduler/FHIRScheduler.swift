@@ -166,8 +166,10 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     @ObservationIgnored private var refusals: [[String]: Int] = [:]
     /// Refused changes to completions, until a snapshot shows what is really stored.
     @ObservationIgnored private var refusedCompletions: [(changes: [SchedulerChange], reason: String)] = []
-    /// Whether the backend has lost its connection. Without a new one, nothing arrives any more.
-    @ObservationIgnored private var hasLostConnection = false
+    /// How often the backend has lost its connection. Without a new one, nothing arrives any more.
+    @ObservationIgnored private var numberOfLostConnections = 0
+    /// How many of these losses happened before the last time that the server has answered.
+    @ObservationIgnored private var numberOfRestoredConnections = 0
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var numberOfFailures = 0
     /// Whether changes couldn't be stored on this device. A snapshot is no reason to try again then.
@@ -294,7 +296,8 @@ extension FHIRScheduler {
         blockedTaskSets = []
         refusals = [:]
         refusedCompletions = []
-        hasLostConnection = false
+        numberOfLostConnections = 0
+        numberOfRestoredConnections = 0
         stopRetrying()
         #if canImport(Darwin)
         reminders?.userDidSignOut()
@@ -313,24 +316,26 @@ extension FHIRScheduler {
     @discardableResult
     public func refresh() async -> Bool {
         await wait { connection != nil }
-        #if canImport(Darwin)
-        // The server can need longer to answer than the system lets the app run in the background, and the app can need long to decide about a reminder.
-        // So neither of them waits for the other one.
-        Task {
-            await waitForData()
-            await reminders?.update()
+        guard let connection else {
+            return false
         }
-        #endif
+        // The server can need longer to answer than the system lets the app run in the background, and the app can need long to decide about a reminder.
+        // So the scheduler asks the server and updates the reminders with the stored data at the same time.
+        async let isUpdated: Void = updateReminders(for: connection)
         let isCaughtUp = await catchUpAndRunOperations(.refresh)
-        #if canImport(Darwin)
-        await reminders?.update()
-        #endif
+        await isUpdated
+        await updateReminders(for: connection)
         return isCaughtUp
     }
 
-    /// Waits until the data of the user is there, for example after the system has started the app in the background.
-    private func waitForData() async {
-        await wait { isConnected }
+    /// Updates the reminders of a user as soon as their data is there, which can take a moment after the start of the app.
+    private func updateReminders(for connection: Connection) async {
+        #if canImport(Darwin)
+        await wait { isConnected || self.connection !== connection }
+        if self.connection === connection {
+            await reminders?.update()
+        }
+        #endif
     }
 
     /// Waits for a condition that depends on the connection, unless nobody is signed in.
@@ -366,7 +371,7 @@ extension FHIRScheduler {
             handleRefusal(of: changes, reason: reason)
         case .problem(.disconnected(let reason)):
             report(.disconnected(reason: reason))
-            hasLostConnection = true
+            numberOfLostConnections += 1
             retryLater(connection)
             return
         }
@@ -451,6 +456,10 @@ extension FHIRScheduler {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRScheduler {
+    private var hasLostConnection: Bool {
+        numberOfLostConnections > numberOfRestoredConnections
+    }
+
     private var hasOperations: Bool {
         !taskSetsToRunAgain.isEmpty || waitingOperations.contains { !blockedTaskSets.contains($0.set) }
     }
@@ -561,11 +570,12 @@ extension FHIRScheduler {
         queueEarlierOperations()
         // An operation that is added from now on needs to catch up itself, because the server can have something new by then (R11).
         let operations = waitingOperations.map(\.id)
+        let numberOfLostConnections = numberOfLostConnections
         do {
             await apply(try await connection.backend.catchUp(), from: connection)
-            // The next user can already have another connection.
+            // The connection can have been lost again in the meantime, and the next user can already have another one.
             if self.connection === connection {
-                hasLostConnection = false
+                numberOfRestoredConnections = numberOfLostConnections
             }
         } catch {
             logger.notice("The scheduler couldn't catch up: \(error)")

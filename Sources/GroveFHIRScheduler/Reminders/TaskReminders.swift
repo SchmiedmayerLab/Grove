@@ -142,15 +142,16 @@ public final class TaskReminders: Module, DefaultInitializable, EnvironmentAcces
         defer {
             lock.signal()
         }
-        guard let center, let scheduler, lock === self.lock else {
+        guard let center, lock === self.lock else {
             return
         }
         if hasSignedOut {
             hasSignedOut = false
+            // The app can have removed the scheduler in the meantime.
             await removeReminders(from: center) { _ in true }
         }
         // As long as the data of the user isn't there, the reminders from the last start of the app are the best that there is.
-        guard let state = scheduler.connectedState else {
+        guard let scheduler, let state = scheduler.connectedState else {
             return
         }
         await update(for: state, now: scheduler.environment.now(), in: scheduler.environment.timeZone(), with: center)
@@ -257,6 +258,12 @@ extension TaskReminders {
                 try await center.add(request)
             } catch {
                 logger.error("The reminder '\(request.identifier)' couldn't be scheduled: \(error)")
+            }
+            if lock !== self.lock {
+                // The reminder can have arrived after the ones of the user were removed. The next user can have the same one, so it is planned again.
+                await center.removePending([request.identifier])
+                updateSoon()
+                return
             }
         }
     }

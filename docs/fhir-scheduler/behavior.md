@@ -318,7 +318,7 @@ The scheduler has one refresh function. It asks the backend to catch up with the
 If the server can't be reached, it updates the reminders from what is stored on the device.
 The scheduler's own background refresh calls it, and an app should call it whenever the system wakes it up in the background.
 
-The system can stop the refresh early. The reminders are therefore updated with the stored data without waiting for the server, and the next refresh is requested at the beginning.
+The system can stop the refresh early. The reminders are therefore updated with the stored data at the same time as the server is asked, and the next refresh is requested at the beginning.
 
 On iOS, the scheduler asks to be woken up an hour before the next reminder, so that it knows whether the user has already done the task on another device. It asks for at least one refresh per day and at most one per hour. The system decides whether and when this really happens.
 

@@ -189,7 +189,7 @@ A server that copies a version, edits the copy and stores it under a new id ther
 In the same way, `grove-scheduler-ended-by` has no meaning on a version with the status `active`. If such a version ends, another one is added, and the last one counts.
 
 `change` is a new UUID for every change. Two devices that end the same version for the same revision therefore write something different.
-A server needs this to tell a device that was too slow from a change that it receives twice, see [Security rules](backends.md#security-rules). Nothing else depends on it. All versions that one call ends can have the same one.
+A server needs this to tell a device that was too slow from a change that it receives twice, see [Security rules](backends.md#security-rules). Nothing else depends on it, so a reader accepts a version without it. All versions that one call ends can have the same one.
 
 A version without a valid mark was written by someone else, for example a server that adapted the task for one participant.
 [Registering tasks](behavior.md#registering-tasks) explains how the scheduler uses this.

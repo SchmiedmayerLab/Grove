@@ -64,6 +64,8 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
     private struct OpenCall {
         let call: UnconfirmedCalls.Call
         let changes: [SchedulerChange]
+        /// Increases with every call, so that a later change of the same resource counts.
+        let number: Int
         /// Whether Firestore still has to say what became of the call. It doesn't do this for calls from an earlier start of the app.
         var isWaitingForAnswer: Bool
         /// Why the server has refused the call, if Firestore has said so.
@@ -104,6 +106,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
     /// The resources with changes that the server hasn't confirmed yet.
     private var unconfirmed: Set<String> = []
     private var openCalls: [UnconfirmedCalls.Call.ID: OpenCall] = [:]
+    private var numberOfCalls = 0
     /// Increases when the backend is closed. The app can shut down Firestore afterwards, so nothing may use it any more.
     private var session = 0
     private var waitingForData: [CheckedContinuation<Void, any Error>] = []
@@ -121,7 +124,8 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         var store = store
         var unconfirmed = unconfirmed
         // Firestore takes back a refused change right away. The user must not see this before the backend has said why, so the change stays until then.
-        for open in openCalls.values where open.refusal != nil || (!open.isWaitingForAnswer && !store.contains(open.call)) {
+        for open in openCalls.values.sorted(by: { $0.number < $1.number })
+        where open.refusal != nil || (!open.isWaitingForAnswer && !store.contains(open.call)) {
             store.load(open.call)
             unconfirmed.formUnion(open.call.references)
         }
@@ -201,7 +205,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         }
         // The call has to be in the list before Firestore can send it. Otherwise, nobody would notice that it was refused.
         let call = try unconfirmedCalls.get().add(updated)
-        openCalls[call.id] = OpenCall(call: call, changes: changes, isWaitingForAnswer: true)
+        remember(call, changes: changes, isWaitingForAnswer: true)
         commit(batch, for: call.id)
         // This doesn't wait for the server, which can be out of reach for days. Firestore first stores the changes on the device, and then reports them.
         await waitForListeners()
@@ -303,8 +307,13 @@ extension FirestoreSchedulerBackend {
             connections[collection] = Connection(listener: listen(to: collection))
         }
         for call in (try? unconfirmedCalls.get().all()) ?? [] where openCalls[call.id] == nil {
-            openCalls[call.id] = OpenCall(call: call, changes: call.changes, isWaitingForAnswer: false)
+            remember(call, changes: call.changes, isWaitingForAnswer: false)
         }
+    }
+
+    private func remember(_ call: UnconfirmedCalls.Call, changes: [SchedulerChange], isWaitingForAnswer: Bool) {
+        numberOfCalls += 1
+        openCalls[call.id] = OpenCall(call: call, changes: changes, number: numberOfCalls, isWaitingForAnswer: isWaitingForAnswer)
     }
 
     /// Closes the backend when nobody listens to it any more, and forgets the data of the user.
