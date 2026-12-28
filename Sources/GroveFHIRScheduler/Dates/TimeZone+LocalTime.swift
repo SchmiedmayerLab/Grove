@@ -6,7 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
-import Foundation
+package import Foundation
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -28,7 +28,7 @@ extension TimeZone {
     }
 
     /// The point in time at which a date begins, which isn't always midnight.
-    func start(of day: LocalDate) -> Date {
+    package func start(of day: LocalDate) -> Date {
         date(of: day, at: .midnight)
     }
 }

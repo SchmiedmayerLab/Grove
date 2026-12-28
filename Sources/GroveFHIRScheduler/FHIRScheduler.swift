@@ -125,6 +125,10 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
         let id = UUID()
         let set: String
         let kind: Kind
+
+        var isImport: Bool {
+            if case .importCompletions = kind { true } else { false }
+        }
     }
 
     /// The system of the identifiers of all tasks that are registered with this scheduler.
@@ -146,6 +150,8 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// The backend to connect to when Grove configures the module.
     @ObservationIgnored private var initialBackend: (any SchedulerBackend)?
     @ObservationIgnored private var connection: Connection?
+    /// Is called with the reference to the user whenever the app connects the scheduler.
+    @ObservationIgnored package var didConnect: (@MainActor (_ user: String) -> Void)?
     /// Whether the app has said that nobody is signed in.
     @ObservationIgnored private var hasDisconnected = false
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
@@ -192,6 +198,11 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// Until then, tasks and completions can be missing, for example after the app was reinstalled.
     public var isCaughtUp: Bool {
         snapshot?.isCaughtUp ?? false
+    }
+
+    /// The reference to the user who is signed in.
+    package var user: String? {
+        connection?.backend.subject
     }
 
     /// The ids of everything that is stored about occurrences, also of undone completions.
@@ -280,6 +291,7 @@ extension FHIRScheduler {
                 await self.handle(update, from: connection)
             }
         }
+        didConnect?(backend.subject)
     }
 
     /// Disconnects from the data of the user, for example when they sign out. This removes it from memory, and deletes nothing.
@@ -370,8 +382,14 @@ extension FHIRScheduler {
             guard self.connection === connection else {
                 return
             }
-            for refusal in refusedCompletions where refusal.changes.allSatisfy({ $0.isDecided(in: snapshot) && !$0.isStored(in: snapshot) }) {
-                report(.refused(refusal.changes, reason: refusal.reason))
+            for refusal in refusedCompletions where refusal.changes.allSatisfy({ $0.isDecided(in: snapshot) }) {
+                let remaining = refusal.changes.filter { !$0.isStored(in: snapshot) }
+                if remaining.count == refusal.changes.count {
+                    report(.refused(remaining, reason: refusal.reason))
+                } else if !remaining.isEmpty {
+                    // Only an import stores several completions in one call. It was refused because some of them were there already, so the others go again.
+                    runImportsAgain()
+                }
             }
             refusedCompletions.removeAll { $0.changes.allSatisfy { $0.isDecided(in: snapshot) } }
         case let .problem(.refused(changes, reason)):
@@ -420,6 +438,8 @@ extension FHIRScheduler {
         refusals[changes.map(\.fingerprint), default: 0] += 1
         guard !isBlocked(changes) else {
             report(.refused(changes, reason: reason))
+            // Tasks that have moved from another scheduler can be missing now, so they have to go back.
+            runImportsAgain()
             return
         }
         taskSetsToRunAgain.insert(set)
@@ -481,7 +501,7 @@ extension FHIRScheduler {
 
     private func isReady(for operation: Operation) -> Bool {
         // An import only adds completions. It doesn't wait until the server has confirmed the tasks, so that the user never sees them without these.
-        if case .importCompletions = operation.kind { isCaughtUp } else { isReadyForOperations }
+        operation.isImport ? isCaughtUp : isReadyForOperations
     }
 
     /// Registers all tasks of a task set.
@@ -529,8 +549,9 @@ extension FHIRScheduler {
         cancelRegistrations(of: set)
         let revision = TaskSetRevision(set: set, run: run, revision: revision)
         var operations = [Operation(set: set, kind: .register(tasks, as: revision, from: earlierScheduler))]
+        // An import that fails must not keep an app from registering its tasks without the other scheduler.
+        cancelImports(for: set)
         if let earlierScheduler {
-            cancelImports(for: set)
             operations.append(Operation(set: set, kind: .importCompletions(from: earlierScheduler)))
         }
         return try await schedule(operations)
@@ -576,9 +597,12 @@ extension FHIRScheduler {
 
     /// A later import reads everything again, so it replaces an earlier one.
     private func cancelImports(for set: String) {
-        cancelOperations { operation in
-            if case .importCompletions = operation.kind { operation.set == set } else { false }
-        }
+        cancelOperations { $0.set == set && $0.isImport }
+    }
+
+    /// Lets all imports that have finished run again. They leave out what is stored by now.
+    private func runImportsAgain() {
+        taskSetsToRunAgain.formUnion(finishedOperations.filter(\.isImport).map(\.set))
     }
 
     private func cancelOperations(where isCancelled: (Operation) -> Bool) {
@@ -600,11 +624,11 @@ extension FHIRScheduler {
         awaitedOperations.subtract(ids)
         let results = ids.map { results.removeValue(forKey: $0) }
         try results.forEach { try $0?.get() }
-        return if waitingOperations.contains(where: { ids.contains($0.id) }) {
-            .waiting
-        } else {
-            results.contains { $0 == nil } ? .cancelled : .done
+        // Operations that have finished can be waiting again by now, because another one of the set is about to run.
+        guard results.contains(where: { $0 == nil }) else {
+            return .done
         }
+        return waitingOperations.contains { ids.contains($0.id) } ? .waiting : .cancelled
     }
 
     /// Catches up with the server, and then runs the waiting operations. The ones that can't run yet keep waiting.
@@ -689,7 +713,10 @@ extension FHIRScheduler {
                 }
             } catch {
                 logger.error("The changes to the task set '\(operation.set)' couldn't be stored: \(error)")
-                stoppedSets.insert(operation.set)
+                // An import only adds completions, so nothing depends on it.
+                if !operation.isImport {
+                    stoppedSets.insert(operation.set)
+                }
                 isStored = false
                 finish(operation, with: .failure(error))
             }

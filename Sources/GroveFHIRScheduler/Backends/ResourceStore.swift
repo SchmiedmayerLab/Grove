@@ -85,7 +85,7 @@ package struct ResourceStore: Sendable {
     ///
     /// - Returns: `false` if the JSON doesn't name a type and an id.
     @discardableResult
-    mutating func load(_ json: LosslessJSONValue) -> Bool {
+    package mutating func load(_ json: LosslessJSONValue) -> Bool {
         guard let entry = Entry(json) else {
             return false
         }
@@ -123,7 +123,7 @@ package struct ResourceStore: Sendable {
     ///
     /// - Returns: The new form of every resource that has changed.
     @discardableResult
-    mutating func apply(_ changes: [SchedulerChange]) throws -> [Entry] {
+    package mutating func apply(_ changes: [SchedulerChange]) throws -> [Entry] {
         let updated = try result(of: changes)
         load(updated)
         return updated

@@ -25,6 +25,8 @@ package protocol EarlierScheduler: Sendable {
 
     /// Is called when all completions are stored. The user can complete something in the other scheduler until then, but not afterwards.
     ///
+    /// It is called again if the stored tasks have changed since, for example because the server has refused one of them.
+    ///
     /// - Parameter tasks: The ids of all tasks that have a version in this scheduler. The completions of others can't be imported yet.
     func didImportCompletions(of tasks: Set<String>) throws
 }

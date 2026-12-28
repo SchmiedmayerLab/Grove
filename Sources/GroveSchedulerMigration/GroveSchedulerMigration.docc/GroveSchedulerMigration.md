@@ -50,19 +50,33 @@ You can let your tasks move one after another, in different releases of the app.
 
 - **Completed tasks** stay completed. If the time of a task has changed, a completion counts for the nearest time on the same day.
 - **Missed tasks** go back to the last time that the schedule of the task has changed. The new scheduler only knows the current schedule, so it can't say what was missed before.
-- **Tasks that are due once** stay open until the user does them.
+- **Tasks that are due once** stay visible until the user does them.
+
+The completion policy `.sameDay` is stricter in the new scheduler. It only allows the day on which a task is due, but the old scheduler always allowed other days too. Use `.anytime` or `.afterStart` for tasks that the user can still do later, also for missed ones.
 
 The old titles and instructions, and values that your app has attached to tasks or outcomes, don't move.
 
+- Important: Every outcome becomes a completion. If your app marks outcomes that mean something else, such as "skipped", don't move these tasks yet.
+
 ### When the user signs out
 
-The old scheduler doesn't know whose data it contains. The data moves to the first user who is signed in, and never to another one. Delete it when this user signs out:
+The old scheduler doesn't know whose data it contains, so the migration records who signs in, and when. What the old scheduler contains when the first user signs in belongs to them. When someone else signs in, only what they do from then on is theirs.
+
+Delete the old data when a user signs out, because it stays on the device otherwise. Do this before you disconnect the scheduler:
 
 ```swift
-if try migration.unimportedOutcomes().isEmpty, scheduler.pendingChanges.isEmpty {
+let isEverythingStored = try migration.unimportedOutcomes().isEmpty && scheduler.pendingChanges.isEmpty
+if isEverythingStored || userWantsToSignOutAnyway {
     try migration.deleteEarlierData()
 }
+scheduler.disconnect()
 ```
+
+``SchedulerMigration/unimportedOutcomes()`` also contains the outcomes of tasks that your app doesn't have any more. If you keep the data, the user gets the rest of it when they sign in again on this device.
+
+### Go back to the old scheduler
+
+The old scheduler leaves out tasks that have moved, in all later releases of your app. If you have to go back to it, call `Scheduler.showMovedTasksAgain()` when the app starts. What the user has done in the new scheduler in the meantime doesn't move back.
 
 ## Topics
 

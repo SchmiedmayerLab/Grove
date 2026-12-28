@@ -116,6 +116,7 @@ The scheduler keeps showing what it has. It calls `catchUp` after a while, and w
 
 **B9 protects a task from disappearing.** If only the end of the old version were stored, but not the new version, the task would be gone on all devices.
 The scheduler therefore passes the ends of all old versions and the new version in one call. Everything else is passed on its own, one resource at a time, so that one change can't block another.
+The only exception is the [migration](migration.md#steps), which passes up to 100 completions in one call.
 
 **B6 can't be met by decoding and encoding.** FHIRModels drops fields that it doesn't know. To end a version or undo a completion, a backend changes only the listed fields in the stored JSON.
 
@@ -128,6 +129,7 @@ Until the backend has reported the refusal, its snapshots still contain the chan
 
 - **If the call came from [registering](behavior.md#before-anything-is-written) or from [ending a task set](behavior.md#ending-and-resuming-a-task-set),** the scheduler does this again, but not endlessly. It can only do so if the app has asked for it since it was started, which is why an app registers and ends its task sets at every start. This also covers a removal: another device may have replaced the version in the meantime, and the new one still has to end.
 - **If everything the call wanted to store is already there,** for example because two devices undid the same completion, the scheduler ignores the report. A completion is there if a `Task` with its id exists, whatever its status is now: another device can have undone it already. The scheduler decides this when the resource isn't `unconfirmed` any more, because the undo of the same completion can be refused as well.
+- **If only a part of it is already there,** the call came from the migration, which runs again and leaves that part out.
 - **Otherwise,** it tells the app, because something that the user did wasn't stored.
 
 Other devices may see changes from different calls in any order.

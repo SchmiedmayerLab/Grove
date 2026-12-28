@@ -264,4 +264,15 @@ extension TaskSchedule {
         let dates = DueDates(rhythm: rhythm, startDate: startDate).dates(in: range)
         return Dictionary(uniqueKeysWithValues: dates.map { ($0, max(times.count, 1)) })
     }
+    /// The date of the last occurrence, if the schedule is over on a date.
+    ///
+    /// - Parameters:
+    ///   - date: The date.
+    ///   - startDate: The date from which the schedule counts.
+    package func lastOccurrence(before date: LocalDate, startDate: LocalDate) -> LocalDate? {
+        guard let lastDay = lastDay(startDate: startDate), lastDay < date, startDate <= lastDay else {
+            return nil
+        }
+        return DueDates(rhythm: rhythm, startDate: startDate).dates(in: startDate...lastDay).last
+    }
 }

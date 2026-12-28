@@ -73,6 +73,9 @@ import SwiftUI
 /// ### Query Events
 /// - ``queryEvents(for:predicate:)``
 ///
+/// ### Going back from another scheduler
+/// - ``showMovedTasksAgain()``
+///
 /// ### Permanently delete a Task version
 /// - ``deleteTasks(_:)-(Collection<Task>)``
 /// - ``deleteTasks(_:)-(Task...)``
@@ -192,6 +195,8 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
     private var outcomeObservers: [UUID: @MainActor (Outcome) -> Void] = [:]
     /// The tasks that another scheduler shows now.
     package private(set) var movedTasks = MovedTasks()
+    /// Whether there is a record of moved tasks that couldn't be read when the app started.
+    private var hasUnreadableMovedTasks = false
     private let movedTasksSubject = PassthroughSubject<Void, Never>()
     /// Sends a value when ``movedTasks`` changes, which changes nothing in the database.
     var movedTasksDidChange: some Publisher<Void, Never> {
@@ -217,7 +222,11 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
                 _container = .failure(DataError.invalidContainer(SchedulerStorageUnavailableError()))
                 return
             }
-            movedTasks = MovedTasks(in: directory)
+            do {
+                movedTasks = try MovedTasks(in: directory)
+            } catch {
+                hasUnreadableMovedTasks = true
+            }
             let iOS26MigrationFlagUrl = directory.appending(component: Self.didPerformIOS26MigrationFlagFilename)
             if fileManager.itemExists(at: persistentStorageUrl) {
                 if !fileManager.itemExists(at: iOS26MigrationFlagUrl) {
@@ -972,18 +981,31 @@ extension Scheduler {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Scheduler {
+    /// Shows all tasks again that have moved to another scheduler.
+    ///
+    /// This scheduler leaves out tasks that were moved with `GroveSchedulerMigration`, in all later versions of the app. If a release has to go back to this
+    /// scheduler, call this when the app starts, and don't move the tasks again. What the user has done in the other scheduler in the meantime stays there.
+    public func showMovedTasksAgain() throws {
+        try updateMovedTasks { $0.ids = [] }
+    }
+
     /// Changes which tasks another scheduler shows, and updates the events and the notifications of this one.
     ///
-    /// - Throws: An error if this can't be stored. Nothing changes then.
+    /// - Throws: An error if this can't be stored, or if the existing record can't be read. Nothing changes then.
     package func updateMovedTasks(_ update: (inout MovedTasks) -> Void) throws {
         var updated = movedTasks
+        if hasUnreadableMovedTasks, case .onDisk(let directory) = persistence {
+            updated = try MovedTasks(in: directory)
+        }
         update(&updated)
         guard updated != movedTasks else {
+            hasUnreadableMovedTasks = false
             return
         }
         if case .onDisk(let directory) = persistence {
             try updated.write(to: directory)
         }
+        hasUnreadableMovedTasks = false
         let hasSameTasks = updated.ids == movedTasks.ids
         movedTasks = updated
         if !hasSameTasks {

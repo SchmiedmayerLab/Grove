@@ -78,9 +78,10 @@ struct CompletionImport: Sendable {
         }
         // A task that is due once is done, also if it has moved to another day since. If that day isn't over, the user should do it again (D18).
         // The time zone of such a task is unknown, so its old date can be wrong by one day.
-        let oneTimeDates = history.versions.compactMap(\.supported)
-            .filter { $0.storedSchedule.rhythm == .once }
-            .map(\.storedSchedule.startDate)
+        let oneTimeDates = history.versions.compactMap { $0.supported?.storedSchedule }
+            .filter { $0.rhythm == .once }
+            .map(\.startDate)
+            .filter { history.version(on: $0)?.supported?.storedSchedule.rhythm == .once }
             .filter { $0 < today || abs($0.dayNumber - completion.date.dayNumber) <= 1 }
         return Set(oneTimeDates + [completion.date])
             .flatMap { history.scheduledOccurrences(of: task, on: $0) }
@@ -99,9 +100,8 @@ struct CompletionImport: Sendable {
             history.versions.max { $1.wasWritten(after: $0) }
         ]
         guard let version = versions.lazy.compactMap(\.self).first(where: { $0.id.isFHIRID }),
-              // Both only fail for dates that FHIR can't express.
-              let completedAt = try? ExchangeInstant.fhirDateTime(completion.completedAt, offsetIn: completion.timeZone),
-              let origin = try? completion.origin.fhirExtension(in: completion.timeZone) else {
+              // This only fails for a date that FHIR can't express.
+              let completedAt = try? ExchangeInstant.fhirDateTime(completion.completedAt, offsetIn: completion.timeZone) else {
             return nil
         }
         var resource = ModelsR4.Task(
@@ -113,7 +113,7 @@ struct CompletionImport: Sendable {
             writtenAt: now,
             result: nil
         )
-        resource.extension?.append(origin)
+        resource.extension? += completion.origin.fhirExtension(in: completion.timeZone).map { [$0] } ?? []
         return resource
     }
 }
@@ -121,20 +121,14 @@ struct CompletionImport: Sendable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension EarlierCompletion.Origin {
-    fileprivate func fhirExtension(in timeZone: TimeZone) throws -> ModelsR4.Extension {
-        Extension(
-            extension: [
-                Extension(url: SchedulerFormat.Part.task, value: .string(FHIRPrimitive(FHIRString(task)))),
-                Extension(
-                    url: SchedulerFormat.Part.effectiveFrom,
-                    value: .dateTime(FHIRPrimitive(try ExchangeInstant.fhirDateTime(effectiveFrom, offsetIn: timeZone)))
-                ),
-                Extension(
-                    url: SchedulerFormat.Part.start,
-                    value: .dateTime(FHIRPrimitive(try ExchangeInstant.fhirDateTime(start, offsetIn: timeZone)))
-                )
-            ],
-            url: SchedulerFormat.Extension.migratedFrom
-        )
+    /// The extension for this origin. It leaves out what FHIR can't express, such as `Date.distantPast`, because it is only information.
+    fileprivate func fhirExtension(in timeZone: TimeZone) -> ModelsR4.Extension? {
+        var parts = task.isEmpty ? [] : [Extension(url: SchedulerFormat.Part.task, value: .string(FHIRPrimitive(FHIRString(task))))]
+        for (url, date) in [(SchedulerFormat.Part.effectiveFrom, effectiveFrom), (SchedulerFormat.Part.start, start)] {
+            if let dateTime = try? ExchangeInstant.fhirDateTime(date, offsetIn: timeZone) {
+                parts.append(Extension(url: url, value: .dateTime(FHIRPrimitive(dateTime))))
+            }
+        }
+        return parts.isEmpty ? nil : Extension(extension: parts, url: SchedulerFormat.Extension.migratedFrom)
     }
 }

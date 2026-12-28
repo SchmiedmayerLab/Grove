@@ -615,6 +615,20 @@ struct FHIRSchedulerConnectionTests {
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
     }
 
+    /// The first call runs again before the second one, but its changes were made already.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func callsThatOverlapSayThatTheyAreDone() async throws {
+        for _ in 0..<20 {
+            let backend = ControllableBackend()
+            let scheduler = try Self.makeScheduler(backend)
+            try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+            async let end = scheduler.end(Self.set, run: 1, on: "2027-01-05")
+            async let start = scheduler.register([Self.task()], as: Self.set, revision: 1, run: 2)
+            #expect(try await [end, start] == [.done, .done])
+        }
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func endingARunKeepsTheRegistrationOfTheNextOne() async throws {

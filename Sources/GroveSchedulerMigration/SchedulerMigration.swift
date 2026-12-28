@@ -35,7 +35,7 @@ import SwiftData
 /// ### Moving tasks
 /// - ``register(_:as:revision:run:renamed:)``
 ///
-/// ### Data that stays behind
+/// ### Data that stays in the old scheduler
 /// - ``unimportedOutcomes()``
 /// - ``deleteEarlierData()``
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -54,6 +54,13 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
 
     @_documentation(visibility: internal)
     public func configure() {
+        // The old scheduler doesn't know whose data it contains, so this has to notice when someone else signs in.
+        scheduler.didConnect = { [weak self] user in
+            self?.userDidSignIn(user)
+        }
+        if let user = scheduler.user {
+            userDidSignIn(user)
+        }
         // A screen that was open while its task moved can still complete it in the old scheduler.
         outcomeSubscription = earlierScheduler.observeNewOutcomes { [weak self] outcome in
             guard let self, earlierScheduler.movedTasks.ids.contains(outcome.task.id) else {
@@ -71,6 +78,15 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         }
     }
 
+    private func userDidSignIn(_ user: String) {
+        do {
+            try earlierScheduler.updateMovedTasks { $0.userDidSignIn(user) }
+        } catch {
+            // Nothing moves until this works, because the first step of every move does it again.
+            logger.error("The user couldn't be recorded: \(error)")
+        }
+    }
+
     /// Registers all tasks of a task set, and moves those that the old scheduler has.
     ///
     /// Call this instead of `FHIRScheduler.register(_:as:revision:run:)` whenever the app starts, as long as there can be users whose data hasn't moved. It does
@@ -79,13 +95,15 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     /// A task moves if the old scheduler has a task with the same id, or with one of the ids in `renamed`:
     ///
     /// - Its outcomes become completions, for the occurrence on the same date with the nearest time.
-    /// - Missed occurrences go back to the last date on which the old and the new schedule differ. A task that is due once stays open.
+    /// - Missed occurrences go back to the last date on which the old and the new schedule differ. A task that is due once stays visible until the user does
+    ///   it. Whether they still can depends on the completion policy: `.sameDay` only allows the day itself here, although it always allowed other days in
+    ///   the old scheduler.
     /// - If its definition has no start date, it counts from the start date in the old scheduler.
     ///
     /// If the server can't be reached, this returns `TaskSetStatus.waiting`, and the tasks stay in the old scheduler until it can.
     ///
-    /// The old scheduler doesn't know whose data it contains. The data moves to the first user who is signed in when this is called, and never to another
-    /// one.
+    /// The old scheduler doesn't know whose data it contains. What it contains when `FHIRScheduler.connect(to:)` is called for the first time belongs to that
+    /// user. When someone else signs in later, only what is recorded from then on belongs to them.
     ///
     /// - Parameters:
     ///   - tasks: All tasks of the set, also those that have moved before.
@@ -95,7 +113,8 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     ///   - renamed: The ids of tasks in the old scheduler that are called differently now, and their new ids.
     /// - Returns: Whether the tasks were registered and everything was imported.
     /// - Throws: `InvalidTaskSet` if the set or one of its tasks isn't valid, or an error if the old data couldn't be read or the new data couldn't be stored.
-    ///     Nothing is lost then, and the scheduler tries again by itself.
+    ///     Nothing is lost then, and the scheduler tries again by itself. If the old data can never be read again, register the tasks with
+    ///     `FHIRScheduler.register(_:as:revision:run:)` instead.
     @discardableResult
     public func register(
         _ tasks: [TaskDefinition],
@@ -115,24 +134,29 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         return try await scheduler.register(tasks, as: set, revision: revision, run: run, from: movingTasks)
     }
 
-    /// The outcomes in the old scheduler that aren't in the new one.
+    /// The outcomes in the old scheduler that belong to the user who is signed in, but aren't in the new one.
     ///
-    /// These are the outcomes of tasks that haven't moved, for example because the app doesn't have them any more. As long as nobody is signed in, these are
-    /// all outcomes.
+    /// These are the outcomes of tasks that haven't moved, for example because the app doesn't have them any more. If nobody is signed in, these are all
+    /// outcomes, so call this before `FHIRScheduler.disconnect()`.
     public func unimportedOutcomes() throws -> [Outcome] {
+        let user = scheduler.user
         let imported = scheduler.recordIDs
-        return try earlierScheduler.context.fetch(FetchDescriptor<Outcome>()).filter { !imported.contains($0.completionID) }
+        let movedTasks = earlierScheduler.movedTasks
+        return try earlierScheduler.context.fetch(FetchDescriptor<Outcome>()).filter { outcome in
+            !imported.contains(outcome.completionID) && (user == nil || movedTasks.user(at: outcome.completionDate) == user)
+        }
     }
 
     /// Deletes everything in the old scheduler, for example when the user signs out.
     ///
-    /// The old scheduler doesn't know whose data it contains, so its data shouldn't stay on the device after that. Before you call this, check whether there are
-    /// ``unimportedOutcomes()`` or changes that the server doesn't have yet, which `FHIRScheduler.pendingChanges` contains. They would be lost.
+    /// If the data stays, it is never shown to the next user as theirs in the new scheduler, but it is still on the device, and the old scheduler shows tasks
+    /// that haven't moved to everyone. Before you call this, check whether there are ``unimportedOutcomes()`` or changes that the server doesn't have yet,
+    /// which `FHIRScheduler.pendingChanges` contains. They would be lost.
     ///
     /// Tasks that have moved stay in the new scheduler, also for the next user.
     public func deleteEarlierData() throws {
         try earlierScheduler.deleteTasks(earlierScheduler.context.fetch(FetchDescriptor<GroveScheduler::Task>()))
-        try earlierScheduler.updateMovedTasks { $0.owner = nil }
+        try earlierScheduler.updateMovedTasks { $0.removeUsers() }
     }
 }
 #endif

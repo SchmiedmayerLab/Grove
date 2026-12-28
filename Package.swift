@@ -1932,6 +1932,7 @@ targets += [
         name: "GroveSchedulerMigrationTests",
         dependencies: [
             .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveFHIRSchedulerTesting"),
             .target(name: "GroveScheduler"),
             .target(name: "GroveSchedulerMigration"),
             .target(name: "GroveTesting"),

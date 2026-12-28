@@ -8,6 +8,7 @@
 
 import Foundation
 @testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 import Testing
 
 
@@ -234,5 +235,68 @@ struct EarlierSchedulerTests {
         try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other)
         #expect(await backend.saved.map(\.count) == [1, 100, 100, 50])
         #expect(scheduler.occurrences(in: "2026-01-01"..."2026-12-31").count { $0.state == .done } == 250)
+    }
+
+    /// An app can give up on the other scheduler, for example if its database is damaged.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func failedImportDoesNotKeepTheAppFromUsingTheTaskSet() async throws {
+        let scheduler = try Self.makeScheduler(ControllableBackend())
+        let other = OtherScheduler(["2027-01-03"])
+        other.fails = true
+        await #expect(throws: OtherScheduler.Failure.self) {
+            try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other)
+        }
+        #expect(try await scheduler.register(Self.tasks, as: Self.set, revision: 1) == .done)
+        #expect(Self.states(scheduler) == [.open])
+
+        await #expect(throws: OtherScheduler.Failure.self) {
+            try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other)
+        }
+        #expect(try await scheduler.end(Self.set, run: 1, on: "2027-01-05") == .done)
+        #expect(Self.states(scheduler).isEmpty)
+    }
+
+    /// Two devices have the same data in the other scheduler, for example because one was set up from a backup of the other one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionsThatAreStoredAlreadyDoNotKeepOthersFromBeingStored() async throws {
+        let server = SimulatedServer()
+        var devices: [(backend: SimulatedServerBackend, scheduler: FHIRScheduler)] = []
+        for _ in 0..<2 {
+            let backend = await SimulatedServerBackend(server: server, isOnline: true)
+            devices.append((backend, try Self.makeScheduler(backend)))
+        }
+        try await devices[0].scheduler.register(Self.tasks, as: Self.set, revision: 1)
+        await devices[0].backend.send()
+        let first = OtherScheduler(["2027-01-02", "2027-01-03"])
+        let second = OtherScheduler(["2027-01-02", "2027-01-03", "2027-01-04"])
+        try await devices[1].scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: second)
+        try await devices[0].scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: first)
+        await devices[0].backend.send()
+        // The server refuses the call of the second device, because it contains completions that are there already.
+        await devices[1].backend.send()
+        await eventually {
+            await devices[1].backend.send()
+            return devices[1].scheduler.pendingChanges.isEmpty && Self.states(devices[1].scheduler) == [.done, .done, .done, .open]
+        }
+        #expect(devices[1].scheduler.issues.isEmpty)
+        await devices[0].scheduler.refresh()
+        #expect(Self.states(devices[0].scheduler) == [.done, .done, .done, .open])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func reportsWhoSignsIn() throws {
+        let scheduler = try Self.makeScheduler(nil)
+        var users: [String] = []
+        scheduler.didConnect = { users.append($0) }
+        #expect(scheduler.user == nil)
+        scheduler.connect(to: ControllableBackend("Patient/a"))
+        #expect(scheduler.user == "Patient/a")
+        scheduler.disconnect()
+        #expect(scheduler.user == nil)
+        scheduler.connect(to: ControllableBackend("Patient/b"))
+        #expect(users == ["Patient/a", "Patient/b"])
     }
 }

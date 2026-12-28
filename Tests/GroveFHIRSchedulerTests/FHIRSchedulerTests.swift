@@ -9,6 +9,7 @@
 import Foundation
 import GroveFHIRContract
 @testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 import class ModelsR4.Reference
 import Observation
 import Synchronization

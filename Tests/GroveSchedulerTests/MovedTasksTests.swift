@@ -37,14 +37,11 @@ struct MovedTasksTests {
         ).task
     }
 
-    /// Runs a test with a directory for the scheduler's data.
-    private func withDirectory(_ body: (URL) throws -> Void) throws {
+    /// Creates a directory for the scheduler's data. The scheduler can still use it after the test, so it isn't deleted.
+    private func makeDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer {
-            try? FileManager.default.removeItem(at: directory)
-        }
-        try body(directory)
+        return directory
     }
 
     @Test
@@ -76,9 +73,9 @@ struct MovedTasksTests {
         #expect(try scheduler.queryTasks(for: range).count == 2)
         #expect(try scheduler.queryAllOutcomes().count == 4)
 
-        try scheduler.updateMovedTasks { $0.owner = "Patient/x" }
+        try scheduler.updateMovedTasks { $0.userDidSignIn("Patient/x") }
         #expect(numberOfChanges == 1)
-        try scheduler.updateMovedTasks { $0.ids = [] }
+        try scheduler.showMovedTasksAgain()
         #expect(numberOfChanges == 2)
         #expect(try scheduler.queryEvents(for: range).count == 4)
     }
@@ -122,35 +119,79 @@ struct MovedTasksTests {
 
     @Test
     func movedTasksAreRememberedOnDisk() throws {
-        try withDirectory { directory in
-            let file = directory.appending(component: "moved-tasks.json")
-            let scheduler = try makeScheduler(.onDisk(directory: directory))
-            #expect(scheduler.movedTasks == MovedTasks())
-            try scheduler.updateMovedTasks { _ in }
-            #expect(!FileManager.default.fileExists(atPath: file.path))
-            try scheduler.updateMovedTasks { movedTasks in
-                movedTasks.ids = ["moved"]
-                movedTasks.owner = "Patient/x"
-            }
-            #expect(MovedTasks(in: directory) == scheduler.movedTasks)
-            #expect(try makeScheduler(.onDisk(directory: directory)).movedTasks == scheduler.movedTasks)
-
-            try Data("{".utf8).write(to: file)
-            #expect(MovedTasks(in: directory) == MovedTasks())
+        let directory = try makeDirectory()
+        let file = directory.appending(component: "moved-tasks.json")
+        let scheduler = try makeScheduler(.onDisk(directory: directory))
+        #expect(scheduler.movedTasks == MovedTasks())
+        try scheduler.updateMovedTasks { _ in }
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        try scheduler.updateMovedTasks { movedTasks in
+            movedTasks.ids = ["moved"]
+            movedTasks.userDidSignIn("Patient/x")
         }
+        #expect(try MovedTasks(in: directory) == scheduler.movedTasks)
+        #expect(try makeScheduler(.onDisk(directory: directory)).movedTasks == scheduler.movedTasks)
+    }
+
+    @Test
+    func dataBelongsToTheUserWhoWasSignedIn() {
+        var movedTasks = MovedTasks()
+        #expect(movedTasks.user(at: .now) == nil)
+        let dates = [100, 200, 300].map { Date(timeIntervalSince1970: $0) }
+        movedTasks.userDidSignIn("a", at: dates[0])
+        movedTasks.userDidSignIn("a", at: dates[1])
+        movedTasks.userDidSignIn("b", at: dates[1])
+        movedTasks.userDidSignIn("a", at: dates[2])
+        #expect(movedTasks.users.map(\.id) == ["a", "b", "a"])
+        #expect(movedTasks.users.map(\.since) == [nil, dates[1], dates[2]])
+        #expect([0, 150, 200, 299, 300].map { movedTasks.user(at: Date(timeIntervalSince1970: $0)) } == ["a", "a", "b", "b", "a"])
+        movedTasks.removeUsers()
+        movedTasks.userDidSignIn("b", at: dates[2])
+        #expect(movedTasks.user(at: .distantPast) == "b")
+    }
+
+    /// The app can be launched while the device is locked. What it can't read then must neither be overwritten nor count as if there was nothing.
+    @Test
+    func recordThatCannotBeReadIsKept() throws {
+        let directory = try makeDirectory()
+        let file = directory.appending(component: "moved-tasks.json")
+        let record = try makeScheduler(.onDisk(directory: directory))
+        try record.updateMovedTasks { movedTasks in
+            movedTasks.ids = ["moved"]
+            movedTasks.userDidSignIn("a")
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        let scheduler = try makeScheduler(.onDisk(directory: directory))
+        #expect(throws: (any Error).self) {
+            try scheduler.updateMovedTasks { $0.userDidSignIn("b") }
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        try scheduler.updateMovedTasks { $0.userDidSignIn("b") }
+        #expect(scheduler.movedTasks.ids == ["moved"])
+        #expect(scheduler.movedTasks.users.map(\.id) == ["a", "b"])
+    }
+
+    /// Without the record, it isn't known whose data the scheduler contains.
+    @Test
+    func nobodyGetsTheDataIfTheRecordIsDamaged() throws {
+        let directory = try makeDirectory()
+        try Data("{".utf8).write(to: directory.appending(component: "moved-tasks.json"))
+        let scheduler = try makeScheduler(.onDisk(directory: directory))
+        try scheduler.updateMovedTasks { $0.userDidSignIn("a") }
+        #expect(scheduler.movedTasks.user(at: .now.addingTimeInterval(-60)) != "a")
+        #expect(scheduler.movedTasks.user(at: .now) == "a")
     }
 
     @Test
     func nothingMovesIfItCannotBeStored() throws {
-        try withDirectory { directory in
-            let scheduler = try makeScheduler(.onDisk(directory: directory))
-            // A folder can't be replaced by a file.
-            let file = directory.appending(component: "moved-tasks.json")
-            try FileManager.default.createDirectory(at: file.appending(component: "folder"), withIntermediateDirectories: true)
-            #expect(throws: (any Error).self) {
-                try scheduler.updateMovedTasks { $0.ids = ["moved"] }
-            }
-            #expect(scheduler.movedTasks == MovedTasks())
+        let directory = try makeDirectory()
+        let scheduler = try makeScheduler(.onDisk(directory: directory))
+        // A folder can't be replaced by a file.
+        let file = directory.appending(component: "moved-tasks.json")
+        try FileManager.default.createDirectory(at: file.appending(component: "folder"), withIntermediateDirectories: true)
+        #expect(throws: (any Error).self) {
+            try scheduler.updateMovedTasks { $0.ids = ["moved"] }
         }
+        #expect(scheduler.movedTasks == MovedTasks())
     }
 }

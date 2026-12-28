@@ -61,11 +61,11 @@ struct CompletionImportTests {
             try zip("abcdefgh", texts).map { try completion(String($0), $1) }
         }
 
-        mutating func register(_ schedule: TaskSchedule, revision: Int, firstDay: LocalDate? = "2027-01-01") throws {
+        mutating func register(_ schedule: TaskSchedule, revision: Int, firstDay: LocalDate? = "2027-01-01", today: LocalDate = today) throws {
             let planner = RegistrationPlanner(
                 subject: "Patient/x",
                 identifierSystem: Self.task.system,
-                today: Self.today,
+                today: today,
                 now: try ExchangeInstant.fhirDateTime(Self.today.noon.addingTimeInterval(TimeInterval(revision)))
             )
             let definition = TaskDefinition(id: Self.task.value, title: "\(revision)", schedule: schedule, firstDay: firstDay)
@@ -188,6 +188,34 @@ struct CompletionImportTests {
         // Its occurrence is free again.
         #expect(try device.load(completions + [try Device.completion("b", "2027-01-05 07:00")]) == 1)
         #expect(device.done == ["01-05 09:00"])
+    }
+
+    /// Only a task that is still due once takes completions from other days.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatWasDueOnceAndRepeatsNow() throws {
+        var device = try Device(.once(on: "2027-01-07", at: "09:00"))
+        try device.register(.daily(at: "09:00", starting: .on("2027-01-01")), revision: 2, today: "2027-01-05")
+        try device.load(try Device.completions(["2027-01-09 08:00", "2027-01-09 20:00"]))
+        #expect(device.done == ["01-09 09:00", "01-09 20:00"])
+    }
+
+    /// The origin is only information, so it never keeps a completion from being imported.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func originThatFHIRCannotExpress() throws {
+        let device = try Device(.daily(at: "09:00"))
+        let completion = EarlierCompletion(
+            id: "a",
+            task: "bp",
+            date: "2027-01-05",
+            time: "09:00",
+            completedAt: Device.today.noon,
+            timeZone: .gmt,
+            origin: EarlierCompletion.Origin(task: "", effectiveFrom: .distantPast, start: .distantPast)
+        )
+        let resource = try #require(try device.resources([completion]).first)
+        #expect(resource.extension?.count == 1)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

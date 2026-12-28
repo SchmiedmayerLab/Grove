@@ -106,6 +106,8 @@ The old store is kept so that a later release can import more.
 
 Every device can then calculate a follow-up from the stored completion.
 
+An app can still create tasks by itself in special cases, but the scheduler doesn't rely on it.
+
 *Rejected:* the app creates the follow-up when it sees a completion. Two devices would create it twice or not at all, and undoing a completion would need a cleanup. `GroveStudy` works this way today.
 
 This isn't part of the first iteration, and neither are recorded events as triggers. Both have to be possible with the format from the start.
@@ -225,7 +227,7 @@ As long as the user hasn't decided about notifications, the scheduler asks iOS f
 ### D30: Missed occurrences go back to the last change of a schedule
 
 The new scheduler only knows the current schedule of a task that comes from the old one (D11). A task therefore applies from the first day on which its current schedule describes correctly when it was due.
-Tasks that are due once stay open until the user does them.
+Tasks that are due once stay visible until the user does them.
 
 *Rejected:*
 
@@ -281,7 +283,7 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | **A23** | The backend on the device keeps one file per user, with one FHIR `Bundle` per line for each call to `save`. | [On the device](backends.md#on-the-device) |
 | **A24** | The mark that ends a version contains an id for the change, so that a server can tell a slower device from a repeated change. | [Registration mark](data-format.md#registration-mark) |
 | **A25** | A completion points to its version with `focus`, and not with `basedOn`. | [A completion (`Task`)](data-format.md#a-completion-task) |
-| **A26** | The data of the old scheduler belongs to the first user who is signed in when the app registers its tasks. | [Whose data it is](migration.md#whose-data-it-is) |
+| **A26** | The data of the old scheduler belongs to the first user who signs in, and what it records later to whoever is signed in then. | [Whose data it is](migration.md#whose-data-it-is) |
 
 ## Open questions
 
@@ -307,6 +309,7 @@ Q6 has been decided and became D19, Q9 became D28, Q10 became part of D14, and Q
 
 - **Q14: Are completions restored that were lost in earlier reinstalls?** The server still has the questionnaire answers and other results, so some of them could be rebuilt.
 - **Q15: What replaces the activation of a study per installation?** See [Migration](migration.md#before-my-heart-counts-can-switch).
+- **Q17: How does an app migrate outcomes that don't mean "done"?** My Heart Counts marks an ECG that a participant can't record as skipped. The format has `cancelled` for this ([D23](#d23-a-server-can-close-an-occurrence)), but only servers write it so far. The app would have to say what each outcome means.
 
 ## To be tested before the format is final
 
