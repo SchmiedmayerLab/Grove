@@ -142,6 +142,17 @@ public actor FirestoreSchedulerBackend: FHIRScheduler.Backend {
         )
     }
 
+    nonisolated public var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
+        subscribers.makeStream {
+            await self.connect()
+            return await self.hasData ? self.snapshot : nil
+        } onClose: { [weak self] in
+            Task {
+                await self?.closeIfUnused()
+            }
+        }
+    }
+
     /// Creates a backend.
     ///
     /// - Parameters:
@@ -168,17 +179,6 @@ public actor FirestoreSchedulerBackend: FHIRScheduler.Backend {
         Task { [weak self] in
             for await event in events {
                 await self?.handle(event)
-            }
-        }
-    }
-
-    nonisolated public func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
-        subscribers.makeStream {
-            await self.connect()
-            return await self.hasData ? self.snapshot : nil
-        } onClose: { [weak self] in
-            Task {
-                await self?.closeIfUnused()
             }
         }
     }

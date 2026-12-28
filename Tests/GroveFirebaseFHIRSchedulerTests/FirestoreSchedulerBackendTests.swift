@@ -38,7 +38,7 @@ struct FirestoreSchedulerBackendTests {
         while action: () async throws -> Void = {},
         where condition: (FHIRScheduler.BackendUpdate) throws -> Result?
     ) async throws -> Result {
-        var updates = backend.updates().makeAsyncIterator()
+        var updates = backend.updates.makeAsyncIterator()
         try await action()
         while let update = await updates.next() {
             if let result = try condition(update) {
@@ -91,7 +91,7 @@ struct FirestoreSchedulerBackendTests {
         let (device, other) = (try Device(), try Device().backend(for: user))
         let backend = device.backend(for: user)
         // The backend stays connected as long as someone listens to it.
-        let connection = backend.updates()
+        let connection = backend.updates
         defer {
             withExtendedLifetime(connection) {}
         }
@@ -134,7 +134,7 @@ struct FirestoreSchedulerBackendTests {
     func returningConnectionIsReported() async throws {
         let device = try Device()
         let backend = device.backend(for: user)
-        var updates = backend.updates().makeAsyncIterator()
+        var updates = backend.updates.makeAsyncIterator()
         _ = try await backend.catchUp()
         try await device.goOffline()
         await #expect(throws: (any Error).self) {
@@ -164,7 +164,7 @@ struct FirestoreSchedulerBackendTests {
     func dataStaysWhileTheDeviceIsOffline(hasPersistentCache: Bool) async throws {
         let device = try Device(hasPersistentCache: hasPersistentCache)
         let backend = device.backend(for: user)
-        let connection = backend.updates()
+        let connection = backend.updates
         defer {
             withExtendedLifetime(connection) {}
         }
@@ -259,7 +259,7 @@ struct FirestoreSchedulerBackendTests {
     func snapshotAfterARefusalShowsTheChangeOfTheOtherDevice() async throws {
         let (first, second) = (try Device().backend(for: user), try Device().backend(for: user))
         // The backends stay connected as long as someone listens to them.
-        let connections = [first.updates(), second.updates()]
+        let connections = [first.updates, second.updates]
         defer {
             withExtendedLifetime(connections) {}
         }
@@ -269,7 +269,7 @@ struct FirestoreSchedulerBackendTests {
             _ = try await BackendContract.confirmed(by: first)
             _ = try await second.catchUp()
             // The streams are open before anything can be refused.
-            let updates = [first.updates(), second.updates()]
+            let updates = [first.updates, second.updates]
             _ = try await first.save([.undo(task: id, at: "2027-01-05T10:00:00+01:00")])
             _ = try await second.save([.undo(task: id, at: "2027-01-05T11:00:00+01:00")])
             let isShown = try await withThrowingTaskGroup(of: Bool.self) { group in
@@ -410,7 +410,7 @@ struct FirestoreSchedulerBackendTests {
         try await device.goOffline()
         _ = try await device.backend(for: user).save([.complete(try BackendContract.completion("c"))])
         let other = try device.backend(for: user, database: "other")
-        let connection = other.updates()
+        let connection = other.updates
         defer {
             withExtendedLifetime(connection) {}
         }

@@ -20,17 +20,17 @@ extension FHIRScheduler {
     /// A backend belongs to one user and to one ``FHIRScheduler``. Several devices share their state through the server that their backends use.
     ///
     /// Apps can't implement a backend of their own yet, because only Grove can create a ``FHIRScheduler/Snapshot``.
-    public protocol Backend: Sendable {
+    nonisolated public protocol Backend: Sendable {
         /// The exact text for `ServiceRequest.subject.reference` and `Task.for.reference` of the user, such as `Patient/1234`.
         ///
         /// It has to be the same on all devices of the user, because the ids of stored resources depend on it.
         var subject: String { get }
 
-        /// Connects to the stored data. Every call opens a stream of its own, and each of them gets everything.
+        /// Everything that the backend reports. Reading this property connects to the stored data, and gives every caller a stream of their own.
         ///
         /// The backend sends a snapshot at the beginning, and another one after every change. It also sends one when a lost connection to the
         /// server comes back, even if nothing has changed. The connection closes when the iteration ends.
-        func updates() -> AsyncStream<BackendUpdate>
+        var updates: AsyncStream<BackendUpdate> { get }
 
         /// Stores changes that belong together.
         ///

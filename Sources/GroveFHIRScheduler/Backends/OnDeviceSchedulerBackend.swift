@@ -34,6 +34,17 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
         }
     }
 
+    nonisolated public var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
+        subscribers.makeStream {
+            do {
+                return try await self.catchUp()
+            } catch {
+                self.subscribers.send(.disconnected(reason: "The stored tasks can't be read: \(error)"))
+                return nil
+            }
+        }
+    }
+
     /// Creates a backend.
     ///
     /// - Parameters:
@@ -43,17 +54,6 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
         self.subject = subject
         self.directory = Result {
             try directory ?? StorageNamespace.app.directory(StorageNamespace.Component("FHIRTasks"))
-        }
-    }
-
-    nonisolated public func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
-        subscribers.makeStream {
-            do {
-                return try await self.catchUp()
-            } catch {
-                self.subscribers.send(.disconnected(reason: "The stored tasks can't be read: \(error)"))
-                return nil
-            }
         }
     }
 

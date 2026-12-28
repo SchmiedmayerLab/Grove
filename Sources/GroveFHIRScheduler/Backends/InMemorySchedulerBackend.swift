@@ -18,17 +18,17 @@ public actor InMemorySchedulerBackend: FHIRScheduler.Backend {
     private var generation = 0
     private let subscribers = BackendSubscribers()
 
+    nonisolated public var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
+        subscribers.makeStream {
+            await self.snapshot()
+        }
+    }
+
     /// Creates an empty backend.
     ///
     /// - Parameter subject: The reference to the user.
     public init(subject: String = "Patient/local") {
         self.subject = subject
-    }
-
-    nonisolated public func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
-        subscribers.makeStream {
-            await self.snapshot()
-        }
     }
 
     public func save(_ changes: [FHIRScheduler.Change]) throws -> FHIRScheduler.Snapshot {

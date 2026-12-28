@@ -78,14 +78,14 @@ struct EarlierSchedulerTests {
         private let backend: SimulatedServerBackend
         private var numberOfImports = 0
 
+        nonisolated var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
+            backend.updates
+        }
+
         init(_ backend: SimulatedServerBackend, server: SimulatedServer) {
             self.subject = backend.subject
             self.backend = backend
             self.server = server
-        }
-
-        nonisolated func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
-            backend.updates()
         }
 
         func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {

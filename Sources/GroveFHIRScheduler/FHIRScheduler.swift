@@ -300,7 +300,7 @@ extension FHIRScheduler {
         let connection = Connection(backend)
         self.connection = connection
         // The stream has to be open before anyone can use the connection. Otherwise, a refusal could get lost.
-        let updates = backend.updates()
+        let updates = backend.updates
         updatesTask = Task { [weak self] in
             for await update in updates {
                 guard let self else {

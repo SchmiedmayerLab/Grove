@@ -105,7 +105,7 @@ extension BackendContract {
 extension BackendContract {
     /// Waits until the server has confirmed or refused all changes.
     package static func confirmed(by backend: any FHIRScheduler.Backend) async throws -> FHIRScheduler.Snapshot {
-        for await case .snapshot(let snapshot) in backend.updates() where snapshot.isCaughtUp && snapshot.unconfirmed.isEmpty {
+        for await case .snapshot(let snapshot) in backend.updates where snapshot.isCaughtUp && snapshot.unconfirmed.isEmpty {
             return snapshot
         }
         throw CancellationError()
@@ -150,7 +150,7 @@ extension BackendContract {
             [.create(try version("new")), .end(serviceRequest: "a", lastDay: "2027-01-10", revision: revision, change: change)],
             [.end(serviceRequest: "b", lastDay: "2027-01-10", revision: revision, change: change), .create(try version("a"))]
         ]
-        var updates = backend.updates().makeAsyncIterator()
+        var updates = backend.updates.makeAsyncIterator()
         for changes in refused {
             let snapshot = try await backend.save(changes)
             #expect(Set(snapshot.serviceRequests) == Set(before.serviceRequests))
@@ -175,9 +175,9 @@ extension BackendContract {
             return nil
         }
         // The first stream stays open while the second one is used.
-        var first = backend.updates().makeAsyncIterator()
+        var first = backend.updates.makeAsyncIterator()
         try await backend.save([.create(try version("a"))])
-        var second = backend.updates().makeAsyncIterator()
+        var second = backend.updates.makeAsyncIterator()
         let before = try #require(await snapshot(with: "a", in: &first))
         #expect(await snapshot(with: "a", in: &second) != nil)
         let saved = try await backend.save([.create(try version("b"))])

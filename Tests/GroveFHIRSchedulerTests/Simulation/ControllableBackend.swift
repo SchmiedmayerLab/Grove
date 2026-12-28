@@ -36,13 +36,7 @@ actor ControllableBackend: FHIRScheduler.Backend {
     /// The changes of all calls to ``save(_:)`` that didn't throw.
     private(set) var saved: [[FHIRScheduler.Change]] = []
 
-    /// - Parameter generation: The generation of the first snapshot.
-    init(_ subject: String = "Patient/x", generation: Int = 0) {
-        self.subject = subject
-        self.generation = generation
-    }
-
-    nonisolated func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
+    nonisolated var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
         let updates = subscribers.makeStream {
             await self.isOnline ? self.snapshot() : nil
         }
@@ -58,6 +52,12 @@ actor ControllableBackend: FHIRScheduler.Backend {
             self.numberOfOpenStreams.withLock { $0 -= 1 }
         }
         return stream
+    }
+
+    /// - Parameter generation: The generation of the first snapshot.
+    init(_ subject: String = "Patient/x", generation: Int = 0) {
+        self.subject = subject
+        self.generation = generation
     }
 
     func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {

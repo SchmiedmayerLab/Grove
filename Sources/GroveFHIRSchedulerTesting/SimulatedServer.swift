@@ -36,17 +36,17 @@ package actor SimulatedServerBackend: FHIRScheduler.Backend {
         return store.snapshot(generation: generation, isCaughtUp: isCaughtUp, unconfirmed: Set(unsent.joined().map(\.reference)))
     }
 
-    package init(server: SimulatedServer, isOnline: Bool = true) async {
-        self.server = server
-        self.isOnline = isOnline
-        await server.add(self)
-    }
-
-    nonisolated package func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
+    nonisolated package var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
         subscribers.makeStream {
             await self.pull()
             return await self.snapshot
         }
+    }
+
+    package init(server: SimulatedServer, isOnline: Bool = true) async {
+        self.server = server
+        self.isOnline = isOnline
+        await server.add(self)
     }
 
     package func save(_ changes: [FHIRScheduler.Change]) -> FHIRScheduler.Snapshot {

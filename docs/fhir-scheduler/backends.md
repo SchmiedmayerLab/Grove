@@ -31,8 +31,8 @@ protocol Backend: Sendable {
     var subject: String { get }
 
     /// Connects to the stored data. Sends a snapshot at the beginning, and another one after every change and when a lost
-    /// connection comes back. Every call opens a stream of its own. The connection closes when the iteration ends.
-    func updates() -> AsyncStream<BackendUpdate>
+    /// connection comes back. Every caller gets a stream of their own. The connection closes when the iteration ends.
+    var updates: AsyncStream<BackendUpdate> { get }
 
     /// Stores changes that belong together. Returns when they can no longer get lost on this device,
     /// also if they turn out to have no effect. The returned snapshot contains them.

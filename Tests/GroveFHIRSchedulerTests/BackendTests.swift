@@ -160,7 +160,7 @@ struct BackendTests {
                 try await backend.save([.create(try BackendContract.version("b"))])
             }
             #expect(try Data(contentsOf: file) == damaged)
-            var updates = backend.updates().makeAsyncIterator()
+            var updates = backend.updates.makeAsyncIterator()
             guard case .disconnected = await updates.next() else {
                 Issue.record("The damaged file isn't reported.")
                 return
@@ -245,7 +245,7 @@ struct BackendTests {
         let fixture = Fixture(kind: .onDevice)
         let backend = OnDeviceSchedulerBackend(subject: "Patient/x", directory: fixture.directory)
         _ = try await backend.save([.create(try BackendContract.version("a"))])
-        var updates = backend.updates().makeAsyncIterator()
+        var updates = backend.updates.makeAsyncIterator()
         guard case .snapshot(let before) = await updates.next() else {
             Issue.record("The first update isn't a snapshot.")
             return

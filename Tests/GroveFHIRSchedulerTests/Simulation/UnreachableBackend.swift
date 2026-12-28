@@ -17,7 +17,7 @@ struct UnreachableBackend: FHIRScheduler.Backend {
     let subject = "Patient/x"
     let stream: AsyncStream<FHIRScheduler.BackendUpdate>
 
-    func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
+    var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
         stream
     }
 
