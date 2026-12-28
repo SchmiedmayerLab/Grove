@@ -25,7 +25,7 @@ import GroveFHIRScheduler
 class ExampleDelegate: GroveAppDelegate {
     override var configuration: Configuration {
         Configuration {
-            FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDiskSchedulerBackend())
+            FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDeviceSchedulerBackend())
         }
     }
 }
@@ -98,11 +98,13 @@ The settings, single exceptions, the refresh in the background and what happens 
 
 ### Where the data is stored
 
-A ``FHIRScheduler/Backend`` stores the data of one user. ``OnDiskSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. For Firebase, there is `FirestoreSchedulerBackend` in the module `GroveFirebaseFHIRScheduler`. An app with accounts creates the scheduler without a backend:
+A ``FHIRScheduler/Backend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a database on the device, or in memory for tests and previews. For Firebase, there is `FirestoreSchedulerBackend` in the module `GroveFirebaseFHIRScheduler`. An app with accounts creates the scheduler without a backend:
 
 - When a user signs in, and when the app starts with a user who is still signed in, it calls ``FHIRScheduler/connect(to:)`` and then registers the tasks. The tasks of the user are there when it returns. If they sign out in the meantime, it throws an error, so that the app doesn't register their tasks for the next user.
 - When the user signs out, it calls ``FHIRScheduler/disconnect()``. The scheduler then forgets which tasks were registered, because they can belong to the user.
 - If nobody is signed in when the app starts, it calls ``FHIRScheduler/disconnect()`` too, so that no reminders are left.
+
+On Linux, building this module needs the SQLite of the system, for example from the package `libsqlite3-dev`.
 
 Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task, and a `Task` for every completion. The format, the calculation of occurrences and the reasons behind them are described in the design documents in the directory `docs/fhir-scheduler` of the Grove repository. Read them before you change this module, because data that is already stored has to stay readable, and other platforms have to get the same results.
 
@@ -144,8 +146,7 @@ Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task,
 ### Storing data
 
 - ``FHIRScheduler/Backend``
-- ``OnDiskSchedulerBackend``
-- ``InMemorySchedulerBackend``
+- ``OnDeviceSchedulerBackend``
 - ``FHIRScheduler/Snapshot``
 - ``FHIRScheduler/Change``
 - ``FHIRScheduler/BackendUpdate``

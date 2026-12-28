@@ -167,7 +167,7 @@ struct TaskRemindersTests {
 
     /// A scheduler on Monday, 4 January 2027, 8:00 in Berlin.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private func makeScheduler(_ backend: (any FHIRScheduler.Backend)? = InMemorySchedulerBackend()) -> FHIRScheduler {
+    private func makeScheduler(_ backend: (any FHIRScheduler.Backend)? = OnDeviceSchedulerBackend(persistence: .inMemory)) -> FHIRScheduler {
         let now = Date(timeIntervalSince1970: 1_799_046_000)
         return FHIRScheduler(
             identifierSystem: "https://example.org/tasks",
@@ -288,7 +288,7 @@ struct TaskRemindersTests {
         scheduler.disconnect()
         reminders.userDidSignOut()
         // The next user signs in before the reminders are updated, and has no data yet.
-        scheduler.startConnecting(to: InMemorySchedulerBackend(subject: "Patient/2"))
+        scheduler.startConnecting(to: OnDeviceSchedulerBackend(subject: "Patient/2", persistence: .inMemory))
         await reminders.update()
         #expect(Array(center.requests.keys) == ["other"])
         #expect(center.visible.isEmpty)
@@ -409,7 +409,7 @@ struct TaskRemindersTests {
         scheduler.disconnect()
         reminders.userDidSignOut()
         // The next user has the same task.
-        try await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
+        try await scheduler.connect(to: OnDeviceSchedulerBackend(subject: "Patient/2", persistence: .inMemory))
         try await scheduler.register([task("a", title: "New", count: 1)], as: Self.set, revision: 1)
         let next = _Concurrency.Task { await reminders.update() }
         try await _Concurrency.Task.sleep(for: .milliseconds(20))
@@ -425,7 +425,7 @@ struct TaskRemindersTests {
     @Test(arguments: [true, false])
     func remindersStayIfTheSameUserConnectsAgain(isRemovalSlow: Bool) async throws {
         let center = try #require(center as? Center)
-        let backend = InMemorySchedulerBackend()
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let scheduler = makeScheduler(backend)
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
@@ -455,7 +455,7 @@ struct TaskRemindersTests {
     @Test
     func updateOfAnEarlierConnectionEnds() async throws {
         let center = try #require(center as? Center)
-        let backend = InMemorySchedulerBackend()
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let scheduler = makeScheduler(backend)
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
@@ -491,7 +491,7 @@ struct TaskRemindersTests {
     @Test
     func identifiersAreUnambiguous() async throws {
         func identifier(subject: String, system: String) async throws -> String {
-            let scheduler = FHIRScheduler(identifierSystem: system, backend: InMemorySchedulerBackend(subject: subject))
+            let scheduler = FHIRScheduler(identifierSystem: system, backend: OnDeviceSchedulerBackend(subject: subject, persistence: .inMemory))
             try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
             let occurrence = try #require(scheduler.occurrences(on: LocalDate(.now)).first)
             return ReminderFormat.identifier(of: occurrence)
@@ -608,7 +608,7 @@ struct TaskRemindersTests {
     @Test
     func refreshUpdatesTheReminders() async throws {
         let center = try #require(center as? Center)
-        let backend = InMemorySchedulerBackend()
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let scheduler = makeScheduler(backend)
         try await scheduler.register([task("a")], as: Self.set, revision: 1)
         let other = makeScheduler(backend)
@@ -679,7 +679,7 @@ struct TaskRemindersTests {
         let scheduler = makeScheduler(nil)
         async let isRefreshed = scheduler.refresh()
         try await _Concurrency.Task.sleep(for: .milliseconds(50))
-        try await scheduler.connect(to: InMemorySchedulerBackend())
+        try await scheduler.connect(to: OnDeviceSchedulerBackend(persistence: .inMemory))
         #expect(await isRefreshed)
         scheduler.disconnect()
         let start = ContinuousClock.now

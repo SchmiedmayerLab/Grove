@@ -21,6 +21,11 @@
         },
         {
           "containerPath": "container:",
+          "identifier": "GroveFHIRStore",
+          "name": "GroveFHIRStore"
+        },
+        {
+          "containerPath": "container:",
           "identifier": "GroveSchedulerMigration",
           "name": "GroveSchedulerMigration"
         }
@@ -40,6 +45,13 @@
         "containerPath": "container:",
         "identifier": "GroveFHIRSchedulerUITests",
         "name": "GroveFHIRSchedulerUITests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveFHIRStoreTests",
+        "name": "GroveFHIRStoreTests"
       }
     },
     {

@@ -32,15 +32,23 @@ extension FHIRScheduler {
 
         /// The type and the id of the resource that changes, such as `Task/1234`.
         package var reference: String {
+            resourceType + "/" + resourceID
+        }
+
+        /// The type of the resource that changes.
+        var resourceType: String {
             switch self {
-            case .create(let serviceRequest):
-                "ServiceRequest/" + (serviceRequest.id?.value?.string ?? "")
-            case .end(let id, _, _, _), .void(let id, _, _):
-                "ServiceRequest/" + id
-            case .complete(let task):
-                "Task/" + (task.id?.value?.string ?? "")
-            case .undo(let id, _):
-                "Task/" + id
+            case .create, .end, .void: "ServiceRequest"
+            case .complete, .undo: "Task"
+            }
+        }
+
+        /// The id of the resource that changes, which is empty if it has none.
+        var resourceID: String {
+            switch self {
+            case .create(let serviceRequest): serviceRequest.id?.value?.string ?? ""
+            case .end(let id, _, _, _), .void(let id, _, _), .undo(let id, _): id
+            case .complete(let task): task.id?.value?.string ?? ""
             }
         }
     }

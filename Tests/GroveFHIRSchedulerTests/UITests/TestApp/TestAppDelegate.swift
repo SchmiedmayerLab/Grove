@@ -23,7 +23,7 @@ class TestAppDelegate: GroveAppDelegate {
             try? FileManager.default.removeItem(at: oldDirectory)
         }
         return Configuration {
-            FHIRScheduler(identifierSystem: "https://example.org/test-app/tasks", backend: OnDiskSchedulerBackend(directory: directory))
+            FHIRScheduler(identifierSystem: "https://example.org/test-app/tasks", backend: OnDeviceSchedulerBackend(persistence: .onDisk(directory: directory)))
             Scheduler(persistence: .onDisk(directory: oldDirectory))
             SchedulerMigration()
             OpenedReminder()

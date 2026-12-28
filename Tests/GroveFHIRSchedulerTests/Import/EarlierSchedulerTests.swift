@@ -144,7 +144,7 @@ struct EarlierSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func tasksMoveWithTheirCompletions() async throws {
-        let scheduler = try Self.makeScheduler(InMemorySchedulerBackend())
+        let scheduler = try Self.makeScheduler(OnDeviceSchedulerBackend(persistence: .inMemory))
         let other = OtherScheduler(["2027-01-01", "2027-01-03"])
         #expect(try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other) == .done)
         // The task applies from 2 January on, but a completion from before is shown too.
@@ -205,7 +205,7 @@ struct EarlierSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func importsWhatTheUserCompletesInTheMeantime() async throws {
-        let scheduler = try Self.makeScheduler(InMemorySchedulerBackend())
+        let scheduler = try Self.makeScheduler(OnDeviceSchedulerBackend(persistence: .inMemory))
         let other = OtherScheduler(["2027-01-02"])
         other.laterDates = ["2027-01-03", "2027-01-04"]
         try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other)

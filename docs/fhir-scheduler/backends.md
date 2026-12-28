@@ -102,7 +102,7 @@ The scheduler keeps showing what it has. It calls `catchUp` after a while, and w
 
 | | Guarantee |
 |---|---|
-| **B1** | **Nothing is lost on the device.** When `save` returns without an error, the changes survive a restart of the app. The in-memory backend is the exception. |
+| **B1** | **Nothing is lost on the device.** When `save` returns without an error, the changes survive a restart of the app. The backend on the device is the exception if it is set to keep everything in memory. |
 | **B2** | **Own changes are visible at once.** When `save` returns, the latest snapshot contains the changes, also when offline. |
 | **B3** | **Catching up is reported honestly.** `isCaughtUp` is only `true`, and `catchUp` only returns, after the server has answered. Data from a local cache is never enough. A backend without a server is always caught up. |
 | **B4** | **Creating never overwrites.** If a resource with the same id exists, the stored one stays. This is what lets two devices register the same revision (see [Ids](data-format.md#ids)). |
@@ -136,61 +136,67 @@ The scheduler can handle a completion whose version is still missing, and versio
 All backends have to pass the same test suite, which runs the same user actions against each of them. In Grove, this is `BackendContract` in the target `GroveFHIRSchedulerTesting`.
 It covers B1, B2, B4, B5, B8 and B9. It has no server and no second device, so a backend with a server needs its own tests for B3 and B7, and for fields that its FHIR library doesn't know (B6). The tests of the Firebase backend, `FirestoreSchedulerBackendTests`, are an example.
 
-## In memory
-
-Keeps everything in memory. For tests, previews and simulators.
-
 ## On the device
 
-Keeps everything in files on the device, for apps without a server.
+`OnDeviceSchedulerBackend` keeps everything on the device, for apps without a server.
 Reinstalling the app or changing the device loses the data. An app that needs to avoid this needs a backend with a server.
 
-**Assumption (A23):** the form of the files.
-Every user has one file, whose name is a hash of the user's reference. Every line is a FHIR `Bundle` with the resources that one call to `save` has changed, in their new form, and later lines replace the resources of earlier ones.
-This has three advantages: a call is stored completely or not at all (B9), saving doesn't rewrite the whole file, and everything in the file is still FHIR (R1).
+With `persistence: .inMemory` it keeps the data only as long as the backend exists. This is for tests, previews and simulators, and runs the same code.
 
-- A line without an end is from a call that was interrupted. It is ignored, because that call never returned, and removed before the next line is written.
-- A file with a damaged line is reported and left as it is. It is never treated as empty, because that would overwrite the user's data. The same applies to a line that isn't a `Bundle`, which a newer version of the app may have written.
-- A file that can't be opened, for example because the device is locked, is read later. Only if the system says that there is no file, it counts as empty.
-- A resource changes at most once (B5), so the file never gets larger than twice of what it has to contain. It doesn't have to be cleaned up.
+The backend itself only checks the rules. The resources are in a **store**, the module `GroveFHIRStore`, which is an SQLite database with a single table:
 
-### Why not SQLite
+```sql
+CREATE TABLE resource (
+    change INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL,
+    id TEXT NOT NULL,
+    json TEXT NOT NULL,
+    UNIQUE (type, id)
+);
+```
 
-> [!NOTE]
-> It is decided that this backend will use SQLite before the first release ([L69](decision-log.md)). This section describes the file until then.
+- **`json` is the whole resource**, exactly as it was given to the store. So everything that is stored is FHIR (R1), and fields that nobody knows are kept (B6). `type` and `id` are only there to find it.
+- **`change` grows with everything that is stored**, and is never used twice. A resource that changes gets a new number. Whoever remembers the last number can ask for everything that is new.
 
-A database would work too. A file with lines fits better for now, because of how the scheduler uses it:
+Every user has a database of their own ([D33](decisions.md#d33-the-data-on-the-device-is-in-an-sqlite-database)), whose name is a hash of the user's reference. Deleting the data of a user deletes the file.
 
-- **It reads everything once.** The scheduler keeps all resources in memory and calculates everything from them, so it would never use what a database is best at: finding a few rows without reading the others.
-- **It only appends.** Resources are never deleted, and change at most once. A new line at the end is already stored completely or not at all, and doesn't need transactions and a journal.
-- **There is only one writer.** The scheduler of the app is the only one that uses the file.
-- **The file is plain FHIR (R1).** It can be read without a tool, there is no database schema that has to be migrated, and nothing has to be kept in agreement with the resources.
+What the store and the backend guarantee:
 
-What a database wouldn't improve is the start of the app. With 20,000 completions, reading takes about 2 seconds on a Mac, and most of that is decoding JSON. The resources in a database would be the same JSON.
+- **`save` is one transaction** (B9). In it, the backend reads the resources that change, checks the rules, and stores the new ones. The rules decide with what is in the database, and not with what the scheduler has in memory. If the app ends in the middle, nothing of the call is stored.
+- **What can't be read is never treated as empty**, because that would overwrite the user's data. This applies to a file that can't be opened, for example because the device is locked, to a file that isn't a database, and to one from a newer version of the app. The backend reports it, leaves the contents as they are, and tries again later.
+- **A single damaged resource** doesn't keep the others from being used. It counts as a resource that can't be decoded, and is left as it is.
+- **If the app deletes the file** without telling the backend, the backend starts again with an empty database. An app should use `deleteAllData()` instead.
 
-SQLite becomes the better choice if one of these changes: another process has to write, or users have so much data that the scheduler can't keep all of it in memory any more. Only this backend would have to change, and it would have to import the existing file once.
+The version of the table is in the file (`PRAGMA user_version`). Apps have such files, so a change to the table needs a new version, and code that changes the old table.
+
+The store uses the library [GRDB](https://github.com/groue/GRDB.swift), which uses the SQLite of the system. **On Linux, the package `libsqlite3-dev` has to be installed** to build the scheduler. The makers of GRDB don't test Linux themselves.
+
+### Why this form
+
+**SQLite and not a file with a line for every change**, which is what the backend had at first. That was enough for a scheduler that reads everything once and is the only one that writes. With SQLite from the beginning, no app ever has to import an old file if one of the two changes, and the same store can be used for other resources.
+It doesn't make the start of the app faster: most of that time is spent on decoding JSON.
+
+**One table with JSON and not a column for every field.** Columns could be searched, for example by status or day. But every type of resource would need tables of its own, with further ones for all fields that repeat, and every new field would need a new version of the tables. Fields that an older app doesn't know would get lost.
+If something has to be searched later, a single field can become an indexed column that SQLite calculates from the JSON. Nothing that is stored has to change for that.
+
+Some details that aren't obvious:
+
+- The table must not become `WITHOUT ROWID`. SQLite doesn't report changes to such a table, so nobody could observe the store.
+- The database uses SQLite's normal journal and not the mode WAL. Turning that on fails if another process opens the same file at that moment. What it is good for, reading while somebody writes, doesn't matter with writes this short.
+- The tables are created in one transaction, and not with GRDB's `DatabaseMigrator`, which fails if two processes open a new file at the same time.
+- A store must not be used any more after it was closed. This is an error on Apple platforms, but a crash on Linux.
 
 ### If a widget has to write
 
-A widget with a "Done" button runs in a process of its own. If it used this backend with the same file, completions would get lost:
+A widget with a "Done" button runs in a process of its own. The data is ready for that: several processes can use the same database, no completion gets lost, and B4 and B5 hold between them. This was tested with four processes that store the same resources at the same time.
 
-1. The app and the widget have both read the file, and know how long it is.
-2. The widget appends a completion.
-3. The app appends something else. It first cuts the file to the length that it knows, because everything after that could be from an interrupted call. **This removes the widget's completion.**
+What is missing is everything around it, so the backend must not be used in a widget or another extension yet:
 
-Even without that, both would decide with outdated data. The rules B4 and B5 are checked against what a process has in memory, so both could change the same resource. The app also wouldn't show the widget's completion before its next start.
+- **Nobody says that something has changed.** SQLite only reports the changes of the own connection. The app can ask whether another process has stored something (`PRAGMA data_version`), but it has to know when to ask. The app would tell the widget with `WidgetCenter`, and the widget the app with a Darwin notification. The scheduler would then call `catchUp()`, which reads only what is new.
+- **iOS ends an app that holds a lock on a shared file while it is suspended.** Every write would have to finish before that. GRDB has a [guide](https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb/databasesharing) for this, which also warns that sharing a database between processes is hard to get right.
+- **A widget gets little memory.** It should read only the tasks of today and not everything, which the store can't do yet.
 
-A widget that only reads is fine: it ignores an incomplete last line. The file has to be in a directory that the app shares with it, which `OnDiskSchedulerBackend(directory:)` allows.
-
-With two writers, every write has to be one step for both processes: lock, read what the other one has written, check the rules, write, unlock. There are three ways:
-
-| Way | What it means |
-|---|---|
-| **SQLite** | A transaction is exactly this step, and SQLite takes care of the locks and of processes that end in the middle of it. A widget can also read just the tasks of today instead of the whole file, which matters because the system gives widgets little memory. |
-| **The same file with a lock** | The backend would have to do the step itself. This is possible, because reading what is new only means reading the lines after the known length. The widget would still have to read the whole file at first. |
-| **Only the app writes** | The button of the widget runs its App Intent in the process of the app. From iOS 27 on, an intent can require this with `allowedExecutionTargets`. Nothing about the storage changes. This is the simplest way if it is enough for the app. |
-
-Neither SQLite nor a lock tells the other process that something has changed. The app and the widget would have to notify each other in all of these cases, and the scheduler would need a way to read again. With SQLite or a lock in a shared directory, the process also has to finish before the system suspends it, because iOS ends apps that hold such a lock while they are suspended.
+It can also be avoided: the button of the widget can run its App Intent in the process of the app. From iOS 27 on, an intent can require this with `allowedExecutionTargets`. Then only the app writes. This is the simplest way if it is enough for the app.
 
 ## Firebase
 

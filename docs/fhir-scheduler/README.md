@@ -56,7 +56,7 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | Reading and writing the [data format](data-format.md), and calculating [occurrences](occurrences.md) | implemented |
 | [Registering](behavior.md#registering-tasks), changing, removing, [ending and resuming](behavior.md#ending-and-resuming-a-task-set) tasks | implemented |
 | [Completing](behavior.md#completing-an-occurrence) and [undoing](behavior.md#undoing-a-completion) | implemented |
-| Backends [in memory](backends.md#in-memory) and [on the device](backends.md#on-the-device) | implemented |
+| Backend [on the device](backends.md#on-the-device), on disk or in memory | implemented, on top of the store in `GroveFHIRStore` |
 | [Firebase backend](backends.md#firebase) with its security rules | implemented in `GroveFirebaseFHIRScheduler`, and tested with the Firestore emulator |
 | [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS. On macOS and watchOS, there are reminders, but no refresh in the background. |
 | Texts from an app's [string catalog](behavior.md#texts-and-translations) | not yet |

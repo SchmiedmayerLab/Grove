@@ -247,6 +247,12 @@ A task that is due once and was done counts as done, also if it has moved to ano
 
 *Rejected:* leaving `GroveScheduler` as it is. Every app would have to filter its lists and its reminders.
 
+### D33: The data on the device is in an SQLite database
+
+Every user has [a database of their own](backends.md#on-the-device), with one table that contains every resource as JSON. The same backend can also keep it in memory.
+
+*Rejected:* a file with a line for every change, and a column for every field. See [why](backends.md#why-this-form).
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -267,7 +273,7 @@ These were decided one way, but may be changed later. Don't build anything that 
 
 These details were filled in while writing these documents.
 Confirm or change them, and then move them to the decisions. Until the first app ships with the scheduler, all of them can still be changed.
-Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A16 became D27, A17 became part of D3, A18 part of D8, A20 became D25, and A10 became D31.
+Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A16 became D27, A17 became part of D3, A18 part of D8, A20 became D25, A10 became D31, and A23 became D33.
 
 | | Assumption | Where |
 |---|---|---|
@@ -280,7 +286,6 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | **A19** | No stored name contains the name of the Swift module (R13). | [Rules](README.md#rules-that-must-not-be-broken) |
 | **A21** | A task set has a run, which increases when the set is resumed. Runs count before revisions. | [Ending and resuming a task set](behavior.md#ending-and-resuming-a-task-set) |
 | **A22** | When a user signs out, the scheduler forgets which task sets were registered. | [Accounts](behavior.md#accounts) |
-| **A23** | The backend on the device keeps one file per user, with one FHIR `Bundle` per line for each call to `save`. | [On the device](backends.md#on-the-device) |
 | **A24** | The mark that ends a version contains an id for the change, so that a server can tell a slower device from a repeated change. | [Registration mark](data-format.md#registration-mark) |
 | **A25** | A completion points to its version with `focus`, and not with `basedOn`. | [A completion (`Task`)](data-format.md#a-completion-task) |
 | **A26** | The data of the old scheduler belongs to the first user who signs in, and what it records later to whoever is signed in then. | [Whose data it is](migration.md#whose-data-it-is) |

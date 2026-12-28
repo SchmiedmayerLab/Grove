@@ -20,7 +20,7 @@ public import Observation
 /// Schedules tasks that the user should do, and records when they were done.
 ///
 /// ```swift
-/// let scheduler = FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDiskSchedulerBackend())
+/// let scheduler = FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDeviceSchedulerBackend())
 ///
 /// try await scheduler.register(
 ///     [TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .weekly(on: .monday, at: "09:00"))],

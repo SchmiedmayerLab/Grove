@@ -755,7 +755,7 @@ struct FHIRSchedulerConnectionTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func resultsThatOnlyHaveAnIdentifier() async throws {
-        let scheduler = try Self.makeScheduler(InMemorySchedulerBackend())
+        let scheduler = try Self.makeScheduler(OnDeviceSchedulerBackend(persistence: .inMemory))
         try await scheduler.register([Self.task()], as: Self.set, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         let results = ["1", "2"].map { TaskIdentifier(system: "https://example.org/results", value: $0) }.map { Reference(identifier: $0.fhirIdentifier) }

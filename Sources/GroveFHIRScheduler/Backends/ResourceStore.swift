@@ -81,6 +81,23 @@ package struct ResourceStore: Sendable {
 
     package init() {}
 
+    /// The new form of every resource that changes would change, with resources that are stored somewhere else.
+    ///
+    /// - Parameters:
+    ///   - changes: Changes that belong together.
+    ///   - current: Returns the resource that a change is about, or `nil` if there is none.
+    /// - Throws: ``Refusal`` if one of the changes has no effect.
+    static func result(
+        of changes: [FHIRScheduler.Change],
+        current: (FHIRScheduler.Change) throws -> LosslessJSONValue?
+    ) throws -> [LosslessJSONValue] {
+        var updated: [String: LosslessJSONValue] = [:]
+        for change in changes {
+            updated[change.reference] = try change.applied(to: updated[change.reference] ?? current(change))
+        }
+        return updated.sorted { $0.key.isOrderedBefore($1.key) }.map(\.value)
+    }
+
     /// Stores a resource as it is, and replaces an existing one with the same type and id.
     ///
     /// - Returns: `false` if the JSON doesn't name a type and an id.
@@ -133,12 +150,7 @@ package struct ResourceStore: Sendable {
     ///
     /// - Throws: ``Refusal`` if one of the changes has no effect.
     package func result(of changes: [FHIRScheduler.Change]) throws -> [Entry] {
-        var updated: [String: LosslessJSONValue] = [:]
-        for change in changes {
-            let current = updated[change.reference] ?? entries[change.reference]?.json
-            updated[change.reference] = try change.applied(to: current)
-        }
-        return updated.sorted { $0.key.isOrderedBefore($1.key) }.compactMap { Entry($0.value) }
+        try Self.result(of: changes) { entries[$0.reference]?.json }.compactMap(Entry.init)
     }
 
     /// Creates a snapshot of all resources.

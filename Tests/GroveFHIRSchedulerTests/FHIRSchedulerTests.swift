@@ -109,7 +109,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func registeringCompletingAndUndoing() async throws {
-        let scheduler = Self.makeScheduler(try Clock("2027-01-05T08:00:00Z"), backend: InMemorySchedulerBackend())
+        let scheduler = Self.makeScheduler(try Clock("2027-01-05T08:00:00Z"), backend: OnDeviceSchedulerBackend(persistence: .inMemory))
         #expect(!scheduler.isConnected)
         #expect(try await scheduler.register([Self.task(), Self.task("walk", title: "Take a walk", .daily())], as: Self.set, revision: 1) == .done)
         #expect(scheduler.isCaughtUp)
@@ -135,7 +135,7 @@ struct FHIRSchedulerTests {
     @Test
     func completionPolicy() async throws {
         let clock = try Clock("2027-01-05T08:59:59Z")
-        let scheduler = Self.makeScheduler(clock, backend: InMemorySchedulerBackend())
+        let scheduler = Self.makeScheduler(clock, backend: OnDeviceSchedulerBackend(persistence: .inMemory))
         let schedule = TaskSchedule.daily(at: "09:00", lasting: .minutes(30))
         try await scheduler.register(TaskDefinition.CompletionPolicy.allCases.map { Self.task($0.rawValue, schedule, policy: $0) }, as: Self.set, revision: 1)
         func allowed(on date: LocalDate) -> Set<String> {
@@ -161,7 +161,7 @@ struct FHIRSchedulerTests {
     @Test
     func completingAgainOnlyWritesNewResults() async throws {
         let clock = try Clock("2027-01-05T09:00:00Z")
-        let scheduler = Self.makeScheduler(clock, backend: InMemorySchedulerBackend())
+        let scheduler = Self.makeScheduler(clock, backend: OnDeviceSchedulerBackend(persistence: .inMemory))
         try await scheduler.register([Self.task(policy: .sameDay)], as: Self.set, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         // Two taps at the same time.
@@ -185,7 +185,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func doneOccurrenceStaysAfterTheTaskMovedToAnotherTime() async throws {
-        let scheduler = Self.makeScheduler(try Clock("2027-01-05T10:00:00Z"), backend: InMemorySchedulerBackend())
+        let scheduler = Self.makeScheduler(try Clock("2027-01-05T10:00:00Z"), backend: OnDeviceSchedulerBackend(persistence: .inMemory))
         try await scheduler.register([Self.task(title: "Old", .daily(at: "09:00", lasting: .minutes(30)))], as: Self.set, revision: 1)
         let old = try #require(scheduler.occurrences(on: "2027-01-05").first)
         try await scheduler.complete(old)
@@ -206,7 +206,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func completionPointsToTheVersionThatTheUserSaw() async throws {
-        let scheduler = Self.makeScheduler(try Clock("2027-01-05T10:00:00Z"), backend: InMemorySchedulerBackend())
+        let scheduler = Self.makeScheduler(try Clock("2027-01-05T10:00:00Z"), backend: OnDeviceSchedulerBackend(persistence: .inMemory))
         try await scheduler.register([Self.task(title: "Old")], as: Self.set, revision: 1)
         let seen = try #require(scheduler.occurrences(on: "2027-01-05").first)
         try await scheduler.register([Self.task(title: "New")], as: Self.set, revision: 2)
@@ -219,7 +219,7 @@ struct FHIRSchedulerTests {
     @Test
     func completionStaysAfterTravelling() async throws {
         let clock = try Clock("2027-01-05T09:00:00Z")
-        let scheduler = Self.makeScheduler(clock, backend: InMemorySchedulerBackend())
+        let scheduler = Self.makeScheduler(clock, backend: OnDeviceSchedulerBackend(persistence: .inMemory))
         try await scheduler.register([Self.task("walk", .daily())], as: Self.set, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         let completion = try await scheduler.complete(occurrence)
@@ -253,7 +253,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func invalidTaskSetsAreRefused() async throws {
-        let scheduler = Self.makeScheduler(try Clock("2027-01-05T09:00:00Z"), backend: InMemorySchedulerBackend())
+        let scheduler = Self.makeScheduler(try Clock("2027-01-05T09:00:00Z"), backend: OnDeviceSchedulerBackend(persistence: .inMemory))
         let invalid = [
             Self.task("a b"), Self.task(""), Self.task("ä"), Self.task(title: ""), Self.task("x", .daily(every: 0)),
             TaskDefinition(id: "x", title: TaskDefinition.Text("x", language: "en"), instructions: "y", schedule: .daily()),
@@ -292,7 +292,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func reportsProblemsWithTheTaskSet() async throws {
-        let scheduler = Self.makeScheduler(try Clock("2027-01-05T09:00:00Z"), backend: InMemorySchedulerBackend())
+        let scheduler = Self.makeScheduler(try Clock("2027-01-05T09:00:00Z"), backend: OnDeviceSchedulerBackend(persistence: .inMemory))
         try await scheduler.register([Self.task(title: "A")], as: Self.set, revision: 1)
         try await scheduler.register([Self.task(title: "B")], as: Self.set, revision: 1)
         let task = TaskIdentifier(system: scheduler.identifierSystem, value: "bp")
@@ -327,7 +327,7 @@ struct FHIRSchedulerTests {
         let scheduler = Self.makeScheduler(try Clock("2027-01-05T09:00:00Z"))
         #expect(try await scheduler.register([Self.task()], as: Self.set, revision: 1) == .waiting)
         #expect(await !scheduler.refresh())
-        try await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/1"))
+        try await scheduler.connect(to: OnDeviceSchedulerBackend(subject: "Patient/1", persistence: .inMemory))
         await eventually { scheduler.occurrences(on: "2027-01-05").count == 1 }
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         #expect(occurrence.version?.serviceRequest.subject.reference?.value?.string == "Patient/1")
@@ -339,7 +339,7 @@ struct FHIRSchedulerTests {
             try await scheduler.complete(occurrence)
         }
         // The task set belonged to the first user, for example to their study.
-        try await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
+        try await scheduler.connect(to: OnDeviceSchedulerBackend(subject: "Patient/2", persistence: .inMemory))
         #expect(scheduler.isConnected)
         #expect(await scheduler.refresh())
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)

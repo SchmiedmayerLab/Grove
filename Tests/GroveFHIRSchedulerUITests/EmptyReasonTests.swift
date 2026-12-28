@@ -77,7 +77,7 @@ struct EmptyReasonTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func storedTasksAreEnough() async throws {
-        let stored = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: InMemorySchedulerBackend(subject: "Patient/1"))
+        let stored = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: OnDeviceSchedulerBackend(subject: "Patient/1", persistence: .inMemory))
         let task = TaskDefinition(id: "a", title: "Title", schedule: .once(on: LocalDate(.now).adding(days: 1)))
         try await stored.register([task], as: "https://example.org/set", revision: 1)
         let version = try #require(stored.occurrences(on: LocalDate(.now).adding(days: 1)).first?.version)

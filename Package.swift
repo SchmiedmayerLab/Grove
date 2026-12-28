@@ -161,6 +161,8 @@ var dependencies: [Package.Dependency] = [
     // `.upToNextMinor` intentionally admits only compatible 0.9.x fixes; lowered watchOS 8 builds still
     // exclude FHIRModels as documented above.
     .package(url: "https://github.com/apple/FHIRModels.git", .upToNextMinor(from: "0.9.4")),
+    // Uses the SQLite of the system, so building on Linux needs the package libsqlite3-dev.
+    .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
     .package(url: "https://github.com/PhoneNumberKit/PhoneNumberKit.git", from: "5.0.0"),
     .package(url: "https://github.com/apple/swift-algorithms.git", from: "1.2.1"),
     .package(url: "https://github.com/apple/swift-async-algorithms.git", from: "1.1.3"),
@@ -859,6 +861,25 @@ var targets: [Target] = [
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
+    // MARK: GroveFHIRStore
+    // It isn't a product, because only the scheduler uses it so far.
+    .target(
+        name: "GroveFHIRStore",
+        dependencies: [
+            .product(name: "GRDB", package: "GRDB.swift")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveFHIRStoreTests",
+        dependencies: [
+            .target(name: "GroveFHIRStore"),
+            .product(name: "GRDB", package: "GRDB.swift")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     // MARK: GroveFHIRScheduler
     .target(
         name: "GroveFHIRScheduler",
@@ -871,6 +892,7 @@ var targets: [Target] = [
                 condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS])
             ),
             .target(name: "GroveFHIRContract"),
+            .target(name: "GroveFHIRStore"),
             .target(name: "FHIRModelsExtensions"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
             .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
@@ -908,12 +930,14 @@ var targets: [Target] = [
             .target(name: "GroveFHIRScheduler"),
             .target(name: "GroveFHIRSchedulerTesting"),
             .target(name: "GroveFHIRContract"),
+            .target(name: "GroveFHIRStore"),
             .target(name: "GroveLocalization"),
             .target(
                 name: "GroveNotifications",
                 condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS])
             ),
             .target(name: "GroveTesting"),
+            .product(name: "GRDB", package: "GRDB.swift"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
         exclude: testTargetExcludes("GroveFHIRSchedulerTests", additional: ["UITests"]),

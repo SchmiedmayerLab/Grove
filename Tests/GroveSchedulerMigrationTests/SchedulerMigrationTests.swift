@@ -310,7 +310,7 @@ struct SchedulerMigrationTests {
         #expect(try await device.migrate(TaskDefinition("bp", .daily(at: "09:00"))) == .waiting)
         #expect(try device.oldEvents == ["bp 0 09:00 done"])
         #expect(try device.migration.unimportedOutcomes().count == 1)
-        try await device.new.connect(to: InMemorySchedulerBackend())
+        try await device.new.connect(to: OnDeviceSchedulerBackend(persistence: .inMemory))
         try await eventually { try device.oldEvents.isEmpty }
         #expect(device.newOccurrences == ["bp 0 09:00 done"])
     }
@@ -346,13 +346,13 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func dataNeverMovesToAnotherUser() async throws {
-        let first = InMemorySchedulerBackend(subject: "Patient/a")
+        let first = OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory)
         let device = try makeDeviceWithTwoTasks(first)
         try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
         #expect(device.newOccurrences == ["bp -1 09:00 done", "bp 0 09:00"])
         #expect(try device.migration.unimportedOutcomes().map(\.task.id) == ["walk"])
 
-        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
         #expect(try device.migration.unimportedOutcomes().isEmpty)
         // "walk" is still in the old scheduler, which shows it to everyone. What this user does there belongs to them.
         try device.completeOldEvents("walk", on: 0)
@@ -372,7 +372,7 @@ struct SchedulerMigrationTests {
         let device = try makeDeviceWithTwoTasks(first)
         #expect(try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1) == .waiting)
         device.new.disconnect()
-        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
         #expect(device.newOccurrences == ["bp 0 09:00", "walk 0 09:00"])
 
@@ -386,12 +386,12 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func nextUserCompletesSomethingBeforeTheirTasksMove() async throws {
-        let device = try makeDeviceWithTwoTasks(InMemorySchedulerBackend(subject: "Patient/a"))
+        let device = try makeDeviceWithTwoTasks(OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory))
         try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
         try device.old.deleteAllTasks()
         device.new.disconnect()
 
-        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
         try device.createOldTask("walk", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
         try device.completeOldEvents("walk", on: 0)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
@@ -402,7 +402,7 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func nextUserDoesNotGetMissedOccurrencesOfTheLastOne() async throws {
-        let device = Device(InMemorySchedulerBackend(subject: "Patient/a"))
+        let device = Device(OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory))
         let tasks = [TaskDefinition("once", .once(at: "09:00")), TaskDefinition("bp", .daily(every: 2, at: "09:00"))]
         for id in ["bp", "bp-new"] {
             try device.createOldTask(id, since: -9, .daily(interval: 2, hour: 9, minute: 0, startingAt: Device.date(-9)))
@@ -413,7 +413,7 @@ struct SchedulerMigrationTests {
         try await device.migration.register(tasks, as: Device.set, revision: 1)
         #expect(device.newOccurrences.count == 6)
 
-        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
         let more = [TaskDefinition("once-new", .once(at: "09:00")), TaskDefinition("bp-new", .daily(every: 2, at: "09:00"))]
         try await device.migration.register(tasks + more, as: Device.set, revision: 2)
         // "bp" is new for this user, so it counts from today. The old scheduler still showed "bp-new" to them, which is due tomorrow.
@@ -432,7 +432,7 @@ struct SchedulerMigrationTests {
         let events = try device.oldEvents
         let task = TaskDefinition("bp", .daily(every: 2, at: "09:00"))
         #expect(try await device.migrate(task) == .waiting)
-        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
         try await device.migrate(task)
 
         await first.setOnline(true)
@@ -445,9 +445,9 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [true, false])
     func taskThatWasDueOnceForSomeoneElse(isCreatedAgain: Bool) async throws {
-        let device = Device(InMemorySchedulerBackend(subject: "Patient/a"))
+        let device = Device(OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory))
         try device.createOldTask("survey", since: -9, .once(at: Device.date(-2, hour: 9)))
-        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
         if isCreatedAgain {
             // As `StudyManager` does it when someone joins a study.
             try device.old.deleteAllVersions(ofTask: "survey")
@@ -461,10 +461,10 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func signingOutKeepsTheDataOfOtherUsers() async throws {
-        let first = InMemorySchedulerBackend(subject: "Patient/a")
+        let first = OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory)
         let device = try makeDeviceWithTwoTasks(first)
         try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
-        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
         try device.completeOldEvents("walk", on: 0)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
         #expect(try device.migration.unimportedOutcomes().isEmpty)
@@ -484,14 +484,14 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func deletingTheOldData() async throws {
-        let device = try makeDeviceWithTwoTasks(InMemorySchedulerBackend(subject: "Patient/a"))
+        let device = try makeDeviceWithTwoTasks(OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory))
         try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
         try device.migration.deleteEarlierData()
         #expect(try device.old.queryAllTasks().isEmpty)
         #expect(try device.old.queryAllOutcomes().isEmpty)
         #expect(device.old.movedTasks.users.isEmpty)
 
-        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
         #expect(device.old.movedTasks.users.map(\.id) == ["Patient/b"])
         // The app still registers the task there, but it stays hidden.
         try device.createOldTask("bp", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
@@ -548,7 +548,7 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func rejectedRegistrationHasNoEffect() async throws {
-        let device = try makeDeviceWithTwoTasks(InMemorySchedulerBackend())
+        let device = try makeDeviceWithTwoTasks(OnDeviceSchedulerBackend(persistence: .inMemory))
         let event = try #require(try device.old.queryEvents(for: Device.date(0)..<Device.date(1)).first { $0.task.id == "bp" })
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
         await #expect(throws: FHIRScheduler.InvalidTaskSet.self) {
@@ -563,7 +563,7 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func refusedTaskStaysHiddenIfItHasMovedForSomeoneElse() async throws {
-        let device = try makeDeviceWithTwoTasks(InMemorySchedulerBackend(subject: "Patient/a"))
+        let device = try makeDeviceWithTwoTasks(OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory))
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
         let server = SimulatedServer()
         await server.refuse { if case .create = $0 { true } else { false } }
@@ -582,7 +582,7 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func goingBackToTheOldScheduler() async throws {
-        let device = try makeDeviceWithTwoTasks(InMemorySchedulerBackend())
+        let device = try makeDeviceWithTwoTasks(OnDeviceSchedulerBackend(persistence: .inMemory))
         let events = try device.oldEvents
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
         #expect(try device.oldEvents.isEmpty)
@@ -595,7 +595,7 @@ struct SchedulerMigrationTests {
     func continuesAfterTheAppWasStartedAgain() async throws {
         // The old scheduler can still use it after this test.
         let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
-        let backend = InMemorySchedulerBackend()
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         do {
             let device = Device(backend, persistence: .onDisk(directory: directory))
             try device.createOldTask(since: -1, .daily(hour: 9, minute: 0, startingAt: Device.date(-1)))

@@ -142,7 +142,7 @@ private struct NoTasks: View {
 #if DEBUG
 @available(iOS 18, macOS 15, watchOS 11, *)
 #Preview {
-    @Previewable @State var scheduler = FHIRScheduler(identifierSystem: "https://example.org/preview/tasks", backend: InMemorySchedulerBackend())
+    @Previewable @State var scheduler = FHIRScheduler(identifierSystem: "https://example.org/preview/tasks", backend: OnDeviceSchedulerBackend(persistence: .inMemory))
 
     NavigationStack {
         TaskList()

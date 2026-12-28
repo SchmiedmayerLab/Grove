@@ -24,7 +24,7 @@ struct StatusTests {
     private static func scheduler(at time: LocalTime = "08:00") -> FHIRScheduler {
         FHIRScheduler(
             identifierSystem: "https://example.org/tasks",
-            backend: InMemorySchedulerBackend(),
+            backend: OnDeviceSchedulerBackend(persistence: .inMemory),
             environment: FHIRScheduler.Environment(now: { timeZone.date(of: day, at: time) }, timeZone: { timeZone })
         )
     }

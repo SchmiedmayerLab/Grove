@@ -1,0 +1,294 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GRDB
+import GroveFHIRStore
+import Testing
+
+
+@Suite(.timeLimit(.minutes(1)))
+struct FHIRStoreTests {
+    enum Kind: CaseIterable {
+        case file
+        case inMemory
+    }
+
+    private struct Refusal: Error {}
+
+    private struct Counter: Codable {
+        var resourceType = "Counter"
+        var id = "a"
+        var value = 0
+    }
+
+    /// A directory of its own for every test.
+    private struct Fixture: ~Copyable {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+
+        var file: URL {
+            directory.appendingPathComponent("Some directory/resources.sqlite", isDirectory: false)
+        }
+
+        func open(_ kind: Kind = .file) throws -> FHIRStore {
+            try FHIRStore(kind == .file ? .file(file) : .inMemory)
+        }
+
+        /// Changes the file without the store.
+        func execute(_ sql: String) throws {
+            try DatabaseQueue(path: file.path).write { try $0.execute(sql: sql) }
+        }
+
+        deinit {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private static func resource(_ id: String, type: String = "Task", note: String = "") throws -> FHIRStore.Resource {
+        try FHIRStore.Resource(json: Data(#"{"resourceType": "\#(type)", "id": "\#(id)", "note": "\#(note)"}"#.utf8))
+    }
+
+    private static func ids(_ resources: [FHIRStore.Resource]) -> [String] {
+        resources.map(\.id)
+    }
+
+    // MARK: Resources
+
+    /// Spaces, the order of the fields, the digits of numbers and unknown fields are part of what comes back.
+    @Test(arguments: Kind.allCases, [
+        #"{"resourceType":"Task","id":"a","unknown":{"value":1.50,"big":123456789012345678901234567890.10,"e":1E+2}}"#,
+        "{\n  \"id\" : \"a\",\t\"future\": [null, {}, []],\r\n  \"resourceType\" : \"Task\"\n}\n",
+        "{\"resourceType\":\"Task\",\"id\":\"a\",\"é\":\"caf\u{E9} cafe\u{301} 👩‍👩‍👧 \u{2028} \\u0000 \\ud83d\\ude00 \\/ '; DROP TABLE resource; --\"}"
+    ])
+    func resourcesComeBackExactly(kind: Kind, json: String) async throws {
+        let fixture = Fixture()
+        let store = try fixture.open(kind)
+        let resource = try FHIRStore.Resource(json: Data(json.utf8))
+        let stored = try await store.update { transaction in
+            try transaction.save([resource])
+            return try transaction.resource("Task", id: "a")
+        }
+        #expect(stored?.json == Data(json.utf8))
+        #expect(try await store.resources(changedAfter: 0).map(\.json) == [Data(json.utf8)])
+        if kind == .file {
+            #expect(try await fixture.open().resources(changedAfter: 0).map(\.json) == [Data(json.utf8)])
+        }
+    }
+
+    @Test(arguments: [
+        "", "[]", #"{"resourceType": "Task"}"#, #"{"id": "a"}"#, #"{"resourceType": "Task", "id": 1}"#, #"{"resourceType": "Task", "id": "a""#
+    ])
+    func resourceNeedsATypeAndAnID(json: String) {
+        #expect(throws: DecodingError.self) {
+            try FHIRStore.Resource(json: Data(json.utf8))
+        }
+    }
+
+    @Test
+    func resourcesCanBeDecoded() throws {
+        struct Model: Decodable, Equatable {
+            let id: String
+            let note: String
+        }
+        #expect(try Self.resource("a", note: "x").decoded(as: Model.self) == Model(id: "a", note: "x"))
+    }
+
+    @Test(arguments: Kind.allCases)
+    func typeAndIDBelongTogether(kind: Kind) async throws {
+        let fixture = Fixture()
+        let store = try fixture.open(kind)
+        try await store.update { transaction in
+            try transaction.save([Self.resource("a", note: "1"), Self.resource("a", type: "ServiceRequest", note: "2"), Self.resource("A", note: "3")])
+            #expect(try transaction.resource("Task", id: "a")?.json == Self.resource("a", note: "1").json)
+            #expect(try transaction.resource("ServiceRequest", id: "a")?.json == Self.resource("a", type: "ServiceRequest", note: "2").json)
+            #expect(try transaction.resource("Task", id: "A")?.json == Self.resource("A", note: "3").json)
+            #expect(try transaction.resource("ServiceRequest", id: "A") == nil)
+            #expect(try transaction.resource("Task", id: "") == nil)
+        }
+    }
+
+    // MARK: Changes
+
+    /// Nothing is missed and nothing comes twice if somebody always asks for what is new since the last time.
+    @Test(arguments: Kind.allCases)
+    func everyChangeHasALargerNumber(kind: Kind) async throws {
+        let fixture = Fixture()
+        let store = try fixture.open(kind)
+        #expect(try await store.resources(changedAfter: 0).isEmpty)
+        try await store.update { try $0.save([Self.resource("b"), Self.resource("a")]) }
+        let first = try await store.resources(changedAfter: 0)
+        #expect(Self.ids(first) == ["b", "a"])
+        #expect(try #require(first.first).change > 0)
+        #expect(try #require(first.first).change < #require(first.last).change)
+        let last = try #require(first.last).change
+        #expect(try await store.resources(changedAfter: last).isEmpty)
+        // A resource that replaces another one is new, and the other one is gone.
+        try await store.update { try $0.save([Self.resource("a", note: "new"), Self.resource("c")]) }
+        let second = try await store.resources(changedAfter: last)
+        #expect(Self.ids(second) == ["a", "c"])
+        #expect(second.first?.json == (try Self.resource("a", note: "new").json))
+        #expect(second.allSatisfy { $0.change > last })
+        #expect(Self.ids(try await store.resources(changedAfter: 0)) == ["b", "a", "c"])
+    }
+
+    @Test(arguments: Kind.allCases)
+    func refusedUpdateStoresNothing(kind: Kind) async throws {
+        let fixture = Fixture()
+        let store = try fixture.open(kind)
+        try await store.update { try $0.save([Self.resource("a")]) }
+        let before = try await store.resources(changedAfter: 0)
+        await #expect(throws: Refusal.self) {
+            try await store.update { transaction in
+                try transaction.save([Self.resource("a", note: "new"), Self.resource("b")])
+                #expect(try transaction.resources(changedAfter: 0).count == 2)
+                throw Refusal()
+            }
+        }
+        #expect(try await store.resources(changedAfter: 0) == before)
+    }
+
+    @Test
+    func cancelledUpdateStoresNothing() async throws {
+        let fixture = Fixture()
+        let store = try fixture.open(.inMemory)
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await store.update { try $0.save([Self.resource("a")]) }
+        }
+        await #expect(throws: CancellationError.self) {
+            try await task.value
+        }
+        #expect(try await store.resources(changedAfter: 0).isEmpty)
+    }
+
+    /// Reading, deciding and storing is one step, also for stores that don't know of each other.
+    @Test(arguments: [1, 3])
+    func simultaneousUpdates(numberOfStores: Int) async throws {
+        let fixture = Fixture()
+        let stores = try (0..<numberOfStores).map { _ in try fixture.open() }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for index in 0..<120 {
+                group.addTask {
+                    try await stores[index % numberOfStores].update { transaction in
+                        var counter = try transaction.resource("Counter", id: "a")?.decoded(as: Counter.self) ?? Counter()
+                        counter.value += 1
+                        try transaction.save([FHIRStore.Resource(json: JSONEncoder().encode(counter))])
+                    }
+                }
+            }
+            try await group.waitForAll()
+        }
+        for store in stores {
+            let counters = try await store.resources(changedAfter: 0)
+            #expect(counters.map(\.change) == [120])
+            #expect(try counters.map { try $0.decoded(as: Counter.self).value } == [120])
+        }
+    }
+
+    // MARK: Files
+
+    /// Only one of them can create the tables.
+    @Test
+    func simultaneousOpening() async throws {
+        for _ in 0..<20 {
+            let fixture = Fixture()
+            let file = fixture.file
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                for index in 0..<6 {
+                    group.addTask {
+                        try await FHIRStore(.file(file)).update { try $0.save([Self.resource("\(index)")]) }
+                    }
+                }
+                try await group.waitForAll()
+            }
+            #expect(try await fixture.open().resources(changedAfter: 0).count == 6)
+        }
+    }
+
+    @Test
+    func storesInMemoryAreSeparate() async throws {
+        let stores = try (0..<2).map { _ in try FHIRStore(.inMemory) }
+        try await stores[0].update { try $0.save([Self.resource("a")]) }
+        #expect(try await stores[1].resources(changedAfter: 0).isEmpty)
+        #expect(stores.allSatisfy { $0.isInPlace })
+    }
+
+    @Test
+    func fileFromANewerVersionIsLeftAsItIs() async throws {
+        let fixture = Fixture()
+        try await fixture.open().update { try $0.save([Self.resource("a")]) }
+        try fixture.execute("PRAGMA user_version = 2")
+        #expect(throws: FHIRStore.NewerFormat.self) {
+            try fixture.open()
+        }
+        try fixture.execute("PRAGMA user_version = 1")
+        #expect(Self.ids(try await fixture.open().resources(changedAfter: 0)) == ["a"])
+    }
+
+    @Test
+    func otherFileIsLeftAsItIs() throws {
+        let fixture = Fixture()
+        let data = Data(#"{"resourceType": "Bundle", "type": "collection", "entry": []}"#.utf8)
+        try FileManager.default.createDirectory(at: fixture.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: fixture.file)
+        #expect(throws: DatabaseError.self) {
+            try fixture.open()
+        }
+        #expect(try Data(contentsOf: fixture.file) == data)
+    }
+
+    @Test
+    func deletedFileIsNoticed() async throws {
+        let fixture = Fixture()
+        let store = try fixture.open()
+        #expect(store.isInPlace)
+        try await store.update { try $0.save([Self.resource("a")]) }
+        #expect(store.isInPlace)
+        try FileManager.default.removeItem(at: fixture.directory)
+        #expect(!store.isInPlace)
+        // Another file with the same name isn't the one that is open.
+        let other = try fixture.open()
+        #expect(!store.isInPlace)
+        #expect(other.isInPlace)
+        try store.close()
+        try await other.update { try $0.save([Self.resource("b")]) }
+        #expect(Self.ids(try await fixture.open().resources(changedAfter: 0)) == ["b"])
+    }
+
+    @Test
+    func deletingAFile() async throws {
+        let fixture = Fixture()
+        let directory = fixture.file.deletingLastPathComponent()
+        let other = directory.appendingPathComponent("resources.sqlite2", isDirectory: false)
+        // There is nothing to delete yet.
+        try FHIRStore.delete(fixture.file)
+        let store = try fixture.open()
+        try await store.update { try $0.save([Self.resource("a")]) }
+        try Data().write(to: other)
+        try store.close()
+        // The app can have ended while it stored something.
+        try Data("Journal".utf8).write(to: directory.appendingPathComponent("resources.sqlite-journal", isDirectory: false))
+        try FHIRStore.delete(fixture.file)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == [other.lastPathComponent])
+        #expect(try await fixture.open().resources(changedAfter: 0).isEmpty)
+    }
+
+    /// What is stored has to be on the disk before the update returns.
+    @Test
+    func resourcesAreStoredBeforeTheStoreIsClosed() async throws {
+        let fixture = Fixture()
+        let store = try fixture.open()
+        try await store.update { try $0.save([Self.resource("a")]) }
+        // As if the app ended now: the files are copied while the store is still open.
+        let copy = fixture.directory.appendingPathComponent("Copy", isDirectory: true)
+        try FileManager.default.copyItem(at: fixture.file.deletingLastPathComponent(), to: copy)
+        let copied = try FHIRStore(.file(copy.appendingPathComponent(fixture.file.lastPathComponent, isDirectory: false)))
+        #expect(Self.ids(try await copied.resources(changedAfter: 0)) == ["a"])
+        try store.close()
+    }
+}

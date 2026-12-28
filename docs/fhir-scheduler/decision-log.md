@@ -140,7 +140,7 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L64** | Can apps write their own backends? | Only Grove for now (recommended) · Apps too | Only Grove for now. The [custom server](backends.md#custom-server-planned) gets its own helper later. | [Backends](backends.md#who-does-what) |
 | **L65** | Does connecting wait until the tasks of the user are there? | – | Yes. The recommendation not to wait for the server was accepted. | [Accounts](behavior.md#accounts) |
 | **L66** | Is `updates` of a backend a function or a property? | A function, because every call opens a connection (recommended) · A computed property | A computed property. | [Backends](backends.md#who-does-what) |
-| **L67** | What is the backend called that keeps the data in a file? | – | `OnDiskSchedulerBackend`. It was `OnDeviceSchedulerBackend` before, and L72 goes back to that name. | [On the device](backends.md#on-the-device) |
+| **L67** | What is the backend called that keeps the data in a file? | – | `OnDiskSchedulerBackend` instead of `OnDeviceSchedulerBackend`. L72 went back to the first name. | – |
 
 ## 28 December 2026: the user interface
 
@@ -148,16 +148,20 @@ The first draft of these documents contained 20 assumptions. The five most impor
 |---|---|---|---|---|
 | **L68** | What should the views for the new scheduler look like? | – | They are kept simple, and don't have to be the same as those in `GroveSchedulerUI`. The specific aspects are decided later. | [Q18](decisions.md#open-questions) |
 
-## 28 December 2026: the file on the device
+## 28 December 2026: the data on the device
 
 | | Topic | Options | Decision | Where it is now |
 |---|---|---|---|---|
-| **L69** | Should the backend on the device use SQLite instead of a file with lines? | A file for now, and SQLite if another process has to write (recommended) · SQLite from the beginning | SQLite from the beginning. It is ready for later needs, and no app ever has to import an old file. It is built after the user interface. | [Why not SQLite](backends.md#why-not-sqlite), until it is built |
-| **L70** | Does the backend on the device use SQLite directly? | – | It uses a general store for FHIR resources on top of SQLite, which can be useful for other things too. The store starts with only what the scheduler needs, gives resources back exactly as they were written, and never merges resources unless that is turned on. This can change later. | Not built yet |
-| **L71** | Where does the store live, and where does it keep its data? | – | In a target of its own, `GroveFHIRStore`, which isn't a product of the package for now. It supports a file and a database in memory. | Not built yet |
-| **L72** | Is a separate backend in memory still needed? | – | No. There will be one `OnDeviceSchedulerBackend`, which uses the store and is configured to keep the data on disk or in memory. It replaces `InMemorySchedulerBackend` and `OnDiskSchedulerBackend`, so L67 no longer applies then. | Not built yet |
-| **L73** | Which library does the store use for SQLite? | GRDB (recommended) · SQLite.swift | GRDB. Every write is a transaction there, it reports changes within the app, and it has a guide for databases that are shared with extensions. SQLite.swift is only used by one file of the old scheduler. | Not built yet |
-| **L74** | Does the store work on Linux? | GRDB on Linux too, where SQLite has to be installed (recommended) · Only on Apple platforms | On Linux too, in memory and on disk. Building the scheduler there needs the package `libsqlite3-dev`. The makers of GRDB don't test Linux themselves, but a trial of what the store needs passed there. | Not built yet |
+| **L69** | Should the backend on the device use SQLite instead of a file with lines? | A file for now, and SQLite if another process has to write (recommended) · SQLite from the beginning | SQLite from the beginning. It is ready for later needs, and no app ever has to import an old file. It is built after the user interface. | [Why this form](backends.md#why-this-form) |
+| **L70** | Does the backend on the device use SQLite directly? | – | It uses a general store for FHIR resources on top of SQLite, which can be useful for other things too. The store starts with only what the scheduler needs, gives resources back exactly as they were written, and never merges resources unless that is turned on. This can change later. | [On the device](backends.md#on-the-device) |
+| **L71** | Where does the store live, and where does it keep its data? | – | In a target of its own, `GroveFHIRStore`, which isn't a product of the package for now. It supports a file and a database in memory. | [On the device](backends.md#on-the-device) |
+| **L72** | Is a separate backend in memory still needed? | – | No. There will be one `OnDeviceSchedulerBackend`, which uses the store and is configured to keep the data on disk or in memory. It replaces `InMemorySchedulerBackend` and `OnDiskSchedulerBackend`. | [On the device](backends.md#on-the-device) |
+| **L73** | Which library does the store use for SQLite? | GRDB (recommended) · SQLite.swift | GRDB. Every write is a transaction there, it reports changes within the app, and it has a guide for databases that are shared with extensions. SQLite.swift is only used by one file of the old scheduler. | [On the device](backends.md#on-the-device) |
+| **L74** | Does the store work on Linux? | GRDB on Linux too, where SQLite has to be installed (recommended) · Only on Apple platforms | On Linux too, in memory and on disk. Building the scheduler there needs the package `libsqlite3-dev`. The makers of GRDB don't test Linux themselves, but a trial of what the store needs passed there. | [On the device](backends.md#on-the-device) |
+| **L75** | What goes in and out of the store? | JSON text, and a helper that decodes it (recommended) | As recommended. Only this gives a resource back exactly as it was written. | [On the device](backends.md#on-the-device) |
+| **L76** | Do all users share a database? | One database for each user (recommended) | As recommended. | [D33](decisions.md#d33-the-data-on-the-device-is-in-an-sqlite-database) |
+| **L77** | How does an app choose where the data is kept? | A parameter `persistence`, as in the old scheduler (recommended) | As recommended. Data in memory lasts as long as the backend. | [On the device](backends.md#on-the-device) |
+| **L78** | What happens with a database that can't be read? | It is an error, and never treated as empty (recommended) | As recommended, also for a database from a newer version of the app. | [On the device](backends.md#on-the-device) |
 
 ## Left open on purpose
 
