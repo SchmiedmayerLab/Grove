@@ -90,6 +90,8 @@ struct RegistrationPlanner: Sendable {
     let today: LocalDate
     /// The current time on this device.
     let now: DateTime
+    /// The id of the changes that end versions. It is a new one for every plan.
+    var change = UUID().uuidString.lowercased()
 
     private var yesterday: LocalDate {
         today.adding(days: -1)
@@ -225,9 +227,9 @@ struct RegistrationPlanner: Sendable {
     /// The change for "Ending a version".
     private func end(_ version: StoredVersion, on lastDay: LocalDate, by revision: TaskSetRevision) -> SchedulerChange {
         guard let lastDay = version.ended(on: lastDay).period?.lastDay else {
-            return .void(serviceRequest: version.id, revision: revision, at: now)
+            return .void(serviceRequest: version.id, revision: revision, change: change)
         }
-        return .end(serviceRequest: version.id, lastDay: lastDay, revision: revision, at: now)
+        return .end(serviceRequest: version.id, lastDay: lastDay, revision: revision, change: change)
     }
 
     /// The new version, or `nil` if it would never have an occurrence.

@@ -230,11 +230,11 @@ struct FirestoreSchedulerBackendTests {
         try await first.goOffline()
         try await second.goOffline()
         let firstCall: [SchedulerChange] = [
-            .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, at: "2027-01-05T10:00:00+01:00"),
+            .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change),
             .create(try BackendContract.version("b", title: "First"))
         ]
         let secondCall: [SchedulerChange] = [
-            .end(serviceRequest: "a", lastDay: "2027-03-01", revision: BackendContract.revision, at: "2027-01-05T10:00:00+01:00"),
+            .end(serviceRequest: "a", lastDay: "2027-03-01", revision: BackendContract.revision, change: BackendContract.change),
             .create(try BackendContract.version("b", title: "Second"))
         ]
         _ = try await one.save(firstCall)
@@ -267,10 +267,14 @@ struct FirestoreSchedulerBackendTests {
             _ = try await first.save([.complete(try BackendContract.completion(id))])
             _ = try await BackendContract.confirmed(by: first)
             _ = try await second.catchUp()
-            async let refusals = withThrowingTaskGroup(of: Bool.self) { group in
-                for backend in [first, second] {
+            // The streams are open before anything can be refused.
+            let updates = [first.updates(), second.updates()]
+            _ = try await first.save([.undo(task: id, at: "2027-01-05T10:00:00+01:00")])
+            _ = try await second.save([.undo(task: id, at: "2027-01-05T11:00:00+01:00")])
+            let isShown = try await withThrowingTaskGroup(of: Bool.self) { group in
+                for updates in updates {
                     group.addTask {
-                        try await isShownAfterRefusal(id, by: backend)
+                        try await isShownAfterRefusal(id, in: updates)
                     }
                 }
                 // Only one of them is refused.
@@ -279,26 +283,25 @@ struct FirestoreSchedulerBackendTests {
                 }
                 return try await group.next()
             }
-            try await _Concurrency.Task.sleep(for: .milliseconds(5))
-            _ = try await first.save([.undo(task: id, at: "2027-01-05T10:00:00+01:00")])
-            _ = try await second.save([.undo(task: id, at: "2027-01-05T11:00:00+01:00")])
-            #expect(try await refusals == true)
+            #expect(isShown == true)
         }
     }
 
     /// Waits until a backend reports a refusal, and checks whether the next snapshot shows that a completion was undone.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private func isShownAfterRefusal(_ id: String, by backend: any SchedulerBackend) async throws -> Bool {
+    private func isShownAfterRefusal(_ id: String, in updates: AsyncStream<SchedulerBackendUpdate>) async throws -> Bool {
         var wasRefused = false
-        return try await update(of: backend) { update in
+        for await update in updates {
             switch update {
             case .problem:
                 wasRefused = true
-                return nil
-            case .snapshot(let snapshot):
-                return wasRefused ? BackendContract.summary(snapshot).contains("\(id) entered-in-error") : nil
+            case .snapshot(let snapshot) where wasRefused:
+                return BackendContract.summary(snapshot).contains("\(id) entered-in-error")
+            case .snapshot:
+                continue
             }
         }
+        throw CancellationError()
     }
 
     /// The report comes before the snapshot that shows what is really stored.
@@ -445,7 +448,7 @@ struct FirestoreSchedulerBackendTests {
         let backend = device.backend(for: user)
         // The schedule contains something that FHIR doesn't define, so the scheduler would leave it alone. The backend has to be careful anyway.
         #expect(try await backend.catchUp().undecodable.count == 1)
-        _ = try await backend.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, at: "2027-01-05T10:00:00+01:00")])
+        _ = try await backend.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change)])
         _ = try await BackendContract.confirmed(by: backend)
         let document = try await device.firestore.document("testUsers/\(user)/schedulerServiceRequests/a").getDocument(source: .server)
         let json = try LosslessJSONValue(firestoreValue: try #require(document.data()))
@@ -457,7 +460,7 @@ struct FirestoreSchedulerBackendTests {
             },
             "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-ended-by", "extension": [
                 {"url": "set", "valueUri": "https://example.org/set"}, {"url": "run", "valuePositiveInt": 1}, {"url": "revision", "valueUnsignedInt": 2},
-                {"url": "at", "valueDateTime": "2027-01-05T10:00:00+01:00"}
+                {"url": "change", "valueId": "7a1f3c52-9d0e-4b7c-8a64-2f5e1b9c3d70"}
             ]}]
         }
         """#

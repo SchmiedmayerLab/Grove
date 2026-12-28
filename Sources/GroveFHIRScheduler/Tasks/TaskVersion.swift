@@ -324,8 +324,8 @@ extension TaskSetRevision {
     /// - Parameters:
     ///   - url: The URL of the extension.
     ///   - version: The id of the version that the extension belongs to, for a registration mark.
-    ///   - time: When the version was ended, for the mark that says who ended it.
-    func fhirExtension(_ url: FHIRPrimitive<FHIRURI>, version: String? = nil, time: DateTime? = nil) -> ModelsR4.Extension {
+    ///   - change: The id of the change that ends the version, for the mark that says who ended it.
+    func fhirExtension(_ url: FHIRPrimitive<FHIRURI>, version: String? = nil, change: String? = nil) -> ModelsR4.Extension {
         var parts = [
             Extension(url: SchedulerFormat.Part.set, value: .uri(FHIRPrimitive(FHIRURI(stringLiteral: set)))),
             Extension(url: SchedulerFormat.Part.run, value: .positiveInt(FHIRPrimitive(FHIRPositiveInteger(Int32(clamping: run)))))
@@ -337,8 +337,8 @@ extension TaskSetRevision {
         if let version {
             parts.append(Extension(url: SchedulerFormat.Part.version, value: .id(FHIRPrimitive(FHIRString(version)))))
         }
-        if let time {
-            parts.append(Extension(url: SchedulerFormat.Part.at, value: .dateTime(FHIRPrimitive(time))))
+        if let change {
+            parts.append(Extension(url: SchedulerFormat.Part.change, value: .id(FHIRPrimitive(FHIRString(change)))))
         }
         return Extension(extension: parts, url: url)
     }

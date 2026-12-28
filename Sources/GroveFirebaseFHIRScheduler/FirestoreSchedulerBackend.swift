@@ -121,7 +121,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         var store = store
         var unconfirmed = unconfirmed
         // Firestore takes back a refused change right away. The user must not see this before the backend has said why, so the change stays until then.
-        for open in openCalls.values where !open.isWaitingForAnswer && !store.contains(open.call) {
+        for open in openCalls.values where open.refusal != nil || (!open.isWaitingForAnswer && !store.contains(open.call)) {
             store.load(open.call)
             unconfirmed.formUnion(open.call.references)
         }

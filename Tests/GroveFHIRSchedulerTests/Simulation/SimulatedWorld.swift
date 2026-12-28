@@ -192,7 +192,7 @@ extension SimulatedWorld {
             changed.append(try LosslessJSONValue(encoding: serviceRequest))
             log.append((.server, [.create(serviceRequest)]))
         } else {
-            log.append((.server, active.map { .void(serviceRequest: $0.id, revision: TaskSetRevision(set: Self.set, run: 1, revision: nil), at: "2027-01-05T10:00:00+01:00") }))
+            log.append((.server, active.map { .void(serviceRequest: $0.id, revision: TaskSetRevision(set: Self.set, run: 1, revision: nil), change: UUID().uuidString) }))
         }
         for json in changed {
             try Self.checkTransition(from: server.json(of: Self.reference(of: json)), to: json)

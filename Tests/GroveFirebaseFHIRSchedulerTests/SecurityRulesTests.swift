@@ -189,13 +189,13 @@ extension SecurityRulesTests {
         },
         Attempt("Replace a version again in the same way", isAllowed: true) { version, _ in
             for _ in 0..<2 {
-                try await end(version, at: "2027-01-04T10:00:00.120+01:00", replacingWith: "b")
+                try await end(version, change: "x", replacingWith: "b")
             }
         },
         // The other device has ended the task on the same day and for the same revision, but without a new version (B9).
         Attempt("Replace a version that another device has only ended", isAllowed: false) { version, _ in
-            try await end(version, at: "2027-01-05T00:01:00.340+01:00")
-            try await end(version, at: "2027-01-04T10:00:00.120+01:00", replacingWith: "b")
+            try await end(version, change: "y")
+            try await end(version, change: "x", replacingWith: "b")
         },
         Attempt("Create the same completion again", isAllowed: true) { _, completion in
             try await completion.setData(Self.completion())
@@ -228,14 +228,14 @@ extension SecurityRulesTests {
         }
     ]
 
-    private static func mark(_ url: String = endedByURL, at time: String = "2027-01-04T10:00:00.120+01:00") -> [String: Any] {
-        ["url": url, "extension": [["url": "run", "valuePositiveInt": 1], ["url": "at", "valueDateTime": time]]]
+    private static func mark(_ url: String = endedByURL, change: String = "x") -> [String: Any] {
+        ["url": url, "extension": [["url": "run", "valuePositiveInt": 1], ["url": "change", "valueId": change]]]
     }
 
     /// Ends the version, and replaces it with a new one if there is an id.
-    private static func end(_ version: DocumentReference, at time: String, replacingWith id: String? = nil) async throws {
+    private static func end(_ version: DocumentReference, change: String, replacingWith id: String? = nil) async throws {
         let batch = version.firestore.batch()
-        batch.updateData(["status": "revoked", lastDay: "2027-02-01", "extension": extensions(mark(at: time))], forDocument: version)
+        batch.updateData(["status": "revoked", lastDay: "2027-02-01", "extension": extensions(mark(change: change))], forDocument: version)
         if let id {
             batch.setData(Self.version(id), forDocument: version.parent.document(id))
         }

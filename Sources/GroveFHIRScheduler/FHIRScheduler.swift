@@ -164,7 +164,7 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     @ObservationIgnored private var taskSetsToRunAgain: Set<String> = []
     /// How often the same changes to versions were refused.
     @ObservationIgnored private var refusals: [[String]: Int] = [:]
-    /// Refused changes to completions, until the next snapshot shows what is really stored.
+    /// Refused changes to completions, until a snapshot shows what is really stored.
     @ObservationIgnored private var refusedCompletions: [(changes: [SchedulerChange], reason: String)] = []
     /// Whether the backend has lost its connection. Without a new one, nothing arrives any more.
     @ObservationIgnored private var hasLostConnection = false
@@ -314,8 +314,12 @@ extension FHIRScheduler {
     public func refresh() async -> Bool {
         await wait { connection != nil }
         #if canImport(Darwin)
-        // The server can need longer to answer than the system lets the app run in the background.
-        await reminders?.update()
+        // The server can need longer to answer than the system lets the app run in the background, and the app can need long to decide about a reminder.
+        // So neither of them waits for the other one.
+        Task {
+            await waitForData()
+            await reminders?.update()
+        }
         #endif
         let isCaughtUp = await catchUpAndRunOperations(.refresh)
         #if canImport(Darwin)
@@ -325,7 +329,7 @@ extension FHIRScheduler {
     }
 
     /// Waits until the data of the user is there, for example after the system has started the app in the background.
-    func waitForData() async {
+    private func waitForData() async {
         await wait { isConnected }
     }
 
@@ -354,10 +358,10 @@ extension FHIRScheduler {
             guard self.connection === connection else {
                 return
             }
-            for refusal in refusedCompletions where !refusal.changes.allSatisfy({ $0.isStored(in: snapshot) }) {
+            for refusal in refusedCompletions where refusal.changes.allSatisfy({ $0.isDecided(in: snapshot) && !$0.isStored(in: snapshot) }) {
                 report(.refused(refusal.changes, reason: refusal.reason))
             }
-            refusedCompletions = []
+            refusedCompletions.removeAll { $0.changes.allSatisfy { $0.isDecided(in: snapshot) } }
         case let .problem(.refused(changes, reason)):
             handleRefusal(of: changes, reason: reason)
         case .problem(.disconnected(let reason)):
@@ -559,7 +563,10 @@ extension FHIRScheduler {
         let operations = waitingOperations.map(\.id)
         do {
             await apply(try await connection.backend.catchUp(), from: connection)
-            hasLostConnection = false
+            // The next user can already have another connection.
+            if self.connection === connection {
+                hasLostConnection = false
+            }
         } catch {
             logger.notice("The scheduler couldn't catch up: \(error)")
             retryLater(connection)

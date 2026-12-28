@@ -56,8 +56,8 @@ package enum BackendContract: CaseIterable, Sendable {
 extension BackendContract {
     /// The revision that the changes in the checks belong to.
     package static let revision = TaskSetRevision(set: "https://example.org/set", run: 1, revision: 2)
-    /// When the changes in the checks are made.
-    package static let time: DateTime = "2027-01-05T10:00:00+01:00"
+    /// The id of the changes that end versions in the checks.
+    package static let change = "7a1f3c52-9d0e-4b7c-8a64-2f5e1b9c3d70"
 
     /// A version with a field and an extension that the scheduler doesn't know.
     package static func version(_ id: String, title: String = "Title", subject: String = "Patient/x") throws -> ServiceRequest {
@@ -116,12 +116,12 @@ extension BackendContract {
         #expect(summary(try await backend.save([.create(try version("a"))])) == ["a active"])
         #expect(summary(try await backend.save([.complete(try completion("c"))])) == ["a active", "c completed"])
         let snapshot = try await backend.save([
-            .end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, at: time),
+            .end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, change: change),
             .create(try version("b"))
         ])
         #expect(summary(snapshot) == ["a revoked", "b active", "c completed"])
         #expect(summary(try await backend.catchUp()) == summary(snapshot))
-        let voided = try await backend.save([.void(serviceRequest: "b", revision: revision, at: time)])
+        let voided = try await backend.save([.void(serviceRequest: "b", revision: revision, change: change)])
         #expect(summary(voided) == ["a revoked", "b entered-in-error", "c completed"])
         let undone = try await backend.save([.undo(task: "c", at: DateTime("2027-01-05T10:00:00+01:00"))])
         #expect(summary(undone) == ["a revoked", "b entered-in-error", "c entered-in-error"])
@@ -132,23 +132,23 @@ extension BackendContract {
     private static func checkRefusals(of backend: any SchedulerBackend) async throws {
         try await backend.save([.create(try version("a"))])
         try await backend.save([.create(try version("b"))])
-        try await backend.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, at: time)])
+        try await backend.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, change: change)])
         try await backend.save([.complete(try completion("c"))])
         try await backend.save([.undo(task: "c", at: DateTime("2027-01-05T10:00:00+01:00"))])
         let before = try await backend.catchUp()
         let refused: [[SchedulerChange]] = [
             [.create(try version("a", title: "Other"))],
             [.complete(try completion("c"))],
-            [.end(serviceRequest: "a", lastDay: "2027-01-10", revision: revision, at: time)],
-            [.void(serviceRequest: "a", revision: revision, at: time)],
+            [.end(serviceRequest: "a", lastDay: "2027-01-10", revision: revision, change: change)],
+            [.void(serviceRequest: "a", revision: revision, change: change)],
             [.undo(task: "c", at: "2027-01-06T10:00:00+01:00")],
-            [.end(serviceRequest: "missing", lastDay: "2027-01-10", revision: revision, at: time)],
-            [.undo(task: "missing", at: time)],
+            [.end(serviceRequest: "missing", lastDay: "2027-01-10", revision: revision, change: change)],
+            [.undo(task: "missing", at: "2027-01-06T10:00:00+01:00")],
             // A resource without an id could never be found again.
             [.create(try version(""))],
             // One change without an effect keeps the others from being stored (B9).
-            [.create(try version("new")), .end(serviceRequest: "a", lastDay: "2027-01-10", revision: revision, at: time)],
-            [.end(serviceRequest: "b", lastDay: "2027-01-10", revision: revision, at: time), .create(try version("a"))]
+            [.create(try version("new")), .end(serviceRequest: "a", lastDay: "2027-01-10", revision: revision, change: change)],
+            [.end(serviceRequest: "b", lastDay: "2027-01-10", revision: revision, change: change), .create(try version("a"))]
         ]
         var updates = backend.updates().makeAsyncIterator()
         for changes in refused {
@@ -192,7 +192,7 @@ extension BackendContract {
             try await backend.save([.create(try version("a", title: "Line 1\\nLine 2 — ü \\u2028"))])
             try await backend.save([
                 .create(try version("b")),
-                .end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, at: time)
+                .end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, change: change)
             ])
             return try await backend.save([.complete(try completion("c"))])
         }(try await makeBackend("Patient/x"))
@@ -226,9 +226,9 @@ extension BackendContract {
             }
             // Only one of these can have an effect.
             for day in 1...9 {
-                let change = SchedulerChange.end(serviceRequest: "a", lastDay: try #require(LocalDate("2027-02-0\(day)")), revision: revision, at: time)
+                let ending = SchedulerChange.end(serviceRequest: "a", lastDay: try #require(LocalDate("2027-02-0\(day)")), revision: revision, change: change)
                 group.addTask {
-                    try await backend.save([change])
+                    try await backend.save([ending])
                 }
             }
             try await group.waitForAll()

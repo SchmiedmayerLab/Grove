@@ -149,7 +149,7 @@ A standard FHIR extension is used wherever there is a suitable one.
 |---|---|---|---|
 | `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date | The active period's start is used. |
 | `grove-scheduler-registration` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`) and `version` (`id`): the [registration mark](#registration-mark) | The version was written by someone else. |
-| `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`, optional) and `at` (`dateTime`): the task set, its run and the revision that ended this version, and when a device did this. Without a revision, the [whole run was ended](behavior.md#ending-and-resuming-a-task-set). For a late version that is only cleaned up, it is the newer revision that made it late, see [What happens to each task](behavior.md#what-happens-to-each-task). | The version has the status `active`, or it was ended by someone else. |
+| `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`, optional) and `change` (`id`): the task set, its run and the revision that ended this version, and an id of the change that did this. Without a revision, the [whole run was ended](behavior.md#ending-and-resuming-a-task-set). For a late version that is only cleaned up, it is the newer revision that made it late, see [What happens to each task](behavior.md#what-happens-to-each-task). | The version has the status `active`, or it was ended by someone else. |
 | `grove-scheduler-completion-policy` | `ServiceRequest` | `code`: when the user may complete an occurrence, see [Completion policy](occurrences.md#completion-policy) | `anytime` |
 | `grove-scheduler-reminder` | `ServiceRequest` | `boolean` `true`: remind when the occurrence starts. If it takes the whole day, remind at the time that the app has chosen for such tasks, which is 9:00 by default. `time`: remind at this local time on the day of the occurrence. | No reminder. |
 | `grove-scheduler-occurrence` | `Task` | `date` (`date`) and `time` (`time`, optional): the occurrence that this `Task` is about | The `Task` doesn't belong to the scheduler and is ignored. |
@@ -188,8 +188,8 @@ It is only valid if its `version` is the `id` of the resource that carries it. T
 A server that copies a version, edits the copy and stores it under a new id therefore doesn't have a valid mark, even if it copied the extension.
 In the same way, `grove-scheduler-ended-by` has no meaning on a version with the status `active`. If such a version ends, another one is added, and the last one counts.
 
-`at` contains milliseconds, like `authoredOn`. Two devices that end the same version for the same revision therefore write something different.
-A server needs this to tell a device that was too slow from a change that it receives twice, see [Security rules](backends.md#security-rules). Nothing else depends on `at`.
+`change` is a new UUID for every change. Two devices that end the same version for the same revision therefore write something different.
+A server needs this to tell a device that was too slow from a change that it receives twice, see [Security rules](backends.md#security-rules). Nothing else depends on it. All versions that one call ends can have the same one.
 
 A version without a valid mark was written by someone else, for example a server that adapted the task for one participant.
 [Registering tasks](behavior.md#registering-tasks) explains how the scheduler uses this.
@@ -208,7 +208,7 @@ The new version applies right away, so the last day of the old one is the day be
         { "url": "set", "valueUri": "https://example.org/my-app/task-sets/main" },
         { "url": "run", "valuePositiveInt": 1 },
         { "url": "revision", "valueUnsignedInt": 5 },
-        { "url": "at", "valueDateTime": "2026-12-27T17:30:00+01:00" }
+        { "url": "change", "valueId": "0b9f4b1e-6a52-4c0d-9e57-3f1d2c8a7b64" }
       ]
     }
   ],

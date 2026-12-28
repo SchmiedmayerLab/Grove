@@ -199,17 +199,18 @@ extension SchedulerChange {
     private init?(leadingTo serviceRequest: ServiceRequest, lastDay: LocalDate?) {
         let id = serviceRequest.id?.value?.string ?? ""
         let mark = serviceRequest.extensions(named: SchedulerFormat.Extension.endedBy).last
-        let time: DateTime? = if case .dateTime(let time) = mark?.extensions(named: SchedulerFormat.Part.at).first?.value { time.value } else { nil }
-        switch (serviceRequest.status.value, try? TaskSetRevision.end(of: serviceRequest), time) {
+        let part = mark?.extensions(named: SchedulerFormat.Part.change).first
+        let change: String? = if case .id(let id) = part?.value { id.value?.string } else { nil }
+        switch (serviceRequest.status.value, try? TaskSetRevision.end(of: serviceRequest), change) {
         case (.active, _, _):
             self = .create(serviceRequest)
-        case let (.revoked, revision?, time?):
+        case let (.revoked, revision?, change?):
             guard let lastDay else {
                 return nil
             }
-            self = .end(serviceRequest: id, lastDay: lastDay, revision: revision, at: time)
-        case let (.enteredInError, revision?, time?):
-            self = .void(serviceRequest: id, revision: revision, at: time)
+            self = .end(serviceRequest: id, lastDay: lastDay, revision: revision, change: change)
+        case let (.enteredInError, revision?, change?):
+            self = .void(serviceRequest: id, revision: revision, change: change)
         default:
             return nil
         }
@@ -230,16 +231,16 @@ extension SchedulerChange {
             return try created(LosslessJSONValue(encoding: serviceRequest), insteadOf: current)
         case .complete(let task):
             return try created(LosslessJSONValue(encoding: task), insteadOf: current)
-        case let .end(_, lastDay, revision, time):
+        case let .end(_, lastDay, revision, change):
             var json = try checked(current, hasStatus: RequestStatus.active.rawValue)
             json["status"] = .string(RequestStatus.revoked.rawValue)
             json["occurrenceTiming"]?["repeat"]?["boundsPeriod"]?["end"] = .string(lastDay.description)
-            try json.appendEnd(by: revision, at: time)
+            try json.appendEnd(by: revision, change: change)
             return json
-        case let .void(_, revision, time):
+        case let .void(_, revision, change):
             var json = try checked(current, hasStatus: RequestStatus.active.rawValue)
             json["status"] = .string(RequestStatus.enteredInError.rawValue)
-            try json.appendEnd(by: revision, at: time)
+            try json.appendEnd(by: revision, change: change)
             return json
         case .undo(_, let time):
             var json = try checked(current, hasStatus: TaskStatus.completed.rawValue)
@@ -273,8 +274,8 @@ extension SchedulerChange {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension LosslessJSONValue {
-    fileprivate mutating func appendEnd(by revision: TaskSetRevision, at time: DateTime) throws {
-        let endedBy = try LosslessJSONValue(encoding: revision.fhirExtension(SchedulerFormat.Extension.endedBy, time: time))
+    fileprivate mutating func appendEnd(by revision: TaskSetRevision, change: String) throws {
+        let endedBy = try LosslessJSONValue(encoding: revision.fhirExtension(SchedulerFormat.Extension.endedBy, change: change))
         self["extension"] = .array((self["extension"]?.elements ?? []) + [endedBy])
     }
 }

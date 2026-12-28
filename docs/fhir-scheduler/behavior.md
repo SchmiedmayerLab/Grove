@@ -167,7 +167,7 @@ Replacing and removing a task both end versions, in the same way:
 1. Only versions with the status `active` change.
 2. If the active period begins today or later, the version becomes `entered-in-error`.
 3. Otherwise, it becomes `revoked`. Its last day is yesterday, or its existing end if that is earlier.
-4. `grove-scheduler-ended-by` is added, with the current time.
+4. `grove-scheduler-ended-by` is added, with an id for this change.
 
 ### Replacing a version
 
@@ -318,7 +318,7 @@ The scheduler has one refresh function. It asks the backend to catch up with the
 If the server can't be reached, it updates the reminders from what is stored on the device.
 The scheduler's own background refresh calls it, and an app should call it whenever the system wakes it up in the background.
 
-The system can stop the refresh early. The reminders are therefore updated with the stored data before the server is asked, and the next refresh is requested at the beginning.
+The system can stop the refresh early. The reminders are therefore updated with the stored data without waiting for the server, and the next refresh is requested at the beginning.
 
 On iOS, the scheduler asks to be woken up an hour before the next reminder, so that it knows whether the user has already done the task on another device. It asks for at least one refresh per day and at most one per hour. The system decides whether and when this really happens.
 

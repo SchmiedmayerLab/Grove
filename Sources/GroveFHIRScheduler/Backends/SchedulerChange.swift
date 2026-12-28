@@ -16,14 +16,14 @@ public enum SchedulerChange: Hashable, Sendable {
     case create(ServiceRequest)
     /// Ends an active version: its status becomes `revoked`, and `boundsPeriod.end` becomes the last day.
     ///
-    /// The extension `grove-scheduler-ended-by` with the revision and the time is added at the end of `extension`. Without it, the version looks as if a
-    /// server had ended it, and the scheduler never brings the task back. The time makes the changes of two devices different, so that a server can tell a
-    /// device that was too slow from a change that it receives twice. All other fields stay as they are.
-    case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision, at: DateTime)
+    /// The extension `grove-scheduler-ended-by` with the revision and the id of this change is added at the end of `extension`. Without it, the version looks
+    /// as if a server had ended it, and the scheduler never brings the task back. No other change has the same id, so that a server can tell a device that
+    /// was too slow from a change that it receives twice. All other fields stay as they are.
+    case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision, change: String)
     /// Ends an active version that didn't apply on any day: its status becomes `entered-in-error`.
     ///
-    /// The extension `grove-scheduler-ended-by` is added as for ``end(serviceRequest:lastDay:revision:at:)``.
-    case void(serviceRequest: String, revision: TaskSetRevision, at: DateTime)
+    /// The extension `grove-scheduler-ended-by` is added as for ``end(serviceRequest:lastDay:revision:change:)``.
+    case void(serviceRequest: String, revision: TaskSetRevision, change: String)
     /// Stores a completion. It has no effect if a `Task` with the same id exists.
     case complete(ModelsR4.Task)
     /// Takes back a completion: its status becomes `entered-in-error`, and `lastModified` becomes the given time.
@@ -56,7 +56,7 @@ extension SchedulerChange {
         }
     }
 
-    /// Describes the change without the time at which it was made.
+    /// Describes the change without its id and the time at which it was made.
     var fingerprint: String {
         switch self {
         case .create: "create \(reference)"
@@ -65,6 +65,11 @@ extension SchedulerChange {
         case .complete: "complete \(reference)"
         case .undo: "undo \(reference)"
         }
+    }
+
+    /// Whether the server has confirmed what a snapshot says about the resource. Until then, it can come from another change that is refused as well.
+    func isDecided(in snapshot: SchedulerSnapshot) -> Bool {
+        !snapshot.unconfirmed.contains(reference)
     }
 
     /// Whether a snapshot already contains what this change to a completion wanted to store.

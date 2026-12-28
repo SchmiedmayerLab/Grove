@@ -25,8 +25,8 @@ struct UnconfirmedCallsTests {
         let revision = BackendContract.revision
         let calls: [[SchedulerChange]] = [
             [.create(try BackendContract.version("a"))],
-            [.create(try BackendContract.version("b")), .end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, at: "2027-01-05T10:00:00+01:00")],
-            [.void(serviceRequest: "b", revision: TaskSetRevision(set: revision.set, run: 3, revision: nil), at: "2027-01-05T10:00:00+01:00")],
+            [.create(try BackendContract.version("b")), .end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, change: BackendContract.change)],
+            [.void(serviceRequest: "b", revision: TaskSetRevision(set: revision.set, run: 3, revision: nil), change: BackendContract.change)],
             [.complete(try BackendContract.completion("c"))],
             [.undo(task: "c", at: DateTime("2027-01-05T10:00:00.5-03:30"))]
         ]
@@ -57,7 +57,7 @@ struct UnconfirmedCallsTests {
         let created = try list.add(try store.apply([.create(try BackendContract.version("a")), .complete(try BackendContract.completion("c"))]))
         let before = store
         let changed = try list.add(try store.apply([
-            .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, at: "2027-01-05T10:00:00+01:00"),
+            .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change),
             .undo(task: "c", at: DateTime("2027-01-05T10:00:00+01:00"))
         ]))
         #expect(store.contains(created))

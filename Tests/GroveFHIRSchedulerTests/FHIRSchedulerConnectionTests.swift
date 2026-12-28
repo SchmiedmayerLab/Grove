@@ -9,6 +9,7 @@
 import Foundation
 import GroveFHIRContract
 @testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 import struct ModelsR4.FHIRPrimitive
 import struct ModelsR4.FHIRString
 import class ModelsR4.Reference
@@ -267,7 +268,7 @@ struct FHIRSchedulerConnectionTests {
         scheduler.connect(to: second)
         await eventually { scheduler.isConnected }
         // The finished task set would run again after a refusal.
-        await second.refuse([.void(serviceRequest: "x", revision: TaskSetRevision(set: Self.set, run: 1, revision: 1), at: "2027-01-05T10:00:00+01:00")])
+        await second.refuse([.void(serviceRequest: "x", revision: TaskSetRevision(set: Self.set, run: 1, revision: 1), change: UUID().uuidString)])
         await settle()
         #expect(await scheduler.refresh())
         #expect(await second.saved.isEmpty)
@@ -370,6 +371,69 @@ struct FHIRSchedulerConnectionTests {
         await backend.release()
         #expect(try await registration.value == .done)
         await eventually { await backend.numberOfCatchUps > numberOfCatchUps }
+    }
+
+    /// An answer for the last user must not make the scheduler forget that the next one has lost their connection.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func lateAnswerForTheLastUserDoesNotStopTheNextOneFromConnectingAgain() async throws {
+        let (first, second) = (ControllableBackend("Patient/1"), ControllableBackend("Patient/2"))
+        let scheduler = try Self.makeScheduler()
+        scheduler.connect(to: first)
+        await first.hold()
+        let refresh = Task { await scheduler.refresh() }
+        await eventually { await first.numberOfHeldCalls == 1 }
+        scheduler.connect(to: second)
+        await second.hold(onlySaves: true)
+        let registration = Task { try await scheduler.register([Self.task()], as: Self.set, revision: 1) }
+        await eventually { await second.numberOfHeldCalls == 1 }
+        let numberOfCatchUps = await second.numberOfCatchUps
+        await second.loseConnection()
+        await eventually { !scheduler.issues.isEmpty }
+        await first.release()
+        // The refresh was for the first user.
+        #expect(await !refresh.value)
+        #expect(await second.numberOfCatchUps == numberOfCatchUps)
+        await second.release()
+        #expect(try await registration.value == .done)
+        await eventually { await second.numberOfCatchUps > numberOfCatchUps }
+    }
+
+    /// If a completion and its undo are both refused, the app hears of both. The undo must not make the completion look as if it was stored.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refusalsOfTheSameCompletionAreAllReported() async throws {
+        struct Backend: SchedulerBackend {
+            let subject = "Patient/x"
+            let stream: AsyncStream<SchedulerBackendUpdate>
+
+            func updates() -> AsyncStream<SchedulerBackendUpdate> {
+                stream
+            }
+
+            func save(_ changes: [SchedulerChange]) throws -> SchedulerSnapshot {
+                throw CancellationError()
+            }
+
+            func catchUp() throws -> SchedulerSnapshot {
+                throw CancellationError()
+            }
+        }
+        let (stream, updates) = AsyncStream.makeStream(of: SchedulerBackendUpdate.self)
+        let scheduler = try Self.makeScheduler(retryDelay: .seconds(100))
+        scheduler.connect(to: Backend(stream: stream))
+        let completion = SchedulerChange.complete(try BackendContract.completion("c"))
+        let undo = SchedulerChange.undo(task: "c", at: "2027-01-05T10:00:00+01:00")
+        var store = ResourceStore()
+        try store.apply([completion])
+        try store.apply([undo])
+        updates.yield(.problem(.refused([completion], reason: "1")))
+        updates.yield(.snapshot(store.snapshot(number: 1, unconfirmed: ["Task/c"])))
+        await eventually { scheduler.isConnected }
+        #expect(scheduler.issues.isEmpty)
+        updates.yield(.problem(.refused([undo], reason: "2")))
+        updates.yield(.snapshot(ResourceStore().snapshot(number: 2)))
+        await eventually { scheduler.issues == [.refused([completion], reason: "1"), .refused([undo], reason: "2")] }
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -522,7 +586,7 @@ struct FHIRSchedulerConnectionTests {
         // Another device, which the server allows to do so, ends the first run. Now nothing is in the way of the second one.
         let version = try #require(scheduler.occurrences(on: "2027-01-05").first { $0.id.task.value == "bp" }?.version)
         await backend.setRefuses { _ in false }
-        _ = try await backend.save([.void(serviceRequest: version.id, revision: TaskSetRevision(set: Self.set, run: 1, revision: nil), at: "2027-01-05T10:00:00+01:00")])
+        _ = try await backend.save([.void(serviceRequest: version.id, revision: TaskSetRevision(set: Self.set, run: 1, revision: nil), change: UUID().uuidString)])
         #expect(await scheduler.refresh())
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title.text).sorted() == ["2", "Title"])
     }
@@ -579,7 +643,7 @@ struct FHIRSchedulerConnectionTests {
         var store = ResourceStore()
         try store.apply(try #require(plan.units.first))
         await backend.load(try #require(store.json(of: "ServiceRequest/\(id)")))
-        await backend.refuse([.void(serviceRequest: "x", revision: TaskSetRevision(set: Self.set, run: 2, revision: 1), at: "2027-01-05T10:00:00+01:00")])
+        await backend.refuse([.void(serviceRequest: "x", revision: TaskSetRevision(set: Self.set, run: 2, revision: 1), change: UUID().uuidString)])
         await eventually { scheduler.occurrences(in: "2027-01-01"..."2027-01-05").map(\.id.task.value) == ["late", "late", "bp"] }
         #expect(scheduler.occurrences(in: "2027-01-01"..."2027-01-05").map(\.date) == ["2027-01-01", "2027-01-02", "2027-01-05"])
     }

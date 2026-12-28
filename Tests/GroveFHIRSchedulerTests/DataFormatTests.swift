@@ -110,7 +110,8 @@ struct DataFormatTests {
             subject: "Patient/example",
             identifierSystem: Self.task.system,
             today: "2026-12-27",
-            now: DateTime("2026-12-27T17:30:00+01:00")
+            now: DateTime("2026-12-27T17:30:00+01:00"),
+            change: "0b9f4b1e-6a52-4c0d-9e57-3f1d2c8a7b64"
         )
         let definition = TaskDefinition(
             id: "bp-weekly",

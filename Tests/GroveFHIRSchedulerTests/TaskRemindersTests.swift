@@ -289,25 +289,47 @@ struct TaskRemindersTests {
         #expect(center.requests.isEmpty)
     }
 
-    /// The system can end the app before the server has answered. The reminders are up to date by then.
+    /// The system can end the app before the server has answered. The reminders are up to date by then, also if the app was just started.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func refreshDoesNotWaitForTheServerToUpdateTheReminders() async throws {
         let center = try #require(center as? Center)
         let backend = ControllableBackend()
+        try await makeScheduler(backend).register([task("a")], as: Self.set, revision: 1)
+        await backend.hold()
         let scheduler = makeScheduler(backend)
-        try await scheduler.register([task("a")], as: Self.set, revision: 1)
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
         scheduler.use(reminders)
-        await backend.hold()
         let refresh = _Concurrency.Task { await scheduler.refresh() }
         while center.requests.count != 3 {
             await _Concurrency.Task.yield()
         }
-        #expect(await backend.numberOfHeldCalls <= 1)
         await backend.release()
         #expect(await refresh.value)
+    }
+
+    /// The app can need a while to decide about a reminder. The refresh of the next user doesn't wait for a decision about the last one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refreshDoesNotWaitForADecisionAboutTheLastUser() async throws {
+        let center = try #require(center as? Center)
+        let scheduler = makeScheduler()
+        let reminders = TaskReminders()
+        let standard = SlowStandard()
+        reminders.start(for: scheduler, with: center, constraint: standard)
+        scheduler.use(reminders)
+        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        while standard.waiting == nil {
+            await _Concurrency.Task.yield()
+        }
+        scheduler.disconnect()
+        let backend = ControllableBackend("Patient/2")
+        scheduler.connect(to: backend)
+        #expect(await scheduler.refresh())
+        #expect(await backend.numberOfCatchUps == 1)
+        standard.waiting?.resume()
+        #expect(center.requests.isEmpty)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
