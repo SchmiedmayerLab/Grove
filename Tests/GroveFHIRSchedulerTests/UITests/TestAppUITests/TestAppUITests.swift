@@ -143,8 +143,7 @@ final class TestAppUITests: XCTestCase {
     @MainActor
     func testButtonBecomesAvailable() {
         // The task starts 20 seconds after it was added, which has to be on the same day.
-        let today = Calendar.current.startOfDay(for: .now)
-        let nextDay = Calendar.current.date(byAdding: .day, value: 1, to: today) ?? .distantFuture
+        let nextDay = Calendar.current.dateInterval(of: .day, for: .now)?.end ?? .distantFuture
         if nextDay.timeIntervalSinceNow < 60 {
             Thread.sleep(until: nextDay.addingTimeInterval(1))
         }
