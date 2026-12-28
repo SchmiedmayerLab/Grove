@@ -271,12 +271,12 @@ extension TaskHistory {
         }
         let seenVersionID = completions.first.flatMap { completion in records.first { $0.id == completion.id }?.versionID }
         let shown = shownVersion(of: id, seenVersionID: seenVersionID, version: version)
-        let catalogTexts = shown.flatMap { shown in catalogTexts.flatMap { $0.versionID == shown.id ? $0 : nil } }
+        let shownCatalogTexts = catalogTexts?.versionID == shown?.id ? catalogTexts : nil
         return TaskOccurrence(
             id: id,
             state: state,
-            title: catalogTexts?.title ?? shown?.title ?? TaskDefinition.Text(id.task.value),
-            instructions: catalogTexts?.instructions ?? shown?.instructions,
+            title: shownCatalogTexts?.title ?? shown?.title ?? TaskDefinition.Text(id.task.value),
+            instructions: shownCatalogTexts?.instructions ?? shown?.instructions,
             version: shown?.supported ?? version,
             completions: completions,
             statusReason: statusReason,
