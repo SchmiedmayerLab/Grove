@@ -209,7 +209,7 @@ public final class Task { // swiftlint:disable:this type_body_length
     }
     
     /// A sequence containing, in order, all versions of this ``Task``.
-    var allVersions: UnfoldFirstSequence<Task> {
+    package var allVersions: UnfoldFirstSequence<Task> {
         previousVersion?.allVersions ?? sequence(first: self, next: \.nextVersion)
     }
 

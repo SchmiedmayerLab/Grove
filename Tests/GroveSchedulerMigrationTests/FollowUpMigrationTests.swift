@@ -59,8 +59,13 @@ struct FollowUpMigrationTests {
             }
         }
 
-        init(joinedOn day: Int, firstDueOn dueDay: Int? = nil, backend: any FHIRScheduler.Backend = OnDeviceSchedulerBackend(persistence: .inMemory)) throws {
-            device = Device(backend) { $0.reason.map { CodeableConcept(text: FHIRPrimitive(FHIRString($0))) } }
+        init(
+            joinedOn day: Int,
+            firstDueOn dueDay: Int? = nil,
+            backend: any FHIRScheduler.Backend = OnDeviceSchedulerBackend(persistence: .inMemory),
+            persistence: Scheduler.PersistenceConfiguration = .inMemory
+        ) throws {
+            device = Device(backend, persistence: persistence) { $0.reason.map { CodeableConcept(text: FHIRPrimitive(FHIRString($0))) } }
             try device.createOldTask("first", since: day, .once(at: Device.date(dueDay ?? day + 1, hour: 12)))
         }
 
@@ -210,7 +215,8 @@ struct FollowUpMigrationTests {
             TaskDefinition("noon", .once(at: "12:00", starting: triggers(5))),
             TaskDefinition("evening", .once(at: "12:00", starting: triggers(14)))
         ) == .done)
-        #expect(device.newOccurrences.filter { $0.hasSuffix("done") } == ["noon -8 12:00 done", "noon -3 12:00 done"])
+        let done = device.new.occurrences(in: device.today.adding(days: -100)...device.today.adding(days: 100)).filter { $0.state == .done }
+        #expect(done.map { "\($0.id.task.value) \($0.date.dayNumber - device.today.dayNumber)" } == ["noon -8", "noon -3"])
     }
 
     /// The user has started over on another device, while this one still had the old release.
@@ -339,6 +345,190 @@ struct FollowUpMigrationTests {
         try await participant.device.new.connect(to: first)
         try await participant.migrate()
         #expect(participant.occurrences == ["first -12 done", "ecg -7 done", "ecg -2 done", "ecg 3 open"])
+    }
+
+    /// The device's clock was ahead when the first user did their last ECG, and was corrected before the next one signed in.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func ownerDoesNotDependOnTheClock() async throws {
+        let first = OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory)
+        let participant = try Participant(joinedOn: -9, backend: first)
+        try participant.complete("first", on: -8, hour: 13)
+        try participant.complete(on: -3, hour: 13)
+        try participant.complete(on: 1, hour: 9)
+        try await participant.device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
+        // The next user does the ECG that is open.
+        try participant.complete(on: 2, hour: 9)
+        try await participant.migrate()
+        #expect(participant.occurrences == ["ecg 6 done", "ecg 7 open"])
+        let next = participant.device.new.occurrences(on: participant.device.today.adding(days: 7)).first
+        #expect(next?.version?.firstDay == participant.device.today)
+        try await participant.device.new.connect(to: first)
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first -8 done", "ecg -3 done", "ecg 2 done", "ecg 6 open"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func ownerIsKnownAfterTheAppWasStartedAgain() async throws {
+        // The old scheduler can still use it after this test.
+        let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+        let first = OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory)
+        let second = OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory)
+        do {
+            let participant = try Participant(joinedOn: -8, backend: first, persistence: .onDisk(directory: directory))
+            try participant.complete("first", on: -7, hour: 9)
+            try participant.complete(on: 1, hour: 9)
+            try await participant.device.new.connect(to: second)
+            try participant.device.old.context.save()
+        }
+        let device = Device(second, persistence: .onDisk(directory: directory))
+        let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: "first", days: 5), .init(task: "ecg", days: 5)])))
+        try await device.migrate(ecg)
+        let days = device.today.adding(days: -100)...device.today.adding(days: 100)
+        #expect(device.new.occurrences(in: days).isEmpty)
+        try await device.new.connect(to: first)
+        try await device.migrate(ecg)
+        #expect(device.new.occurrences(in: days).map(\.state) == [.done, .open])
+    }
+
+    /// `StudyManager` deletes all tasks when a user leaves the study, and creates them again for the next one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func nextUserHasTheirOwnSeries() async throws {
+        let participant = try Participant(joinedOn: -13, backend: OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory))
+        for day in [-12, -10, -7, -2] {
+            try participant.complete(day == -12 ? "first" : "ecg", on: day, hour: 9)
+        }
+        let device = participant.device
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
+        try device.old.deleteAllTasks()
+        try device.createOldTask("first", since: 0, .once(at: Device.date(1, hour: 12)))
+        try participant.complete("first", on: 1, hour: 9)
+        try participant.complete(on: 6, hour: 9)
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first 1 done", "ecg 6 done", "ecg 11 open"])
+    }
+
+    /// A new revision of the study says that the survey follows the first ECG. It was created because of something else, and nobody has done the ECG.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func surveyThatFollowedSomethingElse() async throws {
+        let participant = try Participant(joinedOn: -4, firstDueOn: 3)
+        try participant.device.createOldTask("survey", since: -2, .once(at: Device.date(-1, hour: 12)))
+        try await participant.migrate(TaskDefinition("survey", .once(at: "12:00", starting: .after("first", days: 1))))
+        #expect(participant.occurrences == ["first 3 open"])
+    }
+
+    /// The same, but the text of the ECG has changed since. The number of days doesn't fit, so the survey isn't about it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func surveyWithAnotherNumberOfDays() async throws {
+        let participant = try Participant(joinedOn: -4, firstDueOn: 3)
+        try participant.device.createOldTask("survey", since: -2, .once(at: Device.date(1, hour: 12)))
+        try participant.update("first", on: -1)
+        try await participant.migrate(TaskDefinition("survey", .once(at: "12:00", starting: .after("first", days: 1))))
+        #expect(participant.occurrences == ["first 3 open"])
+    }
+
+    /// The survey can also have followed a walk. The old scheduler doesn't know any more which one the user did, or whether they did one at all.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func surveyThatAlsoFollowsARepeatingTask() async throws {
+        let participant = try Participant(joinedOn: -4, firstDueOn: 3)
+        try participant.device.createOldTask("walk", since: -4, .daily(hour: 20, minute: 0, startingAt: Device.date(-4)))
+        try participant.device.createOldTask("survey", since: -2, .once(at: Device.date(-1, hour: 12)))
+        try participant.update("first", on: -1)
+        let triggers = TaskSchedule.Start.after([.init(task: "first", days: 1), .init(task: "walk", days: 1)])
+        try await participant.migrate(TaskDefinition("survey", .once(at: "12:00", starting: triggers)), TaskDefinition("walk", .daily(at: "20:00")))
+        #expect(participant.occurrences.filter { !$0.hasPrefix("walk") } == ["first 3 open"])
+    }
+
+    /// The study has changed the ECG twice. The user hasn't done the one that was due before that.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatRepeatedInBetween() async throws {
+        let participant = try Participant(joinedOn: -7)
+        try participant.device.createOldTask("ecg", since: -6, .once(at: Device.date(2, hour: 12)))
+        try participant.device.createOldTask("ecg", since: -5, .daily(hour: 12, minute: 0, startingAt: Device.date(-5)))
+        try participant.device.createOldTask("ecg", since: -3, .once(at: Device.date(1, hour: 12)))
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first -6 open"])
+    }
+
+    /// Someone deletes their data before it has moved. Nothing says that they did the ECGs, because the old scheduler would have kept these outcomes.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func dataThatWasDeletedBeforeItMoved() async throws {
+        let first = OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory)
+        let participant = try Participant(joinedOn: -14, backend: first)
+        let device = participant.device
+        try device.createOldTask("walk", since: -14, .daily(hour: 6, minute: 0, startingAt: Device.date(-14)))
+        try participant.complete("first", on: -13, hour: 18)
+        try participant.complete(on: -8, hour: 18)
+        try participant.complete(on: -3, hour: 18)
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
+        try device.completeOldEvents("walk", on: 0)
+        try await device.new.connect(to: first)
+        try device.migration.deleteEarlierData()
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first -13 open"])
+    }
+
+    /// The old scheduler deletes an outcome that has moved already, because the text of its task has changed.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true])
+    func outcomeThatIsDeletedAfterItHasMoved(isUndone: Bool) async throws {
+        let participant = try Participant(joinedOn: -4, firstDueOn: 3)
+        try participant.complete("first", on: -2, hour: 9, reason: "noWatch")
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first 3 skipped", "ecg 8 open"])
+        if isUndone {
+            let occurrence = try #require(participant.device.new.occurrences(on: participant.device.today.adding(days: 3)).first)
+            try await participant.device.new.undoSkipping(occurrence)
+        }
+        try participant.update("first", on: -1)
+        #expect(try participant.device.old.context.fetch(.init(predicate: #Predicate<Outcome> { _ in true })).isEmpty)
+        try await participant.migrate()
+        #expect(participant.occurrences == (isUndone ? ["first 3 open"] : ["first 3 skipped", "ecg 8 open"]))
+    }
+
+    /// The ECG was a daily task before the study changed it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatRepeatedBefore() async throws {
+        let participant = try Participant(joinedOn: -13)
+        try participant.device.createOldTask("ecg", since: -20, .daily(hour: 12, minute: 0, startingAt: Device.date(-20)))
+        try participant.complete("first", on: -12, hour: 9)
+        try participant.complete(on: -7, hour: 9)
+        try participant.complete(on: -2, hour: 9)
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first -12 done", "ecg -7 done", "ecg -2 done", "ecg 3 open"])
+    }
+
+    /// The versions stay if another user's outcomes need them, but they must not bring back what was deleted.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func deletedDataIsNotRestored() async throws {
+        let first = OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory)
+        let participant = try Participant(joinedOn: -14, backend: first)
+        let device = participant.device
+        try device.createOldTask("walk", since: -14, .daily(hour: 6, minute: 0, startingAt: Device.date(-14)))
+        try participant.complete("first", on: -13, hour: 18, reason: "noWatch")
+        try participant.complete(on: -8, hour: 18, reason: "noWatch")
+        try participant.complete(on: -3, hour: 9)
+        try await participant.migrate()
+        let occurrences = ["first -13 skipped", "ecg -8 skipped", "ecg -3 done", "ecg 2 open"]
+        #expect(participant.occurrences == occurrences)
+
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
+        try device.completeOldEvents("walk", on: 0)
+        try await device.new.connect(to: first)
+        try device.migration.deleteEarlierData()
+        #expect(try device.old.context.fetch(.init(predicate: #Predicate<Outcome> { _ in true })).count == 1)
+        try await participant.migrate()
+        #expect(participant.occurrences == occurrences)
+        #expect(device.new.occurrences(in: device.today.adding(days: -20)...device.today).flatMap(\.completions).count == 1)
     }
 }
 

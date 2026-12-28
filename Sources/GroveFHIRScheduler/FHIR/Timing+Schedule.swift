@@ -142,9 +142,10 @@ extension StoredSchedule {
         guard starts.contains(where: { $0.extension != nil }) else {
             return []
         }
+        let parts = [SchedulerFormat.Part.task, SchedulerFormat.Part.days]
         var triggers: [Trigger] = []
         for start in starts {
-            guard start.value == nil, start.id == nil, start.extension?.count == 2,
+            guard start.value == nil, start.id == nil, let urls = start.extension?.map(\.url), urls == parts || urls == parts.reversed(),
                   let task = try start.onlyExtension(SchedulerFormat.Part.task), case .identifier(let identifier) = task.value,
                   let days = try start.onlyExtension(SchedulerFormat.Part.days), case .unsignedInt(let number) = days.value,
                   [task, days].allSatisfy({ $0.extension == nil && $0.id == nil }), let task = TaskIdentifier(identifier),
