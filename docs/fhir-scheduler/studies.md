@@ -186,7 +186,7 @@ The first day of the enrollment is the `start` of the first period that has its 
 - **One-time tasks** that counted from the activation have another date now. If they were done, they stay done, unless the user did them ahead of time and the new date is still to come. If they weren't, they stay open ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)), also if the user has had a break since.
 - **After a break**, repeating tasks aren't missed on days before the user joined again.
 - **After starting over**, only what the user has done since the first day of the current enrollment is imported. The rest stays in the old scheduler, unless it has moved before. One-time tasks on a date before that day don't come back, and the old scheduler doesn't show them any more either.
-- **If the user has left**, nothing is imported.
+- **If the user has left**, nothing is imported any more. The exception is something that they completed in the old scheduler right before that, although its task had moved already, for example on a screen that was still open. It is kept, because they have done it ([R7](README.md#rules-that-must-not-be-broken)).
 - `StudyManager` can keep registering the study. The old scheduler [doesn't show the moved tasks](migration.md#stopping-the-old-scheduler), and still creates the follow-ups.
 - **When the user leaves or signs out**, the app also has to call `StudyManager.unenroll(from:)`. The old scheduler would otherwise keep showing the tasks that haven't moved. `StudyManager` doesn't know an end in the future either, so the app does the same when that day has come. This deletes what the user did in the old scheduler, so the app first checks whether everything [was imported](migration.md#whose-data-it-is).
 
