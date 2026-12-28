@@ -154,12 +154,16 @@ public final class TaskReminders: Module, DefaultInitializable, EnvironmentAcces
             // The app can have removed the scheduler in the meantime.
             await removeReminders(from: center) { _ in true }
             centerLock.signal()
+            // Another user can have signed in and out while this was waiting.
+            guard lock === self.lock else {
+                return
+            }
         }
         // As long as the data of the user isn't there, the reminders from the last start of the app are the best that there is.
         guard let scheduler, let state = scheduler.connectedState else {
             return
         }
-        await update(for: state, now: scheduler.environment.now(), in: scheduler.environment.timeZone(), with: center)
+        await update(for: state, now: scheduler.environment.now(), in: scheduler.environment.timeZone(), with: center, holding: lock)
     }
 }
 
@@ -222,9 +226,17 @@ extension TaskReminders {
         }
     }
 
-    private func update(for state: SchedulerState, now: Date, in timeZone: TimeZone, with center: any ReminderCenter) async {
-        // If the user signs out in the meantime, this update ends without doing anything else.
-        let lock = lock
+    /// Updates the reminders for a user.
+    ///
+    /// - Parameter lock: The lock of the user, which the caller holds. If the user signs out, there is another one, and the update ends without doing
+    ///     anything else.
+    private func update(
+        for state: SchedulerState,
+        now: Date,
+        in timeZone: TimeZone,
+        with center: any ReminderCenter,
+        holding lock: AsyncSemaphore
+    ) async {
         let numberOfOthers = await center.pending().count { !ReminderFormat.isReminder($0.identifier) }
         let limit = max(min(limit, center.limit - numberOfOthers), 0)
         let reminders = await PlannedReminder.next(limit, in: state, after: now, in: timeZone, wholeDayTime: wholeDayTime) { occurrence in

@@ -129,11 +129,16 @@ struct TaskRemindersTests {
 
     /// Needs a while to decide, for example because it asks a server.
     private actor SlowStandard: Standard, TaskRemindersConstraint {
-        @MainActor var waiting: CheckedContinuation<Void, Never>?
+        /// All decisions that nobody has made yet, the oldest one first.
+        @MainActor var decisions: [CheckedContinuation<Void, Never>] = []
+
+        @MainActor var waiting: CheckedContinuation<Void, Never>? {
+            decisions.last
+        }
 
         @MainActor
         func shouldRemind(of occurrence: TaskOccurrence) async -> Bool {
-            await withCheckedContinuation { waiting = $0 }
+            await withCheckedContinuation { decisions.append($0) }
             return true
         }
     }
@@ -437,6 +442,42 @@ struct TaskRemindersTests {
         #expect(center.summary == ["01-04 09:00 Title"])
         try await _Concurrency.Task.sleep(for: .milliseconds(300))
         #expect(center.summary == ["01-04 09:00 Title"])
+    }
+
+    /// An update of an earlier connection must not continue with the data of the current one, whose newer update it would undo.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func updateOfAnEarlierConnectionEnds() async throws {
+        let center = try #require(center as? Center)
+        let backend = InMemorySchedulerBackend()
+        let scheduler = makeScheduler(backend)
+        let reminders = TaskReminders()
+        reminders.start(for: scheduler, with: center, constraint: nil)
+        scheduler.use(reminders)
+        center.slowResult = .isPending
+        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        while center.adding == nil {
+            await _Concurrency.Task.yield()
+        }
+        // The first new connection waits until the reminder was added, and is replaced by the second one meanwhile.
+        let standard = SlowStandard()
+        reminders.start(for: scheduler, with: center, constraint: standard)
+        scheduler.connect(to: backend)
+        try await _Concurrency.Task.sleep(for: .milliseconds(20))
+        scheduler.connect(to: backend)
+        while !scheduler.isConnected {
+            await _Concurrency.Task.yield()
+        }
+        center.adding?.resume()
+        try await _Concurrency.Task.sleep(for: .milliseconds(100))
+        try await scheduler.complete(try #require(scheduler.occurrences(on: "2027-01-04").first))
+        // The newest decisions are made first, and the ones of the earlier connection last.
+        for _ in 0..<20 {
+            standard.decisions.popLast()?.resume()
+            try await _Concurrency.Task.sleep(for: .milliseconds(40))
+        }
+        #expect(standard.decisions.isEmpty)
+        #expect(center.requests.isEmpty)
     }
 
     /// Two different reminders never have the same identifier, whatever the names of the users and tasks are.
