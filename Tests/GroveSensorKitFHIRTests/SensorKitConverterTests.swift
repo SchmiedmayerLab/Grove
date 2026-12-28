@@ -133,6 +133,18 @@ struct GroveSensorKitFHIRConverterTests {
         #expect(try SensorKitConverter.exactDateTime(end, timeZone: zone).asNSDate() == end)
     }
 
+    /// FHIRModels writes the seconds of a time in the digits of the device's region, unless the time was read from text.
+    @Test("Effective bounds carry their seconds as text, so no region's digits replace them")
+    func effectiveBoundsCarryTheirSecondsAsText() throws {
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let start = Date(timeIntervalSince1970: 1_800_000_005)
+        let period = try SensorKitConverter.period(start: start, end: start.addingTimeInterval(1.25), timeZone: zone)
+        #expect(period.start?.value?.time?.originalSecondsString == "05")
+        #expect(period.end?.value?.time?.originalSecondsString == "06.25")
+        #expect(period.start?.value?.description == "2027-01-15T00:00:05-08:00")
+        #expect(period.end?.value?.description == "2027-01-15T00:00:06.25-08:00")
+    }
+
     @Test
     func rotationRateBuildsExactStructuredGraph() async throws {
         let record = SensorKitRotationRateRecord(

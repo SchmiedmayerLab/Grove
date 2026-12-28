@@ -807,6 +807,7 @@ var targets: [Target] = [
     .target(
         name: "GroveQuestionnaireExtraction",
         dependencies: [
+            .target(name: "FHIRModelsExtensions"),
             .target(name: "GroveFHIRContract"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
@@ -841,6 +842,7 @@ var targets: [Target] = [
     .target(
         name: "GroveFHIRMockPatients",
         dependencies: [
+            .target(name: "FHIRModelsExtensions"),
             .target(name: "GroveFHIR"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
@@ -856,6 +858,7 @@ var targets: [Target] = [
         dependencies: [
             .target(name: "GroveFHIR"),
             .target(name: "GroveFHIRContract"),
+            .target(name: "GroveFHIRMockPatients"),
             "GroveHealthKitFHIR"
         ],
         exclude: testTargetExcludes("GroveFHIRTests", additional: ["UITests"]),

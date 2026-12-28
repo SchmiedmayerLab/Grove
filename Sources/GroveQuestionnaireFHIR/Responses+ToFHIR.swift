@@ -150,7 +150,7 @@ extension ModelsR4.QuestionnaireResponse {
                 throw FHIRResponseConversionError("authoredTimeZone is required with authored")
             }
             // The offset at `authored` itself: a named zone would put the repeated DST hour one hour early.
-            self.authored = try FHIRPrimitive(DateTime(date: authored, timeZone: authoredTimeZone.fixedOffset(at: authored)))
+            self.authored = try FHIRPrimitive(DateTime(date: authored, timeZone: authoredTimeZone.fixedOffset(at: authored)).withASCIISeconds())
         }
         self.subject = subject
         self.author = author
