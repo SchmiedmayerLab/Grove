@@ -90,6 +90,11 @@ package struct UnconfirmedCalls: Sendable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ResourceStore {
+    /// Stores everything that a call wanted to store.
+    package mutating func load(_ call: UnconfirmedCalls.Call) {
+        load(call.resources)
+    }
+
     /// Whether everything that a call wanted to store is there, no matter who has stored it.
     package func contains(_ call: UnconfirmedCalls.Call) -> Bool {
         call.resources.allSatisfy { wanted in

@@ -82,7 +82,7 @@ struct BackendTests {
         for json in [version, completion] {
             store.load(try LosslessJSONValue(parsing: Data(json.utf8)))
         }
-        try store.apply([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision)])
+        try store.apply([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, at: "2027-01-05T10:00:00+01:00")])
         try store.apply([.undo(task: "c", at: DateTime("2027-01-05T10:00:00.5-03:30"))])
         let expectedVersion = #"""
         {
@@ -90,7 +90,8 @@ struct BackendTests {
             "extension": [
                 {"url": "https://example.org/unknown", "valueDecimal": 1.50, "future": true},
                 {"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-ended-by", "extension": [
-                    {"url": "set", "valueUri": "https://example.org/set"}, {"url": "run", "valuePositiveInt": 1}, {"url": "revision", "valueUnsignedInt": 2}
+                    {"url": "set", "valueUri": "https://example.org/set"}, {"url": "run", "valuePositiveInt": 1}, {"url": "revision", "valueUnsignedInt": 2},
+                    {"url": "at", "valueDateTime": "2027-01-05T10:00:00+01:00"}
                 ]}
             ],
             "occurrenceTiming": {"unknown": [1], "repeat": {"boundsPeriod": {"start": "2027-01-04", "_start": {"id": "x"}, "end": "2027-02-01"}}},
@@ -113,7 +114,7 @@ struct BackendTests {
         let fixture = Fixture(kind: .onDevice)
         let backend = fixture.makeBackend()
         try await backend.save([.create(try BackendContract.version("a"))])
-        try await backend.save([.create(try BackendContract.version("b")), .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision)])
+        try await backend.save([.create(try BackendContract.version("b")), .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, at: "2027-01-05T10:00:00+01:00")])
         let file = try fixture.file
         let data = try Data(contentsOf: file)
         let lines = data.split(separator: UInt8(ascii: "\n"))

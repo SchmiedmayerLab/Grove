@@ -99,6 +99,8 @@ public final class TaskReminders: Module, DefaultInitializable, EnvironmentAcces
     private var scheduledUpdate: Task<Void, Never>?
     /// Whether a user has signed out since the last update. Their reminders have to go, even if the next user is already there.
     private var hasSignedOut = false
+    /// Increases when a user signs out, so that an update for them ends.
+    private var session = 0
 
     /// Creates the module with the default settings.
     nonisolated public convenience init() {
@@ -131,7 +133,7 @@ public final class TaskReminders: Module, DefaultInitializable, EnvironmentAcces
     ///
     /// - Parameter category: The category of the task.
     nonisolated public static func notificationCategory(for category: TaskCategory) -> String {
-        "\(ReminderFormat.prefix).category.\(category.code)"
+        "\(ReminderFormat.prefix).category.\(category.system)|\(category.code)"
     }
 
     /// Updates all reminders. This happens by itself, unless ``TaskRemindersConstraint`` has another answer than before.
@@ -205,19 +207,33 @@ extension TaskReminders {
     /// Removes all reminders of the user who has signed out.
     func userDidSignOut() {
         hasSignedOut = true
+        session += 1
         let end = center?.beginBackgroundTime()
         Task {
+            // An update for the user can still be waiting for the app's answer. Their reminders must not wait for that.
+            if let center {
+                await removeReminders(from: center) { _ in true }
+            }
+            // This removes a reminder that the other update was just adding.
             await update()
             end?()
         }
     }
 
     private func update(for state: SchedulerState, now: Date, in timeZone: TimeZone, with center: any ReminderCenter) async {
+        let session = session
         let pending = await center.pending()
         let numberOfOthers = pending.count { !ReminderFormat.isReminder($0.identifier) }
         let limit = max(min(limit, center.limit - numberOfOthers), 0)
         let reminders = await PlannedReminder.next(limit, in: state, after: now, in: timeZone, wholeDayTime: wholeDayTime) { occurrence in
-            await constraint?.shouldRemind(of: occurrence) ?? true
+            // The app isn't asked about a user who has signed out in the meantime.
+            guard session == self.session else {
+                return false
+            }
+            return await constraint?.shouldRemind(of: occurrence) ?? true
+        }
+        guard session == self.session else {
+            return
         }
         let requests = reminders.map { reminder in
             UNNotificationRequest(reminder, in: timeZone) { content in
@@ -237,6 +253,9 @@ extension TaskReminders {
             return
         }
         for request in requests where pending.first(where: { $0.identifier == request.identifier })?.isEquivalent(to: request) != true {
+            guard session == self.session else {
+                return
+            }
             do {
                 try await center.add(request)
             } catch {
@@ -285,9 +304,8 @@ extension TaskReminders: LifecycleHandler {
             guard let scheduler = self.scheduler else {
                 return false
             }
-            // The server can need longer to answer than the system waits, so the reminders are updated with the stored data first.
+            // This updates the reminders with the stored data first, so that has to be there.
             await scheduler.waitForData()
-            await self.update()
             return await scheduler.refresh()
         }
     }

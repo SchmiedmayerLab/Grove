@@ -28,7 +28,7 @@ extension LosslessJSONValue {
         }
     }
 
-    /// The value that Firestore stores. A number is stored as an integer or a `Double`, so its value is kept, but not how it is written.
+    /// The value that Firestore stores. A number is stored as an integer or a `Double`. Its value is kept, but not how it is written.
     private var firestoreValue: Any {
         get throws {
             switch self {
@@ -51,8 +51,9 @@ extension LosslessJSONValue {
                 if let integer = Int64(digits) {
                     return integer
                 }
-                guard let double = Double(digits), double.isFinite else {
-                    throw UnsupportedValue(reason: "Firestore can't store the number \(digits).")
+                // Firestore has no decimal numbers, and FHIR doesn't allow rounding.
+                guard let double = Double(digits), double.isFinite, isKept(as: .number(double.description)) else {
+                    throw UnsupportedValue(reason: "Firestore can't store the number \(digits) exactly.")
                 }
                 return double
             }

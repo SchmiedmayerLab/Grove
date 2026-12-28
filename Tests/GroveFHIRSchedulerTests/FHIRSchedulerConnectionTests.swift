@@ -267,7 +267,7 @@ struct FHIRSchedulerConnectionTests {
         scheduler.connect(to: second)
         await eventually { scheduler.isConnected }
         // The finished task set would run again after a refusal.
-        await second.refuse([.void(serviceRequest: "x", revision: TaskSetRevision(set: Self.set, run: 1, revision: 1))])
+        await second.refuse([.void(serviceRequest: "x", revision: TaskSetRevision(set: Self.set, run: 1, revision: 1), at: "2027-01-05T10:00:00+01:00")])
         await settle()
         #expect(await scheduler.refresh())
         #expect(await second.saved.isEmpty)
@@ -352,6 +352,24 @@ struct FHIRSchedulerConnectionTests {
         let numberOfCatchUps = await backend.numberOfCatchUps
         await settle()
         #expect(await backend.numberOfCatchUps == numberOfCatchUps)
+    }
+
+    /// Tasks can still be stored on the device when the connection is lost. The scheduler has to connect again anyway.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func connectsAgainIfTheConnectionIsLostWhileATaskIsStored() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        #expect(await scheduler.refresh())
+        await backend.hold(onlySaves: true)
+        let registration = Task { try await scheduler.register([Self.task()], as: Self.set, revision: 1) }
+        await eventually { await backend.numberOfHeldCalls == 1 }
+        let numberOfCatchUps = await backend.numberOfCatchUps
+        await backend.loseConnection()
+        await eventually { !scheduler.issues.isEmpty }
+        await backend.release()
+        #expect(try await registration.value == .done)
+        await eventually { await backend.numberOfCatchUps > numberOfCatchUps }
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -485,7 +503,7 @@ struct FHIRSchedulerConnectionTests {
         try await scheduler.register([Self.task()], as: Self.set, revision: 1)
         await backend.setRefuses { changes in
             changes.contains {
-                if case .void(_, let revision) = $0 { revision.revision == nil } else { false }
+                if case .void(_, let revision, _) = $0 { revision.revision == nil } else { false }
             }
         }
         _ = try await scheduler.end(Self.set, run: 1, on: "2027-01-05")
@@ -504,7 +522,7 @@ struct FHIRSchedulerConnectionTests {
         // Another device, which the server allows to do so, ends the first run. Now nothing is in the way of the second one.
         let version = try #require(scheduler.occurrences(on: "2027-01-05").first { $0.id.task.value == "bp" }?.version)
         await backend.setRefuses { _ in false }
-        _ = try await backend.save([.void(serviceRequest: version.id, revision: TaskSetRevision(set: Self.set, run: 1, revision: nil))])
+        _ = try await backend.save([.void(serviceRequest: version.id, revision: TaskSetRevision(set: Self.set, run: 1, revision: nil), at: "2027-01-05T10:00:00+01:00")])
         #expect(await scheduler.refresh())
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title.text).sorted() == ["2", "Title"])
     }
@@ -518,7 +536,7 @@ struct FHIRSchedulerConnectionTests {
         try await scheduler.register([Self.task()], as: Self.set, revision: 1)
         await backend.setRefuses { changes in
             changes.contains {
-                if case .void(_, let revision) = $0 { revision.revision != nil } else { false }
+                if case .void(_, let revision, _) = $0 { revision.revision != nil } else { false }
             }
         }
         try await scheduler.register([], as: Self.set, revision: 2)
@@ -561,7 +579,7 @@ struct FHIRSchedulerConnectionTests {
         var store = ResourceStore()
         try store.apply(try #require(plan.units.first))
         await backend.load(try #require(store.json(of: "ServiceRequest/\(id)")))
-        await backend.refuse([.void(serviceRequest: "x", revision: TaskSetRevision(set: Self.set, run: 2, revision: 1))])
+        await backend.refuse([.void(serviceRequest: "x", revision: TaskSetRevision(set: Self.set, run: 2, revision: 1), at: "2027-01-05T10:00:00+01:00")])
         await eventually { scheduler.occurrences(in: "2027-01-01"..."2027-01-05").map(\.id.task.value) == ["late", "late", "bp"] }
         #expect(scheduler.occurrences(in: "2027-01-01"..."2027-01-05").map(\.date) == ["2027-01-01", "2027-01-02", "2027-01-05"])
     }

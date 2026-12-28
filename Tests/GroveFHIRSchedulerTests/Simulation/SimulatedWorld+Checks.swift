@@ -128,7 +128,7 @@ extension SimulatedWorld {
             }.first
             let ended = changes.lazy.compactMap { change -> TaskSetRevision? in
                 switch change {
-                case let .end(id, _, revision), let .void(id, revision):
+                case let .end(id, _, revision, _), let .void(id, revision, _):
                     history.versions.contains { $0.id == id } ? revision : nil
                 case .create, .complete, .undo:
                     nil

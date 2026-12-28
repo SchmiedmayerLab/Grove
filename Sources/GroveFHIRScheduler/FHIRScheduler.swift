@@ -313,6 +313,10 @@ extension FHIRScheduler {
     @discardableResult
     public func refresh() async -> Bool {
         await wait { connection != nil }
+        #if canImport(Darwin)
+        // The server can need longer to answer than the system lets the app run in the background.
+        await reminders?.update()
+        #endif
         let isCaughtUp = await catchUpAndRunOperations(.refresh)
         #if canImport(Darwin)
         await reminders?.update()
@@ -567,6 +571,10 @@ extension FHIRScheduler {
         }
         if isStored {
             stopRetrying()
+            // The connection can have been lost while the operations were running.
+            if hasLostConnection {
+                retryLater(connection)
+            }
         } else {
             hasFailedToSave = true
             retryLater(connection)

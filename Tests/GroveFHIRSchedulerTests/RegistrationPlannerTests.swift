@@ -303,12 +303,15 @@ struct RegistrationPlannerTests {
         device.today = "2027-01-07"
         // Revision 5 has the same content as revision 3, so it only cleans up.
         let units = try device.register([Device.definition("v3")], revision: 5)
-        let expected = SchedulerChange.end(
-            serviceRequest: "late",
-            lastDay: "2027-01-06",
-            revision: TaskSetRevision(set: Device.set, run: 1, revision: 3)
-        )
-        #expect(units == [[expected]])
+        guard case let .end(id, lastDay, revision, time) = units.first?.first else {
+            Issue.record("\(units)")
+            return
+        }
+        #expect(units.map(\.count) == [1])
+        #expect(id == "late")
+        #expect(lastDay == "2027-01-06")
+        #expect(revision == TaskSetRevision(set: Device.set, run: 1, revision: 3))
+        #expect(time.description.hasPrefix("2027-01-07T"))
     }
 
     /// The late version has a later active period, but it must not count as the latest one.

@@ -16,13 +16,14 @@ public enum SchedulerChange: Hashable, Sendable {
     case create(ServiceRequest)
     /// Ends an active version: its status becomes `revoked`, and `boundsPeriod.end` becomes the last day.
     ///
-    /// The extension `grove-scheduler-ended-by` with the revision is added at the end of `extension`. Without it, the version looks as if a server had
-    /// ended it, and the scheduler never brings the task back. All other fields stay as they are.
-    case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision)
+    /// The extension `grove-scheduler-ended-by` with the revision and the time is added at the end of `extension`. Without it, the version looks as if a
+    /// server had ended it, and the scheduler never brings the task back. The time makes the changes of two devices different, so that a server can tell a
+    /// device that was too slow from a change that it receives twice. All other fields stay as they are.
+    case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision, at: DateTime)
     /// Ends an active version that didn't apply on any day: its status becomes `entered-in-error`.
     ///
-    /// The extension `grove-scheduler-ended-by` is added as for ``end(serviceRequest:lastDay:revision:)``.
-    case void(serviceRequest: String, revision: TaskSetRevision)
+    /// The extension `grove-scheduler-ended-by` is added as for ``end(serviceRequest:lastDay:revision:at:)``.
+    case void(serviceRequest: String, revision: TaskSetRevision, at: DateTime)
     /// Stores a completion. It has no effect if a `Task` with the same id exists.
     case complete(ModelsR4.Task)
     /// Takes back a completion: its status becomes `entered-in-error`, and `lastModified` becomes the given time.
@@ -33,7 +34,7 @@ public enum SchedulerChange: Hashable, Sendable {
         switch self {
         case .create(let serviceRequest):
             "ServiceRequest/" + (serviceRequest.id?.value?.string ?? "")
-        case .end(let id, _, _), .void(let id, _):
+        case .end(let id, _, _, _), .void(let id, _, _):
             "ServiceRequest/" + id
         case .complete(let task):
             "Task/" + (task.id?.value?.string ?? "")
@@ -50,7 +51,7 @@ extension SchedulerChange {
     var taskSet: String? {
         switch self {
         case .create(let serviceRequest): (try? TaskSetRevision.registration(of: serviceRequest))?.set
-        case .end(_, _, let revision), .void(_, let revision): revision.set
+        case .end(_, _, let revision, _), .void(_, let revision, _): revision.set
         case .complete, .undo: nil
         }
     }
@@ -59,8 +60,8 @@ extension SchedulerChange {
     var fingerprint: String {
         switch self {
         case .create: "create \(reference)"
-        case let .end(_, lastDay, revision): "end \(reference) \(lastDay) \(revision)"
-        case let .void(_, revision): "void \(reference) \(revision)"
+        case let .end(_, lastDay, revision, _): "end \(reference) \(lastDay) \(revision)"
+        case let .void(_, revision, _): "void \(reference) \(revision)"
         case .complete: "complete \(reference)"
         case .undo: "undo \(reference)"
         }

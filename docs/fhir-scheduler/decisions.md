@@ -244,6 +244,7 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | **A21** | A task set has a run, which increases when the set is resumed. Runs count before revisions. | [Ending and resuming a task set](behavior.md#ending-and-resuming-a-task-set) |
 | **A22** | When a user signs out, the scheduler forgets which task sets were registered. | [Accounts](behavior.md#accounts) |
 | **A23** | The backend on the device keeps one file per user, with one FHIR `Bundle` per line for each call to `save`. | [On the device](backends.md#on-the-device) |
+| **A24** | The mark that ends a version contains the time, so that a server can tell a slower device from a repeated change. | [Registration mark](data-format.md#registration-mark) |
 
 ## Open questions
 

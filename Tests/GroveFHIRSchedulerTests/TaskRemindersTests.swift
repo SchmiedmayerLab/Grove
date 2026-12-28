@@ -98,6 +98,17 @@ struct TaskRemindersTests {
         }
     }
 
+    /// Needs a while to decide, for example because it asks a server.
+    private actor SlowStandard: Standard, TaskRemindersConstraint {
+        @MainActor var waiting: CheckedContinuation<Void, Never>?
+
+        @MainActor
+        func shouldRemind(of occurrence: TaskOccurrence) async -> Bool {
+            await withCheckedContinuation { waiting = $0 }
+            return true
+        }
+    }
+
     private actor LinkStandard: Standard, TaskRemindersConstraint {
         @MainActor var link = "one"
 
@@ -158,7 +169,9 @@ struct TaskRemindersTests {
         #expect(request.content.title == "Title")
         #expect(request.content.body == "Instructions")
         #expect(request.content.sound == .default)
-        #expect(request.content.categoryIdentifier.hasSuffix(".tasks.reminder.category.questionnaire"))
+        #expect(request.content.categoryIdentifier == TaskReminders.notificationCategory(for: .questionnaire))
+        // The same code can have another meaning in another code system.
+        #expect(request.content.categoryIdentifier != TaskReminders.notificationCategory(for: TaskCategory(system: "https://example.org", code: "questionnaire")))
         #expect(!request.content.threadIdentifier.isEmpty)
         // The other scheduler removes everything with this prefix.
         #expect(!request.identifier.contains(".scheduler.notification"))
@@ -245,6 +258,56 @@ struct TaskRemindersTests {
         await reminders.update()
         #expect(Array(center.requests.keys) == ["other"])
         #expect(center.visible.isEmpty)
+    }
+
+    /// The app can need a while to decide about a reminder. The user can sign out in the meantime.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func signingOutDoesNotWaitForTheApp() async throws {
+        let center = try #require(center as? Center)
+        let scheduler = makeScheduler()
+        let reminders = TaskReminders()
+        reminders.start(for: scheduler, with: center, constraint: nil)
+        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        await reminders.update()
+        #expect(center.requests.count == 1)
+        let standard = SlowStandard()
+        reminders.start(for: scheduler, with: center, constraint: standard)
+        let update = _Concurrency.Task { await reminders.update() }
+        while standard.waiting == nil {
+            await _Concurrency.Task.yield()
+        }
+        scheduler.disconnect()
+        reminders.userDidSignOut()
+        while !center.requests.isEmpty {
+            await _Concurrency.Task.yield()
+        }
+        let count = center.added.count
+        standard.waiting?.resume()
+        await update.value
+        #expect(center.added.count == count)
+        #expect(center.requests.isEmpty)
+    }
+
+    /// The system can end the app before the server has answered. The reminders are up to date by then.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refreshDoesNotWaitForTheServerToUpdateTheReminders() async throws {
+        let center = try #require(center as? Center)
+        let backend = ControllableBackend()
+        let scheduler = makeScheduler(backend)
+        try await scheduler.register([task("a")], as: Self.set, revision: 1)
+        let reminders = TaskReminders()
+        reminders.start(for: scheduler, with: center, constraint: nil)
+        scheduler.use(reminders)
+        await backend.hold()
+        let refresh = _Concurrency.Task { await scheduler.refresh() }
+        while center.requests.count != 3 {
+            await _Concurrency.Task.yield()
+        }
+        #expect(await backend.numberOfHeldCalls <= 1)
+        await backend.release()
+        #expect(await refresh.value)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

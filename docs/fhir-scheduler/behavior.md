@@ -167,7 +167,7 @@ Replacing and removing a task both end versions, in the same way:
 1. Only versions with the status `active` change.
 2. If the active period begins today or later, the version becomes `entered-in-error`.
 3. Otherwise, it becomes `revoked`. Its last day is yesterday, or its existing end if that is earlier.
-4. `grove-scheduler-ended-by` is added.
+4. `grove-scheduler-ended-by` is added, with the current time.
 
 ### Replacing a version
 
@@ -295,6 +295,7 @@ Every device schedules its own reminders from what it knows. Nothing about them 
 - A reminder that was delivered and that the user can still see disappears when its occurrence isn't open any more, or doesn't exist any more. If a completion is undone before the reminder was due, it comes back.
 - All reminders of a task form one group (D28).
 - The reminder's text is chosen when it's scheduled, so reminders are scheduled again when the language or the time zone changes.
+- Its category for the notification center is built from the system and the code of the task's category.
 - Its identifier is built from the task identifier and the occurrence. It doesn't contain the module's name (R13).
 - When the user signs out, all reminders disappear. As long as the scheduler doesn't know the data of the user after a start, the reminders from before stay.
 

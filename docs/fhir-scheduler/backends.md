@@ -71,8 +71,8 @@ struct SchedulerSnapshot: Sendable {
 
 enum SchedulerChange: Sendable {
     case create(ServiceRequest)
-    case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision)
-    case void(serviceRequest: String, revision: TaskSetRevision)
+    case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision, at: DateTime)
+    case void(serviceRequest: String, revision: TaskSetRevision, at: DateTime)
     case complete(ModelsR4.Task)
     case undo(task: String, at: DateTime)
 }
@@ -124,6 +124,7 @@ The scheduler therefore passes the ends of all old versions and the new version 
 **Calls without an effect.** A call can have no effect because another device was faster, or because the server refuses it.
 The backend reports every such call as `refused`, with its changes and the reason. The next snapshot shows what is really stored.
 It first has to know this itself: the change of another device that was faster can arrive after the refusal, and until then it looks as if nothing was stored.
+Until the backend has reported the refusal, its snapshots still contain the changes and list them as `unconfirmed`. Otherwise, the user would see that a completion was taken back before the app knows why.
 
 - **If the call came from [registering](behavior.md#before-anything-is-written) or from [ending a task set](behavior.md#ending-and-resuming-a-task-set),** the scheduler does this again, but not endlessly. It can only do so if the app has asked for it since it was started, which is why an app registers and ends its task sets at every start. This also covers a removal: another device may have replaced the version in the meantime, and the new one still has to end.
 - **If everything the call wanted to store is already there,** for example because two devices undid the same completion, the scheduler ignores the report. A completion is there if a `Task` with its id exists, whatever its status is now: another device can have undone it already.
@@ -161,14 +162,14 @@ The scheduler doesn't keep a second copy on the device.
 
 - **Documents.** Every resource is one document, and every FHIR field is a Firestore field of the same name. The document's id is the resource's `id`. `ServiceRequest`s are in the collection `schedulerServiceRequests` and `Task`s in `schedulerTasks`, both below the user's document. All platforms and servers use these names (D26).
 - **Subject.** `subject` is `Patient/` followed by the id of the user's document, such as `Patient/1234` for `users/1234`. All platforms and servers have to use the same text, because the ids of the versions depend on it. An app can choose another one if it does so everywhere.
-- **Values.** FHIR's texts, numbers, booleans, lists, objects and the `null` that FHIR's JSON uses in lists have a counterpart in Firestore. A number is stored as an integer or a double, so `1.50` becomes `1.5`. A document with anything else, such as a `Timestamp`, isn't a FHIR resource and is `undecodable`. The same applies to a document whose name isn't the `id` of its resource.
+- **Values.** FHIR's texts, numbers, booleans, lists, objects and the `null` that FHIR's JSON uses in lists have a counterpart in Firestore. A number is stored as an integer or a double, so `1.50` becomes `1.5`. A number that a double can't store exactly, such as one with 20 digits, isn't rounded: `save` fails. A document with anything else, such as a `Timestamp`, isn't a FHIR resource and is `undecodable`. The same applies to a document whose name isn't the `id` of its resource.
 - **`save`** writes one batch, because a batch is stored completely or not at all. It must not wait for the result of the write, which only arrives when the server has answered, so completing a task offline would never finish. Instead, it returns as soon as the backend's own listener shows the change. Firestore does everything in order, so when it has answered a question to its local cache, it has already stored the change on the device and told the listeners.
 - **`isCaughtUp`** becomes `true` when both collections have delivered a result that doesn't come from the cache. The listeners have to include metadata changes. Otherwise, Firestore doesn't report that the cached data is up to date, and registering waits forever.
 - **`unconfirmed`** contains the documents with pending writes.
-- **`catchUp`** replaces the listeners first, and then asks for both collections from the server. Without the new listeners, Firestore wouldn't ask the server: while it listens to a query, it answers it with what it already knows, also if it's told to use the server. After some time in the background, this can be out of date. After a short interruption, the server only sends what has changed, see [Costs](#costs).
+- **`catchUp`** replaces the listeners first, and then asks for both collections from the server. Without the new listeners, Firestore wouldn't ask the server: while it listens to a query, it answers it with what it already knows, also if it's told to use the server. After some time in the background, this can be out of date. After a short interruption, the server only sends what has changed, see [Costs](#costs). For the same reason, nothing else in the app may listen to these two collections.
 - **Repeated writes.** If the connection breaks before the server's answer arrives, Firestore sends the write again. The rules have to accept it, because it changes nothing. Otherwise, a stored change would be reported as refused.
 - **Refused writes.** Firestore reports a refusal before it shows what other devices have stored. The backend asks the server for the resources of the call first, and then reports it.
-- **Refused writes from earlier.** After a restart of the app, Firestore doesn't report that a write from an earlier start was refused. It can also send such a write before the backend has started to listen, and a refused write leaves no trace. The backend therefore keeps a list of its unconfirmed calls in a file on the device. When both collections have delivered a result from the server, it compares the list with what is stored. A call that is no longer pending was refused if a resource that it created doesn't exist, or if a resource that it changed doesn't have the wanted status. A created resource can have another status by now, because another device can have changed it.
+- **Refused writes from earlier.** After a restart of the app, Firestore doesn't report that a write from an earlier start was refused. It can also send such a write before the backend has started to listen, and a refused write leaves no trace. The backend therefore keeps a list of its unconfirmed calls in files on the device, separately for every Firebase app, project, database and user, because each of them has its own queue of unsent writes. When both collections have delivered a result from the server, it compares the list with what is stored. A call that is no longer pending was refused if a resource that it created doesn't exist, or if a resource that it changed doesn't have the wanted status. A created resource can have another status by now, because another device can have changed it.
   Before the backend reports this, it asks the server for the resources. If another user is signed in to Firebase, this fails, and the call stays in the list: Firestore hides changes of other users that it hasn't sent yet, which looks as if they were refused. A call also stays in the list as long as nobody has received the report.
 
 ### Security rules
@@ -179,7 +180,7 @@ The rules on the server therefore have to enforce B4 and B5:
 1. A `ServiceRequest` or `Task` may be created if the document doesn't exist yet. Its `status` is `active` or `completed`, and its `id` is the document's name.
 2. An `active` `ServiceRequest` may become `revoked` together with a `boundsPeriod.end`, or `entered-in-error` with an unchanged `boundsPeriod`. In both cases, `grove-scheduler-ended-by` may be added. Nothing else may change.
 3. A `completed` `Task` may become `entered-in-error` with another `lastModified`, which has to be a text. Nothing else may change.
-4. A write that changes nothing is allowed, because Firestore can send a write twice.
+4. A write that changes nothing is allowed, because Firestore can send a write twice. This must not help a device that was too slow: if another device has already ended the version, all changes of the call have to be refused (B9), also if both wanted to end it on the same day. This is why `grove-scheduler-ended-by` contains the time.
 5. Clients may not delete anything.
 
 Rule 2 can be written with Firestore's rules language. `diff().affectedKeys()` compares nested objects.

@@ -123,4 +123,15 @@ struct PlannedReminderTests {
         #expect(try await reminders(for: [twice], count: 2) { $0.time != "10:00" } == ["a 2027-01-04T09:30:00", "a 2027-01-05T09:30:00"])
         #expect(try await reminders(for: tasks, count: 0).isEmpty)
     }
+
+    /// In Nuuk, the clocks change from 23:00 to 0:00 on 27 March 2027. An occurrence at 23:30 is on the next day then.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func reminderThatTheClockChangeMovesToTheNextDay() async throws {
+        let nuuk = try #require(TimeZone(identifier: "America/Nuuk"))
+        let tasks = [task("a", .once(on: "2027-03-27", at: "23:30"))]
+        let midnight = nuuk.date(of: "2027-03-28", at: "00:00")
+        #expect(try await reminders(for: tasks, count: 5, after: midnight.addingTimeInterval(5 * 60), in: nuuk) == ["a 2027-03-28T00:30:00"])
+        #expect(try await reminders(for: tasks, count: 5, after: midnight.addingTimeInterval(35 * 60), in: nuuk).isEmpty)
+    }
 }

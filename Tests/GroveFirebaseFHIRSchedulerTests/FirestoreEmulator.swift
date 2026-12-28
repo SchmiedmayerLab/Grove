@@ -16,7 +16,7 @@ import Testing
 /// `Scripts/run-package-tests.sh GroveFirebase iOS` starts it. Without it, the tests that need it are skipped.
 enum FirestoreEmulator {
     static let host = ProcessInfo.processInfo.environment["FIRESTORE_EMULATOR_HOST"]
-    private static let project = "grovefirebaseuitests"
+    static let project = "grovefirebaseuitests"
 
     static var isRunning: Bool {
         host != nil

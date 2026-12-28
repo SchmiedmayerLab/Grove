@@ -225,9 +225,9 @@ struct RegistrationPlanner: Sendable {
     /// The change for "Ending a version".
     private func end(_ version: StoredVersion, on lastDay: LocalDate, by revision: TaskSetRevision) -> SchedulerChange {
         guard let lastDay = version.ended(on: lastDay).period?.lastDay else {
-            return .void(serviceRequest: version.id, revision: revision)
+            return .void(serviceRequest: version.id, revision: revision, at: now)
         }
-        return .end(serviceRequest: version.id, lastDay: lastDay, revision: revision)
+        return .end(serviceRequest: version.id, lastDay: lastDay, revision: revision, at: now)
     }
 
     /// The new version, or `nil` if it would never have an occurrence.

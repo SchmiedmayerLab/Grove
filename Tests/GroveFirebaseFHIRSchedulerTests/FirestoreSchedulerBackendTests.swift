@@ -230,11 +230,11 @@ struct FirestoreSchedulerBackendTests {
         try await first.goOffline()
         try await second.goOffline()
         let firstCall: [SchedulerChange] = [
-            .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision),
+            .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, at: "2027-01-05T10:00:00+01:00"),
             .create(try BackendContract.version("b", title: "First"))
         ]
         let secondCall: [SchedulerChange] = [
-            .end(serviceRequest: "a", lastDay: "2027-03-01", revision: BackendContract.revision),
+            .end(serviceRequest: "a", lastDay: "2027-03-01", revision: BackendContract.revision, at: "2027-01-05T10:00:00+01:00"),
             .create(try BackendContract.version("b", title: "Second"))
         ]
         _ = try await one.save(firstCall)
@@ -335,7 +335,6 @@ struct FirestoreSchedulerBackendTests {
         }(device.backend(for: user))
         try await device.restart()
         let backend = device.backend(for: user)
-        let list = try UnconfirmedCalls(user: "grovefirebaseuitests/testUsers/\(user)", directory: device.directory)
         if isAllowed {
             let snapshot = try await snapshot(of: backend) { $0.isCaughtUp && $0.unconfirmed.isEmpty }
             #expect(BackendContract.summary(snapshot) == ["c completed"])
@@ -343,7 +342,7 @@ struct FirestoreSchedulerBackendTests {
             try await expectRefusal(of: changes, by: backend)
         }
         // It isn't reported a second time.
-        #expect(list.all().isEmpty)
+        #expect(try device.unconfirmedCalls(of: user).isEmpty)
     }
 
     /// A refusal must not get lost if the user signs out or closes the app before anyone has heard of it.
@@ -354,21 +353,38 @@ struct FirestoreSchedulerBackendTests {
         let changes = [SchedulerChange.complete(try BackendContract.completion("c"))]
         let first = device.backend(for: "readonly" + user)
         _ = try await first.save(changes)
-        // Nobody listens to the first backend.
-        while try await !first.catchUp().tasks.isEmpty {
-            try await _Concurrency.Task.sleep(for: .milliseconds(5))
+        // Nobody listens to the first backend, so it keeps the change and says that the server hasn't confirmed it.
+        for _ in 0..<10 {
+            #expect(try await first.catchUp().unconfirmed == ["Task/c"])
+            try await _Concurrency.Task.sleep(for: .milliseconds(50))
         }
-        try await _Concurrency.Task.sleep(for: .milliseconds(300))
-        let list = try UnconfirmedCalls(user: "grovefirebaseuitests/testUsers/readonly\(user)", directory: device.directory)
-        #expect(list.all().count == 1)
+        #expect(try device.unconfirmedCalls(of: "readonly" + user).count == 1)
         try await expectRefusal(of: changes, by: device.backend(for: "readonly" + user))
-        #expect(list.all().isEmpty)
+        #expect(try device.unconfirmedCalls(of: "readonly" + user).isEmpty)
+    }
+
+    /// Every database has its own queue of unsent writes. A call that waits in one of them is not refused because it is missing in the other one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func databasesHaveTheirOwnLists() async throws {
+        let device = try Device()
+        try await device.goOffline()
+        _ = try await device.backend(for: user).save([.complete(try BackendContract.completion("c"))])
+        let other = try device.backend(for: user, database: "other")
+        let connection = other.updates()
+        defer {
+            withExtendedLifetime(connection) {}
+        }
+        #expect(try await other.catchUp().tasks.isEmpty)
+        #expect(try await BackendContract.confirmed(by: other).tasks.isEmpty)
+        #expect(try device.unconfirmedCalls(of: user).count == 1)
     }
 
     /// Waits for a report, and for the snapshot after it that shows what is really stored.
     @available(iOS 18, macOS 15, watchOS 11, *)
     private func expectRefusal(of changes: [SchedulerChange], by backend: any SchedulerBackend, while action: () async throws -> Void = {}) async throws {
         var wasRefused = false
+        var isShown = false
         try await update(of: backend, while: action) { update -> Void? in
             switch update {
             case .problem(.refused(let refused, _)):
@@ -377,6 +393,9 @@ struct FirestoreSchedulerBackendTests {
                 wasRefused = true
                 return nil
             case .snapshot(let snapshot):
+                // The user must not see that the change was taken back before the app knows why.
+                isShown = isShown || !snapshot.tasks.isEmpty
+                #expect(wasRefused || !isShown || BackendContract.summary(snapshot) == ["c completed"])
                 return wasRefused && snapshot.tasks.isEmpty && snapshot.unconfirmed.isEmpty ? () : nil
             case .problem(.disconnected(let reason)):
                 Issue.record("\(reason)")
@@ -426,7 +445,7 @@ struct FirestoreSchedulerBackendTests {
         let backend = device.backend(for: user)
         // The schedule contains something that FHIR doesn't define, so the scheduler would leave it alone. The backend has to be careful anyway.
         #expect(try await backend.catchUp().undecodable.count == 1)
-        _ = try await backend.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision)])
+        _ = try await backend.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, at: "2027-01-05T10:00:00+01:00")])
         _ = try await BackendContract.confirmed(by: backend)
         let document = try await device.firestore.document("testUsers/\(user)/schedulerServiceRequests/a").getDocument(source: .server)
         let json = try LosslessJSONValue(firestoreValue: try #require(document.data()))
@@ -437,7 +456,8 @@ struct FirestoreSchedulerBackendTests {
                 "future": 3, "repeat": {"boundsPeriod": {"start": "2027-01-04", "end": "2027-02-01"}, "frequency": 1, "period": 1, "periodUnit": "d"}
             },
             "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-ended-by", "extension": [
-                {"url": "set", "valueUri": "https://example.org/set"}, {"url": "run", "valuePositiveInt": 1}, {"url": "revision", "valueUnsignedInt": 2}
+                {"url": "set", "valueUri": "https://example.org/set"}, {"url": "run", "valuePositiveInt": 1}, {"url": "revision", "valueUnsignedInt": 2},
+                {"url": "at", "valueDateTime": "2027-01-05T10:00:00+01:00"}
             ]}]
         }
         """#

@@ -36,6 +36,7 @@ enum SchedulerFormat {
         static let version: FHIRPrimitive<FHIRURI> = "version"
         static let date: FHIRPrimitive<FHIRURI> = "date"
         static let time: FHIRPrimitive<FHIRURI> = "time"
+        static let at: FHIRPrimitive<FHIRURI> = "at"
         static let language: FHIRPrimitive<FHIRURI> = "lang"
         static let content: FHIRPrimitive<FHIRURI> = "content"
     }

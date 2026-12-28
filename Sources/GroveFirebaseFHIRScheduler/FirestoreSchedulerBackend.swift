@@ -23,6 +23,9 @@ import GroveFoundation
 /// The backend uses Firestore's own local cache and its queue of unsent writes, so that everything also works offline. This needs Firestore's persistent
 /// cache, which is on by default. With an in-memory cache, changes that weren't sent get lost when the app closes.
 ///
+/// Nothing else in the app may listen to the two collections. Firestore would answer the backend with what the other listener has received last, and the
+/// backend couldn't tell whether that is up to date.
+///
 /// - Important: While a device is offline, it can't check whether another one was faster. The server has to do this with the
 ///     [security rules](<doc:Security-Rules>). Without them, two devices can overwrite each other's changes.
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -111,7 +114,14 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
     }
 
     private var snapshot: SchedulerSnapshot {
-        store.snapshot(
+        var store = store
+        var unconfirmed = unconfirmed
+        // Firestore takes back a refused change right away. The user must not see this before the backend has said why, so the change stays until then.
+        for open in openCalls.values where !open.isWaitingForAnswer && !store.contains(open.call) {
+            store.load(open.call)
+            unconfirmed.formUnion(open.call.references)
+        }
+        return store.snapshot(
             number: number,
             isCaughtUp: caughtUpCollections.count == Collection.allCases.count,
             unconfirmed: unconfirmed
@@ -124,16 +134,20 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
     ///   - user: The document of the user, such as `users/1234`. It doesn't have to exist.
     ///   - subject: The reference to the user in the stored resources. By default, it is `Patient/` and the id of the document. It has to be the same on
     ///     all devices and platforms, and must never change.
-    public init(user: DocumentReference, subject: String? = nil) {
-        self.init(user: user, subject: subject, directory: nil)
+    ///   - database: The name of the Firestore database that contains the document. The app stops if it isn't the right one.
+    public init(user: DocumentReference, subject: String? = nil, database: String = "(default)") {
+        self.init(user: user, subject: subject, database: database, directory: nil)
     }
 
     /// - Parameter directory: The directory for the list of unconfirmed calls.
-    init(user: DocumentReference, subject: String? = nil, directory: URL?) {
+    init(user: DocumentReference, subject: String? = nil, database: String = "(default)", directory: URL?) {
+        // Every app and database has its own queue of unsent writes, so each of them needs its own list. Firestore doesn't tell the name of a database.
+        let app = user.firestore.app
+        precondition(Firestore.firestore(app: app, database: database) === user.firestore, "The document isn't in the database '\(database)'.")
         self.user = user
         self.subject = subject ?? "Patient/\(user.documentID)"
         self.unconfirmedCalls = Result {
-            try UnconfirmedCalls(user: "\(user.firestore.app.options.projectID ?? "")/\(user.path)", directory: directory)
+            try UnconfirmedCalls(user: "\(app.name)/\(app.options.projectID ?? "")/\(database)/\(user.path)", directory: directory)
         }
         let (events, continuation) = AsyncStream.makeStream(of: Event.self)
         self.events = continuation
@@ -219,7 +233,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         saveLock.signal()
         // The listeners were there first, so the backend has read their documents when it gets this answer.
         for collection in Collection.allCases {
-            try await waitForEvent { event in
+            try await waitForServer { event in
                 user.collection(collection.rawValue).getDocuments(source: .server) { [events] _, error in
                     events.yield(.reached(event, error))
                 }
@@ -320,17 +334,25 @@ extension FirestoreSchedulerBackend {
 
     /// Asks Firestore for something, and waits until its answer has arrived. Everything that has happened before was handled then.
     private func waitForEvent(_ ask: (UUID) -> Void) async throws {
-        let event = UUID()
-        // Firestore can need minutes to notice that a connection doesn't work any more.
-        let timeout = Task { [events] in
-            try await Task.sleep(for: .seconds(20))
-            events.yield(.reached(event, Disconnected(reason: "Firestore hasn't answered in time.")))
-        }
-        defer {
-            timeout.cancel()
-        }
         try await withCheckedThrowingContinuation { continuation in
+            let event = UUID()
             waitingForEvents[event] = continuation
+            ask(event)
+        }
+    }
+
+    /// Asks the server for something, and waits until its answer has arrived, but not too long. Firestore can need minutes to notice that a connection
+    /// doesn't work any more.
+    private func waitForServer(_ ask: (UUID) -> Void) async throws {
+        var timeout: Task<Void, any Error>?
+        defer {
+            timeout?.cancel()
+        }
+        try await waitForEvent { event in
+            timeout = Task { [events] in
+                try await Task.sleep(for: .seconds(20))
+                events.yield(.reached(event, Disconnected(reason: "Firestore hasn't answered in time.")))
+            }
             ask(event)
         }
     }
@@ -482,7 +504,7 @@ extension FirestoreSchedulerBackend {
                 return
             }
             // This also fails if another user has signed in. Firestore then hides changes that it hasn't sent yet, which looks as if they were refused.
-            guard (try? await waitForEvent({ event in
+            guard (try? await waitForServer({ event in
                 document(for: reference).getDocument(source: .server) { [events] _, error in
                     events.yield(.reached(event, error))
                 }

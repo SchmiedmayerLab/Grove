@@ -87,9 +87,10 @@ extension PlannedReminder {
         wholeDayTime: LocalTime,
         days: Int
     ) async -> [PlannedReminder] {
-        let today = LocalDate(now, in: timeZone)
+        // In a few time zones, the clocks change at midnight. A time late on the day before can then be today.
+        let yesterday = LocalDate(now, in: timeZone).adding(days: -1)
         // The occurrences are already in the order of their dates and times, which Swift's sorting keeps for equal dates.
-        return state.occurrences(in: today...today.adding(days: days))
+        return state.occurrences(in: yesterday...yesterday.adding(days: days + 1))
             .compactMap { PlannedReminder(of: $0, after: now, in: timeZone, wholeDayTime: wholeDayTime) }
             .sorted { $0.date < $1.date }
     }

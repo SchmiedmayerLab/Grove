@@ -19,7 +19,7 @@ struct FirestoreValueTests {
     @Test(arguments: [
         (#"{"text": "ü 😀 \u0000", "empty": "", "yes": true, "no": false, "nothing": null}"#, nil),
         (#"{"zero": 0, "one": 1, "negative": -7, "large": 9223372036854775807}"#, nil),
-        (#"{"decimal": 1.5, "small": 0.000001}"#, #"{"decimal": 1.5, "small": 1e-06}"#),
+        (#"{"decimal": 1.5, "tenth": 0.1, "small": 0.000001}"#, #"{"decimal": 1.5, "tenth": 0.1, "small": 1e-06}"#),
         // A number keeps its value, but not how it is written.
         (#"{"decimal": 1.50, "exponent": 1e3, "whole": 2.0}"#, #"{"decimal": 1.5, "exponent": 1000.0, "whole": 2.0}"#),
         (#"{"list": [null, {"a": [1, "x"]}], "empty": [], "object": {}}"#, nil)
@@ -29,7 +29,11 @@ struct FirestoreValueTests {
         #expect(try LosslessJSONValue(firestoreValue: value.firestoreFields) == LosslessJSONValue(parsing: Data((expected ?? json).utf8)))
     }
 
-    @Test(arguments: [#"{"a": [[1]]}"#, #"{"a": 1e999}"#, "[]", "1"])
+    @Test(arguments: [
+        #"{"a": [[1]]}"#, #"{"a": 1e999}"#, "[]", "1",
+        // FHIR doesn't allow rounding, so a number that Firestore can't store exactly is an error too.
+        #"{"a": 0.1234567890123456789}"#, #"{"a": 1.0000000000000001}"#, #"{"a": 2147483646.999999999}"#, #"{"a": 12345678901234567891}"#
+    ])
     func resourceThatFirestoreCannotStoreIsAnError(json: String) throws {
         let value = try LosslessJSONValue(parsing: Data(json.utf8))
         #expect(throws: UnsupportedValue.self) {
