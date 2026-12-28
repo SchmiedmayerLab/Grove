@@ -33,6 +33,11 @@ struct RegistrationPlannerTests {
             return (state.histories[Self.task]?.versions ?? []).sorted { $1.wasWritten(after: $0) }
         }
 
+        /// The JSON of the version, if there is only one.
+        var onlyVersion: LosslessJSONValue? {
+            store.count == 1 ? versions.first.flatMap { store.json(of: "ServiceRequest/" + $0.id) } : nil
+        }
+
         init(today: LocalDate) {
             self.today = today
         }
@@ -537,7 +542,7 @@ struct RegistrationPlannerTests {
         var device = Device(today: "2027-01-05")
         try device.register([Device.definition("v1")], revision: 1)
         try device.end(run: 1, on: "2027-01-05")
-        var json = try #require(device.store.allJSON.first)
+        var json = try #require(device.onlyVersion)
         json["priority"] = .string("unknown")
         device.store.load(json)
         #expect(device.versions.first?.supported == nil)
@@ -553,7 +558,7 @@ struct RegistrationPlannerTests {
         var device = Device(today: "2027-01-05")
         try device.register([Device.definition("v1")], revision: 1)
         try device.end(run: 1, on: "2027-01-05")
-        var json = try #require(device.store.allJSON.first)
+        var json = try #require(device.onlyVersion)
         var marks = try #require(json["extension"]?.elements)
         var last = try #require(marks.last)
         let unknown = LosslessJSONValue.object(["url": .string("x"), "valuePositiveInt": .number("0")])
@@ -725,7 +730,7 @@ struct RegistrationPlannerTests {
             var device = Device(today: "2027-01-05")
             try device.register([Device.definition("v1", schedule)], revision: 4)
             try device.end(run: 1, on: "2027-01-05")
-            var json = try #require(device.store.allJSON.first)
+            var json = try #require(device.onlyVersion)
             change(&json)
             device.store.load(json)
             #expect(device.versions.map(\.status) == [.void])

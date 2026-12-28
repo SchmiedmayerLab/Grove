@@ -84,7 +84,9 @@ extension FHIRStore {
         /// Stores resources, and replaces those with the same type and id.
         package func save(_ resources: [Resource]) throws {
             for resource in resources {
-                guard let json = String(data: resource.json, encoding: .utf8) else {
+                // `String(data:encoding:)` would leave out a byte order mark.
+                let json = String(decoding: resource.json, as: UTF8.self)
+                guard json.utf8.elementsEqual(resource.json) else {
                     throw CocoaError(.fileWriteInapplicableStringEncoding)
                 }
                 try database.execute(

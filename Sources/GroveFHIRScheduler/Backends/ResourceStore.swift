@@ -74,11 +74,6 @@ package struct ResourceStore: Sendable {
         entries.count
     }
 
-    /// The JSON of all resources, in the order of their references.
-    var allJSON: [LosslessJSONValue] {
-        entries.sorted { $0.key.isOrderedBefore($1.key) }.map(\.value.json)
-    }
-
     package init() {}
 
     /// The new form of every resource that changes would change, with resources that are stored somewhere else.
@@ -117,7 +112,7 @@ package struct ResourceStore: Sendable {
         }
     }
 
-    mutating func load(_ entry: Entry) {
+    private mutating func load(_ entry: Entry) {
         entries[entry.reference] = entry
     }
 

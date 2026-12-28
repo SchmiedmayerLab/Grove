@@ -46,11 +46,14 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
     /// The number of the last change that is part of `resources`.
     private var lastChange = 0
     private var generation = 0
+    /// The generation of the last snapshot that all open streams got.
+    private var sentGeneration = -1
 
     nonisolated public var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
         subscribers.makeStream {
             do {
-                return try await self.catchUp()
+                let (snapshot, isSent) = try await self.readChanges()
+                return isSent ? nil : snapshot
             } catch {
                 self.subscribers.send(.disconnected(reason: "The stored tasks can't be read: \(error)"))
                 return nil
@@ -70,8 +73,9 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
             case .inMemory:
                 return .inMemory
             case .onDisk(let directory):
+                // Apps have data under these names, so they can't be changed any more.
                 let directory = try directory ?? StorageNamespace.app.directory(StorageNamespace.Component("FHIRTasks"))
-                // The reference can contain characters that aren't allowed in a file name.
+                // As a hash, because the reference can contain characters that aren't allowed in a file name.
                 return .file(directory.appendingPathComponent(DerivedID.make(from: [subject]), isDirectory: false).appendingPathExtension("sqlite"))
             }
         }
@@ -86,7 +90,7 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
                 // The rules decide with what is stored now, and not with `resources`, because another process can have changed it.
                 new = try await store.update { transaction in
                     let updated = try ResourceStore.result(of: changes) { change in
-                        try transaction.resource(change.resourceType, id: change.resourceID)?.losslessJSON
+                        try transaction.resource(change.resourceType, id: change.resourceID).map { try $0.checkedJSON() }
                     }
                     try transaction.save(updated.map { try FHIRStore.Resource(json: $0.canonicalBytes()) })
                     return try transaction.resources(changedAfter: lastChange)
@@ -103,19 +107,7 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
     }
 
     public func catchUp() async throws -> FHIRScheduler.Snapshot {
-        try await inOrder { backend in
-            let isFirstTime = backend.store == nil
-            let generation = backend.generation
-            let new = try await backend.openStore().resources(changedAfter: backend.lastChange)
-            if !new.isEmpty {
-                await backend.load(new)
-                backend.generation += 1
-            }
-            guard !isFirstTime, backend.generation > generation else {
-                return backend.snapshot
-            }
-            return backend.sendSnapshot()
-        }
+        try await readChanges().snapshot
     }
 
     /// Deletes all data of the user from the device.
@@ -133,8 +125,21 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension OnDeviceSchedulerBackend {
-    private var snapshot: FHIRScheduler.Snapshot {
-        resources.snapshot(generation: generation)
+    /// Reads what is new in the database, and tells all open streams about it.
+    ///
+    /// - Returns: A snapshot, and whether the open streams just got it. They didn't if they know it already.
+    private func readChanges() async throws -> (snapshot: FHIRScheduler.Snapshot, isSent: Bool) {
+        try await inOrder { backend in
+            let new = try await backend.openStore().resources(changedAfter: backend.lastChange)
+            if !new.isEmpty {
+                await backend.load(new)
+                backend.generation += 1
+            }
+            guard backend.generation > backend.sentGeneration else {
+                return (backend.resources.snapshot(generation: backend.generation), false)
+            }
+            return (backend.sendSnapshot(), true)
+        }
     }
 
     /// Runs an operation when all earlier ones have finished.
@@ -148,11 +153,17 @@ extension OnDeviceSchedulerBackend {
             defer {
                 operationsLock.signal()
             }
-            return try await operation(self)
+            do {
+                return try await operation(self)
+            } catch {
+                // Some errors would stay as long as the database is open, for example if the file could only be read when it was opened.
+                try? closeStore()
+                throw error
+            }
         }.value
     }
 
-    /// Opens the database the first time, or tries again if that wasn't possible.
+    /// The database, which is opened if it isn't open yet.
     ///
     /// A database that can't be read is an error and never treated as empty. Otherwise, the user's data would be overwritten.
     private func openStore() throws -> FHIRStore {
@@ -170,36 +181,56 @@ extension OnDeviceSchedulerBackend {
 
     /// Closes the database and forgets what it contains. The next operation opens it again.
     private func closeStore() throws {
-        try store?.close()
-        store = nil
+        let store = store
+        self.store = nil
         resources = ResourceStore()
         lastChange = 0
         generation += 1
+        try store?.close()
     }
 
     /// Adds what is new in the database.
     private func load(_ new: [FHIRStore.Resource]) async {
         // Decoding takes the most time, so this uses all cores.
-        resources.load(await ConcurrentBuild.map(new[...], width: ConcurrentBuild.defaultWidth) { resource in
-            ResourceStore.Entry(resource.losslessJSON, storedAs: resource.type + "/" + resource.id)
-        })
+        resources.load(await ConcurrentBuild.map(new[...], width: ConcurrentBuild.defaultWidth, ResourceStore.Entry.init))
         lastChange = new.last?.change ?? lastChange
     }
 
     @discardableResult
     private func sendSnapshot() -> FHIRScheduler.Snapshot {
-        let snapshot = snapshot
+        let snapshot = resources.snapshot(generation: generation)
         subscribers.send(.snapshot(snapshot))
+        sentGeneration = generation
         return snapshot
     }
 }
 
 
 extension FHIRStore.Resource {
-    /// The JSON with its exact numbers.
+    fileprivate var reference: String {
+        type + "/" + id
+    }
+
+    /// The JSON with its exact numbers, for a resource that changes.
     ///
-    /// Everything that the scheduler has stored can be read. If somebody else has damaged the text, it becomes a resource that can't be decoded.
-    fileprivate var losslessJSON: LosslessJSONValue {
-        (try? LosslessJSONValue(parsing: json)) ?? .string(String(decoding: json, as: UTF8.self))
+    /// - Throws: A refusal if somebody else has damaged the resource. It stays as it is then.
+    fileprivate func checkedJSON() throws -> LosslessJSONValue {
+        guard let json = try? LosslessJSONValue(parsing: json), json["resourceType"]?.text == type, json["id"]?.text == id else {
+            throw ResourceStore.Refusal(reason: "\(reference) is damaged.")
+        }
+        return json
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension ResourceStore.Entry {
+    fileprivate init(_ resource: FHIRStore.Resource) {
+        do {
+            self.init(try LosslessJSONValue(parsing: resource.json), storedAs: resource.reference)
+        } catch {
+            let text = String(decoding: resource.json, as: UTF8.self)
+            self.init(undecodable: .string(text), storedAs: resource.reference, reason: "\(resource.reference) isn't JSON: \(error)")
+        }
     }
 }

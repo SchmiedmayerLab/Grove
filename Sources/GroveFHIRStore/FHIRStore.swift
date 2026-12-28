@@ -42,7 +42,7 @@ package final class FHIRStore: Sendable {
 
     /// Whether the file is still where it was when the store was opened.
     ///
-    /// If somebody has deleted it, what this store saves is lost when the store is closed.
+    /// If somebody has deleted or moved it, this store can't save anything any more.
     package var isInPlace: Bool {
         file.map { Self.number(of: $0.url) == $0.number } ?? true
     }
@@ -63,28 +63,23 @@ package final class FHIRStore: Sendable {
             // The database keeps SQLite's normal journal. The other mode, WAL, can't be turned on while another process opens the same file.
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             queue = try DatabaseQueue(path: url.path, configuration: configuration)
-            // What was stored must not get lost if the device loses power.
-            try queue.writeWithoutTransaction { try $0.execute(sql: "PRAGMA synchronous = FULL") }
+            // An update is complete when SQLite has deleted the journal. With `EXTRA`, it also waits until that is on the disk. Otherwise, the last
+            // update can be undone if the device loses power.
+            try queue.writeWithoutTransaction { try $0.execute(sql: "PRAGMA synchronous = EXTRA") }
             file = (url, Self.number(of: url))
         }
-        if try queue.read(Self.format(of:)) != Self.format {
-            try queue.write(Self.createTables)
-        }
+        try queue.write(Self.createTables)
     }
 
-    private static func format(of database: Database) throws -> Int {
-        try Int.fetchOne(database, sql: "PRAGMA user_version") ?? 0
-    }
-
-    /// Creates the tables, unless another process has just done it.
+    /// Creates the tables if there are none.
     ///
     /// Apps have files with these tables, so they can't be changed any more. A new format has to change the tables of the earlier one here.
     private static func createTables(in database: Database) throws {
         // This is one transaction, so nobody else can see the file without its tables, or create them too.
-        switch try format(of: database) {
+        switch try Int.fetchOne(database, sql: "PRAGMA user_version") {
         case 0:
             // Storing a resource gives it a new `change`, which is larger than all earlier ones. The table must not become `WITHOUT ROWID`, because
-            // SQLite doesn't report changes to such a table.
+            // SQLite doesn't report changes to such a table, so nobody could observe it.
             try database.execute(sql: """
                 CREATE TABLE resource (
                     change INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -165,7 +165,8 @@ What the store and the backend guarantee:
 - **`save` is one transaction** (B9). In it, the backend reads the resources that change, checks the rules, and stores the new ones. The rules decide with what is in the database, and not with what the scheduler has in memory. If the app ends in the middle, nothing of the call is stored.
 - **What can't be read is never treated as empty**, because that would overwrite the user's data. This applies to a file that can't be opened, for example because the device is locked, to a file that isn't a database, and to one from a newer version of the app. The backend reports it, leaves the contents as they are, and tries again later.
 - **A single damaged resource** doesn't keep the others from being used. It counts as a resource that can't be decoded, and is left as it is.
-- **If the app deletes the file** without telling the backend, the backend starts again with an empty database. An app should use `deleteAllData()` instead.
+- **If the app deletes the file** without telling the backend, the backend starts again with an empty database. An app should use `deleteAllData()` instead, and never overwrite the file while the backend exists.
+- **If the device loses power** right after `save` returned, the change should still be there. SQLite waits until everything is on the disk, but doesn't empty the drive's own cache.
 
 The version of the table is in the file (`PRAGMA user_version`). Apps have such files, so a change to the table needs a new version, and code that changes the old table.
 

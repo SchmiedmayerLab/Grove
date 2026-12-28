@@ -16,7 +16,7 @@ import ModelsR4
 import Testing
 
 
-/// Checks the guarantees B1 to B9 of `docs/fhir-scheduler/backends.md` for every backend that keeps its data on the device.
+/// Checks the guarantees B1 to B9 of `docs/fhir-scheduler/backends.md` for the backend on the device.
 @Suite(.timeLimit(.minutes(1)))
 struct BackendTests {
     enum Kind: CaseIterable {
@@ -28,7 +28,6 @@ struct BackendTests {
     private struct Fixture: ~Copyable {
         let kind: Kind
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let subject = "Patient/x"
 
         /// The only database in the directory.
         var file: URL {
@@ -44,11 +43,8 @@ struct BackendTests {
             try DatabaseQueue(path: file.path).write { try $0.execute(sql: sql) }
         }
 
-        func makeBackend(subject: String = "Patient/x") -> any FHIRScheduler.Backend {
-            switch kind {
-            case .inMemory: OnDeviceSchedulerBackend(subject: subject, persistence: .inMemory)
-            case .onDisk: OnDeviceSchedulerBackend(subject: subject, persistence: .onDisk(directory: directory))
-            }
+        func makeBackend(subject: String = "Patient/x") -> OnDeviceSchedulerBackend {
+            OnDeviceSchedulerBackend(subject: subject, persistence: kind == .inMemory ? .inMemory : .onDisk(directory: directory))
         }
 
         deinit {
@@ -121,7 +117,9 @@ struct BackendTests {
         let fixture = Fixture(kind: .onDisk)
         let version = try BackendContract.version("a")
         let completion = try BackendContract.completion("c")
-        try await fixture.makeBackend().save([.create(version), .complete(completion)])
+        _ = try await fixture.makeBackend().save([.create(version), .complete(completion)])
+        // With another name, an app wouldn't find the data that it has already stored.
+        #expect(try fixture.file.lastPathComponent == "1298cec420e0f9c1a2c9a69f21ca6784.sqlite")
         let stored = try await FHIRStore(.file(fixture.file)).resources(changedAfter: 0)
         #expect(stored.map(\.type) == ["ServiceRequest", "Task"])
         #expect(try stored.first?.decoded(as: ServiceRequest.self) == version)
@@ -154,13 +152,13 @@ struct BackendTests {
         let fixture = Fixture(kind: .onDisk)
         let first = fixture.makeBackend()
         let second = fixture.makeBackend()
-        try await first.save([.create(try BackendContract.version("a"))])
+        _ = try await first.save([.create(try BackendContract.version("a"))])
         #expect(BackendContract.summary(try await second.catchUp()) == ["a active"])
         var updates = first.updates.makeAsyncIterator()
         _ = await updates.next()
         // The first one doesn't know this yet, but its changes don't undo it.
-        try await second.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change)])
-        try await second.save([.create(try BackendContract.version("b"))])
+        _ = try await second.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change)])
+        _ = try await second.save([.create(try BackendContract.version("b"))])
         let refused: [FHIRScheduler.Change] = [
             .void(serviceRequest: "a", revision: BackendContract.revision, change: BackendContract.change),
             .create(try BackendContract.version("b", title: "Other"))
@@ -174,7 +172,7 @@ struct BackendTests {
             #expect(changes == [change])
         }
         // Catching up reports what the other one has stored.
-        try await second.save([.complete(try BackendContract.completion("c"))])
+        _ = try await second.save([.complete(try BackendContract.completion("c"))])
         let snapshot = try await first.catchUp()
         #expect(BackendContract.summary(snapshot) == ["a revoked", "b active", "c completed"])
         guard case .snapshot(let update) = await updates.next() else {
@@ -189,7 +187,7 @@ struct BackendTests {
     @Test(arguments: [true, false])
     func unreadableDatabaseIsLeftAsItIs(isNewer: Bool) async throws {
         let fixture = Fixture(kind: .onDisk)
-        try await fixture.makeBackend().save([.create(try BackendContract.version("a"))])
+        _ = try await fixture.makeBackend().save([.create(try BackendContract.version("a"))])
         let file = try fixture.file
         let other = Data(#"{"resourceType": "Bundle"}"#.utf8)
         if isNewer {
@@ -199,10 +197,10 @@ struct BackendTests {
         }
         let backend = fixture.makeBackend()
         await #expect(throws: (any Error).self) {
-            try await backend.catchUp()
+            _ = try await backend.catchUp()
         }
         await #expect(throws: (any Error).self) {
-            try await backend.save([.create(try BackendContract.version("b"))])
+            _ = try await backend.save([.create(try BackendContract.version("b"))])
         }
         var updates = backend.updates.makeAsyncIterator()
         guard case .disconnected = await updates.next() else {
@@ -223,12 +221,13 @@ struct BackendTests {
     @Test
     func damagedResourceIsLeftAsItIs() async throws {
         let fixture = Fixture(kind: .onDisk)
-        try await fixture.makeBackend().save([.create(try BackendContract.version("a")), .create(try BackendContract.version("b"))])
+        _ = try await fixture.makeBackend().save([.create(try BackendContract.version("a")), .create(try BackendContract.version("b"))])
         try fixture.execute("UPDATE resource SET json = '{\"resourceType\": ' WHERE id = 'a'")
         let backend = fixture.makeBackend()
         let snapshot = try await backend.catchUp()
         #expect(BackendContract.summary(snapshot) == ["b active"])
         #expect(snapshot.undecodable.count == 1)
+        #expect(snapshot.undecodable.first?.reason.hasPrefix("ServiceRequest/a isn't JSON") == true)
         for change in [
             .create(try BackendContract.version("a")),
             FHIRScheduler.Change.void(serviceRequest: "a", revision: BackendContract.revision, change: BackendContract.change)
@@ -240,23 +239,86 @@ struct BackendTests {
         #expect(stored.first { $0.id == "a" }?.json == Data(#"{"resourceType": "#.utf8))
     }
 
+    /// A change to a damaged resource must not replace another one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func damagedResourceWithTheIDOfAnotherOne() async throws {
+        let fixture = Fixture(kind: .onDisk)
+        let backend = fixture.makeBackend()
+        _ = try await backend.save([.create(try BackendContract.version("a")), .create(try BackendContract.version("b"))])
+        try fixture.execute("UPDATE resource SET json = replace(json, '\"id\":\"a\"', '\"id\":\"b\"') WHERE id = 'a'")
+        _ = try await backend.save([.void(serviceRequest: "a", revision: BackendContract.revision, change: BackendContract.change)])
+        let snapshot = try await fixture.makeBackend().catchUp()
+        #expect(BackendContract.summary(snapshot) == ["b active"])
+        #expect(snapshot.undecodable.count == 1)
+    }
+
+    /// Whoever listens gets everything that is new, also after the database was closed or couldn't be read.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func listenersGetWhatCatchingUpFinds() async throws {
+        let fixture = Fixture(kind: .onDisk)
+        let other = fixture.makeBackend()
+        _ = try await other.save([.create(try BackendContract.version("a"))])
+        let file = try fixture.file
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        let backend = fixture.makeBackend()
+        var updates = backend.updates.makeAsyncIterator()
+        guard case .disconnected = await updates.next() else {
+            Issue.record("The database isn't reported.")
+            return
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        _ = try await backend.catchUp()
+        try await backend.deleteAllData()
+        _ = try await other.save([.create(try BackendContract.version("b"))])
+        _ = try await backend.catchUp()
+        // There is nothing new this time, so nothing is sent.
+        _ = try await backend.catchUp()
+        _ = try await backend.save([.create(try BackendContract.version("c"))])
+        for expected in [["a active"], [], ["b active"], ["b active", "c active"]] {
+            guard case .snapshot(let snapshot) = await updates.next() else {
+                Issue.record("There is no snapshot with \(expected).")
+                return
+            }
+            #expect(BackendContract.summary(snapshot) == expected)
+        }
+    }
+
     /// The device can be locked when the system starts the app in the background.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func fileThatCannotBeOpenedIsReadLater() async throws {
         let fixture = Fixture(kind: .onDisk)
-        try await fixture.makeBackend().save([.create(try BackendContract.version("a"))])
+        _ = try await fixture.makeBackend().save([.create(try BackendContract.version("a"))])
         let file = try fixture.file
         let backend = fixture.makeBackend()
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
         await #expect(throws: (any Error).self) {
-            try await backend.catchUp()
+            _ = try await backend.catchUp()
         }
         await #expect(throws: (any Error).self) {
-            try await backend.save([.create(try BackendContract.version("b"))])
+            _ = try await backend.save([.create(try BackendContract.version("b"))])
         }
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         #expect(BackendContract.summary(try await backend.catchUp()) == ["a active"])
+    }
+
+    /// SQLite opens a file that can only be read, and stays like that until it is closed.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func fileThatCanOnlyBeReadIsWrittenLater() async throws {
+        let fixture = Fixture(kind: .onDisk)
+        _ = try await fixture.makeBackend().save([.create(try BackendContract.version("a"))])
+        let file = try fixture.file
+        try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: file.path)
+        let backend = fixture.makeBackend()
+        #expect(BackendContract.summary(try await backend.catchUp()) == ["a active"])
+        await #expect(throws: DatabaseError.self) {
+            _ = try await backend.save([.create(try BackendContract.version("b"))])
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        #expect(BackendContract.summary(try await backend.save([.create(try BackendContract.version("b"))])) == ["a active", "b active"])
     }
 
     /// If the directory can't be opened, it looks as if there was no file.
@@ -264,11 +326,11 @@ struct BackendTests {
     @Test
     func directoryThatCannotBeOpenedIsNotEmpty() async throws {
         let fixture = Fixture(kind: .onDisk)
-        try await fixture.makeBackend().save([.create(try BackendContract.version("a"))])
+        _ = try await fixture.makeBackend().save([.create(try BackendContract.version("a"))])
         let backend = fixture.makeBackend()
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: fixture.directory.path)
         await #expect(throws: (any Error).self) {
-            try await backend.catchUp()
+            _ = try await backend.catchUp()
         }
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fixture.directory.path)
         #expect(BackendContract.summary(try await backend.save([.create(try BackendContract.version("b"))])) == ["a active", "b active"])
@@ -281,10 +343,10 @@ struct BackendTests {
     func callThatCannotBeStoredThrows() async throws {
         let fixture = Fixture(kind: .onDisk)
         let backend = fixture.makeBackend()
-        try await backend.save([.create(try BackendContract.version("a"))])
+        _ = try await backend.save([.create(try BackendContract.version("a"))])
         try fixture.execute("CREATE TRIGGER failure BEFORE INSERT ON resource WHEN NEW.id = 'c' BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END")
         await #expect(throws: DatabaseError.self) {
-            try await backend.save([.create(try BackendContract.version("b")), .create(try BackendContract.version("c"))])
+            _ = try await backend.save([.create(try BackendContract.version("b")), .create(try BackendContract.version("c"))])
         }
         #expect(BackendContract.summary(try await backend.catchUp()) == ["a active"])
         try fixture.execute("DROP TRIGGER failure")
@@ -316,7 +378,7 @@ struct BackendTests {
     @Test
     func databaseThatCannotBeDeletedStaysUsable() async throws {
         let fixture = Fixture(kind: .onDisk)
-        let backend = try #require(fixture.makeBackend() as? OnDeviceSchedulerBackend)
+        let backend = fixture.makeBackend()
         let before = try await backend.save([.create(try BackendContract.version("a"))])
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: fixture.directory.path)
         await #expect(throws: (any Error).self) {
@@ -333,7 +395,7 @@ struct BackendTests {
     @Test(arguments: Kind.allCases)
     func deletingAllData(kind: Kind) async throws {
         let fixture = Fixture(kind: kind)
-        let backend = try #require(fixture.makeBackend() as? OnDeviceSchedulerBackend)
+        let backend = fixture.makeBackend()
         _ = try await backend.save([.create(try BackendContract.version("a"))])
         var updates = backend.updates.makeAsyncIterator()
         guard case .snapshot(let before) = await updates.next() else {

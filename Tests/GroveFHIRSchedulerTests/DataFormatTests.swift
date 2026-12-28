@@ -98,7 +98,9 @@ struct DataFormatTests {
         for changes in plan.units {
             try store.apply(changes)
         }
-        #expect(store.allJSON == [try Self.example("version")])
+        let example = try Self.example("version")
+        #expect(store.count == 1)
+        #expect(store.json(of: "ServiceRequest/" + (example["id"]?.text ?? "")) == example)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

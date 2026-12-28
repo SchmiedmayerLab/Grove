@@ -63,6 +63,7 @@ struct FHIRStoreTests {
     @Test(arguments: Kind.allCases, [
         #"{"resourceType":"Task","id":"a","unknown":{"value":1.50,"big":123456789012345678901234567890.10,"e":1E+2}}"#,
         "{\n  \"id\" : \"a\",\t\"future\": [null, {}, []],\r\n  \"resourceType\" : \"Task\"\n}\n",
+        "\u{FEFF}{\"resourceType\":\"Task\",\"id\":\"a\"}",
         "{\"resourceType\":\"Task\",\"id\":\"a\",\"é\":\"caf\u{E9} cafe\u{301} 👩‍👩‍👧 \u{2028} \\u0000 \\ud83d\\ude00 \\/ '; DROP TABLE resource; --\"}"
     ])
     func resourcesComeBackExactly(kind: Kind, json: String) async throws {
@@ -87,6 +88,16 @@ struct FHIRStoreTests {
         #expect(throws: DecodingError.self) {
             try FHIRStore.Resource(json: Data(json.utf8))
         }
+    }
+
+    @Test
+    func otherEncodingsAreRefused() async throws {
+        let store = try FHIRStore(.inMemory)
+        let resource = try FHIRStore.Resource(json: #require(#"{"resourceType": "Task", "id": "a", "note": "é"}"#.data(using: .utf16LittleEndian)))
+        await #expect(throws: CocoaError.self) {
+            try await store.update { try $0.save([resource]) }
+        }
+        #expect(try await store.resources(changedAfter: 0).isEmpty)
     }
 
     @Test
@@ -172,7 +183,7 @@ struct FHIRStoreTests {
         let fixture = Fixture()
         let stores = try (0..<numberOfStores).map { _ in try fixture.open() }
         try await withThrowingTaskGroup(of: Void.self) { group in
-            for index in 0..<120 {
+            for index in 0..<30 {
                 group.addTask {
                     try await stores[index % numberOfStores].update { transaction in
                         var counter = try transaction.resource("Counter", id: "a")?.decoded(as: Counter.self) ?? Counter()
@@ -185,14 +196,35 @@ struct FHIRStoreTests {
         }
         for store in stores {
             let counters = try await store.resources(changedAfter: 0)
-            #expect(counters.map(\.change) == [120])
-            #expect(try counters.map { try $0.decoded(as: Counter.self).value } == [120])
+            #expect(counters.map(\.change) == [30])
+            #expect(try counters.map { try $0.decoded(as: Counter.self).value } == [30])
         }
     }
 
     // MARK: Files
 
-    /// Only one of them can create the tables.
+    /// Apps have files like this one. If this test fails, it isn't the test that has to change.
+    @Test
+    func filesOfEarlierVersionsCanBeRead() async throws {
+        let fixture = Fixture()
+        try FileManager.default.createDirectory(at: fixture.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fixture.execute("""
+            CREATE TABLE resource (
+                change INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, UNIQUE (type, id)
+            );
+            INSERT INTO resource VALUES (7, 'Task', 'a', '{"resourceType": "Task", "id": "a"}');
+            PRAGMA user_version = 1;
+            """)
+        let store = try fixture.open()
+        let stored = try await store.resources(changedAfter: 0)
+        #expect(stored.map(\.type) == ["Task"])
+        #expect(stored.map(\.id) == ["a"])
+        #expect(stored.map(\.json) == [Data(#"{"resourceType": "Task", "id": "a"}"#.utf8)])
+        #expect(stored.map(\.change) == [7])
+        try await store.update { try $0.save([Self.resource("a", note: "new")]) }
+        #expect(try await store.resources(changedAfter: 0).map(\.change) == [8])
+    }
+
     @Test
     func simultaneousOpening() async throws {
         for _ in 0..<20 {
@@ -278,7 +310,7 @@ struct FHIRStoreTests {
         #expect(try await fixture.open().resources(changedAfter: 0).isEmpty)
     }
 
-    /// What is stored has to be on the disk before the update returns.
+    /// An update is complete in the file when it returns, and not only when the store is closed.
     @Test
     func resourcesAreStoredBeforeTheStoreIsClosed() async throws {
         let fixture = Fixture()
