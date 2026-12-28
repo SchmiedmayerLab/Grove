@@ -1,0 +1,141 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+@testable import GroveFHIRScheduler
+@testable import GroveScheduler
+@testable import GroveSchedulerMigration
+import Testing
+
+
+/// Tests on which date an event that takes the whole day is, if it was completed while the user was in another time zone.
+@Suite
+@MainActor
+struct WholeDayTests {
+    /// What the recurrence rule of a task contains. The old scheduler takes the rest from the start.
+    enum Rule: CaseIterable, Sendable {
+        case daily, everyThreeDays, everyThreeDaysWithTime
+        case weekly, weeklyWithTime, twoWeekdays, twoWeekdaysWithTime
+        case monthly, twoDaysOfTheMonth, twoDaysOfTheMonthWithTime
+        case yearly
+
+        @available(iOS 18, macOS 15, watchOS 11, *)
+        func recurrence(_ calendar: Calendar) -> Calendar.RecurrenceRule { // swiftlint:disable:this cyclomatic_complexity
+            let weekdays: [Calendar.RecurrenceRule.Weekday] = [.every(.monday), .every(.tuesday)]
+            return switch self {
+            case .daily: .daily(calendar: calendar)
+            case .everyThreeDays: .daily(calendar: calendar, interval: 3)
+            case .everyThreeDaysWithTime: .daily(calendar: calendar, interval: 3, hours: [20], minutes: [0], seconds: [0])
+            case .weekly: .weekly(calendar: calendar, interval: 2)
+            case .weeklyWithTime: .weekly(calendar: calendar, hours: [20], minutes: [0], seconds: [0])
+            case .twoWeekdays: .weekly(calendar: calendar, weekdays: weekdays)
+            case .twoWeekdaysWithTime: .weekly(calendar: calendar, weekdays: weekdays, hours: [9], minutes: [0], seconds: [0])
+            case .monthly: .monthly(calendar: calendar)
+            case .twoDaysOfTheMonth: .monthly(calendar: calendar, daysOfTheMonth: [1, 2])
+            case .twoDaysOfTheMonthWithTime: .monthly(calendar: calendar, daysOfTheMonth: [1, 2], hours: [9], minutes: [0], seconds: [0])
+            case .yearly: .yearly(calendar: calendar)
+            }
+        }
+    }
+
+    /// The events that the old scheduler shows on a device: it moves the start to midnight there, and then every event.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func events(of recurrence: Calendar.RecurrenceRule, from start: Date, on device: TimeZone, count: Int) -> [Date] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = device
+        return Array(recurrence.recurrences(of: calendar.startOfDay(for: start)).prefix(count)).map { calendar.startOfDay(for: $0) }
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func calendar(in timeZone: TimeZone) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar
+    }
+
+    /// No time zone is more than 14 hours ahead of GMT, or 12 hours behind it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: Rule.allCases)
+    func completedInAnotherTimeZone(rule: Rule) throws {
+        for homeOffset in [-8, 0, 1, 9] {
+            let home = try #require(TimeZone(secondsFromGMT: homeOffset * 3600))
+            let recurrence = rule.recurrence(Self.calendar(in: home))
+            // A Monday, on which all of these tasks are due.
+            let start = home.start(of: "2026-06-01")
+            let expected = Self.events(of: recurrence, from: start, on: home, count: 6).map { LocalDate($0, in: home) }
+            #expect(expected.first == "2026-06-01")
+            let times = EventTimes(try Device.wholeDays(startingAt: start, recurrence))
+            #expect(times.firstDate == "2026-06-01")
+            for offset in stride(from: -12, through: 14, by: 0.5) {
+                let device = try #require(TimeZone(secondsFromGMT: Int(offset * 3600)))
+                let dates = Self.events(of: recurrence, from: start, on: device, count: 5).map(times.date(of:))
+                // The time of the first event can already be over at the midnight from which the old scheduler counts there.
+                let isFirstMissing = dates.first == expected[1]
+                #expect(dates == Array(expected.dropFirst(isFirstMissing ? 1 : 0).prefix(5)), "from \(homeOffset) to \(offset)")
+            }
+        }
+    }
+
+    /// The calendar of the rule can be from another time zone than the device. The events are on the dates of the rule then.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func calendarFromAnotherTimeZone() throws {
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let recurrence = Rule.twoWeekdaysWithTime.recurrence(Self.calendar(in: .gmt))
+        // It ends before the next week.
+        var ending = Rule.weeklyWithTime.recurrence(Self.calendar(in: .gmt))
+        ending.weekdays = [.every(.monday)]
+        ending.end = .afterDate(TimeZone.gmt.start(of: "2026-06-03"))
+        for (recurrence, expected) in [(recurrence, ["2026-06-01", "2026-06-02", "2026-06-08"]), (ending, ["2026-06-01"])] as [(_, [LocalDate])] {
+            let start = tokyo.start(of: "2026-06-01")
+            let times = EventTimes(try Device.wholeDays(startingAt: start, recurrence))
+            #expect(times.firstDate == expected[0])
+            #expect(Self.events(of: recurrence, from: start, on: tokyo, count: 3).map(times.date(of:)) == expected)
+        }
+    }
+
+    /// An event can be completed years before it is due.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func eventInTheFarFuture() throws {
+        let recurrence = Rule.weeklyWithTime.recurrence(Self.calendar(in: .gmt))
+        let start = TimeZone.gmt.start(of: "2026-06-01")
+        let times = EventTimes(try Device.wholeDays(startingAt: start, recurrence))
+        let device = try #require(TimeZone(secondsFromGMT: 6 * 3600))
+        let events = Self.events(of: recurrence, from: start, on: device, count: 400)
+        for index in [0, 150, 399] {
+            #expect(times.date(of: events[index]) == LocalDate("2026-06-01").adding(days: 7 * index))
+        }
+    }
+
+    /// The task was created on a device in another time zone than the one of its rule.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func wholeDayWithACalendarFromSomewhereElse() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let start = try #require(TimeZone(identifier: "Europe/Berlin")).start(of: "2026-03-08")
+        let times = EventTimes(try Device.wholeDays(startingAt: start, .daily(calendar: calendar)))
+        #expect(times.firstDate == "2026-03-08")
+        #expect(times.date(of: start) == "2026-03-08")
+    }
+
+    /// The clocks change on this day, so noon isn't in the middle of it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func nearestMidnightOnADayWithAClockChange() throws {
+        let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let noon = berlin.date(of: "2026-03-29", at: "12:00")
+        for (hours, date) in [(0, LocalDate("2026-03-29")), (1, "2026-03-30")] {
+            let start = noon.addingTimeInterval(TimeInterval(hours * 3600))
+            let times = EventTimes(try Device.wholeDays(startingAt: start, nil), currentTimeZone: berlin)
+            #expect(times.firstDate == date)
+            #expect(times.date(of: start) == date)
+        }
+    }
+}
