@@ -156,8 +156,10 @@ extension OnDeviceSchedulerBackend {
             do {
                 return try await operation(self)
             } catch {
-                // Some errors would stay as long as the database is open, for example if the file could only be read when it was opened.
-                try? closeStore()
+                // Some errors would stay as long as the file is open, for example if it could only be read when it was opened.
+                if case .file = try? persistence.get() {
+                    try? closeStore()
+                }
                 throw error
             }
         }.value
@@ -206,6 +208,7 @@ extension OnDeviceSchedulerBackend {
 }
 
 
+@available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRStore.Resource {
     fileprivate var reference: String {
         type + "/" + id

@@ -35,11 +35,11 @@ extension FHIRStore {
             self.change = 0
         }
 
-        fileprivate init(_ row: Row) {
-            type = row["type"]
-            id = row["id"]
-            json = row["json"]
-            change = row["change"]
+        fileprivate init(_ row: Row) throws {
+            type = try row.decode(forColumn: "type")
+            id = try row.decode(forColumn: "id")
+            json = try row.decode(forColumn: "json")
+            change = try row.decode(forColumn: "change")
         }
 
         // periphery:ignore - the scheduler decodes resources in its own way
@@ -70,7 +70,8 @@ extension FHIRStore {
 
         /// The resource with this type and id, or `nil` if there is none.
         package func resource(_ type: String, id: String) throws -> Resource? {
-            try Row.fetchOne(database, sql: "SELECT * FROM resource WHERE type = ? AND id = ?", arguments: [type, id]).map(Resource.init)
+            // With a cursor, because `Row.fetchOne` makes a copy, in which it replaces bytes that aren't valid UTF-8.
+            try Row.fetchCursor(database, sql: "SELECT * FROM resource WHERE type = ? AND id = ?", arguments: [type, id]).map(Resource.init).next()
         }
 
         /// The resources that were stored after a change, in the order in which they were stored.

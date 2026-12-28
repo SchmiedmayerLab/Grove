@@ -33,7 +33,7 @@ package final class FHIRStore: Sendable {
         }
     }
 
-    /// The version of the tables that this module creates. SQLite keeps it in the file, where 0 means that there are no tables yet.
+    /// The version of the table that this module creates. SQLite keeps it in the file.
     private static let format = 1
 
     private let queue: DatabaseQueue
@@ -68,33 +68,41 @@ package final class FHIRStore: Sendable {
             try queue.writeWithoutTransaction { try $0.execute(sql: "PRAGMA synchronous = EXTRA") }
             file = (url, Self.number(of: url))
         }
-        try queue.write(Self.createTables)
+        try queue.write(Self.createTable)
     }
 
-    /// Creates the tables if there are none.
+    /// Creates the table if there is none.
     ///
-    /// Apps have files with these tables, so they can't be changed any more. A new format has to change the tables of the earlier one here.
-    private static func createTables(in database: Database) throws {
-        // This is one transaction, so nobody else can see the file without its tables, or create them too.
-        switch try Int.fetchOne(database, sql: "PRAGMA user_version") {
-        case 0:
-            // Storing a resource gives it a new `change`, which is larger than all earlier ones. The table must not become `WITHOUT ROWID`, because
-            // SQLite doesn't report changes to such a table, so nobody could observe it.
-            try database.execute(sql: """
-                CREATE TABLE resource (
-                    change INTEGER PRIMARY KEY AUTOINCREMENT,
-                    type TEXT NOT NULL,
-                    id TEXT NOT NULL,
-                    json TEXT NOT NULL,
-                    UNIQUE (type, id)
-                );
-                PRAGMA user_version = \(format);
-                """)
-        case format:
+    /// Apps have files with this table, so it can't be changed any more. A new format has to change the table of the earlier one here.
+    private static func createTable(in database: Database) throws {
+        // This is one transaction, so nobody else can see the file without its table, or create it too.
+        guard try checkedFormat(of: database) == 0 else {
             return
-        default:
+        }
+        // Storing a resource gives it a new `change`, which is larger than all earlier ones. The table must not become `WITHOUT ROWID`, because SQLite
+        // doesn't report changes to such a table, so nobody could observe it.
+        try database.execute(sql: """
+            CREATE TABLE resource (
+                change INTEGER PRIMARY KEY AUTOINCREMENT,
+                type TEXT NOT NULL,
+                id TEXT NOT NULL,
+                json TEXT NOT NULL,
+                UNIQUE (type, id)
+            );
+            PRAGMA user_version = \(format);
+            """)
+    }
+
+    /// The version of the table in the file, or 0 if there is no table yet.
+    ///
+    /// - Throws: ``NewerFormat`` if this module doesn't know the version. Another process can have changed the file since it was opened.
+    @discardableResult
+    private static func checkedFormat(of database: Database) throws -> Int {
+        let found = try Int.fetchOne(database, sql: "PRAGMA user_version") ?? 0
+        guard found <= format else {
             throw NewerFormat()
         }
+        return found
     }
 
     /// Deletes the file of a store and everything that belongs to it. No store may use it at that time.
@@ -120,7 +128,10 @@ package final class FHIRStore: Sendable {
     ///
     /// - Parameter change: The ``Resource/change`` of the last resource that is known already, or 0 for all resources.
     package func resources(changedAfter change: Int) async throws -> [Resource] {
-        try await queue.read { try Transaction(database: $0).resources(changedAfter: change) }
+        try await queue.read { database in
+            try Self.checkedFormat(of: database)
+            return try Transaction(database: database).resources(changedAfter: change)
+        }
     }
 
     /// Reads and stores resources in one step.
@@ -130,7 +141,10 @@ package final class FHIRStore: Sendable {
     /// - Parameter body: Reads what it needs to know, and stores resources. If it throws an error, nothing is stored.
     /// - Throws: The error of `body`, a `CancellationError`, or another error if the resources can't be stored. Nothing is stored in all of these cases.
     package func update<Result: Sendable>(_ body: @Sendable (Transaction) throws -> Result) async throws -> Result {
-        try await queue.write { try body(Transaction(database: $0)) }
+        try await queue.write { database in
+            try Self.checkedFormat(of: database)
+            return try body(Transaction(database: database))
+        }
     }
 
     /// Closes the store when everything that is running has finished.

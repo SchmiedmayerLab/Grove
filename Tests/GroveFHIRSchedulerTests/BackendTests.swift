@@ -354,6 +354,23 @@ struct BackendTests {
         #expect(BackendContract.summary(try await fixture.makeBackend().catchUp()) == ["a active", "c active"])
     }
 
+    /// A resource that can't be written as JSON keeps the call from being stored, but doesn't harm what is there.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: Kind.allCases)
+    func resourceThatCannotBeEncodedThrows(kind: Kind) async throws {
+        let fixture = Fixture(kind: kind)
+        let backend = fixture.makeBackend()
+        _ = try await backend.save([.create(try BackendContract.version("a"))])
+        var completion = try BackendContract.completion("c")
+        completion.extension?.append(Extension(url: "https://example.org/unknown", value: .decimal(FHIRPrimitive(FHIRDecimal(.nan)))))
+        let changes: [FHIRScheduler.Change] = [.create(try BackendContract.version("b")), .complete(completion)]
+        await #expect(throws: (any Error).self) {
+            try await backend.save(changes)
+        }
+        #expect(BackendContract.summary(try await backend.catchUp()) == ["a active"])
+        #expect(BackendContract.summary(try await backend.save([.create(try BackendContract.version("b"))])) == ["a active", "b active"])
+    }
+
     /// The app can delete the directory without telling the backend. What is saved afterwards must not get lost.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

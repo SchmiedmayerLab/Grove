@@ -271,7 +271,43 @@ struct FHIRStoreTests {
             try fixture.open()
         }
         try fixture.execute("PRAGMA user_version = 1")
-        #expect(Self.ids(try await fixture.open().resources(changedAfter: 0)) == ["a"])
+        let store = try fixture.open()
+        #expect(Self.ids(try await store.resources(changedAfter: 0)) == ["a"])
+        // Another process can change the file while it is open.
+        try fixture.execute("PRAGMA user_version = 2")
+        await #expect(throws: FHIRStore.NewerFormat.self) {
+            try await store.resources(changedAfter: 0)
+        }
+        await #expect(throws: FHIRStore.NewerFormat.self) {
+            try await store.update { try $0.save([Self.resource("b")]) }
+        }
+    }
+
+    /// Text that isn't valid UTF-8 must not be repaired without a word, because somebody could store the result.
+    @Test
+    func damagedTextComesBackAsItIs() async throws {
+        let fixture = Fixture()
+        let store = try fixture.open()
+        try await store.update { try $0.save([Self.resource("a", note: "x")]) }
+        try fixture.execute("UPDATE resource SET json = replace(json, 'x', CAST(X'FF' AS TEXT))")
+        let single = try await store.update { try $0.resource("Task", id: "a")?.json }
+        #expect(single?.contains(0xFF) == true)
+        #expect(try await store.resources(changedAfter: 0).map(\.json) == [single])
+    }
+
+    /// An app that ends every time it opens the file would be worse than one that reports an error.
+    @Test
+    func damagedTableIsAnError() async throws {
+        let fixture = Fixture()
+        try await fixture.open().update { try $0.save([Self.resource("a")]) }
+        try fixture.execute("ALTER TABLE resource RENAME COLUMN json TO text")
+        let store = try fixture.open()
+        await #expect(throws: (any Error).self) {
+            try await store.resources(changedAfter: 0)
+        }
+        await #expect(throws: (any Error).self) {
+            try await store.update { try $0.resource("Task", id: "a") }
+        }
     }
 
     @Test
