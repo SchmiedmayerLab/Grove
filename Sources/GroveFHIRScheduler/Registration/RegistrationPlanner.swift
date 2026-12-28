@@ -170,7 +170,7 @@ struct RegistrationPlanner: Sendable {
         if hasWritten || (hasEnded && stored.active.isEmpty) { // 4
             plan.units += endsOfLateVersions.map { [$0] }
             if let latest = stored.latest, latest.status == .active, latest.registration?.isSameRevision(as: revision) == true,
-               latest.supported.map({ definition.hasSameContent(as: $0) }) == false {
+               latest.supported.map({ definition.hasSameContent(as: $0, exceptForCatalogTexts: true) }) == false {
                 plan.issues.append(.revisionNotIncreased(task: task, revision: revision.revision ?? 0))
             }
             return
@@ -300,13 +300,20 @@ extension TaskSchedule {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition {
     /// Whether a stored version says the same as this definition. This compares what the app defined, not the JSON.
-    fileprivate func hasSameContent(as version: TaskVersion) -> Bool {
+    ///
+    /// - Parameters:
+    ///   - version: The stored version.
+    ///   - isExceptForCatalogTexts: Whether texts from the app's string catalog can say something else.
+    func hasSameContent(as version: TaskVersion, exceptForCatalogTexts isExceptForCatalogTexts: Bool = false) -> Bool {
         let stored = version.storedSchedule
         if case .on(let startDate) = schedule.start, startDate != stored.startDate {
             return false
         }
-        return title == version.title
-            && instructions == version.instructions
+        func isSame(_ text: Text?, _ stored: Text?) -> Bool {
+            text == stored || (isExceptForCatalogTexts && text?.isFromCatalog == true && stored != nil)
+        }
+        return isSame(title, version.title)
+            && isSame(instructions, version.instructions)
             && category == version.category
             && completionPolicy == version.completionPolicy
             && reminder == version.reminder

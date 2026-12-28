@@ -95,7 +95,8 @@ extension SimulatedWorld {
         var problems: Set<String> = []
         for day in (4..<60).map({ today.adding(days: $0) }) {
             let version = history.version(on: day)?.supported
-            if let version, version.title != definition.title {
+            // The translations can be from any release that has registered this revision.
+            if let version, version.title.text != definition.title.text {
                 problems.insert("An old version applies in the future.")
             }
             let isExpected = dueDates.contains(day) && day <= lastDay

@@ -1,0 +1,226 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+@testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
+import Testing
+
+
+/// Tests "Texts and translations" in `docs/fhir-scheduler/behavior.md`.
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct CatalogTextTests {
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private typealias Text = TaskDefinition.Text
+
+    private static let set = "https://example.org/my-app/task-sets/main"
+    private static let english = "Measure your blood pressure"
+
+    /// The app on one device. A later release of the app is another one with the same backend.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func makeScheduler(_ backend: any FHIRScheduler.Backend, today: LocalDate = "2027-01-05") async throws -> FHIRScheduler {
+        let now = try Date("\(today)T12:00:00Z", strategy: .iso8601)
+        let environment = FHIRScheduler.Environment(now: { now }, timeZone: { .gmt }, connectionTimeout: .milliseconds(50))
+        let scheduler = FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", environment: environment)
+        try await scheduler.connect(to: backend)
+        return scheduler
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func task(_ title: Text, instructions: Text? = nil, _ schedule: TaskSchedule = .daily()) -> TaskDefinition {
+        TaskDefinition(id: "bp", title: title, instructions: instructions, schedule: schedule, completionPolicy: .anytime)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func catalog(german: String) throws -> StringCatalog {
+        try StringCatalog(["en": [:], "de": [english: german]])
+    }
+
+    // MARK: Reading a catalog
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func allLanguagesAreRead() throws {
+        let catalog = try StringCatalog([
+            "en": ["KEY": "A title", "Empty": "Empty"],
+            "de": ["KEY": "Ein Titel", Self.english: "Blutdruck messen", "Empty": ""],
+            "pt-BR": [Self.english: "Meça sua pressão"],
+            "zh-Hans": [Self.english: "测量血压"],
+            "en_GB": ["KEY": "A British title"],
+            "Base": ["KEY": "Base"]
+        ])
+        // Without a translation, there isn't one. It isn't the key or the text in another language.
+        let expected = Text(Self.english, language: "en", translations: ["de": "Blutdruck messen", "pt-BR": "Meça sua pressão", "zh-Hans": "测量血压"])
+        #expect(catalog.text("Measure your blood pressure") == expected)
+        #expect(catalog.text("KEY") == Text("A title", language: "en", translations: ["de": "Ein Titel", "en-GB": "A British title"]))
+        #expect(catalog.text("Only in the code") == Text("Only in the code", language: "en"))
+        #expect(catalog.text("Empty") == Text("Empty", language: "en"))
+        for (languages, text) in [(["de-AT"], "Blutdruck messen"), (["fr", "zh-Hans-SG"], "测量血压"), (["fr"], Self.english)] {
+            #expect(catalog.text("Measure your blood pressure").localized(for: languages) == text)
+        }
+    }
+
+    /// The texts are the same on all devices, so they are written for a language and not for the region of a device.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func valuesAreFormattedForTheLanguage() throws {
+        let catalog = try StringCatalog(["en": ["Walk %lld steps": "Walk %lld steps"], "de": ["Walk %lld steps": "%lld Schritte gehen"]])
+        #expect(catalog.text("Walk \(12_345) steps") == Text("Walk 12,345 steps", language: "en", translations: ["de": "12.345 Schritte gehen"]))
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func otherCatalogsAndLanguages() throws {
+        let catalog = try StringCatalog(["de": ["KEY": "Ein Titel"], "en": ["KEY": "A title"]], table: "Tasks", developmentLanguage: "de")
+        #expect(catalog.text("KEY", table: "Tasks") == Text("Ein Titel", language: "de", translations: ["en": "A title"]))
+        #expect(catalog.text("KEY") == Text("KEY", language: "de"))
+        let unknown = try StringCatalog(["de": ["KEY": "Ein Titel"]], developmentLanguage: nil)
+        #expect(unknown.text("KEY").translations == ["de": "Ein Titel"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func textsAreComparedWithoutTheirOrigin() throws {
+        let text = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
+        let same = Text(Self.english, language: "en", translations: ["de": "Blutdruck messen"])
+        #expect(text == same)
+        #expect(text.hashValue == same.hashValue)
+        #expect(text.isFromCatalog)
+        #expect(!same.isFromCatalog)
+    }
+
+    // MARK: Changing a text
+
+    /// A corrected translation shows up without a new revision, also for what the user did before. What is stored stays as it is.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func newTextsDoNotNeedANewRevision() async throws {
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        let first = try await Self.makeScheduler(backend)
+        let old = try Self.catalog(german: "Blutdruck mesen").text("Measure your blood pressure")
+        try await first.register([Self.task(old, instructions: old)], as: Self.set, revision: 1)
+        try await first.complete(try #require(first.occurrences(on: "2027-01-05").first))
+        first.disconnect()
+
+        let second = try await Self.makeScheduler(backend, today: "2027-01-06")
+        #expect(second.occurrences(on: "2027-01-06").map(\.title) == [old])
+        let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
+        #expect(try await second.register([Self.task(new, instructions: new)], as: Self.set, revision: 1) == .done)
+        #expect(second.issues.isEmpty)
+        let occurrences = second.occurrences(in: "2027-01-05"..."2027-01-06")
+        #expect(occurrences.map(\.state) == [.done, .open])
+        #expect(occurrences.map(\.title) == [new, new])
+        #expect(occurrences.map(\.instructions) == [new, new])
+        #expect(occurrences.map(\.version?.title) == [old, old])
+        #expect(try await backend.catchUp().serviceRequests.count == 1)
+        // Another snapshot doesn't bring the old text back.
+        try await second.complete(try #require(occurrences.last))
+        #expect(second.occurrences(on: "2027-01-06").map(\.title) == [new])
+    }
+
+    /// With a new revision, the task gets a new version, and what the user did before keeps its text.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func newRevisionStoresTheNewText() async throws {
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        let first = try await Self.makeScheduler(backend)
+        let old = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
+        try await first.register([Self.task(old)], as: Self.set, revision: 1)
+        first.disconnect()
+
+        let second = try await Self.makeScheduler(backend, today: "2027-01-06")
+        let new = try Self.catalog(german: "Zweimal messen").text("Measure your blood pressure")
+        try await second.register([Self.task(new)], as: Self.set, revision: 2)
+        let occurrences = second.occurrences(in: "2027-01-05"..."2027-01-06")
+        #expect(occurrences.map(\.title) == [old, new])
+        #expect(occurrences.map(\.version?.title) == [old, new])
+    }
+
+    /// The scheduler still reports every other change without a new revision, and shows what is stored then.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func otherChangesNeedANewRevision() async throws {
+        let old = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
+        let new = try Self.catalog(german: "Messen").text("Measure your blood pressure")
+        let changes = [
+            Self.task(new, .daily(at: "09:00")),
+            Self.task(new, instructions: new),
+            Self.task("Measure"),
+            Self.task(Text(Self.english, language: "en", translations: ["de": "Messen"]))
+        ]
+        for change in changes {
+            let scheduler = try await Self.makeScheduler(OnDeviceSchedulerBackend(persistence: .inMemory))
+            try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
+            try await scheduler.register([change], as: Self.set, revision: 1)
+            #expect(scheduler.issues == [.revisionNotIncreased(task: TaskIdentifier(system: scheduler.identifierSystem, value: "bp"), revision: 1)])
+            #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [old])
+        }
+    }
+
+    /// The text that a newer app has stored belongs to what it has changed.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func olderAppShowsTheTextOfANewerOne() async throws {
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        let old = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
+        let new = try Self.catalog(german: "Zweimal messen").text("Measure your blood pressure")
+        let scheduler = try await Self.makeScheduler(backend)
+        try await scheduler.register([Self.task(new)], as: Self.set, revision: 2)
+        try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [new])
+        #expect(scheduler.issues.isEmpty)
+    }
+
+    /// Only what the app has registered last, for the current user and for this task set, matters.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func textsBelongToARegistration() async throws {
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        let old = try Self.catalog(german: "Blutdruck mesen").text("Measure your blood pressure")
+        let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
+        let scheduler = try await Self.makeScheduler(backend)
+        var titles: [Text] { scheduler.occurrences(on: "2027-01-05").map(\.title) }
+        try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
+        try await scheduler.register([Self.task(new)], as: Self.set, revision: 1)
+        #expect(titles == [new])
+        // The task can't move to another set, so the text from there doesn't count.
+        try await scheduler.register([Self.task("Other")], as: "https://example.org/other", revision: 1)
+        #expect(titles == [new])
+        try await scheduler.register([Self.task(old)], as: "https://example.org/other", revision: 1)
+        #expect(titles == [new])
+        // The app doesn't use the catalog any more.
+        try await scheduler.register([Self.task(Text(Self.english, language: "en", translations: ["de": "Blutdruck mesen"]))], as: Self.set, revision: 1)
+        #expect(titles == [old])
+        try await scheduler.register([Self.task(new)], as: Self.set, revision: 1)
+        #expect(titles == [new])
+        // The next user hasn't registered anything yet.
+        try await scheduler.connect(to: backend)
+        #expect(titles == [old])
+    }
+
+    /// The app can register its tasks before it knows the user, and while the server can't be reached.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func textsAreShownBeforeTheRegistrationIsDone() async throws {
+        let old = try Self.catalog(german: "Blutdruck mesen").text("Measure your blood pressure")
+        let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
+        let server = SimulatedServer()
+        let first = await SimulatedServerBackend(server: server)
+        try await Self.makeScheduler(first).register([Self.task(old)], as: Self.set, revision: 1)
+        await first.send()
+
+        let scheduler = FHIRScheduler(
+            identifierSystem: "https://example.org/my-app/tasks",
+            environment: FHIRScheduler.Environment(connectionTimeout: .milliseconds(50))
+        )
+        #expect(try await scheduler.register([Self.task(new)], as: Self.set, revision: 1) == .waiting)
+        try await scheduler.connect(to: await SimulatedServerBackend(server: server))
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [new])
+    }
+}

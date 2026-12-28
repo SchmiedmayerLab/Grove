@@ -253,6 +253,13 @@ Every user has [a database of their own](backends.md#on-the-device), with one ta
 
 *Rejected:* a file with a line for every change, and a column for every field. See [why](backends.md#why-this-form).
 
+### D34: Texts from a string catalog change without a new revision
+
+An app can take titles and instructions from its string catalog. [All languages are stored](behavior.md#texts-from-a-string-catalog) with the task.
+If a text changes in a later release, the app shows the new one without a new revision, because it is too easy to forget that a corrected translation needs one.
+
+*Rejected:* storing only the key of the text, because no other platform and no server could show it. Requiring a new revision for every change of a text.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -299,7 +306,7 @@ Q6 has been decided and became D19, Q9 became D28, Q10 became part of D14, and Q
 - **Q1: Does a server have to accept a completion before it counts?** Some study platforms may need this. Backends can already report changes that the server hasn't confirmed, so an app could show them differently. Raised in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83).
 - **Q2: How does this fit the study guide?** Either the guide changes where the two [don't fit together](data-format.md#relation-to-the-grove-study-guide), or the scheduler converts its data. Also raised in Grove#83.
 - **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on.
-- **Q4: How are texts stored and chosen?** It is fixed that texts from data come as a dictionary of translations, and that an app can use its string catalog. Open are the storage format, which languages are stored for a text from the string catalog, and how a device chooses a translation. See [Texts and translations](behavior.md#texts-and-translations).
+- **Q4: How does a device choose a translation?** The [current rule](behavior.md#texts-and-translations) hasn't been compared with other platforms yet. They differ in which variant of a language they take, for example if a text exists in Brazilian Portuguese and the user prefers European Portuguese.
 - **Q5: What can an app attach to a task or a completion?** `GroveScheduler` allows any `Codable` value, and tags. Studies can use `instantiatesCanonical` to name the study component. Whether apps need more isn't clear.
 - **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The date of the enrollment has to be stored once per user, so that all devices calculate the same start dates. The revision has to increase when the app maps the same study definition to other tasks, for example while its tasks [move step by step](migration.md#moving-tasks-step-by-step). `GroveStudy` also has to store once per user whether the user is taking part, which enrollment is the current one, its run, and when each earlier run ended. `ResearchSubject` is a candidate for this.
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.

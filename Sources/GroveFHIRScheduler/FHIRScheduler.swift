@@ -171,6 +171,8 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     @ObservationIgnored private var blockedTaskSets: Set<String> = []
     /// The operations whose callers are waiting for a result.
     @ObservationIgnored private var awaitedOperations: Set<UUID> = []
+    /// What the app has registered for the current user, by the URI of the task set.
+    @ObservationIgnored private var registeredTasks: [String: (definitions: [TaskDefinition], revision: TaskSetRevision)] = [:]
     @ObservationIgnored private var results: [UUID: Result<Void, any Error>] = [:]
     /// The task sets for which another device was faster. Their operations have to run again.
     @ObservationIgnored private var taskSetsToRunAgain: Set<String> = []
@@ -344,6 +346,7 @@ extension FHIRScheduler {
         backendIssues = []
         waitingOperations = []
         finishedOperations = []
+        registeredTasks = [:]
         taskSetsToRunAgain = []
         blockedTaskSets = []
         refusals = [:]
@@ -431,13 +434,16 @@ extension FHIRScheduler {
         guard self.connection === connection, snapshot.generation > self.snapshot?.generation ?? .min else {
             return
         }
-        let state = await SchedulerState.calculated(from: snapshot, subject: connection.backend.subject)
+        var state = await SchedulerState.calculated(from: snapshot, subject: connection.backend.subject)
         // Another snapshot or user can have arrived in the meantime.
         guard self.connection === connection, snapshot.generation > self.snapshot?.generation ?? .min else {
             return
         }
         for resource in state.unsupported where !self.state.unsupported.contains(resource) {
             logger.error("\(resource.reference) isn't supported and is left as it is: \(resource.reason)")
+        }
+        for (definitions, revision) in registeredTasks.values {
+            state.showCatalogTexts(of: definitions, in: revision, system: identifierSystem)
         }
         self.state = state
         self.snapshot = Snapshot(generation: snapshot.generation, isCaughtUp: snapshot.isCaughtUp, unconfirmed: snapshot.unconfirmed)
@@ -538,7 +544,7 @@ extension FHIRScheduler {
     ///   - tasks: All tasks of the set.
     ///   - set: The URI of the task set, such as `https://example.org/my-app/task-sets/main`.
     ///   - revision: A number that the app increases whenever something in the set changes. The same number has to mean the same tasks on all
-    ///     devices and platforms.
+    ///     devices and platforms. Texts from a string catalog are the exception, see ``TaskDefinition/Text/init(localized:)``.
     ///   - run: How often the set has been started. It is 1, unless the set was ended with ``end(_:run:on:)`` and starts again.
     /// - Returns: Whether the changes were made. Problems with single tasks are in ``issues``, for example if a task has changed but the revision hasn't.
     /// - Throws: ``FHIRScheduler/InvalidTaskSet`` if the set or one of its tasks isn't valid, or an error if the tasks couldn't be stored on this device. The scheduler
@@ -563,6 +569,12 @@ extension FHIRScheduler {
         let revision = TaskSetRevision(set: set, run: run, revision: revision)
         try revision.validate(tasks)
         cancelRegistrations(of: set)
+        registeredTasks[set] = (tasks, revision)
+        state.showCatalogTexts(of: tasks, in: revision, system: identifierSystem)
+        #if canImport(Darwin)
+        // If nothing has to be stored, there is no snapshot that would update them.
+        reminders?.updateSoon()
+        #endif
         var operations = [Operation(set: set, kind: .register(tasks, as: revision, from: earlierScheduler))]
         // An import that fails must not keep an app from registering its tasks without the other scheduler.
         cancelImports(for: set)

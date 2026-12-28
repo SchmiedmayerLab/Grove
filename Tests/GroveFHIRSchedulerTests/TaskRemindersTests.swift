@@ -189,6 +189,32 @@ struct TaskRemindersTests {
         )
     }
 
+    /// A text from the string catalog can change although nothing has to be stored.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func newTextFromTheStringCatalog() async throws {
+        let center = Center()
+        let scheduler = makeScheduler()
+        let reminders = TaskReminders()
+        reminders.start(for: scheduler, with: center, constraint: nil)
+        scheduler.use(reminders)
+        let catalogs = [try StringCatalog(["en": ["KEY": "Old"]]).text("KEY"), try StringCatalog(["en": ["KEY": "New"]]).text("KEY")]
+        var definition = task("a", title: catalogs[0], count: 1)
+        definition.instructions = nil
+        try await scheduler.register([definition], as: Self.set, revision: 1)
+        await reminders.update()
+        #expect(center.summary == ["01-04 09:00 Old"])
+        // The update that the change of the store has started must not hide a missing one.
+        while center.numberOfBackgroundTimes > 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        definition.title = catalogs[1]
+        try await scheduler.register([definition], as: Self.set, revision: 1)
+        while center.summary != ["01-04 09:00 New"] {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func contentOfAReminder() async throws {

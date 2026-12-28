@@ -59,6 +59,11 @@ A study uses the revision of its study definition, as long as the app always reg
 
 All apps that register the same set share one count, also across platforms.
 The same revision has to mean the same tasks with the same content on iOS and on Android.
+[Texts from a string catalog](#texts-from-a-string-catalog) are the exception.
+
+**Why the app sets the revision, and not the scheduler:** two devices can have different releases of an app. Both register their tasks when they start, and each of them can see that a stored task differs from its own.
+But neither can see which one is newer. If every device increased the revision whenever something is different, the old release would replace the tasks of the new one, the new one would replace them again, and this would go on with every start.
+The number has to come with the release, so that the older one knows that it is out of date (row 3 below).
 
 A set also has a **run**, which is 1 unless the set was ended and started again, see [Ending and resuming a task set](#ending-and-resuming-a-task-set).
 In the following, a revision is newer than another one if its run is higher, or if the run is the same and the number is higher. "This revision" is the run and the revision that the app registers.
@@ -95,7 +100,7 @@ The scheduler goes through the tasks of the set. For each one, the first row tha
 | 1 | One of them is unsupported and isn't `entered-in-error`. | Nothing, and it is reported. |
 | 2 | The task belongs to a different set. | Nothing, and it is reported as an error. |
 | 3 | A newer revision has written or ended one of them. | Nothing. This app is out of date. |
-| 4 | This revision has written one of them. Or it has ended one, and none has the status `active`. | Nothing. If this revision wrote the latest version, and that version has the status `active` but different content, it is reported as an error: the app forgot to increase the revision. |
+| 4 | This revision has written one of them. Or it has ended one, and none has the status `active`. | Nothing. If this revision wrote the latest version, and that version has the status `active` but different content, it is reported as an error: the app forgot to increase the revision. [Texts from a string catalog](#texts-from-a-string-catalog) don't count as different here. |
 | 5 | Someone else acted last: the last written version has the status `active` and no valid registration mark, or it was ended without `grove-scheduler-ended-by`. | Nothing. This is normal and isn't reported. |
 | 6 | There is no latest version: apart from late versions, there are none, or all of them are `entered-in-error`. | A first version is written. |
 | 7 | The latest version has the status `active`, the same content, and a registration mark from this run. | Nothing. |
@@ -130,7 +135,7 @@ It doesn't compare the start of the active period, the authoring date or the reg
 
 The start date is only compared if the app asks for a specific one, see below.
 
-A change that only affects the texts creates a new version too. Texts are compared character by character, so "é" as one character and as "e" with an accent are different.
+With a new revision, a change that only affects the texts creates a new version too. Texts are compared character by character, so "é" as one character and as "e" with an accent are different.
 
 ### The start date
 
@@ -333,21 +338,47 @@ A server could prevent most of these cases with a silent push to the other devic
 
 ## Texts and translations
 
-> [!NOTE]
-> Localization isn't fully decided. This section describes the two requirements and the current idea.
-
-There are two ways to set a title or instructions:
-
-- **Texts from data**, for example from a study or a server: the app passes a `LocalizationsDictionary<String>`. All translations are stored in the `ServiceRequest`, and the device picks one when it shows the task.
-- **Texts from the app's string catalog**: the app passes a `LocalizedStringResource`. It is kept in memory and looked up whenever the task is shown. The `ServiceRequest` also contains the text, for other platforms and for servers.
-
-Still open is which languages the `ServiceRequest` contains for a text from the string catalog, and how a device chooses a translation.
-Two devices with different languages must write the same content for the same revision, so it can't simply be the device's language.
-
-The key of a string catalog entry, a `LocalizedStringResource` or a `String.LocalizationValue` is never stored.
-`GroveScheduler` does store them. This is why tasks created from data are hard to translate there, why changing the language creates a new version of each study task, and why an iOS update required a data migration.
-
+A `ServiceRequest` contains a title and instructions in one language, and [all their translations](data-format.md#texts). Every device chooses one of them when it shows the task.
 The language of the device never changes what is stored (R8).
+
+There are two ways to set a text:
+
+- **From data**, for example from a study or a server: the app passes the text in all languages, on iOS as a `LocalizationsDictionary<String>`.
+- **From the app's string catalog**: the app passes a reference to the text, on iOS with `TaskDefinition.Text(localized:)`.
+
+**Choosing a translation** ([Q4](decisions.md#open-questions)): the device goes through the languages that the user prefers, and takes the first one that the text has. If there is none, it shows the text without a translation.
+If the language of that text isn't known, only the most preferred language counts.
+
+### Texts from a string catalog
+
+When the app registers the task, the scheduler reads the text from the catalog in all languages of the app, and stores all of them. It doesn't use the language of the device for that, so all devices with the same release store the same.
+The text in the app's development language becomes the title, and the others become its translations. A language in which the text isn't translated is left out. Values in a text, such as numbers, are written in the way of each language, and not of the region of the device.
+
+The key of the text in the catalog is never stored.
+`GroveScheduler` does store it. This is why tasks created from data are hard to translate there, why changing the language creates a new version of each study task, and why an iOS update required a data migration.
+
+**A text can change without a new revision** ([D34](decisions.md#d34-texts-from-a-string-catalog-change-without-a-new-revision)). Corrected translations and new languages are part of every release, and nobody should have to think of the revision then:
+
+| The text in the catalog has changed, and the app | What is stored | What this app shows |
+|---|---|---|
+| hasn't increased the revision | nothing changes | the text from its catalog, also for what the user did before |
+| has increased the revision | a new version with the new text, like for any other change | the new text. What the user did before keeps the old one. |
+
+It doesn't matter in which language the text has changed. A new key with the same text isn't a change, because the key isn't stored.
+
+An app should increase the revision if the text means something else now, for example if the user has to measure twice instead of once. Otherwise, the history would say that they had done that before.
+
+The app shows the text from its catalog only for a version that is what it has registered:
+
+- It is the latest version of the task, and has the status `active`.
+- A revision of the same set and run wrote it, and that revision isn't newer than the one of the app.
+- Everything else in it is the same as in the app.
+
+Otherwise, a newer release or a server has changed the task, and the stored text belongs to that change. The stored text is also shown until the app has registered its tasks, and by apps that don't have the text, such as those of other platforms.
+
+If the same revision didn't write a version because nothing had changed, and a later release with that revision has another text, the new text is stored. Row 8 above applies then. This happens at most once for each revision, so releases with different texts don't replace each other's versions.
+
+**Accepted:** two devices with different releases can show different texts for the same task, like the rest of the app. Other platforms and servers get a corrected text with the next revision that changes the task or its texts.
 
 ## Accounts
 

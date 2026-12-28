@@ -36,13 +36,15 @@ Describe the tasks with ``TaskDefinition``, and register all of them whenever th
 ```swift
 let bloodPressure = TaskDefinition(
     id: "bp",
-    title: TaskDefinition.Text("Measure your blood pressure", language: "en", translations: ["de": "Blutdruck messen"]),
+    title: TaskDefinition.Text(localized: "Measure your blood pressure"),
     schedule: .weekly(every: 2, on: .monday, at: "09:00", lasting: .seconds(1800)),
     completionPolicy: .sameDay
 )
 
 try await scheduler.register([bloodPressure], as: "https://example.org/my-app/task-sets/main", revision: 1)
 ```
+
+The title comes from the string catalog of your app, in all its languages. A text from somewhere else, for example from a server, brings its translations along, see ``TaskDefinition/Text``.
 
 The scheduler calculates when the tasks are due. The view `TaskList` in the module `GroveFHIRSchedulerUI` shows them. You can also build your own: a SwiftUI view that asks for the occurrences updates when a task or a completion changes, also if that happened on another device:
 
@@ -81,6 +83,8 @@ To link a result, such as the answers to a questionnaire, pass a FHIR reference 
 ### Changing tasks
 
 Increase the revision whenever something in the set changes. The scheduler ends the stored version of a changed task and stores a new one, so that a completion always shows what the user saw at that time. Tasks that aren't part of the set any more end. Changes apply from the beginning of the current day.
+
+You don't have to increase it if you only correct a text or a translation in your string catalog, see ``TaskDefinition/Text/init(localized:)``.
 
 All devices that register the same revision have to pass the same tasks, whatever their language and their platform are. An older app that isn't updated yet recognizes a newer revision and changes nothing. If a task has changed but the revision hasn't, the change is ignored, and it is in ``FHIRScheduler/issues``.
 

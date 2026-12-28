@@ -14,10 +14,18 @@ import ModelsR4
 /// Everything that is stored about one task.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct TaskHistory: Sendable {
+    /// Texts from the app's string catalog that are shown for a version instead of the stored ones.
+    fileprivate struct CatalogTexts {
+        let versionID: String
+        let title: TaskDefinition.Text?
+        let instructions: TaskDefinition.Text?
+    }
+
     /// All versions, including those that are `entered-in-error`, in no particular order.
     fileprivate(set) var versions: [StoredVersion] = []
     /// What happened to the occurrences of the task, without records that are `entered-in-error`.
     fileprivate(set) var records: [LocalDate: [OccurrenceRecord]] = [:]
+    fileprivate var catalogTexts: CatalogTexts?
 
     /// The version that applies on a date, out of some versions of a task.
     static func version(on date: LocalDate, from versions: some Sequence<StoredVersion>) -> StoredVersion? {
@@ -45,7 +53,8 @@ struct TaskHistory: Sendable {
 }
 
 
-/// The state of all tasks, calculated from the stored resources only (R8).
+/// The state of all tasks, calculated from the stored resources only (R8). The exception are texts from the app's string catalog, see
+/// ``showCatalogTexts(of:in:system:)``.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct SchedulerState: Sendable {
     /// The reference to the user.
@@ -134,6 +143,34 @@ struct SchedulerState: Sendable {
 
     private mutating func report(_ reference: String, task: TaskIdentifier? = nil, reason: String) {
         unsupported.append(FHIRScheduler.Issue.UnsupportedResource(reference: reference, task: task, reason: reason))
+    }
+}
+
+
+// MARK: Texts from the string catalog
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension SchedulerState {
+    /// Shows the app's own texts from its string catalog for the tasks that it has registered, so that they are up to date.
+    ///
+    /// This only applies to the current version of a task, and only if everything else in it is what the app has registered. If a newer app or a server
+    /// has changed the task, the stored texts belong to that change.
+    mutating func showCatalogTexts(of definitions: [TaskDefinition], in revision: FHIRScheduler.TaskSetRevision, system: String) {
+        for definition in definitions {
+            let task = TaskIdentifier(system: system, value: definition.id)
+            // A task belongs to one set only, so the definition of another one must not change its texts.
+            guard let version = histories[task].flatMap({ TaskHistory.latest(of: $0.versions) }),
+                  let registration = version.registration, registration.set == revision.set else {
+                continue
+            }
+            let isCurrent = version.status == .active && registration.run == revision.run && !registration.isNewer(than: revision)
+                && version.supported.map { definition.hasSameContent(as: $0, exceptForCatalogTexts: true) } == true
+            histories[task]?.catalogTexts = !isCurrent ? nil : TaskHistory.CatalogTexts(
+                versionID: version.id,
+                title: definition.title.isFromCatalog ? definition.title : nil,
+                instructions: definition.instructions?.isFromCatalog == true ? definition.instructions : nil
+            )
+        }
     }
 }
 
@@ -227,11 +264,12 @@ extension TaskHistory {
         }
         let seenVersionID = completions.first.flatMap { completion in records.first { $0.id == completion.id }?.versionID }
         let shown = shownVersion(of: id, seenVersionID: seenVersionID, version: version)
+        let catalogTexts = shown.flatMap { shown in catalogTexts.flatMap { $0.versionID == shown.id ? $0 : nil } }
         return TaskOccurrence(
             id: id,
             state: state,
-            title: shown?.title ?? TaskDefinition.Text(id.task.value),
-            instructions: shown?.instructions,
+            title: catalogTexts?.title ?? shown?.title ?? TaskDefinition.Text(id.task.value),
+            instructions: catalogTexts?.instructions ?? shown?.instructions,
             version: shown?.supported ?? version,
             completions: completions,
             statusReason: statusReason,

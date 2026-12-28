@@ -15,6 +15,7 @@ import Foundation
 struct RegistrationHistory {
     let seed: UInt64
     let withServer: Bool
+    var hasStringCatalogs = false
 
     func run() throws -> [String] {
         var generator = SeededGenerator(seed: seed)
@@ -23,6 +24,10 @@ struct RegistrationHistory {
             devices: SimulatedWorld.randomDevices(using: &generator)
         )
         for _ in 0..<Int.random(in: 5..<30, using: &generator) {
+            if hasStringCatalogs, generator.chance(0.3) {
+                let device = Int.random(in: world.devices.indices, using: &generator)
+                world.devices[device].release = Int.random(in: 1...3, using: &generator)
+            }
             try step(&world, using: &generator)
         }
         try world.settle { world, device in

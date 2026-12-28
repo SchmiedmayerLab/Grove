@@ -47,6 +47,13 @@ struct RegistrationSimulationTests {
         run(batch: batch) { try RegistrationHistory(seed: $0, withServer: true).run() }
     }
 
+    /// Releases with the same revision have different translations. The devices must not change the stored text back and forth.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: 0..<numberOfBatches)
+    func releasesWithOtherTexts(batch: Int) {
+        run(batch: batch) { try RegistrationHistory(seed: $0, withServer: false, hasStringCatalogs: true).run() }
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: 0..<numberOfBatches)
     func leavingAndJoiningAgain(batch: Int) {

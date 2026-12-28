@@ -94,7 +94,10 @@ extension TaskDefinition {
         } else if let problem = title.problem ?? instructions?.problem {
             problem
         } else if let instructions, instructions.language != title.language {
-            "The title and the instructions have to be in the same language."
+            """
+            The title and the instructions have to be in the same language, but the title is \(title.languageDescription), and the instructions are \
+            \(instructions.languageDescription).
+            """
         } else if let category, !category.code.isFHIRCode || !category.system.isCanonicalURI {
             "The category needs a code, and a URI without spaces and special characters as its code system."
         } else if let component, component.contains(where: \.isWhitespace) || Canonical(stringLiteral: component).description != component {
@@ -111,6 +114,10 @@ extension TaskDefinition {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition.Text {
+    fileprivate var languageDescription: String {
+        language.map { "in '\($0)'" } ?? "a text without a language"
+    }
+
     /// The reason why this text can't be stored, if there is one. FHIR doesn't allow empty strings.
     fileprivate var problem: String? {
         if text.isEmpty || translations.values.contains(where: \.isEmpty) {

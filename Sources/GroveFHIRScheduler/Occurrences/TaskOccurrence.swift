@@ -48,9 +48,9 @@ public struct TaskOccurrence: Identifiable, Hashable, Sendable {
     public let id: ID
     /// What happened to the occurrence.
     public let state: State
-    /// The title. For a done occurrence, it is the one that the user saw.
+    /// The title. For a done occurrence, it is the one that the user saw, or what the app's string catalog says for it now.
     public let title: TaskDefinition.Text
-    /// The instructions. For a done occurrence, they are the ones that the user saw.
+    /// The instructions. For a done occurrence, they are the ones that the user saw, or what the app's string catalog says for them now.
     public let instructions: TaskDefinition.Text?
     /// The version of the task that the occurrence belongs to. For a done occurrence, it is the one that the user saw.
     ///

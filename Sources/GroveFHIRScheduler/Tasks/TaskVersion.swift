@@ -19,9 +19,9 @@ public struct TaskVersion: Identifiable, Hashable, Sendable {
     public let id: String
     /// The task that this is a version of.
     public let task: TaskIdentifier
-    /// The title.
+    /// The title as it is stored. Use ``TaskOccurrence/title`` to show it.
     public let title: TaskDefinition.Text
-    /// The instructions.
+    /// The instructions as they are stored. Use ``TaskOccurrence/instructions`` to show them.
     public let instructions: TaskDefinition.Text?
     /// The kind of task.
     public let category: TaskDefinition.Category?

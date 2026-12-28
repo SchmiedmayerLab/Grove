@@ -123,7 +123,7 @@ A platform has to check the text as it was stored, before its FHIR library can c
 ### Texts
 
 Titles and instructions carry their translations in the standard [`translation`](https://hl7.org/fhir/R4/extension-translation.html) extension.
-This is the current idea and not decided ([Q4](decisions.md#open-questions)).
+A text from an app's string catalog is stored in the same way, and nothing says that it comes from there. See [Texts from a string catalog](behavior.md#texts-from-a-string-catalog).
 A text or a translation is never empty, because FHIR doesn't allow that, and every translation has a language.
 
 ### Status of a version

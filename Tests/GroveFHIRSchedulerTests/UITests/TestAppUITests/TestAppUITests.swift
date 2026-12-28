@@ -139,6 +139,25 @@ final class TestAppUITests: XCTestCase {
         XCTAssertFalse(complete.isEnabled)
     }
 
+    /// The texts come from the string catalog of the app, and are stored in all its languages.
+    @MainActor
+    func testTextsFromTheStringCatalog() {
+        app.launchArguments += ["-AppleLanguages", "(de)"]
+        XCTAssert(app.launchAndWait())
+        app.tabBars.buttons["Today"].tap()
+        app.buttons["Add Tasks"].tap()
+        XCTAssert(app.buttons["Complete: Temperatur"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Miss deine Temperatur."].exists)
+
+        // The app doesn't register the tasks again, so this is what is stored.
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(en)"]
+        XCTAssert(app.launchAndWait())
+        app.tabBars.buttons["Today"].tap()
+        XCTAssert(app.buttons["Complete: Temperature"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Measure your temperature."].exists)
+    }
+
     /// The button becomes available at the start of the occurrence, also if the app was in the background then.
     @MainActor
     func testButtonBecomesAvailable() {

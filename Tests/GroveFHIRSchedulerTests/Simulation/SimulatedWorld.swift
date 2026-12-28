@@ -20,6 +20,8 @@ struct SimulatedWorld {
     struct Device {
         var utcOffset: Int
         var revision: Int
+        /// The release of the app, if it takes its texts from a string catalog. Every release has other translations, also for the same revision.
+        var release: Int?
         var run = 1
         var isOnline = true
         /// What the device last got from the server.
@@ -237,7 +239,13 @@ extension SimulatedWorld {
     ///
     /// - Parameter limit: The number of calls that still reach the server before the connection is lost.
     mutating func register(on device: Int, limit: Int? = nil) throws {
-        let tasks = revisions[devices[device].revision] ?? []
+        let tasks = (revisions[devices[device].revision] ?? []).map { task in
+            var task = task
+            if let release = devices[device].release {
+                task.title = TaskDefinition.Text(task.title.text, language: "en", translations: ["de": "Release \(release)"], isFromCatalog: true)
+            }
+            return task
+        }
         try update(device, limit: limit) { planner, device in
             planner.plan(
                 registering: tasks,

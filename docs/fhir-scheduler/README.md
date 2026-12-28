@@ -59,7 +59,7 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | Backend [on the device](backends.md#on-the-device), on disk or in memory | implemented, on top of the store in `GroveFHIRStore` |
 | [Firebase backend](backends.md#firebase) with its security rules | implemented in `GroveFirebaseFHIRScheduler`, and tested with the Firestore emulator |
 | [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS. On macOS and watchOS, there are reminders, but no refresh in the background. |
-| Texts from an app's [string catalog](behavior.md#texts-and-translations) | not yet |
+| Texts from an app's [string catalog](behavior.md#texts-from-a-string-catalog) | implemented |
 | [Migration](migration.md) from `GroveScheduler` | implemented in `GroveSchedulerMigration`, and tested with the old scheduler's own database. A study's tasks can't move yet, because `GroveStudy` doesn't use the new scheduler. |
 | User interface | A list for one day and a tile for one task, in `GroveFHIRSchedulerUI`. What else apps need is open ([Q18](decisions.md#open-questions)). |
 | Use in `GroveStudy` | not yet |
@@ -127,7 +127,7 @@ R13 still has to be confirmed (assumption A19).
 | calculating occurrences, versions and states | how the user interface learns about changes |
 | what registering, completing and undoing writes, except where it's [not guaranteed](behavior.md#what-happens-to-each-task) | how reminders are delivered, and how many at a time. The time for tasks that take the whole day has to be the same. |
 | what a backend has to guarantee | which backends exist |
-| choosing a translation from the stored ones (not decided, [Q4](decisions.md#open-questions)) | how fixed texts are looked up in the app |
+| choosing a translation from the stored ones, see [Texts and translations](behavior.md#texts-and-translations) | how fixed texts are looked up in the app |
 
 The Swift code in these documents shows the intent. Where a part is implemented, the module's own documentation is authoritative.
 

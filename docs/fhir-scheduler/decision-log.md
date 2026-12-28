@@ -75,7 +75,7 @@ Details that aren't in this log were filled in while writing or building. The on
 
 | | Question or topic | Options | Decision | Where it is now |
 |---|---|---|---|---|
-| **L29** | Does each task store its title in all languages? | All languages (recommended) · Only a key into the app's texts | Neither yet, localization isn't fully decided. Two things are fixed: tasks from data get a dictionary of translations, and an app with a fixed set of tasks should be able to use its string catalog, which is looked up while the app runs. | [Texts and translations](behavior.md#texts-and-translations), open question [Q4](decisions.md#open-questions) |
+| **L29** | Does each task store its title in all languages? | All languages (recommended) · Only a key into the app's texts | Neither yet, localization isn't fully decided. Two things are fixed: tasks from data get a dictionary of translations, and an app with a fixed set of tasks should be able to use its string catalog, which is looked up while the app runs. | Both are implemented. The catalog is read when the app registers its tasks, see L80 and [Texts and translations](behavior.md#texts-and-translations) |
 | **L30** | Does 9:00 mean 9:00 wherever the user is? | Follow local time (recommended) · A fixed time zone | Follow local time. | [D7](decisions.md#d7-occurrences-follow-local-time), [R6](README.md#rules-that-must-not-be-broken) |
 | **L31** | What does the Swift interface return? | – | A small Grove type. The `ServiceRequest` has to be available, but it isn't what apps mainly work with. | [D13](decisions.md#d13-apps-use-small-grove-types-not-fhir-resources) |
 | **L32** | Can an app undo a completion in the first version? | Not in the first version (recommended) · Yes | Yes. | [D8](decisions.md#d8-completions-can-be-undone-and-each-one-has-its-own-id), [Undoing a completion](behavior.md#undoing-a-completion) |
@@ -164,11 +164,17 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L78** | What happens with a database that can't be read? | It is an error, and never treated as empty (recommended) | As recommended, also for a database from a newer version of the app. | [On the device](backends.md#on-the-device) |
 | **L79** | Does the store keep one table with JSON text, or does it get tables for searching now? | One table, and search tables when something needs them (recommended) · Search tables now | One table. Nothing needs to be searched yet. | [Why this form](backends.md#why-this-form) |
 
+## 28 December 2026: texts from the string catalog
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L80** | A text in an app's string catalog changes. Does the app have to increase the revision? | Yes, like for any other change (recommended) · No, the app shows the new text by itself | No. This would be too easy to miss. | [D34](decisions.md#d34-texts-from-a-string-catalog-change-without-a-new-revision) |
+
 ## Left open on purpose
 
 | Topic | State |
 |---|---|
-| Localization | Only the two requirements in L29 are fixed ([Q4](decisions.md#open-questions)). |
+| Localization | How a device chooses a translation is still open ([Q4](decisions.md#open-questions)). The rest is decided (L80). |
 | A server and an app both change a task | Undefined (L25). |
 | The result of an undone completion | Left to the app (L33). |
 | Joining a study again | Left to the app (L47). |
