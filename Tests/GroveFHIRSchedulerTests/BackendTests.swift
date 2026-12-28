@@ -19,7 +19,7 @@ import Testing
 struct BackendTests {
     enum Kind: CaseIterable {
         case inMemory
-        case onDevice
+        case onDisk
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -40,7 +40,7 @@ struct BackendTests {
         func makeBackend(subject: String = "Patient/x") -> any FHIRScheduler.Backend {
             switch kind {
             case .inMemory: InMemorySchedulerBackend(subject: subject)
-            case .onDevice: OnDeviceSchedulerBackend(subject: subject, directory: directory)
+            case .onDisk: OnDiskSchedulerBackend(subject: subject, directory: directory)
             }
         }
 
@@ -52,7 +52,7 @@ struct BackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: Kind.allCases, BackendContract.allCases)
     func contract(kind: Kind, contract: BackendContract) async throws {
-        guard kind == .onDevice || contract != .dataSurvivesARestart else {
+        guard kind == .onDisk || contract != .dataSurvivesARestart else {
             return
         }
         let fixture = Fixture(kind: kind)
@@ -111,7 +111,7 @@ struct BackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func interruptedCallIsIgnored() async throws {
-        let fixture = Fixture(kind: .onDevice)
+        let fixture = Fixture(kind: .onDisk)
         let backend = fixture.makeBackend()
         try await backend.save([.create(try BackendContract.version("a"))])
         try await backend.save([.create(try BackendContract.version("b")), .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change)])
@@ -146,7 +146,7 @@ struct BackendTests {
     ])
     func damagedFileIsLeftAsItIs(damage: String) async throws {
         for isLastLine in [false, true] {
-            let fixture = Fixture(kind: .onDevice)
+            let fixture = Fixture(kind: .onDisk)
             try await fixture.makeBackend().save([.create(try BackendContract.version("a"))])
             let file = try fixture.file
             let line = try Data(contentsOf: file)
@@ -172,7 +172,7 @@ struct BackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func fileThatCannotBeOpenedIsReadLater() async throws {
-        let fixture = Fixture(kind: .onDevice)
+        let fixture = Fixture(kind: .onDisk)
         try await fixture.makeBackend().save([.create(try BackendContract.version("a"))])
         let file = try fixture.file
         let backend = fixture.makeBackend()
@@ -191,7 +191,7 @@ struct BackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func directoryThatCannotBeOpenedIsNotEmpty() async throws {
-        let fixture = Fixture(kind: .onDevice)
+        let fixture = Fixture(kind: .onDisk)
         try await fixture.makeBackend().save([.create(try BackendContract.version("a"))])
         let backend = fixture.makeBackend()
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: fixture.directory.path)
@@ -207,7 +207,7 @@ struct BackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func callThatCannotBeStoredThrows() async throws {
-        let fixture = Fixture(kind: .onDevice)
+        let fixture = Fixture(kind: .onDisk)
         let backend = fixture.makeBackend()
         try await backend.save([.create(try BackendContract.version("a"))])
         let file = try fixture.file
@@ -230,7 +230,7 @@ struct BackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func deletedFileIsWrittenAgainCompletely() async throws {
-        let fixture = Fixture(kind: .onDevice)
+        let fixture = Fixture(kind: .onDisk)
         let backend = fixture.makeBackend()
         try await backend.save([.create(try BackendContract.version("a"))])
         try await backend.save([.create(try BackendContract.version("b"))])
@@ -242,8 +242,8 @@ struct BackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func deletingAllData() async throws {
-        let fixture = Fixture(kind: .onDevice)
-        let backend = OnDeviceSchedulerBackend(subject: "Patient/x", directory: fixture.directory)
+        let fixture = Fixture(kind: .onDisk)
+        let backend = OnDiskSchedulerBackend(subject: "Patient/x", directory: fixture.directory)
         _ = try await backend.save([.create(try BackendContract.version("a"))])
         var updates = backend.updates.makeAsyncIterator()
         guard case .snapshot(let before) = await updates.next() else {

@@ -140,6 +140,7 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L64** | Can apps write their own backends? | Only Grove for now (recommended) · Apps too | Only Grove for now. The [custom server](backends.md#custom-server-planned) gets its own helper later. | [Backends](backends.md#who-does-what) |
 | **L65** | Does connecting wait until the tasks of the user are there? | – | Yes. The recommendation not to wait for the server was accepted. | [Accounts](behavior.md#accounts) |
 | **L66** | Is `updates` of a backend a function or a property? | A function, because every call opens a connection (recommended) · A computed property | A computed property. | [Backends](backends.md#who-does-what) |
+| **L67** | What is the backend called that keeps the data in a file? | – | `OnDiskSchedulerBackend`. It was `OnDeviceSchedulerBackend` before. | [On the device](backends.md#on-the-device) |
 
 ## Left open on purpose
 

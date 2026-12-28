@@ -25,7 +25,7 @@ import GroveFHIRScheduler
 class ExampleDelegate: GroveAppDelegate {
     override var configuration: Configuration {
         Configuration {
-            FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDeviceSchedulerBackend())
+            FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDiskSchedulerBackend())
         }
     }
 }
@@ -98,7 +98,7 @@ The settings, single exceptions, the refresh in the background and what happens 
 
 ### Where the data is stored
 
-A ``FHIRScheduler/Backend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. For Firebase, there is `FirestoreSchedulerBackend` in the module `GroveFirebaseFHIRScheduler`. An app with accounts creates the scheduler without a backend:
+A ``FHIRScheduler/Backend`` stores the data of one user. ``OnDiskSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. For Firebase, there is `FirestoreSchedulerBackend` in the module `GroveFirebaseFHIRScheduler`. An app with accounts creates the scheduler without a backend:
 
 - When a user signs in, and when the app starts with a user who is still signed in, it calls ``FHIRScheduler/connect(to:)`` and then registers the tasks. The tasks of the user are there when it returns. If they sign out in the meantime, it throws an error, so that the app doesn't register their tasks for the next user.
 - When the user signs out, it calls ``FHIRScheduler/disconnect()``. The scheduler then forgets which tasks were registered, because they can belong to the user.
@@ -144,7 +144,7 @@ Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task,
 ### Storing data
 
 - ``FHIRScheduler/Backend``
-- ``OnDeviceSchedulerBackend``
+- ``OnDiskSchedulerBackend``
 - ``InMemorySchedulerBackend``
 - ``FHIRScheduler/Snapshot``
 - ``FHIRScheduler/Change``

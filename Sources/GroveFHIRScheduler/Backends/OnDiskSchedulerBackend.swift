@@ -17,7 +17,7 @@ import GroveFoundation
 ///
 /// Each user has a file of their own. Don't create two backends for the same user and directory at the same time.
 @available(iOS 18, macOS 15, watchOS 11, *)
-public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
+public actor OnDiskSchedulerBackend: FHIRScheduler.Backend {
     nonisolated public let subject: String
 
     private let directory: Result<URL, any Error>
