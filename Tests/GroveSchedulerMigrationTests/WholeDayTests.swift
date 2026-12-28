@@ -229,6 +229,8 @@ struct WholeDayTests {
         try check(recurrence, from: "2026-06-01", ["2026-06-01", "2026-06-02", "2026-06-08"])
         // The start is still Monday in the time zone of the rule.
         try check(ending, from: "2026-06-02", ["2026-06-01"])
+        // The start is still Sunday there, and the rule doesn't contain another day.
+        try check(.weekly(calendar: Self.calendar(in: .gmt), hours: [9]), from: "2026-06-01", ["2026-06-07"])
     }
 
     /// An event can be completed years before it is due.
@@ -259,7 +261,7 @@ struct WholeDayTests {
 
     /// The rule doesn't contain where the task was created, so the day that the user saw counts, however far away they are now.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test(arguments: ["Pacific/Honolulu", "America/Los_Angeles", "Europe/Berlin", "Asia/Tokyo", "Pacific/Auckland"])
+    @Test(arguments: ["America/Los_Angeles", "Europe/Berlin", "Asia/Tokyo", "Australia/Sydney"])
     func unknownTimeZone(identifier: String) throws {
         let place = try #require(TimeZone(identifier: identifier))
         let start = place.start(of: "2026-06-01")

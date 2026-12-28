@@ -60,8 +60,8 @@ final class EventTimes {
         if !schedule.duration.isAllDay {
             self.dates = .ofTimes
             self.start = schedule.startDate
-        } else if let recurrence, recurrence.containsDays, recurrence.calendar != .autoupdatingCurrent {
-            self.dates = .ofRule(recurrence)
+        } else if let recurrence, recurrence.calendar != .autoupdatingCurrent {
+            self.dates = recurrence.containsDays ? .ofRule(recurrence) : .ofUser
             self.start = schedule.startDate
         } else {
             self.dates = .ofUser

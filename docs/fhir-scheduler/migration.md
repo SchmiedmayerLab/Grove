@@ -127,16 +127,17 @@ The first day is only used if the task isn't stored yet. If a new device of the 
   1. This depends on whether the rule contains the days of the week, of the month or of the year:
      - If not, such as for "every day" or "every 2 weeks", it is the date that the user saw. This also applies if the task is due once, or if the time zone of the rule changes with the device. Midnight is enough to find this date: 13 hours later, it is the same date in Greenwich for everyone who is at most 10 hours behind it or 13 hours ahead of it. For the time zones beyond that, the time zone of the rule and the current one are tried first.
      - If so, such as for "Monday and Tuesday", it is the date that the rule gives in its own time zone. If the user is still in the time zone in which they completed the event, it can be calculated again. Otherwise, the clocks are assumed to change there when they change at home.
-  2. If the old schedule isn't due on this date, it is the next date on which it is due, up to two days later. If there is none, it is the day before.
+  2. If the old schedule isn't due on this date, it is the next date on which it is due, up to two days later. If there is none, but it is due on the day before, it is that day. Otherwise, the date from step 1 stays.
 
-  The start date and the first day are calculated from the stored start, and not from the events that the old scheduler shows.
+  The start date, the first day, and the dates on which the old schedule is due are calculated from the stored start in the time zone of the rule, and not from the events that the old scheduler shows.
 
-  **Accepted:** if the rule contains two days in a row but no hour, a completion from another time zone can count for the wrong one of them. This is only possible after a clock change in only one of the two time zones, and only if the user has left the other one since.
+  **Accepted:** if the rule contains the days, but not both the hour and the minute, a completion from another time zone can count for another due date that is up to two days away. For example, a completion of "Monday and Tuesday" can count for the wrong one of the two. This is only possible after a clock change in only one of the two time zones, and only if the user has left the other one since.
 
   **Accepted:** the old scheduler itself can show a task on other days while the user is in another time zone. These completions count for the date from the two steps, even if the user would expect another one:
   - It shows a task up to two days too early if the user is further west than at home, also on the day before the task starts.
   - It counts "every 2 weeks" from the week before if the start has moved into it.
   - It can show "every 2 days" on two days in a row after a clock change. Both can count for the same date.
+  - If the calendar of the rule is from another time zone than the one in which the task was created, the user can have seen it a day earlier or later than the rule says from the beginning.
 - **Occurrence:** each occurrence takes at most one completion from each device ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)). They are assigned in two steps:
   1. Every completion whose date and time are the same as those of an occurrence gets this occurrence.
   2. The others, in the order of their old start, get the occurrence that is still free and whose date and time are nearest, or the earlier one if two are equally near. Only occurrences on the same date can be chosen. For a task that is due once, it can also be its occurrence on another date, if that date is over or at most one day away. This only applies to an occurrence whose version is due once, not if the task repeats by now. One day is allowed because the old time zone is unknown. If it is still to come, the user should do the task again ([D18](decisions.md#d18-when-a-study-moves-a-task-it-moves-for-everyone)).
