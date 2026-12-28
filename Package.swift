@@ -2014,7 +2014,8 @@ targets += [
         dependencies: [
             .target(name: "Grove"),
             .target(name: "GroveFHIRScheduler"),
-            .target(name: "GroveScheduler")
+            .target(name: "GroveScheduler"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
         exclude: targetExcludes("GroveSchedulerMigration"),
         swiftSettings: defaultSwiftSettings,

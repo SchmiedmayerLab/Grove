@@ -11,22 +11,32 @@ import Foundation
 import ModelsR4
 
 
-/// A schedule as it is stored in a `Timing`: with a start date and an active period.
+/// A schedule as it is stored in a `Timing`: with an active period, and with a start date or triggers.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct StoredSchedule: Hashable, Sendable {
+    /// Another task that makes this one due.
+    struct Trigger: Hashable, Sendable {
+        let task: TaskIdentifier
+        let days: Int64
+    }
+
     let rhythm: TaskSchedule.Rhythm
     let times: [LocalTime]
     let duration: Swift.Duration?
     /// The start date, if it is written down. Otherwise, the schedule counts from the start of the active period.
     let statedStartDate: LocalDate?
+    /// The tasks that this one follows. If there are any, the schedule has no start date.
+    let triggers: [Trigger]
     let period: ActivePeriod
 
-    var startDate: LocalDate {
-        statedStartDate ?? period.firstDay
+    /// The start date, or `nil` if the task follows others.
+    var startDate: LocalDate? {
+        triggers.isEmpty ? statedStartDate ?? period.firstDay : nil
     }
 
-    var dueDates: DueDates {
-        DueDates(rhythm: rhythm, startDate: startDate)
+    /// The dates on which the task is due, or `nil` if they depend on what the user has done.
+    var dueDates: DueDates? {
+        startDate.map { DueDates(rhythm: rhythm, startDate: $0) }
     }
 
     /// The times of the occurrences on each due day. One that takes the whole day has no time.
@@ -34,8 +44,12 @@ struct StoredSchedule: Hashable, Sendable {
         times.isEmpty ? [nil] : times
     }
 
-    /// Whether the schedule has an occurrence in its active period.
-    var hasOccurrence: Bool {
+    /// Whether the schedule can have an occurrence in its active period.
+    var canHaveOccurrence: Bool {
+        guard let dueDates else {
+            // Nobody knows yet when the user does the other tasks.
+            return true
+        }
         guard let first = dueDates.first(notBefore: period.firstDay) else {
             return false
         }
@@ -69,8 +83,12 @@ extension StoredSchedule {
         guard timing.extension?.allSatisfy({ $0.url == start || $0.url == dayOfMonth }) ?? true else {
             throw UnsupportedFormat("The schedule contains an extension that isn't supported.")
         }
-        self.statedStartDate = if let start = try timing.onlyExtension(start) { try Self.startDate(from: start) } else { nil }
+        self.triggers = try Self.triggers(of: timing)
+        self.statedStartDate = if triggers.isEmpty, let start = try timing.onlyExtension(start) { try Self.startDate(from: start) } else { nil }
         self.rhythm = try Self.rhythm(of: timing, numberOfTimes: max(times.count, 1))
+        guard triggers.isEmpty || rhythm == .once else {
+            throw UnsupportedFormat("Only a task that is due once can follow another one.")
+        }
     }
 
     private static func activePeriod(of timing: TimingRepeat) throws(UnsupportedFormat) -> ActivePeriod {
@@ -117,6 +135,28 @@ extension StoredSchedule {
             throw UnsupportedFormat("The start date isn't a complete date.")
         }
         return date
+    }
+
+    private static func triggers(of timing: TimingRepeat) throws(UnsupportedFormat) -> [Trigger] {
+        let starts = timing.extensions(named: SchedulerFormat.Extension.start)
+        guard starts.contains(where: { $0.extension != nil }) else {
+            return []
+        }
+        var triggers: [Trigger] = []
+        for start in starts {
+            guard start.value == nil, start.id == nil, start.extension?.count == 2,
+                  let task = try start.onlyExtension(SchedulerFormat.Part.task), case .identifier(let identifier) = task.value,
+                  let days = try start.onlyExtension(SchedulerFormat.Part.days), case .unsignedInt(let number) = days.value,
+                  [task, days].allSatisfy({ $0.extension == nil && $0.id == nil }), let task = TaskIdentifier(identifier) else {
+                throw UnsupportedFormat("A start names something other than another task and a number of days.")
+            }
+            try task.checkCharacters()
+            guard !triggers.contains(where: { $0.task == task }) else {
+                throw UnsupportedFormat("The schedule names the same task twice.")
+            }
+            triggers.append(Trigger(task: task, days: Int64(try number.plainValue("The number of days").integer)))
+        }
+        return triggers
     }
 
     private static func dayOfMonth(of timing: TimingRepeat) throws(UnsupportedFormat) -> Int? {
@@ -195,6 +235,13 @@ extension Timing {
         )
         if let date = schedule.statedStartDate {
             timing.append(Extension(url: SchedulerFormat.Extension.start, value: .date(FHIRPrimitive(FHIRDate(date)))), to: \.extension)
+        }
+        for trigger in schedule.triggers {
+            let parts = [
+                Extension(url: SchedulerFormat.Part.task, value: .identifier(trigger.task.fhirIdentifier)),
+                Extension(url: SchedulerFormat.Part.days, value: .unsignedInt(FHIRPrimitive(FHIRUnsignedInteger(Int32(clamping: trigger.days)))))
+            ]
+            timing.append(Extension(extension: parts, url: SchedulerFormat.Extension.start), to: \.extension)
         }
         if let duration = schedule.duration {
             let (value, unit) = duration.fhirValue

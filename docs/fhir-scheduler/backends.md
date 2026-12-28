@@ -80,7 +80,8 @@ enum Change: Sendable {
 | `end` | A version becomes `revoked` with this last day, and `grove-scheduler-ended-by` is added. |
 | `void` | A version becomes `entered-in-error`, and `grove-scheduler-ended-by` is added. |
 | `complete` | A new `Task` with the status `completed` is stored. |
-| `undo` | A completion becomes `entered-in-error`, with this `lastModified`. |
+| `skip` | A new `Task` with the status `cancelled` is stored. |
+| `undo` | A completion or a skip becomes `entered-in-error`, with this `lastModified`. |
 
 There is no general "update" or "delete". `TaskSetRevision` is a task set with its run and, unless the whole run was ended, its revision. `ServiceRequest`, `Task` and `DateTime` are types from FHIRModels, the library that Grove uses for FHIR in Swift.
 A backend belongs to one scheduler. Several devices share their state through the server that their backends use.
@@ -106,7 +107,7 @@ The scheduler keeps showing what it has. It calls `catchUp` after a while, and w
 | **B2** | **Own changes are visible at once.** When `save` returns, the latest snapshot contains the changes, also when offline. |
 | **B3** | **Catching up is reported honestly.** `isCaughtUp` is only `true`, and `catchUp` only returns, after the server has answered. Data from a local cache is never enough. A backend without a server is always caught up. |
 | **B4** | **Creating never overwrites.** If a resource with the same id exists, the stored one stays. This is what lets two devices register the same revision (see [Ids](data-format.md#ids)). |
-| **B5** | **A status changes only once.** `end` and `void` only have an effect on an `active` version, and `undo` only on a `completed` `Task`. Later changes have no effect at all, so they don't change the last day either. |
+| **B5** | **A status changes only once.** `end` and `void` only have an effect on an `active` version, and `undo` only on a `completed` or `cancelled` `Task`. Later changes have no effect at all, so they don't change the last day either. |
 | **B6** | **Resources stay complete.** Fields and extensions that the backend or the scheduler doesn't know survive every write. Date and time values keep their exact text, including the UTC offset (R12). Numbers keep their value. |
 | **B7** | **Everything arrives.** A resource that another device or a server has stored eventually appears in a snapshot, in any order. When a lost connection comes back, the backend sends a snapshot even if nothing has changed, because task sets can be waiting for it. |
 | **B8** | **Users are separated.** A backend belongs to one user. A write that was started for one user never ends up with another one. |
@@ -197,7 +198,7 @@ What is missing is everything around it, so the backend must not be used in a wi
 
 - **Nobody says that something has changed.** SQLite only reports the changes of the own connection. The app can ask whether another process has stored something (`PRAGMA data_version`), but it has to know when to ask. The app would tell the widget with `WidgetCenter`, and the widget the app with a Darwin notification. The scheduler would then call `catchUp()`, which reads only what is new.
 - **iOS ends an app that holds a lock on a shared file while it is suspended.** Every write would have to finish before that. GRDB has a [guide](https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb/databasesharing) for this, which also warns that sharing a database between processes is hard to get right.
-- **A widget gets little memory.** It should read only the tasks of today and not everything, which the store can't do yet.
+- **A widget gets little memory.** It should read only the tasks of today and not everything, which the store can't do yet. Whatever is a [trigger](occurrences.md#relative-schedules) is needed too, however old it is.
 
 It can also be avoided: the button of the widget can run its App Intent in the process of the app. From iOS 27 on, an intent can require this with `allowedExecutionTargets`. Then only the app writes. This is the simplest way if it is enough for the app.
 
@@ -224,9 +225,9 @@ The scheduler doesn't keep a second copy on the device.
 While a device is offline, it can't check whether a document exists, and Firestore lets the last write win.
 The rules on the server therefore have to enforce B4 and B5:
 
-1. A `ServiceRequest` or `Task` may be created if the document doesn't exist yet. Its `status` is `active` or `completed`, and its `id` is the document's name.
+1. A `ServiceRequest` or `Task` may be created if the document doesn't exist yet. The `status` of a `ServiceRequest` is `active`, the one of a `Task` is `completed` or `cancelled`, and the `id` is the document's name.
 2. An `active` `ServiceRequest` may become `revoked` together with a `boundsPeriod.end`, or `entered-in-error` with an unchanged `boundsPeriod`. In both cases, `grove-scheduler-ended-by` may be added. Nothing else may change.
-3. A `completed` `Task` may become `entered-in-error` with another `lastModified`, which has to be a text. Nothing else may change.
+3. A `completed` or `cancelled` `Task` may become `entered-in-error` with another `lastModified`, which has to be a text. Nothing else may change.
 4. A write that changes nothing is allowed, because Firestore can send a write twice. This must not help a device that was too slow: if another device has already ended the version, all changes of the call have to be refused (B9), also if both wanted to end it on the same day. This is why `grove-scheduler-ended-by` contains an id that no other change has.
 5. Clients may not delete anything.
 
@@ -241,7 +242,7 @@ An app with a general rule for everything below the user's document, such as My 
 ### Costs
 
 Firestore charges for every document that the server sends. A device gets all documents of the user when it connects for the first time, or after more than 30 minutes without a connection.
-In between, it only gets what has changed. A refresh in the background usually happens after a longer time, so it gets all documents. If this becomes too expensive for users with thousands of completions, the backend could load older completions only when they're needed.
+In between, it only gets what has changed. A refresh in the background usually happens after a longer time, so it gets all documents. If this becomes too expensive for users with thousands of completions, the backend could load older completions only when they're needed. Those of a task that others follow are always needed, however old they are.
 
 With 20,000 completions, the first snapshot takes about 3 seconds and catching up about 1 second, in a build without optimization on a Mac.
 
@@ -279,5 +280,6 @@ It has to follow the same [rules](README.md#rules-that-must-not-be-broken) as th
 - Leave out the registration mark and `grove-scheduler-ended-by`, unless the server registers a revision of the app's task set exactly as the app would.
 - Use the same task identifier for a changed task, and a new one for an additional task.
 - Only use [supported schedules](occurrences.md#supported-schedules), complete dates, and times in the form `09:00:00`. Apps report others, but can't show them.
-- To excuse the user from an occurrence, write a `Task` with the status `cancelled`, all [required fields](data-format.md#a-completion-task), and a `statusReason` if there is one.
+- To excuse the user from an occurrence, write a `Task` with the status `cancelled`, all [required fields](data-format.md#a-completion-task), and a `statusReason` if there is one. If you know when the user was excused where they are, write it into `executionPeriod.end` with their UTC offset. Tasks that follow the excused one are still due. Use the status `failed` if they shouldn't be. For a task that follows itself, this means that it never comes again.
+- To add a task that [follows another one](occurrences.md#relative-schedules), name the other task exactly as it is stored. A trigger from before only counts if its follow-up is still to come. If the task follows itself, end it when the user leaves the study, because the app only ends the tasks of its own set.
 - Firestore's security rules don't apply to server libraries. Create documents with `create()` instead of `set()`, and check the current status in a transaction before you change it.

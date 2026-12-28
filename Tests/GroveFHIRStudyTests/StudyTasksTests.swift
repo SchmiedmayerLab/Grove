@@ -18,6 +18,12 @@ import Testing
 struct StudyTasksTests {
     private typealias Definition = StudyDefinition.ComponentSchedule.ScheduleDefinition
 
+    /// The id of the task that a schedule has.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func taskID(_ schedule: Int, of component: Int, enrollment: Int = 1) -> String {
+        "study.\(enrollment)." + [TestStudy.id, TestStudy.uuid(component), TestStudy.uuid(schedule)].map { $0.uuidString.lowercased() }.joined(separator: ".")
+    }
+
     /// The tasks of a study with one component and one schedule for each definition.
     @available(iOS 18, macOS 15, watchOS 11, *)
     private func tasks(_ definitions: Definition..., joinedOn date: LocalDate = "2027-01-05", until end: LocalDate? = nil) throws -> StudyTasks {
@@ -178,19 +184,62 @@ struct StudyTasksTests {
 
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
-    func followUpsAreLeftOutTogetherWithWhatTheyFollow() throws {
+    func followUps() throws {
         var study = TestStudy()
         for number in 1...3 {
             try study.addArticle(number, ["en-US": ("Title", nil)])
         }
+        func after(_ component: Int, days: Int = 0, time: StudyDefinition.ComponentSchedule.Time? = nil) -> Definition {
+            .once(.event(.completedTask(componentId: TestStudy.uuid(component)), offsetInDays: days, time: time))
+        }
         study.addSchedule(10, of: 1, .once(.event(.enrollment)))
-        study.addSchedule(11, of: 1, .once(.event(.completedTask(componentId: TestStudy.uuid(1)), offsetInDays: 5)))
-        study.addSchedule(20, of: 2, .repeated(.daily(hour: 9)))
-        study.addSchedule(21, of: 2, .once(.event(.completedTask(componentId: TestStudy.uuid(1)))))
-        study.addSchedule(30, of: 3, .repeated(.daily(hour: 9)))
+        study.addSchedule(11, of: 1, after(1, days: 5, time: .noon))
+        // It would be due again right away, so it only follows the others.
+        study.addSchedule(12, of: 1, after(1))
+        // The first one with an id counts.
+        study.addSchedule(10, of: 2, .repeated(.daily(hour: 9)))
+        study.addSchedule(20, of: 2, after(1, days: 1))
+        // Nothing starts these two.
+        study.addSchedule(21, of: 2, after(9, days: 1))
+        study.addSchedule(30, of: 3, after(3, days: 1))
+        study.addSchedule(31, of: 1, after(2, days: -1))
         let tasks = try tasks(of: study)
-        #expect(tasks.definitions.compactMap { StudyTaskID(TaskIdentifier(system: "s", value: $0.id))?.schedule } == [TestStudy.uuid(20), TestStudy.uuid(30)])
-        #expect(tasks.omissions == [TestStudy.uuid(10): .hasFollowUp, TestStudy.uuid(11): .isFollowUp, TestStudy.uuid(21): .isFollowUp])
+        func start(_ schedules: [Int], days: Int) -> TaskSchedule.Start {
+            .after(schedules.map { TaskSchedule.Trigger(task: Self.taskID($0, of: 1), days: days) })
+        }
+        #expect(tasks.definitions.map(\.id) == [Self.taskID(10, of: 1), Self.taskID(11, of: 1), Self.taskID(12, of: 1), Self.taskID(20, of: 2)])
+        #expect(tasks.definitions.dropFirst().map(\.schedule) == [
+            .once(at: "12:00", starting: start([10, 11, 12, 31], days: 5)),
+            .once(starting: start([10, 11, 31], days: 0)),
+            .once(starting: start([10, 11, 12, 31], days: 1))
+        ])
+        #expect(tasks.omissions[TestStudy.uuid(21)] == .hasNoTrigger)
+        #expect(tasks.omissions[TestStudy.uuid(30)] == .hasNoTrigger)
+        guard case .isInvalid(let reason) = tasks.omissions[TestStudy.uuid(31)] else {
+            Issue.record("A negative number of days isn't possible.")
+            return
+        }
+        #expect(reason.hasSuffix("A task can't start -1 days after another one."))
+        #expect(tasks.newIDs.count == 4)
+    }
+
+    /// Whether the user leaves doesn't change what a task follows, because that would be another definition.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func followUpsEndWhenTheUserLeaves() throws {
+        var study = TestStudy()
+        try study.addArticle(1, ["en-US": ("Title", nil)])
+        study.addSchedule(10, of: 1, .once(.event(.enrollment, offsetInDays: 30)))
+        study.addSchedule(11, of: 1, .once(.event(.completedTask(componentId: TestStudy.uuid(1)), offsetInDays: 5)))
+        let participation = StudyParticipation(joinedOn: "2027-01-05")
+        var leaving = participation
+        leaving.leave(on: "2027-01-10")
+        let before = try StudyTasks(of: try study.bundle(), for: StudyTasks.Enrollment(of: participation), today: "2027-01-06").definitions
+        let after = try StudyTasks(of: try study.bundle(), for: StudyTasks.Enrollment(of: leaving), today: "2027-01-06")
+        #expect(after.omissions == [TestStudy.uuid(10): .isAfterEnd])
+        #expect(before.map(\.schedule.end) == [.never, .never])
+        #expect(after.definitions.map(\.schedule.end) == [.on("2027-01-09")])
+        #expect(after.definitions.map(\.schedule.start) == [before[1].schedule.start])
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

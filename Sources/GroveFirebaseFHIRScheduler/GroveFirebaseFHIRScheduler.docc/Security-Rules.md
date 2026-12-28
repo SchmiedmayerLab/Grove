@@ -35,6 +35,11 @@ function schedulerCreates(resourceType, status, id) {
     && request.resource.data.status == status;
 }
 
+// The user has done an occurrence, or has skipped it.
+function schedulerCreatesTask(id) {
+  return schedulerCreates('Task', 'completed', id) || schedulerCreates('Task', 'cancelled', id);
+}
+
 // Firestore sends a write again if the connection breaks before the answer arrives. The repeated write changes nothing.
 function schedulerRepeatsWrite() {
   return request.resource.data == resource.data;
@@ -66,8 +71,8 @@ function schedulerEndsVersion(before, after) {
       || after.status == 'entered-in-error' && after.occurrenceTiming == before.occurrenceTiming);
 }
 
-function schedulerUndoesCompletion(before, after) {
-  return before.status == 'completed'
+function schedulerUndoesTask(before, after) {
+  return before.status in ['completed', 'cancelled']
     && after.status == 'entered-in-error'
     && after.lastModified is string
     && schedulerChangesOnly(before, after, ['status', 'lastModified']);
@@ -81,8 +86,8 @@ match /users/{userId}/schedulerServiceRequests/{id} {
 
 match /users/{userId}/schedulerTasks/{id} {
   allow read: if isUser(userId);
-  allow create: if isUser(userId) && schedulerCreates('Task', 'completed', id);
-  allow update: if isUser(userId) && (schedulerRepeatsWrite() || schedulerUndoesCompletion(resource.data, request.resource.data));
+  allow create: if isUser(userId) && schedulerCreatesTask(id);
+  allow update: if isUser(userId) && (schedulerRepeatsWrite() || schedulerUndoesTask(resource.data, request.resource.data));
 }
 ```
 

@@ -110,6 +110,8 @@ extension TaskDefinition {
             "The category needs a code, and a URI without spaces and special characters as its code system."
         } else if let component, component.contains(where: \.isWhitespace) || Canonical(stringLiteral: component).description != component {
             "The component isn't a canonical URL."
+        } else if case .after(let triggers) = schedule.start, triggers.contains(where: { $0.task == id && $0.days == 0 }) {
+            "A task that follows itself has to be due at least 1 day later."
         } else {
             schedule.problem
         }

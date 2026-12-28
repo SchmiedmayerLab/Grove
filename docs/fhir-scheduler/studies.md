@@ -49,8 +49,8 @@ If joining takes several days, `start` is the day on which the user has finished
 2. The app only registers tasks with a list that the server has confirmed.
 
 **An end in the future** is possible, for example if everyone takes part for 90 days. The period has only ended when this day has come.
-Until then, the tasks are registered. Repeating ones end on the day before, and those that are due once on this day or later are left out.
-It should be there when the period is added. If it is set or moved after the tasks were registered, repeating tasks only get it with the next revision of the study, or when the day has come. The scheduler doesn't report this as a forgotten revision, because it isn't a mistake of the app.
+Until then, the tasks are registered. Repeating ones and those that follow others end on the day before, and those that are due once on this day or later are left out.
+It should be there when the period is added. If it is set or moved after the tasks were registered, these tasks only get it with the next revision of the study, or when the day has come. The scheduler doesn't report this as a forgotten revision, because it isn't a mistake of the app.
 
 ### Leaving and joining again
 
@@ -99,7 +99,7 @@ All UUIDs are written in lowercase. Swift writes them in uppercase and Kotlin in
 | Revision | rules version × 1,000,000 + the revision of the study |
 
 - **The component** is part of the identifier. If a study changes which component a schedule refers to, completions of the old one don't count for the new one. An app also needs it to find out what the user has to do.
-- **The rules version** is **1**. It is the version of the rules in this document and increases whenever they change, on all platforms.
+- **The rules version** is **1**. It is the version of the rules in this document. As soon as the first app uses them, it increases whenever they change, on all platforms.
   It counts before the revision of the study. Otherwise, a device with an old release of the app, but a new version of the study, would end all tasks that only the newer rules know.
   In return, an old release doesn't change tasks any more once a newer one has written them.
 - **The revision of a study** can be at most 999,999. A higher one would look like a newer version of the rules.
@@ -116,8 +116,7 @@ These schedules are left out, on all platforms in the same way:
 
 | Left out | Why |
 |---|---|
-| A schedule that starts when another component was completed | [Relative schedules](occurrences.md#relative-schedules) aren't supported yet. |
-| All other schedules of that other component | As long as an app uses the old scheduler for these tasks, only it can start the follow-up, and it only notices its own completions. |
+| A schedule that starts when a component was completed, if the component has no other schedule | It can never start. |
 | A schedule that starts when the user leaves, or when the study ends | It never had an effect. |
 | A schedule whose component doesn't exist or has no title | There is nothing to show. |
 | A schedule with a value that the scheduler doesn't support, such as the time 24:00, or an id that another schedule before it has | One mistake must not affect the other tasks. |
@@ -125,8 +124,7 @@ These schedules are left out, on all platforms in the same way:
 A platform must not leave out others, for example because the user can't do a task on this device. It would end them for the other platforms.
 It registers them, and hides them in its user interface.
 
-The follow-ups will be supported by a later version of the rules. Until then, My Heart Counts can use the new scheduler for 14 of its 18 schedules.
-Until then, a study also must not add a follow-up to a component whose other schedules are already in use. They would end in the new scheduler, and the old one would keep hiding them, because they have moved. If a study needs this, these schedules get new ids.
+All 18 schedules of My Heart Counts become tasks.
 
 ## Schedules
 
@@ -139,9 +137,12 @@ The first day of the enrollment is the `start` of the first period that has its 
 | Every few months on a day | The same. Without a day, the task has none either, so the one of the start date applies. |
 | Once, on a date | Once, on this date. If the study has an hour, at this time, otherwise the whole day. |
 | Once, a number of days after the enrollment or the activation | Once, counted from the first day of the enrollment. If the study has a time, at this time, otherwise the whole day. |
+| Once, a number of days after a component was completed | Once after [each trigger](occurrences.md#relative-schedules). The triggers are the tasks of all schedules of this component. If the study has a time, at this time, otherwise the whole day. |
 
 - **The start date** of a repeating task is the first day of the enrollment plus the offset. It is a certain date and not an initial one, so if the study changes the offset, the task moves for everyone ([D18](decisions.md#d18-when-a-study-moves-a-task-it-moves-for-everyone)).
 - **An offset** can have years, months, weeks and days, also negative ones. Years and months are added as one number of months. If that month is shorter, the result is its last day. Then, weeks and days are added as one number of days. For example, 1 year and 1 month after 29 February 2028 is 29 March 2029. If the result is outside of the years 1 to 9999, the schedule is left out.
+- **A schedule that follows its own component** is one of its own triggers, so the user does it again and again. An example is the ECG that comes 5 days after the last one. With 0 days, it only follows the other schedules of the component, because it would otherwise be due again right away. A negative number of days isn't possible.
+- **Triggers** are all schedules of the component, also those that are left out. Otherwise, a task would change just because the user leaves. A schedule that follows others and the ones that it follows have to keep their ids, because a new id is a new task, which doesn't continue the old one.
 - **A date** needs a year, a month and a day. A time zone is ignored, because tasks are always due in local time.
 - **The activation** was the day on which the study was set up on a device. It now means the same as the enrollment, because the app decides whether a new installation starts a new one.
 - **The duration** is never set, so an occurrence lasts until the end of its day.
@@ -187,7 +188,8 @@ The first day of the enrollment is the `start` of the first period that has its 
 - **After a break**, repeating tasks aren't missed on days before the user joined again.
 - **After starting over**, only what the user has done since the first day of the current enrollment is imported. The rest stays in the old scheduler, unless it has moved before. One-time tasks on a date before that day don't come back, and the old scheduler doesn't show them any more either.
 - **If the user has left**, no import begins any more. If they completed something in the old scheduler right before that, although its task had moved already, it can still be imported. Everything that isn't imported stays in the old scheduler, and `SchedulerMigration.unimportedOutcomes()` returns it.
-- `StudyManager` can keep registering the study. The old scheduler [doesn't show the moved tasks](migration.md#stopping-the-old-scheduler), and still creates the follow-ups.
-- **When the user leaves or signs out**, the app also has to call `StudyManager.unenroll(from:)`. The old scheduler would otherwise keep showing the tasks that haven't moved. `StudyManager` doesn't know an end in the future either, so the app does the same when that day has come. This deletes what the user did in the old scheduler, so the app first checks whether everything [was imported](migration.md#whose-data-it-is).
+- **Tasks that follow others** move together with [everything that the user has done](migration.md#tasks-that-follow-others). From then on, only the new scheduler creates the next one.
+- `StudyManager` can keep registering the study. The old scheduler [doesn't show the moved tasks](migration.md#stopping-the-old-scheduler).
+- **When the user leaves or signs out**, the app also has to call `StudyManager.unenroll(from:)`. `StudyManager` would otherwise keep collecting health data for the study. It doesn't know an end in the future either, so the app does the same when that day has come. This deletes what the user did in the old scheduler, so the app first checks whether everything [was imported](migration.md#whose-data-it-is).
 
 [Before My Heart Counts can switch](migration.md#before-my-heart-counts-can-switch) lists what this app has to do.

@@ -74,10 +74,10 @@ extension BackendContract {
     }
 
     /// A completion of the task from ``version(_:title:subject:)``.
-    package static func completion(_ id: String) throws -> ModelsR4.Task {
+    package static func completion(_ id: String, status: TaskStatus = .completed) throws -> ModelsR4.Task {
         let json = #"""
         {
-            "resourceType": "Task", "id": "\#(id)", "status": "completed", "intent": "order", "for": {"reference": "Patient/x"},
+            "resourceType": "Task", "id": "\#(id)", "status": "\#(status.rawValue)", "intent": "order", "for": {"reference": "Patient/x"},
             "extension": [{
                 "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence",
                 "extension": [{"url": "date", "valueDate": "2027-01-04"}]
@@ -125,8 +125,12 @@ extension BackendContract {
         #expect(summary(voided) == ["a revoked", "b entered-in-error", "c completed"])
         let undone = try await backend.save([.undo(task: "c", at: DateTime("2027-01-05T10:00:00+01:00"))])
         #expect(summary(undone) == ["a revoked", "b entered-in-error", "c entered-in-error"])
-        #expect(undone.isCaughtUp)
-        #expect(summary(try await confirmed(by: backend)) == summary(undone))
+        let skipped = try await backend.save([.skip(try completion("d", status: .cancelled))])
+        #expect(summary(skipped) == ["a revoked", "b entered-in-error", "c entered-in-error", "d cancelled"])
+        let unskipped = try await backend.save([.undo(task: "d", at: DateTime("2027-01-05T10:00:00+01:00"))])
+        #expect(summary(unskipped) == ["a revoked", "b entered-in-error", "c entered-in-error", "d entered-in-error"])
+        #expect(unskipped.isCaughtUp)
+        #expect(summary(try await confirmed(by: backend)) == summary(unskipped))
     }
 
     private static func checkRefusals(of backend: any FHIRScheduler.Backend) async throws {
@@ -139,6 +143,7 @@ extension BackendContract {
         let refused: [[FHIRScheduler.Change]] = [
             [.create(try version("a", title: "Other"))],
             [.complete(try completion("c"))],
+            [.skip(try completion("c", status: .cancelled))],
             [.end(serviceRequest: "a", lastDay: "2027-01-10", revision: revision, change: change)],
             [.void(serviceRequest: "a", revision: revision, change: change)],
             [.undo(task: "c", at: "2027-01-06T10:00:00+01:00")],

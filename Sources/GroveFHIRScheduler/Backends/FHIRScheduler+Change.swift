@@ -27,7 +27,9 @@ extension FHIRScheduler {
         case void(serviceRequest: String, revision: TaskSetRevision, change: String)
         /// Stores a completion. It has no effect if a `Task` with the same id exists.
         case complete(ModelsR4.Task)
-        /// Takes back a completion: its status becomes `entered-in-error`, and `lastModified` becomes the given time.
+        /// Stores that the user has skipped an occurrence. It has no effect if a `Task` with the same id exists.
+        case skip(ModelsR4.Task)
+        /// Takes back a completion, or that an occurrence was skipped: its status becomes `entered-in-error`, and `lastModified` becomes the given time.
         case undo(task: String, at: DateTime)
 
         /// The type and the id of the resource that changes, such as `Task/1234`.
@@ -39,7 +41,7 @@ extension FHIRScheduler {
         var resourceType: String {
             switch self {
             case .create, .end, .void: "ServiceRequest"
-            case .complete, .undo: "Task"
+            case .complete, .skip, .undo: "Task"
             }
         }
 
@@ -48,7 +50,7 @@ extension FHIRScheduler {
             switch self {
             case .create(let serviceRequest): serviceRequest.id?.value?.string ?? ""
             case .end(let id, _, _, _), .void(let id, _, _), .undo(let id, _): id
-            case .complete(let task): task.id?.value?.string ?? ""
+            case .complete(let task), .skip(let task): task.id?.value?.string ?? ""
             }
         }
     }
@@ -57,12 +59,12 @@ extension FHIRScheduler {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRScheduler.Change {
-    /// The task set for which a version was changed, or `nil` for a change to a completion.
+    /// The task set for which a version was changed, or `nil` for a change to what the user has done.
     var taskSet: String? {
         switch self {
         case .create(let serviceRequest): (try? FHIRScheduler.TaskSetRevision.registration(of: serviceRequest))?.set
         case .end(_, _, let revision, _), .void(_, let revision, _): revision.set
-        case .complete, .undo: nil
+        case .complete, .skip, .undo: nil
         }
     }
 
@@ -73,6 +75,7 @@ extension FHIRScheduler.Change {
         case let .end(_, lastDay, revision, _): "end \(reference) \(lastDay) \(revision)"
         case let .void(_, revision, _): "void \(reference) \(revision)"
         case .complete: "complete \(reference)"
+        case .skip: "skip \(reference)"
         case .undo: "undo \(reference)"
         }
     }
@@ -82,10 +85,10 @@ extension FHIRScheduler.Change {
         !snapshot.unconfirmed.contains(reference)
     }
 
-    /// Whether a snapshot already contains what this change to a completion wanted to store.
+    /// Whether a snapshot already contains what this change to a `Task` wanted to store.
     func isStored(in snapshot: FHIRScheduler.Snapshot) -> Bool {
         switch self {
-        case .complete(let task):
+        case .complete(let task), .skip(let task):
             // Another device can have undone it already.
             snapshot.tasks.contains { $0.id == task.id }
         case .undo(let id, _):

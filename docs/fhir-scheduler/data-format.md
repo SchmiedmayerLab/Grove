@@ -147,13 +147,13 @@ A standard FHIR extension is used wherever there is a suitable one.
 
 | Extension | Where | Value | Without it |
 |---|---|---|---|
-| `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date | The active period's start is used. |
+| `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date. Or, once for each [trigger](occurrences.md#relative-schedules), `task` (`Identifier`) and `days` (`unsignedInt`): the task that this one follows, and the number of days in between | The active period's start is used. |
 | `grove-scheduler-registration` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`) and `version` (`id`): the [registration mark](#registration-mark) | The version was written by someone else. |
 | `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`, optional) and `change` (`id`): the task set, its run and the revision that ended this version, and an id of the change that did this. Without a revision, the [whole run was ended](behavior.md#ending-and-resuming-a-task-set). For a late version that is only cleaned up, it is the newer revision that made it late, see [What happens to each task](behavior.md#what-happens-to-each-task). | The version has the status `active`, or it was ended by someone else. |
 | `grove-scheduler-completion-policy` | `ServiceRequest` | `code`: when the user may complete an occurrence, see [Completion policy](occurrences.md#completion-policy) | `anytime` |
 | `grove-scheduler-reminder` | `ServiceRequest` | `boolean` `true`: remind when the occurrence starts. If it takes the whole day, remind at the time that the app has chosen for such tasks, which is 9:00 by default. `time`: remind at this local time on the day of the occurrence. | No reminder. |
 | `grove-scheduler-occurrence` | `Task` | `date` (`date`) and `time` (`time`, optional): the occurrence that this `Task` is about | The `Task` doesn't belong to the scheduler and is ignored. |
-| `grove-scheduler-migrated-from` | `Task` | `task` (`string`), `effectiveFrom` (`dateTime`) and `start` (`dateTime`): the id and version of the task in the old scheduler, and the start of the old event | The completion wasn't [migrated](migration.md). It is only information for later. Its content isn't checked. |
+| `grove-scheduler-migrated-from` | `Task` | `task` (`string`), `effectiveFrom` (`dateTime`), `start` (`dateTime`) and `restored` (`boolean`): the id and version of the task in the old scheduler, the start of the old event, and whether the old scheduler had [deleted the completion](migration.md#tasks-that-follow-others) | The completion wasn't [migrated](migration.md). It is only information for later. Its content isn't checked. |
 
 The extensions `grove-scheduler-start` and the standard `timing-dayOfMonth` (see [Supported schedules](occurrences.md#supported-schedules)) are the only ones that may appear inside `occurrenceTiming`.
 
@@ -166,7 +166,7 @@ A resource that belongs to the scheduler is unsupported (R10) if
 
 - it can't be decoded, or its FHIR library drops or changes something that this document forbids, such as an unknown field in the schedule,
 - a required field is missing, or a field has a value that this document doesn't allow,
-- one of the scheduler's own extensions is incomplete, has an unknown value, or appears twice,
+- one of the scheduler's own extensions is incomplete, has an unknown value, or appears twice, except for a start with a trigger,
 - it has a `modifierExtension` or `implicitRules` that the scheduler doesn't know, because FHIR uses these to change the meaning of a resource. This includes a `modifierExtension` on an `output`,
 - a `ServiceRequest` has `doNotPerform: true` or any `asNeeded` value, or
 - `occurrenceTiming` contains anything that isn't described in [Schedules and occurrences](occurrences.md), including unknown extensions on nested fields.
@@ -270,7 +270,7 @@ The start date is still 5 January 2026, so the task keeps its rhythm: the last o
 
 ## A completion: `Task`
 
-This is the completion of the occurrence on 4 January 2027. Skipped and failed occurrences have the same fields.
+This is the completion of the occurrence on 4 January 2027. Skipped and failed occurrences have the same fields, except for `output`.
 
 ```json
 {
@@ -310,10 +310,10 @@ This is the completion of the occurrence on 4 January 2027. Skipped and failed o
 | occurrence extension | yes | The local date, and the local time if the occurrence has one. |
 | `focus` | yes | `reference` is the version that the user completed. The scheduler writes `ServiceRequest/<id>`. A server can add its address and `/_history/<version>`, and any other form makes the `Task` unsupported. `identifier` is the task identifier. It alone decides which task this `Task` belongs to, so this works even if the version is missing or unsupported. |
 | `status` | yes | See the table below. |
-| `statusReason` | no | Why an occurrence was skipped, for example because a study excused the participant. |
+| `statusReason` | no | Why an occurrence was skipped, for example because a study excused the participant. An app that has to understand it later should use a code, because a text is only stored in one language. |
 | `intent` | yes | Always `order`. |
 | `for` | yes | The user, the same as `ServiceRequest.subject`. |
-| `executionPeriod.end` | yes, if `completed` | When the user completed the occurrence, with the UTC offset of their device at that moment (R12). |
+| `executionPeriod.end` | yes, if `completed` | When the user completed or skipped the occurrence, with the UTC offset of their device at that moment (R12). The scheduler also writes it for a skipped one. A server that doesn't know it leaves it out, and `authoredOn` counts instead. With a value that has no time or no UTC offset, the `Task` is unsupported. |
 | `authoredOn` | yes | When the resource was written, with a time and a UTC offset. |
 | `lastModified` | yes | When the resource last changed. FHIR doesn't allow it to be before `authoredOn`. If the device's clock says so, it is set to `authoredOn`. |
 | `output` | no | References to the results, such as questionnaire answers. FHIR requires a `type` for each. The scheduler writes the text `Result` and ignores it when reading. Outputs that aren't references are ignored too. |
@@ -325,12 +325,13 @@ The occurrence needs its own extension because a FHIR `dateTime` with a time mus
 | `Task.status` | The occurrence is | Written by |
 |---|---|---|
 | `completed` | done | the scheduler |
-| `cancelled` | skipped, for example because a study excused the participant | servers |
+| `cancelled` | skipped by the user, or by a study that excused the participant | the scheduler and servers |
 | `failed` | closed without being done | servers |
-| `entered-in-error` | as if this `Task` didn't exist | the scheduler, when a completion is undone, or servers |
+| `entered-in-error` | as if this `Task` didn't exist | the scheduler, when a completion or a skip is undone, or servers |
 
 A `Task` with any other status is unsupported ([D23](decisions.md#d23-a-server-can-close-an-occurrence)).
 If an occurrence has several `Task`s, `completed` counts before `cancelled`, and `cancelled` before `failed`.
+Which of them counts as a trigger for other tasks is decided [differently](occurrences.md#when-a-trigger-happens).
 If several of them have the status that counts, `statusReason` comes from the one with the earliest `authoredOn`, and if these are equal, from the one whose `id` comes first when compared character by character.
 
 ## What may change after writing
@@ -343,8 +344,8 @@ When the scheduler changes one of these fields, it keeps all other fields, inclu
 | `ServiceRequest` | `status` from `active` to `revoked`, and `boundsPeriod.end` is set to the last day on which the version applies | The version is replaced, its task is removed, or its task set ends. |
 | `ServiceRequest` | `status` from `active` to `entered-in-error` | The same, if the version would end before its first day. When a task set ends, this can happen long after that day, because the user may have left the study earlier. |
 | `ServiceRequest` | `grove-scheduler-ended-by` is added, together with one of the changes above | The scheduler ends the version. |
-| `Task` | `status` from `completed` to `entered-in-error`, with a new `lastModified` | The completion is undone. |
-| `Task` | `status` from `cancelled` or `failed` to `entered-in-error`, with a new `lastModified` | A server takes it back. |
+| `Task` | `status` from `completed` or `cancelled` to `entered-in-error`, with a new `lastModified` | The completion or the skip is undone. |
+| `Task` | `status` from `failed` to `entered-in-error`, with a new `lastModified` | A server takes it back. |
 
 Each status changes at most once. After that, the resource never changes again.
 
@@ -361,7 +362,7 @@ FHIR recommends `revoked` for this case. It can't be used here, because the acti
   It is made from these five values, joined with line feeds and encoded in UTF-8: `subject.reference`, the identifier's system, the identifier's value, and the run and the revision as decimal numbers.
   The id is the first 32 characters of the lowercase hexadecimal SHA-256 hash.
 - **A version written by a server** can have any valid FHIR id.
-- **A completion written by the scheduler** has a random UUID in lowercase. A [migrated](migration.md) completion has the id it had in the old scheduler, in lowercase.
+- **A completion or a skip written by the scheduler** has a random UUID in lowercase. A [migrated](migration.md) one has the id it had in the old scheduler, in lowercase. If the old scheduler had [deleted it](migration.md#tasks-that-follow-others), the id is derived from `subject.reference`, the old task id, and the point in time at which the old event was created, as a number of milliseconds since 1970.
 - **A `Task` written by a server** can have any valid FHIR id.
 
 The user is part of the derived id because FHIR ids have to be unique per resource type on a whole server. All devices therefore have to use exactly the same text in `subject.reference`.
@@ -374,6 +375,7 @@ The resources are standard FHIR, so other software can read them. It misundersta
 
 - **Without the start date**, it counts from the start of the active period and gets the wrong weeks. In the example above, it would probably expect 28 December 2026 instead of 4 January 2027.
 - **Without the occurrence extension**, it can't tell which occurrence a `Task` is about. The time of completion isn't enough.
+- **Without the triggers**, a [task that follows others](occurrences.md#relative-schedules) looks as if it were due once at any time in its active period. In reality, it is due after every trigger, and not at all without one.
 - **`revoked`** means "no further activity" in FHIR. Here, the user can still complete earlier occurrences of that version.
 
 Software that calculates due dates from these resources has to follow [Schedules and occurrences](occurrences.md).

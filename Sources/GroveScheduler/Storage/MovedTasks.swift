@@ -78,6 +78,11 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         return numberOfUsers <= users.firstIndex { $0.hasID(user) } ?? users.count
     }
 
+    /// The user to whom belongs what the scheduler recorded at some time, or `nil` if nobody has signed in.
+    package func owner(at date: Date) -> User? {
+        users.last { $0.since.map { $0 <= date } ?? true } ?? users.first
+    }
+
     package mutating func insert(_ id: String) {
         moves[id] = moves[id] ?? users.count
     }

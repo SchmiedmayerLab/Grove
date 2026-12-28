@@ -44,9 +44,9 @@ try await scheduler.connect(to: backend)
 try await scheduler.register(study, for: participation)
 ```
 
-If your app has used `StudyManager` before, call `register(_:for:)` of `SchedulerMigration` in the same way instead. What the user has done before then stays done. You can keep `StudyManager`. It still collects health data, and still schedules the tasks that this module leaves out. When the user leaves the study, call its `unenroll(from:)` too.
+If your app has used `StudyManager` before, call `register(_:for:)` of `SchedulerMigration` in the same way instead. What the user has done before then stays done. You can keep `StudyManager`, for example because it collects health data. When the user leaves the study, call its `unenroll(from:)` too.
 
-These are the tasks that start when the user has done something else, such as a walk test 14 days after the last one, and all other tasks of the component that has to be done before. The log says which schedules are left out.
+This includes tasks that start when the user has done something else, such as a walk test 14 days after the last one. If the user can't do a task, call `FHIRScheduler.skip(_:reason:)`, so that the next one still comes. The log says if a schedule is left out, for example because its component has no title.
 
 ### Show the tasks
 

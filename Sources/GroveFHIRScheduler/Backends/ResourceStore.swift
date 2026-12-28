@@ -235,6 +235,7 @@ extension FHIRScheduler.Change {
     private init?(leadingTo task: ModelsR4.Task) {
         switch (task.status.value, task.lastModified?.value) {
         case (.completed, _): self = .complete(task)
+        case (.cancelled, _): self = .skip(task)
         case let (.enteredInError, time?): self = .undo(task: task.id?.value?.string ?? "", at: time)
         default: return nil
         }
@@ -245,21 +246,21 @@ extension FHIRScheduler.Change {
         switch self {
         case .create(let serviceRequest):
             return try created(LosslessJSONValue(encoding: serviceRequest), insteadOf: current)
-        case .complete(let task):
+        case .complete(let task), .skip(let task):
             return try created(LosslessJSONValue(encoding: task), insteadOf: current)
         case let .end(_, lastDay, revision, change):
-            var json = try checked(current, hasStatus: RequestStatus.active.rawValue)
+            var json = try checked(current, hasStatus: [RequestStatus.active.rawValue])
             json["status"] = .string(RequestStatus.revoked.rawValue)
             json["occurrenceTiming"]?["repeat"]?["boundsPeriod"]?["end"] = .string(lastDay.description)
             try json.appendEnd(by: revision, change: change)
             return json
         case let .void(_, revision, change):
-            var json = try checked(current, hasStatus: RequestStatus.active.rawValue)
+            var json = try checked(current, hasStatus: [RequestStatus.active.rawValue])
             json["status"] = .string(RequestStatus.enteredInError.rawValue)
             try json.appendEnd(by: revision, change: change)
             return json
         case .undo(_, let time):
-            var json = try checked(current, hasStatus: TaskStatus.completed.rawValue)
+            var json = try checked(current, hasStatus: [TaskStatus.completed.rawValue, TaskStatus.cancelled.rawValue])
             json["status"] = .string(TaskStatus.enteredInError.rawValue)
             json["lastModified"] = .string(time.description)
             return json
@@ -276,12 +277,13 @@ extension FHIRScheduler.Change {
         return json
     }
 
-    private func checked(_ current: LosslessJSONValue?, hasStatus status: String) throws -> LosslessJSONValue {
+    private func checked(_ current: LosslessJSONValue?, hasStatus statuses: [String]) throws -> LosslessJSONValue {
         guard let current else {
             throw ResourceStore.Refusal(reason: "\(reference) doesn't exist.")
         }
-        guard current["status"]?.text == status else {
-            throw ResourceStore.Refusal(reason: "The status of \(reference) is '\(current["status"]?.text ?? "")', not '\(status)'.")
+        guard let status = current["status"]?.text, statuses.contains(status) else {
+            let expected = statuses.joined(separator: "' or '")
+            throw ResourceStore.Refusal(reason: "The status of \(reference) is '\(current["status"]?.text ?? "")', not '\(expected)'.")
         }
         return current
     }

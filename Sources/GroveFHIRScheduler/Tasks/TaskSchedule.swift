@@ -16,6 +16,7 @@ public import Foundation
 /// TaskSchedule.weekly(every: 2, on: .monday, at: "09:00")
 /// TaskSchedule.monthly(onDay: 15, ending: .on("2027-12-31"))
 /// TaskSchedule.once(on: "2027-01-04", at: "14:00", lasting: .seconds(1800))
+/// TaskSchedule.once(at: "12:00", starting: .after("walking-test", days: 3))
 /// ```
 ///
 /// A schedule contains local dates and times. A task that is due at 9:00 is due at 9:00 wherever the user is.
@@ -59,6 +60,45 @@ public struct TaskSchedule: Hashable, Sendable {
         ///
         /// This is for tasks that a device already had before it started to use this scheduler.
         case initially(LocalDate)
+        /// A number of days after another task was done or skipped. This is only possible for a task that is due once.
+        ///
+        /// The task is due every time that this happens. It counts from the day on which the user did the other task, and not from the day on which that one was
+        /// due.
+        case after([Trigger])
+
+        /// A number of days after another task was done or skipped. See ``after(_:)``.
+        ///
+        /// - Parameters:
+        ///   - task: The id of the other task. It can also be the id of this one, which is then due again and again.
+        ///   - days: The number of days. If the task follows itself, it is at least 1.
+        public static func after(_ task: String, days: Int) -> Start {
+            .after([Trigger(task: task, days: days)])
+        }
+    }
+
+    /// Another task that makes a task due when the user has done or skipped it.
+    public struct Trigger: Hashable, Sendable {
+        /// The id of the other task.
+        public let task: String
+        /// The system of the other task's identifier, if a server has set it. Without one, it is another task of this app.
+        public let system: String?
+        /// The number of days from the other task to this one.
+        public let days: Int
+
+        /// Creates a trigger.
+        ///
+        /// - Parameters:
+        ///   - task: The id of the other task, which the app registers too.
+        ///   - days: The number of days.
+        public init(task: String, days: Int) {
+            self.init(task: task, system: nil, days: days)
+        }
+
+        init(task: String, system: String?, days: Int) {
+            self.task = task
+            self.system = system
+            self.days = days
+        }
     }
 
     /// When a schedule ends.
@@ -214,13 +254,20 @@ extension TaskSchedule {
             if times.count > 1 {
                 return "A task that is due once can only have one time."
             }
-            if end != .never {
+            if case .after(let triggers) = start {
+                if let problem = problem(of: triggers) {
+                    return problem
+                }
+            } else if end != .never {
                 return "A task that is due once can't have an end."
             }
         case .daily(let interval), .weekly(let interval, _), .yearly(let interval), .monthly(let interval, _):
             guard (1...Self.largestInterval).contains(interval) else {
                 return "A task can't be due every \(interval) days, weeks, months or years."
             }
+        }
+        if case .after = start, rhythm != .once {
+            return "Only a task that is due once can start after another one."
         }
         if case .monthly(_, let day?) = rhythm, !(1...31).contains(day) {
             return "A month has no day \(day)."
@@ -240,15 +287,33 @@ extension TaskSchedule {
         return nil
     }
 
+    private func problem(of triggers: [Trigger]) -> String? {
+        if triggers.isEmpty {
+            "A task that starts after others has to name at least one of them."
+        } else if Set(triggers.map(\.task)).count != triggers.count {
+            "A task can't start twice after the same one."
+        } else if let trigger = triggers.first(where: { !TaskIdentifier.isValid($0.task) }) {
+            "The id '\(trigger.task)' may only contain ASCII characters without spaces."
+        } else if let trigger = triggers.first(where: { !(0...Self.largestInterval).contains($0.days) }) {
+            "A task can't start \(trigger.days) days after another one."
+        } else if case .after = end {
+            "A task that starts after others can't end after a number of occurrences."
+        } else {
+            nil
+        }
+    }
+
     /// The last date on which the task can be due, or `nil` if the schedule doesn't end.
-    func lastDay(startDate: LocalDate) -> LocalDate? {
+    ///
+    /// - Parameter startDate: The date from which the schedule counts, or `nil` if the task follows others.
+    func lastDay(startDate: LocalDate?) -> LocalDate? {
         switch end {
         case .never:
             nil
         case .on(let date):
             date
         case .after(let count):
-            DueDates(rhythm: rhythm, startDate: startDate).date(at: count / max(times.count, 1) - 1)
+            startDate.flatMap { DueDates(rhythm: rhythm, startDate: $0).date(at: count / max(times.count, 1) - 1) }
         }
     }
 

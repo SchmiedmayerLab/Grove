@@ -168,6 +168,21 @@ extension SecurityRulesTests {
         Attempt("Cancel a completion", isAllowed: false) { _, completion in
             try await completion.updateData(["status": "cancelled"])
         },
+        // Skipping
+        Attempt("Skip an occurrence", isAllowed: true) { _, completion in
+            try await completion.parent.document("d").setData(Self.completion("d", status: "cancelled"))
+        },
+        Attempt("Undo skipping an occurrence", isAllowed: true) { _, completion in
+            try await completion.parent.document("d").setData(Self.completion("d", status: "cancelled"))
+            try await completion.parent.document("d").updateData(["status": "entered-in-error", "lastModified": "2027-01-05T09:00:00+01:00"])
+        },
+        Attempt("Complete an occurrence by changing that it was skipped", isAllowed: false) { _, completion in
+            try await completion.parent.document("d").setData(Self.completion("d", status: "cancelled"))
+            try await completion.parent.document("d").updateData(["status": "completed"])
+        },
+        Attempt("Close an occurrence as failed", isAllowed: false) { _, completion in
+            try await completion.parent.document("d").setData(Self.completion("d", status: "failed"))
+        },
         // Creating and deleting
         Attempt("Create a version", isAllowed: true) { version, _ in
             try await version.parent.document("b").setData(Self.version("b"))

@@ -26,6 +26,8 @@ struct TaskHistory: Sendable {
     fileprivate(set) var versions: [StoredVersion] = []
     /// What happened to the occurrences of the task, without records that are `entered-in-error`.
     fileprivate(set) var records: [LocalDate: [OccurrenceRecord]] = [:]
+    /// The dates on which the task is due because it follows others, each with the id of the version that applies then.
+    private(set) var followUps: [LocalDate: String] = [:]
     fileprivate var catalogTexts: CatalogTexts?
 
     /// The version that applies on a date, out of some versions of a task.
@@ -50,6 +52,10 @@ struct TaskHistory: Sendable {
     /// The version that applies on a date.
     func version(on date: LocalDate) -> StoredVersion? {
         Self.version(on: date, from: versions)
+    }
+
+    fileprivate mutating func updateFollowUps(of task: TaskIdentifier, after events: (TaskIdentifier) -> [TriggerEvent]) {
+        followUps = followUps(of: task, after: events)
     }
 }
 
@@ -83,6 +89,28 @@ struct SchedulerState: Sendable {
             add(resource)
         }
         unsupported.sort { $0.reference.isOrderedBefore($1.reference) }
+        updateFollowUps(of: histories.keys)
+    }
+
+    /// Adds completions that aren't stored yet, and calculates which tasks they make due.
+    mutating func add(_ completions: [ModelsR4.Task]) {
+        let earlierReports = unsupported
+        for completion in completions {
+            add(completion)
+        }
+        assert(unsupported.count == earlierReports.count, "The scheduler has to understand what it writes.")
+        let changed = Set(completions.compactMap { $0.focus?.identifier.flatMap(TaskIdentifier.init(_:)) })
+        updateFollowUps(of: histories.filter { !changed.isDisjoint(with: $0.value.triggers.union([$0.key])) }.map(\.key))
+    }
+
+    private mutating func updateFollowUps(of tasks: some Sequence<TaskIdentifier>) {
+        var events: [TaskIdentifier: [TriggerEvent]] = [:]
+        for (task, triggers) in tasks.map({ ($0, histories[$0]?.triggers ?? []) }) where !triggers.isEmpty {
+            for trigger in triggers where events[trigger] == nil {
+                events[trigger] = histories[trigger]?.triggerEvents ?? []
+            }
+            histories[task]?.updateFollowUps(of: task) { events[$0] ?? [] }
+        }
     }
 
     private mutating func add(_ serviceRequest: ServiceRequest) {
@@ -209,7 +237,7 @@ extension SchedulerState {
 extension TaskHistory {
     /// The occurrences that the schedule of the task has on a date, without completions that don't fit it.
     func scheduledOccurrences(of task: TaskIdentifier, on date: LocalDate) -> [TaskOccurrence.ID] {
-        guard let schedule = version(on: date)?.supported?.storedSchedule, schedule.dueDates.contains(date) else {
+        guard let schedule = version(on: date)?.supported?.storedSchedule, schedule.dueDates?.contains(date) ?? (followUps[date] != nil) else {
             return []
         }
         return schedule.occurrenceTimes.map { TaskOccurrence.ID(task: task, date: date, time: $0) }
@@ -225,7 +253,9 @@ extension TaskHistory {
             guard let range = version.storedSchedule.period.clamped(to: range) else {
                 continue
             }
-            for date in version.storedSchedule.dueDates.dates(in: range) where self.version(on: date)?.id == version.id {
+            let dates = version.storedSchedule.dueDates?.dates(in: range).filter { self.version(on: $0)?.id == version.id }
+                ?? followUps.filter { $0.value == version.id && range.contains($0.key) }.map(\.key)
+            for date in dates {
                 for time in version.storedSchedule.occurrenceTimes {
                     let id = TaskOccurrence.ID(task: task, date: date, time: time)
                     scheduled.insert(id)
@@ -233,9 +263,9 @@ extension TaskHistory {
                 }
             }
         }
-        // A completion is never hidden, also if the task has moved to another day or time since (R7).
+        // What the user did or skipped is never hidden, also if the task has moved to another day or time since (R7).
         for records in records(in: range) {
-            for record in records where record.completion != nil && scheduled.insert(record.occurrence).inserted {
+            for record in records where (record.completion != nil || record.isCancelled) && scheduled.insert(record.occurrence).inserted {
                 occurrences.append(occurrence(record.occurrence, version: nil, subject: subject))
             }
         }
@@ -269,7 +299,12 @@ extension TaskHistory {
         } else {
             (state, statusReason) = (.open, nil)
         }
-        let seenVersionID = completions.first.flatMap { completion in records.first { $0.id == completion.id }?.versionID }
+        let seenVersionID = if let completion = completions.first {
+            records.first { $0.id == completion.id }?.versionID
+        } else {
+            // Nothing else says which version an occurrence belongs to that the task doesn't have any more.
+            version == nil ? records.first(where: \.isCancelled)?.versionID : nil
+        }
         let shown = shownVersion(of: id, seenVersionID: seenVersionID, version: version)
         let shownCatalogTexts = catalogTexts?.versionID == shown?.id ? catalogTexts : nil
         return TaskOccurrence(
@@ -279,6 +314,7 @@ extension TaskHistory {
             instructions: shownCatalogTexts?.instructions ?? shown?.instructions,
             version: shown?.supported ?? version,
             completions: completions,
+            skips: others.filter(\.isCancelled).map { TaskOccurrence.Skip(id: $0.id, authoredOn: $0.authoredOn) },
             statusReason: statusReason,
             completionPolicy: (version ?? shown?.supported)?.completionPolicy ?? .anytime,
             duration: version?.storedSchedule.duration,

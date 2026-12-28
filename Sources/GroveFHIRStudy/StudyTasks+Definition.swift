@@ -39,7 +39,7 @@ extension TaskDefinition {
             title: title,
             instructions: instructions,
             category: category,
-            schedule: try TaskSchedule(schedule.scheduleDefinition, for: enrollment),
+            schedule: try TaskSchedule(schedule, of: study.studyDefinition, for: enrollment),
             completionPolicy: CompletionPolicy(schedule.completionPolicy),
             reminder: try Reminder(schedule.notifications),
             component: "urn:uuid:" + component.id.lowercase
@@ -134,12 +134,22 @@ extension TaskDefinition.Reminder {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskSchedule {
     fileprivate init(
-        _ definition: StudyDefinition.ComponentSchedule.ScheduleDefinition,
+        _ schedule: StudyDefinition.ComponentSchedule,
+        of study: StudyDefinition,
         for enrollment: StudyTasks.Enrollment
     ) throws(StudyTasks.Omission) {
-        switch definition {
+        let end: End = enrollment.end.map { .on($0.adding(days: -1)) } ?? .never
+        switch schedule.scheduleDefinition {
         case let .repeated(pattern, offset):
-            try self.init(pattern, starting: try enrollment.start.adding(offset), until: enrollment.end)
+            try self.init(pattern, starting: try enrollment.start.adding(offset), ending: end)
+        case let .once(.event(.completedTask(component), offsetInDays, time)):
+            let triggers = Self.triggers(of: schedule, after: component, days: offsetInDays, in: study, for: enrollment)
+            let id = StudyTaskID(enrollment: enrollment.number, study: study.id, schedule: schedule).value
+            guard triggers.contains(where: { $0.task != id }) else {
+                throw .hasNoTrigger
+            }
+            let times = try time.map { time throws(StudyTasks.Omission) in [try LocalTime(orOmit: time.hour, time.minute, time.second)] } ?? []
+            self.init(rhythm: .once, times: times, start: .after(triggers), end: end)
         case .once(let schedule):
             let (date, time) = try Self.dateAndTime(of: schedule, for: enrollment)
             if let end = enrollment.end, date >= end {
@@ -152,7 +162,7 @@ extension TaskSchedule {
     private init(
         _ pattern: StudyDefinition.ComponentSchedule.ScheduleDefinition.RepetitionPattern,
         starting start: LocalDate,
-        until end: LocalDate?
+        ending end: End
     ) throws(StudyTasks.Omission) {
         let (rhythm, time): (Rhythm, LocalTime) = switch pattern {
         case let .daily(interval, hour, minute, second):
@@ -162,7 +172,25 @@ extension TaskSchedule {
         case let .monthly(interval, day, hour, minute, second):
             (.monthly(every: interval, day: day), try LocalTime(orOmit: hour, minute, second))
         }
-        self.init(rhythm: rhythm, times: [time], start: .on(start), end: end.map { .on($0.adding(days: -1)) } ?? .never)
+        self.init(rhythm: rhythm, times: [time], start: .on(start), end: end)
+    }
+
+    /// All tasks of a component, which another one follows. It can also follow itself, so that the user does it again and again.
+    ///
+    /// This includes tasks that aren't registered, for example because they are due after the user has left. Otherwise, the end would change the definition.
+    private static func triggers(
+        of schedule: StudyDefinition.ComponentSchedule,
+        after component: StudyDefinition.Component.ID,
+        days: Int,
+        in study: StudyDefinition,
+        for enrollment: StudyTasks.Enrollment
+    ) -> [Trigger] {
+        var ids: Set<UUID> = []
+        return study.componentSchedules
+            // Only the first one with an id has a task.
+            .filter { ids.insert($0.id).inserted }
+            .filter { $0.componentId == component && ($0.id != schedule.id || days > 0) }
+            .map { Trigger(task: StudyTaskID(enrollment: enrollment.number, study: study.id, schedule: $0).value, days: days) }
     }
 
     /// The date and the time of a task that is due once. Without a time, it takes the whole day.

@@ -80,6 +80,29 @@ struct MyTasksView: View {
 
 To link a result, such as the answers to a questionnaire, pass a FHIR reference as `result`. Import only this type with `import class ModelsR4.Reference`, because FHIR also has types called `Task` and `Observation`.
 
+If the user can't do a task or doesn't want to, call ``FHIRScheduler/skip(_:reason:)``. The occurrence isn't open any more, and they aren't reminded of it.
+
+### Tasks that follow other tasks
+
+A task that is due once can start a number of days after another one was done or skipped. It is then due every time that this happens:
+
+```swift
+let survey = TaskDefinition(
+    id: "survey",
+    title: TaskDefinition.Text(localized: "How was your walk?"),
+    schedule: .once(at: "09:00", starting: .after("walking-test", days: 1))
+)
+```
+
+A task can also follow itself. This one is due 5 days after the first ECG, and then 5 days after each other one:
+
+```swift
+schedule: .once(at: "12:00", starting: .after([
+    TaskSchedule.Trigger(task: "first-ecg", days: 5),
+    TaskSchedule.Trigger(task: "ecg", days: 5)
+]))
+```
+
 ### Changing tasks
 
 Increase the revision whenever something in the set changes. The scheduler ends the stored version of a changed task and stores a new one, so that a completion always shows what the user saw at that time. Tasks that aren't part of the set any more end. Changes apply from the beginning of the current day.
@@ -114,7 +137,7 @@ A ``FHIRScheduler/Backend`` stores the data of one user. ``OnDeviceSchedulerBack
 
 On Linux, building this module needs the SQLite of the system, for example from the package `libsqlite3-dev`.
 
-Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task, and a `Task` for every completion. The format, the calculation of occurrences and the reasons behind them are described in the design documents in the directory `docs/fhir-scheduler` of the Grove repository. Read them before you change this module, because data that is already stored has to stay readable, and other platforms have to get the same results.
+Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task, and a `Task` for everything that the user has done or skipped. The format, the calculation of occurrences and the reasons behind them are described in the design documents in the directory `docs/fhir-scheduler` of the Grove repository. Read them before you change this module, because data that is already stored has to stay readable, and other platforms have to get the same results.
 
 ## Topics
 

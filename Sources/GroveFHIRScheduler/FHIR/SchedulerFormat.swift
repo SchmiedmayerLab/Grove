@@ -41,8 +41,10 @@ enum SchedulerFormat {
         static let language: FHIRPrimitive<FHIRURI> = "lang"
         static let content: FHIRPrimitive<FHIRURI> = "content"
         static let task: FHIRPrimitive<FHIRURI> = "task"
+        static let days: FHIRPrimitive<FHIRURI> = "days"
         static let effectiveFrom: FHIRPrimitive<FHIRURI> = "effectiveFrom"
         static let start: FHIRPrimitive<FHIRURI> = "start"
+        static let restored: FHIRPrimitive<FHIRURI> = "restored"
     }
 
     static let root = "https://grovealliance.org/fhir/scheduler/"

@@ -43,7 +43,7 @@ struct StoredVersion: Sendable {
     let registration: FHIRScheduler.TaskSetRevision?
     /// The revision that ended the version, or `nil` if it is active or someone else ended it.
     let endedBy: FHIRScheduler.TaskSetRevision?
-    /// The date from which the schedule counts, if it can be read.
+    /// The date from which the schedule counts, if it has one and it can be read.
     let startDate: LocalDate?
     let title: TaskDefinition.Text?
     let instructions: TaskDefinition.Text?

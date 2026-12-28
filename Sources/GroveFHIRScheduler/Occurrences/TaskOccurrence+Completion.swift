@@ -52,15 +52,8 @@ extension TaskOccurrence.Completion {
     ///   - timeZone: The time zone in which the user is.
     ///   - result: A reference to the result.
     init(of occurrence: TaskOccurrence, by subject: String, at date: Date, in timeZone: TimeZone, result: Reference?) throws {
-        let id = UUID().uuidString.lowercased()
-        let resource = ModelsR4.Task(
-            completing: occurrence.id,
-            id: id,
-            versionID: occurrence.shownVersionID,
-            subject: subject,
-            at: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone),
-            result: result
-        )
+        let resource = try ModelsR4.Task(status: .completed, of: occurrence, by: subject, at: date, in: timeZone, result: result)
+        let id = resource.id?.value?.string ?? ""
         let completedAt = resource.authoredOn?.value?.pointInTime?.date ?? date
         self.init(id: id, completedAt: completedAt, results: result.map { [$0] } ?? [], resource: resource)
     }
@@ -68,33 +61,95 @@ extension TaskOccurrence.Completion {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension ModelsR4.Task {
-    /// Creates the resource for a completion.
+extension FHIRScheduler.Change {
+    /// The change that stores a new `Task`, which says that the user has done or skipped an occurrence.
+    init(storing task: ModelsR4.Task) {
+        self = task.status.value == .cancelled ? .skip(task) : .complete(task)
+    }
+
+    /// The change that stores that the user skips an occurrence now.
     ///
     /// - Parameters:
-    ///   - id: The id of the `Task`.
-    ///   - occurrence: The occurrence that the user completed.
-    ///   - versionID: The id of the version that the user saw.
+    ///   - occurrence: The occurrence.
     ///   - subject: The exact text for the user's reference.
-    ///   - completedAt: When the user completed the occurrence, with the UTC offset of their device.
-    ///   - writtenAt: When the resource is written, if that is later.
+    ///   - date: The current point in time.
+    ///   - timeZone: The time zone in which the user is.
+    ///   - reason: Why the user skips it.
+    static func skip(
+        _ occurrence: TaskOccurrence,
+        by subject: String,
+        at date: Date,
+        in timeZone: TimeZone,
+        reason: CodeableConcept?
+    ) throws -> Self {
+        .skip(try ModelsR4.Task(status: .cancelled, of: occurrence, by: subject, at: date, in: timeZone, reason: reason))
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension ModelsR4.Task {
+    /// Creates the resource for an occurrence that the user has done or skipped now.
+    ///
+    /// - Parameters:
+    ///   - status: `completed` or `cancelled`.
+    ///   - occurrence: The occurrence.
+    ///   - subject: The exact text for the user's reference.
+    ///   - date: When the user did or skipped the occurrence.
+    ///   - timeZone: The time zone in which the user is.
+    ///   - reason: Why the user skipped the occurrence.
     ///   - result: A reference to the result.
     init(
-        completing occurrence: TaskOccurrence.ID,
+        status: TaskStatus,
+        of occurrence: TaskOccurrence,
+        by subject: String,
+        at date: Date,
+        in timeZone: TimeZone,
+        reason: CodeableConcept? = nil,
+        result: Reference? = nil
+    ) throws {
+        self.init(
+            status: status,
+            of: occurrence.id,
+            id: UUID().uuidString.lowercased(),
+            versionID: occurrence.shownVersionID,
+            subject: subject,
+            at: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone),
+            reason: reason,
+            result: result
+        )
+    }
+
+    /// Creates the resource for an occurrence that the user has done or skipped.
+    ///
+    /// - Parameters:
+    ///   - status: `completed` or `cancelled`.
+    ///   - occurrence: The occurrence.
+    ///   - id: The id of the `Task`.
+    ///   - versionID: The id of the version that the user saw.
+    ///   - subject: The exact text for the user's reference.
+    ///   - happenedAt: When the user did or skipped the occurrence, with the UTC offset of their device.
+    ///   - writtenAt: When the resource is written, if that is later.
+    ///   - reason: Why the user skipped the occurrence.
+    ///   - result: A reference to the result.
+    init(
+        status: TaskStatus,
+        of occurrence: TaskOccurrence.ID,
         id: String,
         versionID: String,
         subject: String,
-        at completedAt: DateTime,
+        at happenedAt: DateTime,
         writtenAt: DateTime? = nil,
-        result: Reference?
+        reason: CodeableConcept? = nil,
+        result: Reference? = nil
     ) {
         var parts = [Extension(url: SchedulerFormat.Part.date, value: .date(FHIRPrimitive(FHIRDate(occurrence.date))))]
         if let time = occurrence.time {
             parts.append(Extension(url: SchedulerFormat.Part.time, value: .time(FHIRPrimitive(FHIRTime(time)))))
         }
         self.init(
-            authoredOn: FHIRPrimitive(writtenAt ?? completedAt),
-            executionPeriod: Period(end: FHIRPrimitive(completedAt)),
+            authoredOn: FHIRPrimitive(writtenAt ?? happenedAt),
+            executionPeriod: Period(end: FHIRPrimitive(happenedAt)),
             extension: [Extension(extension: parts, url: SchedulerFormat.Extension.occurrence)],
             focus: Reference(
                 identifier: occurrence.task.fhirIdentifier,
@@ -103,9 +158,10 @@ extension ModelsR4.Task {
             for: Reference(reference: FHIRPrimitive(FHIRString(subject))),
             id: FHIRPrimitive(FHIRString(id)),
             intent: "order",
-            lastModified: FHIRPrimitive(writtenAt ?? completedAt),
+            lastModified: FHIRPrimitive(writtenAt ?? happenedAt),
             output: result.map { [TaskOutput(type: CodeableConcept(text: "Result"), value: .reference($0))] },
-            status: FHIRPrimitive(.completed)
+            status: FHIRPrimitive(status),
+            statusReason: reason
         )
     }
 }

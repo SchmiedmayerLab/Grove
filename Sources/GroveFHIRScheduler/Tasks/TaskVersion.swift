@@ -42,12 +42,18 @@ public struct TaskVersion: Identifiable, Hashable, Sendable {
 
     /// When the task is due in this version.
     public var schedule: TaskSchedule {
-        TaskSchedule(
+        let start: TaskSchedule.Start = if let startDate = storedSchedule.startDate {
+            .on(startDate)
+        } else {
+            .after(storedSchedule.triggers.map { TaskSchedule.Trigger(task: $0.task.value, system: $0.task.system, days: Int($0.days)) })
+        }
+        let isDueOnDate = storedSchedule.rhythm == .once && storedSchedule.triggers.isEmpty
+        return TaskSchedule(
             rhythm: storedSchedule.rhythm,
             times: storedSchedule.times,
             duration: storedSchedule.duration,
-            start: .on(storedSchedule.startDate),
-            end: storedSchedule.rhythm == .once ? .never : storedSchedule.period.lastDay.map { .on($0) } ?? .never
+            start: start,
+            end: isDueOnDate ? .never : storedSchedule.period.lastDay.map { .on($0) } ?? .never
         )
     }
 
@@ -111,6 +117,9 @@ extension TaskVersion {
         self.reminder = try TaskDefinition.Reminder(serviceRequest)
         self.component = serviceRequest.instantiatesCanonical?.first?.value?.description
         self.storedSchedule = try StoredSchedule(timing)
+        guard !storedSchedule.triggers.contains(where: { $0.task == task && $0.days == 0 }) else {
+            throw UnsupportedFormat("The task follows itself on the same day.")
+        }
         self.shared = SharedResource(serviceRequest)
     }
 }

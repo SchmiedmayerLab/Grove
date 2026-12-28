@@ -13,6 +13,7 @@ public import Grove
 import GroveFHIRContract
 import GroveFoundation
 // Only this type, because ModelsR4 also has an `Observation`, which hides the module that `@Observable` needs.
+public import struct ModelsR4.CodeableConcept
 public import class ModelsR4.Reference
 public import Observation
 
@@ -57,6 +58,8 @@ public import Observation
 /// - ``occurrence(_:)``
 /// - ``complete(_:result:)``
 /// - ``undoCompletion(of:)``
+/// - ``skip(_:reason:)``
+/// - ``undoSkipping(_:)``
 ///
 /// ### Problems
 /// - ``issues``
@@ -929,7 +932,7 @@ extension FHIRScheduler {
             }
             // Servers limit how much can be stored at once.
             for start in stride(from: 0, to: resources.count, by: 100) {
-                let changes = resources[start..<min(start + 100, resources.count)].map { Change.complete($0) }
+                let changes = resources[start..<min(start + 100, resources.count)].map(Change.init(storing:))
                 await apply(try await connection.backend.save(changes), from: connection)
                 guard self.connection === connection else {
                     return .refused
@@ -982,7 +985,7 @@ extension FHIRScheduler {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRScheduler {
-    /// The reason why an occurrence couldn't be completed or undone.
+    /// The reason why an occurrence couldn't be completed, skipped or undone.
     public enum CompletionError: Error, Hashable, Sendable {
         /// The scheduler isn't connected to the data of a user, or the user has signed out in the meantime.
         case notConnected
@@ -1075,17 +1078,61 @@ extension FHIRScheduler {
             return []
         }
         let completions = occurrence.completions
-        let timeZone = environment.timeZone()
         for completion in completions {
-            guard self.connection === connection else {
-                throw CompletionError.notConnected
-            }
-            // FHIR doesn't allow a change before the resource was written, which the device's clock can claim.
-            let date = max(environment.now(), completion.resource.authoredOn?.value?.pointInTime?.date ?? .distantPast)
-            let change = Change.undo(task: completion.id, at: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone))
-            await apply(try await connection.backend.save([change]), from: connection)
+            let writtenAt = completion.resource.authoredOn?.value?.pointInTime?.date ?? .distantPast
+            try await undo(task: completion.id, writtenAt: writtenAt, with: connection)
         }
         return completions.flatMap(\.results)
+    }
+
+    /// Skips an occurrence that the user doesn't want to do, or can't do.
+    ///
+    /// The occurrence isn't open any more, and the user isn't reminded of it. Tasks that follow it are due as if the user had done it. They can still complete it
+    /// afterwards.
+    ///
+    /// This counts right away, also if the device is offline. If the occurrence isn't open, nothing is written. It doesn't matter what the task's
+    /// ``TaskOccurrence/completionPolicy`` is.
+    ///
+    /// - Parameters:
+    ///   - occurrence: The occurrence.
+    ///   - reason: Why the user skips it. Use a code if the app has to understand it later, or shows it in the user's language.
+    /// - Throws: ``CompletionError``, or an error if this couldn't be stored on this device.
+    public func skip(_ occurrence: TaskOccurrence, reason: CodeableConcept? = nil) async throws {
+        let connection = try await beginChangingCompletions()
+        defer {
+            connection.completionsLock.signal()
+        }
+        let occurrence = try currentState(of: occurrence, for: connection)
+        guard occurrence.state == .open else {
+            return
+        }
+        let change = try Change.skip(occurrence, by: connection.backend.subject, at: environment.now(), in: environment.timeZone(), reason: reason)
+        await apply(try await connection.backend.save([change]), from: connection)
+    }
+
+    /// Takes back that an occurrence was skipped, also if a study excused the user from it. It is then open again, unless the user completed it.
+    ///
+    /// - Parameter occurrence: The occurrence.
+    /// - Throws: ``CompletionError``, or an error if this couldn't be stored on this device.
+    public func undoSkipping(_ occurrence: TaskOccurrence) async throws {
+        let connection = try await beginChangingCompletions()
+        defer {
+            connection.completionsLock.signal()
+        }
+        for skip in try currentState(of: occurrence, for: connection).skips {
+            try await undo(task: skip.id, writtenAt: skip.authoredOn.date, with: connection)
+        }
+    }
+
+    /// Sets a `Task` to `entered-in-error`.
+    private func undo(task id: String, writtenAt: Date, with connection: Connection) async throws {
+        guard self.connection === connection else {
+            throw CompletionError.notConnected
+        }
+        // FHIR doesn't allow a change before the resource was written, which the device's clock can claim.
+        let date = max(environment.now(), writtenAt)
+        let change = Change.undo(task: id, at: try ExchangeInstant.fhirDateTime(date, offsetIn: environment.timeZone()))
+        await apply(try await connection.backend.save([change]), from: connection)
     }
 
     /// Waits until no other completion is changed, so that a double tap doesn't write two completions.

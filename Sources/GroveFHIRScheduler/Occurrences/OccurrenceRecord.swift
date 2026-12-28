@@ -24,6 +24,10 @@ struct OccurrenceRecord: Sendable {
     let id: String
     let occurrence: TaskOccurrence.ID
     let authoredOn: PointInTime
+    /// When the user did or skipped the occurrence. If that isn't known, it is when the `Task` was written.
+    let happenedAt: PointInTime
+    /// The local date of ``happenedAt``, where the user was.
+    let day: LocalDate
     /// The id of the version that the `Task` points to.
     let versionID: String
     let status: Status
@@ -62,8 +66,11 @@ extension OccurrenceRecord {
         guard authoredOn <= lastModified else {
             throw UnsupportedFormat("The resource was changed before it was written.")
         }
+        let happened = try Self.whenItHappened(task)
         self.id = id
         self.authoredOn = authoredOn
+        self.happenedAt = happened.at
+        self.day = happened.on
         self.versionID = versionID
         self.occurrence = try TaskOccurrence.ID(task: identifier, occurrenceOf: task)
         self.status = try Self.status(of: task, id: id)
@@ -72,6 +79,16 @@ extension OccurrenceRecord {
     /// Whether a `Task` belongs to the scheduler.
     static func isRecord(_ task: ModelsR4.Task) -> Bool {
         !task.extensions(named: SchedulerFormat.Extension.occurrence).isEmpty
+    }
+
+    private static func whenItHappened(_ task: ModelsR4.Task) throws(UnsupportedFormat) -> (at: PointInTime, on: LocalDate) {
+        // A server doesn't always know when the user skipped an occurrence.
+        let isWrittenDown = task.executionPeriod?.end != nil && [.completed, .cancelled].contains(task.status.value)
+        guard let dateTime = (isWrittenDown ? task.executionPeriod?.end : task.authoredOn)?.value,
+              let pointInTime = dateTime.pointInTime, let day = LocalDate(dateTime.date) else {
+            throw UnsupportedFormat("The time at which the occurrence was done or skipped has no time or no UTC offset.")
+        }
+        return (pointInTime, day)
     }
 
     private static func status(of task: ModelsR4.Task, id: String) throws(UnsupportedFormat) -> Status {

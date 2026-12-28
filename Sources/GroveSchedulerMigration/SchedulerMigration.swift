@@ -10,6 +10,7 @@
 public import Grove
 public import GroveFHIRScheduler
 @_spi(APISupport) public import GroveScheduler
+public import ModelsR4
 import OSLog
 import SwiftData
 
@@ -32,6 +33,10 @@ import SwiftData
 ///
 /// ## Topics
 ///
+/// ### Creating the module
+/// - ``init()``
+/// - ``init(skipReason:)``
+///
 /// ### Moving tasks
 /// - ``register(_:as:revision:run:renamed:)``
 ///
@@ -50,7 +55,19 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     // periphery:ignore - holding it keeps the subscription alive
     private var outcomeSubscription: AnyObject?
 
-    nonisolated public init() {}
+    private let skipReason: @MainActor (Outcome) -> CodeableConcept?
+
+    nonisolated public init() {
+        self.skipReason = { _ in nil }
+    }
+
+    /// Creates the module for an app that lets the user skip tasks in the old scheduler.
+    ///
+    /// - Parameter skipReason: Returns why the user skipped a task, or `nil` if they did it. The old scheduler doesn't know the difference, so an app has to store it
+    ///     with the outcome.
+    nonisolated public init(skipReason: @escaping @MainActor (Outcome) -> CodeableConcept?) {
+        self.skipReason = skipReason
+    }
 
     @_documentation(visibility: internal)
     public func configure() {
@@ -162,8 +179,10 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         let movingTasks = MovingTasks(
             scheduler: earlierScheduler,
             newIDs: newIDs,
+            triggers: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.triggers) }).filter { !$0.value.isEmpty },
             earliestDate: earliestDate,
-            tasksOfThePast: tasksOfThePast
+            tasksOfThePast: tasksOfThePast,
+            skipReason: skipReason
         )
         self.movingTasks[set] = movingTasks
         return try await scheduler.register(
@@ -208,6 +227,11 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition {
+    /// The ids of the tasks that this one follows.
+    fileprivate var triggers: Set<String> {
+        if case .after(let triggers) = schedule.start { Set(triggers.map(\.task)) } else { [] }
+    }
+
     /// Whether the task was due once, before the first date that the tasks of its set are about.
     fileprivate func isOver(before earliestDate: LocalDate?) -> Bool {
         if let earliestDate, schedule.rhythm == .once, case .on(let date) = schedule.start {

@@ -189,6 +189,7 @@ extension SimulatedWorld {
                 times: [],
                 duration: nil,
                 statedStartDate: latest.storedSchedule.startDate,
+                triggers: [],
                 period: ActivePeriod(firstDay: lastDay.adding(days: 1), lastDay: nil)
             )))
             changed.append(try LosslessJSONValue(encoding: serviceRequest))
@@ -303,12 +304,12 @@ extension SimulatedWorld {
         let id = "completion-\(sequence)"
         completions[id] = false
         let completion = ModelsR4.Task(
-            completing: occurrence.id,
+            status: .completed,
+            of: occurrence.id,
             id: id,
             versionID: occurrence.shownVersionID,
             subject: Self.subject,
-            at: try now(in: devices[device].timeZone),
-            result: nil
+            at: try now(in: devices[device].timeZone)
         )
         devices[device].unsent.append([.complete(completion)])
         try sync(device)

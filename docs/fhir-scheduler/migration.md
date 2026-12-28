@@ -32,11 +32,12 @@ If a user has two devices, their completions are added together.
 
 | Old data | What happens |
 |---|---|
-| Completions (`Outcome`) | Each one becomes a `Task` with the status `completed`. |
+| Completions (`Outcome`) | Each one becomes a `Task` with the status `completed`. If the app says that the user has skipped the event, the status is `cancelled`. |
+| Completions that the old scheduler has deleted | They are restored for tasks that follow themselves, see [Tasks that follow others](#tasks-that-follow-others). |
 | Start dates of the schedules | They stay, so that "every 2 weeks" keeps its rhythm, unless the app sets another one. See [The start date](#the-start-date). |
 | Missed occurrences | They are shown again, back to the last change of the task's schedule ([D30](decisions.md#d30-missed-occurrences-go-back-to-the-last-change-of-a-schedule)). See [The first day](#the-first-day). |
 | Old versions of tasks | Not imported ([D11](decisions.md#d11-the-migration-imports-completions-and-start-dates-but-no-old-versions)). The device keeps them, see [below](#the-old-store-stays-on-the-device). |
-| Values attached to tasks and outcomes | Not imported. If an app marks an outcome with a value that means something else than "done", such as "skipped", it is imported as done. See [Before My Heart Counts can switch](#before-my-heart-counts-can-switch). |
+| Values attached to tasks and outcomes | Not imported. An app that marks outcomes as skipped tells the migration which ones, and why (`SchedulerMigration(skipReason:)`). Otherwise, they are imported as done, and this can't be corrected later. |
 | Completions of tasks that the app no longer has | Not imported. The app can ask for them. |
 
 The history before the migration is therefore shown with the current wording and schedule.
@@ -116,7 +117,34 @@ If the schedule has no due date from then on, the task applies from its last due
 
 A task that is due once applies from its start date, so it stays visible until the user does it. Whether they still can depends on the completion policy: `sameDay` only allows the day itself, but always allowed other days [in the old scheduler](#what-is-different).
 
+For a task that follows others, see [below](#tasks-that-follow-others).
+
 The first day is only used if the task isn't stored yet. If a new device of the user registers the tasks before the one with the old data, missed occurrences from before that day aren't shown. Completions are.
+
+### Tasks that follow others
+
+The old scheduler can't express that a task follows others. `StudyManager` creates a new version of the follow-up instead whenever the user has done the other task, and this version is due once.
+If the user does the other task before its time, `StudyManager` creates the next version before that time too. This deletes the completion, because the old scheduler doesn't allow a completion after the end of a version.
+My Heart Counts has an ECG that is due at noon every 5 days, so every ECG that a participant did in the morning of its day has lost its completion.
+
+What the user has done is therefore read from the old versions:
+
+1. Versions one after another with the same start belong to one **event**. They only differ in something else, such as the text.
+2. The user did the trigger when the first of these versions was created (`effectiveFrom`).
+3. If the task follows itself and there is a later event, the user has done this one. If its completion is missing, it is restored: it was done when the next event was created. The exception is if the user did another trigger within the minute before that.
+
+A restored completion is marked with `restored`, because the old scheduler doesn't say whether the user did or skipped the event. It is imported as done (**assumption A29**).
+
+**The first day** is the local date on which the first of these versions was created. No trigger before that day led to a follow-up. It isn't moved to the last time that the user has joined, because the task would then not know the last trigger from before.
+
+**The occurrence** of a completion is found with the day on which the user did the trigger, and not with the old date. The study can have changed the number of days since, and `StudyManager` keeps the date of an event that is still to come.
+The completions of all these tasks are assigned in the order in which the user made them, because each one can lead to the next. Each one gets the follow-up that is due on the day of its trigger plus the number of days, or at most one day away from it, because the user can have been in another time zone. If there is none, it gets this date.
+
+If the user did two ECGs on the same day, the old scheduler has never shown another one. In the new scheduler, they go on.
+
+**Accepted:** if a device without the old data registers the tasks first, they only apply from that day on. A follow-up that was due before then, and all that would come after it, are lost on both devices. The same happens if a user has no old data at all, see [Before My Heart Counts can switch](#before-my-heart-counts-can-switch).
+
+These rules were tested with random participants whose data was stored in the old scheduler in the same way.
 
 ### Converting a completion
 
@@ -221,9 +249,12 @@ Reminder identifiers must not start with `<bundle id>.scheduler.notification`, b
 
 My Heart Counts is an app for a heart study, and the reason for this redesign. It uses `GroveScheduler` through `GroveStudy`, which turns a study's definition into tasks.
 
-**Tasks that follow a completion.** Every completed ECG leads to another ECG 5 days later, and every completed 6-minute walk test to another one 14 days later.
-These need [relative schedules](occurrences.md#relative-schedules), which aren't part of the first iteration.
-Until then, both tasks stay in the old scheduler, together with the first ECG and the first walk test, because the old scheduler only reacts to its own completions. `GroveFHIRStudy` [leaves them out](studies.md#which-schedules-become-tasks). The other 14 tasks can move.
+**ECGs and walk tests.** Every completed ECG leads to another ECG 5 days later, and every completed 6-minute walk test to another one 14 days later. The new scheduler does this, but the app has to change two things:
+
+- **One ECG must not count twice.** If the user records an ECG without opening its task, the app completes the task as soon as the ECG arrives. Then it completes the first open ECG of the next two weeks, unless the version of that task is newer than the ECG. In the new scheduler, a version applies for a long time, so the next ECG would be marked as done right away. The app has to choose the open occurrence before the user starts, and complete only that one afterwards if it is still open.
+- **An additional ECG** or walk test should only complete an occurrence that is due today or earlier. Otherwise, each additional one moves the next one further away.
+
+**Users without old data.** Someone who has deleted the app before, or has a new phone, has no old data, and the server doesn't have their tasks yet. Their first ECG was due long ago, so it isn't stored, and without it there is never another one. If the server has no tasks of the current enrollment and the device has no old data, the app has to [start over](studies.md#leaving-and-joining-again). This applies to all devices of the user, so old data on another phone isn't imported any more.
 
 **When a user takes part.** The app has to store [the periods](studies.md#when-a-user-takes-part) in which a user takes part, once per user and as plain dates.
 Today, the server stores the point in time at which the account was created, and records when the user leaves and joins again.
@@ -236,6 +267,6 @@ Two devices can store the list at the same time, so only the first one may count
 
 **Everything that reads completions.** Achievements, for example, count completed tasks and read articles in the old scheduler. They have to include the completions of the new one.
 
-**Skipped tasks.** The app completes an ECG with a note if the participant can't record one, and doesn't count it as done. This doesn't matter yet, because the ECGs stay in the old scheduler. It has to be solved before they move, because such an outcome would be imported as done, and that can't be corrected later. How an app says that an outcome means "skipped" is open ([Q17](decisions.md#open-questions)).
+**Skipped tasks.** The app completes an ECG with a note if the participant can't record one, and doesn't count it as done. It has to [skip](behavior.md#skipping-an-occurrence) the ECG instead, and tell the migration which old outcomes have this note. When the next ECG arrives, it must only complete occurrences that are open, and not all that aren't done.
 
 **A task without a time.** One task is due 2 days after the activation without a time of day. In `GroveScheduler`, it gets the time of the activation. In the new scheduler, it takes the whole day.

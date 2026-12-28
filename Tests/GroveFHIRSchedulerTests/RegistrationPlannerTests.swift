@@ -42,6 +42,10 @@ struct RegistrationPlannerTests {
             self.today = today
         }
 
+        static func definition(_ title: TaskDefinition.Text = "v1", schedule: TaskSchedule) -> TaskDefinition {
+            definition(title, schedule)
+        }
+
         static func definition(_ title: TaskDefinition.Text = "v1", _ schedule: TaskSchedule = .daily()) -> TaskDefinition {
             TaskDefinition(id: task.value, title: title, schedule: schedule)
         }
@@ -104,6 +108,7 @@ struct RegistrationPlannerTests {
                     times: [],
                     duration: nil,
                     statedStartDate: firstDay,
+                    triggers: [],
                     period: ActivePeriod(firstDay: firstDay, lastDay: lastDay)
                 ),
                 replacing: nil,
@@ -748,5 +753,64 @@ struct RegistrationPlannerTests {
         try device.register([Device.definition("v1")], revision: 4)
         device.today = "2027-01-20"
         #expect(try device.register([Device.definition("v1")], revision: 4, run: 2).map(\.count) == [2])
+    }
+
+    // MARK: Tasks that follow others
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func followUpIsAlwaysStored() throws {
+        var device = Device(today: "2027-01-04")
+        let schedule = TaskSchedule.once(at: "12:00", starting: .after([.init(task: "a", days: 5), .init(task: "b", days: 2)]))
+        try device.register([Device.definition(schedule: schedule)], revision: 1)
+        #expect(device.versions.map(\.period) == [ActivePeriod(firstDay: "2027-01-04", lastDay: nil)])
+        // Nothing has changed. The order of the tasks that it follows doesn't matter.
+        let same = TaskSchedule.once(at: "12:00", starting: .after([.init(task: "b", days: 2), .init(task: "a", days: 5)]))
+        #expect(try device.register([Device.definition(schedule: same)], revision: 2).isEmpty)
+
+        device.today = "2027-01-10"
+        let other = TaskSchedule.once(at: "12:00", starting: .after([.init(task: "a", days: 7), .init(task: "b", days: 2)]))
+        try device.register([Device.definition(schedule: other)], revision: 3)
+        #expect(device.versions.map(\.period) == [
+            ActivePeriod(firstDay: "2027-01-04", lastDay: "2027-01-09"), ActivePeriod(firstDay: "2027-01-10", lastDay: nil)
+        ])
+        // It is stored again after a break, although nobody knows whether it will be due.
+        try device.end(run: 1, on: "2027-01-12")
+        device.today = "2027-01-20"
+        try device.register([Device.definition(schedule: other)], revision: 3, run: 2)
+        #expect(device.versions.last?.period == ActivePeriod(firstDay: "2027-01-20", lastDay: nil))
+        #expect(device.versions.count == 3)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func followUpWithAnEnd() throws {
+        var device = Device(today: "2027-01-04")
+        func definition(until end: TaskSchedule.End) -> TaskDefinition {
+            Device.definition(schedule: TaskSchedule(rhythm: .once, start: .after("a", days: 5), end: end))
+        }
+        try device.register([definition(until: .on("2027-01-03"))], revision: 1)
+        #expect(device.versions.isEmpty)
+        try device.register([definition(until: .on("2027-01-20"))], revision: 2)
+        #expect(device.versions.map(\.period) == [ActivePeriod(firstDay: "2027-01-04", lastDay: "2027-01-20")])
+        #expect(device.versions.first?.supported?.schedule.end == .on("2027-01-20"))
+        device.today = "2027-01-05"
+        try device.register([definition(until: .never)], revision: 3)
+        #expect(device.versions.map(\.period?.lastDay) == ["2027-01-04", nil])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [true, false])
+    func taskBecomesAFollowUpOrStopsBeingOne(isFollowUpAtFirst: Bool) throws {
+        var device = Device(today: "2027-01-04")
+        let schedules: [TaskSchedule] = [.once(starting: .after("a", days: 5)), .daily()]
+        try device.register([Device.definition(schedule: schedules[isFollowUpAtFirst ? 0 : 1])], revision: 1)
+        device.today = "2027-01-10"
+        try device.register([Device.definition(schedule: schedules[isFollowUpAtFirst ? 1 : 0])], revision: 2)
+        #expect(device.versions.count == 2)
+        // There is no start date to keep, so the task counts from today.
+        #expect(device.versions.map(\.startDate) == (isFollowUpAtFirst ? [nil, "2027-01-10"] : ["2027-01-04", nil]))
+        #expect(device.versions.last?.supported?.storedSchedule.startDate == (isFollowUpAtFirst ? "2027-01-10" : nil))
+        #expect(try device.register([Device.definition(schedule: schedules[isFollowUpAtFirst ? 1 : 0])], revision: 3).isEmpty)
     }
 }

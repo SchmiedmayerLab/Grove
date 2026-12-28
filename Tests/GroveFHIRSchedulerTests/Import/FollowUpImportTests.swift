@@ -1,0 +1,175 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GroveFHIRContract
+@testable import GroveFHIRScheduler
+import ModelsR4
+import Testing
+
+
+/// Tests how completions are imported for tasks that follow others, see "Tasks that follow others" in `docs/fhir-scheduler/migration.md`.
+@Suite
+struct FollowUpImportTests {
+    /// A user with an ECG that is due 5 days after the last one, whose completions are imported on 1 February 2027.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private struct Device {
+        static let system = "https://example.org/my-app/tasks"
+        static let today: LocalDate = "2027-02-01"
+
+        var store = ResourceStore()
+
+        var state: SchedulerState {
+            SchedulerState(store.snapshot(generation: 0), subject: "Patient/x")
+        }
+
+        /// The occurrences, such as "ecg 11 done".
+        var occurrences: [String] {
+            state.occurrences(in: "2027-01-01"..."2027-01-31").map { "\($0.id.task.value) \($0.date.day) \($0.state)" }
+        }
+
+        init() throws {
+            let ecg = TaskSchedule.once(at: "12:00", starting: .after([.init(task: "first", days: 5), .init(task: "ecg", days: 5)]))
+            let tasks = [
+                TaskDefinition(id: "first", title: "First", schedule: .once(on: "2027-01-02", at: "12:00"), firstDay: "2027-01-01"),
+                TaskDefinition(id: "ecg", title: "ECG", schedule: ecg, firstDay: "2027-01-01")
+            ]
+            let planner = RegistrationPlanner(
+                subject: "Patient/x",
+                identifierSystem: Self.system,
+                today: Self.today,
+                now: try ExchangeInstant.fhirDateTime(TimeZone.gmt.date(of: Self.today, at: "12:00"))
+            )
+            let revision = FHIRScheduler.TaskSetRevision(set: "https://example.org/my-app/task-sets/main", run: 1, revision: 1)
+            for changes in planner.plan(registering: tasks, as: revision, in: state).units {
+                try store.apply(changes)
+            }
+        }
+
+        /// A completion on a day of January at 18:00.
+        ///
+        /// - Parameters:
+        ///   - date: The day on which it was due.
+        ///   - trigger: The day on which the user did the one before.
+        static func completion(
+            _ id: String,
+            of task: String = "ecg",
+            due date: Int,
+            on day: Int,
+            after trigger: Int? = nil,
+            reason: String? = nil,
+            timeZone: TimeZone = .gmt
+        ) throws -> EarlierCompletion {
+            func time(on day: Int, hour: Int) throws -> Date {
+                TimeZone.gmt.date(of: try #require(LocalDate(year: 2027, month: 1, day: day)), at: try #require(LocalTime(hour: hour, minute: 0, second: 0)))
+            }
+            return EarlierCompletion(
+                id: id,
+                task: task,
+                date: LocalDate(try time(on: date, hour: 12), in: timeZone),
+                time: "12:00",
+                completedAt: try time(on: day, hour: 18),
+                timeZone: timeZone,
+                origin: EarlierCompletion.Origin(task: "old", effectiveFrom: try time(on: 1, hour: 0), start: try time(on: date, hour: 12)),
+                skipReason: reason.map { CodeableConcept(text: FHIRPrimitive(FHIRString($0))) },
+                triggeredAt: try trigger.map { try time(on: $0, hour: 18) }
+            )
+        }
+
+        mutating func load(_ completions: [EarlierCompletion], first count: Int = .max) throws {
+            let planner = CompletionImport(
+                subject: "Patient/x",
+                identifierSystem: Self.system,
+                today: Self.today,
+                now: try ExchangeInstant.fhirDateTime(TimeZone.gmt.date(of: Self.today, at: "12:00"))
+            )
+            try store.apply(planner.resources(for: completions, in: state).prefix(count).map(FHIRScheduler.Change.init(storing:)))
+        }
+    }
+
+    /// Each one leads to the next one, so they have to be imported in the right order, and not in the order of their ids.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func seriesOfCompletions() throws {
+        let completions = [
+            try Device.completion("a", due: 13, on: 13, after: 8),
+            try Device.completion("b", due: 7, on: 8, after: 2, reason: "No watch"),
+            try Device.completion("c", of: "first", due: 2, on: 2),
+            // It was done early.
+            try Device.completion("d", due: 18, on: 15, after: 13)
+        ]
+        var device = try Device()
+        try device.load(completions)
+        #expect(device.occurrences == ["first 2 done", "ecg 7 skipped", "ecg 13 done", "ecg 18 done", "ecg 20 open"])
+        #expect(device.state.unsupported.isEmpty)
+        // Nothing is imported twice, and an import that was interrupted gives the same result.
+        try device.load(completions)
+        #expect(device.store.count == 6)
+        for count in 1...3 {
+            var interrupted = try Device()
+            try interrupted.load(completions, first: count)
+            #expect(interrupted.store.count == 2 + count)
+            try interrupted.load(completions)
+            #expect(interrupted.occurrences == device.occurrences)
+        }
+    }
+
+    /// The old scheduler has used another number of days. Its dates are wrong then, but the last completion still leads to the next one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func otherNumberOfDays() throws {
+        var device = try Device()
+        try device.load([
+            try Device.completion("a", of: "first", due: 2, on: 2),
+            try Device.completion("b", due: 5, on: 5, after: 2),
+            try Device.completion("c", due: 8, on: 8, after: 5)
+        ])
+        #expect(device.occurrences == ["first 2 done", "ecg 7 done", "ecg 10 done", "ecg 13 open"])
+    }
+
+    /// The completion before it is missing. It must not count for another one that the user hasn't done.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func missingTrigger() throws {
+        var device = try Device()
+        try device.load([
+            try Device.completion("a", of: "first", due: 2, on: 2),
+            try Device.completion("b", due: 17, on: 17, after: 12)
+        ])
+        #expect(device.occurrences == ["first 2 done", "ecg 7 open", "ecg 17 done", "ecg 22 open"])
+        // Nothing says when the one before was done.
+        try device.load([try Device.completion("c", due: 27, on: 27)])
+        #expect(device.occurrences == ["first 2 done", "ecg 7 open", "ecg 17 done", "ecg 22 open", "ecg 27 done"])
+    }
+
+    /// The user did the first one in Los Angeles, where it was still the day before, and has registered the tasks in Auckland.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func otherTimeZone() throws {
+        let auckland = try #require(TimeZone(identifier: "Pacific/Auckland"))
+        var device = try Device()
+        try device.load([try Device.completion("a", of: "first", due: 2, on: 2)])
+        try device.load([try Device.completion("b", due: 7, on: 7, after: 2, timeZone: auckland)])
+        #expect(device.occurrences == ["first 2 done", "ecg 7 done", "ecg 13 open"])
+    }
+
+    /// The second one is a day away in this time zone, but its nearest occurrence belongs to the first one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func occurrenceIsNotUsedTwice() throws {
+        let auckland = try #require(TimeZone(identifier: "Pacific/Auckland"))
+        var device = try Device()
+        try device.load([try Device.completion("a", of: "first", due: 2, on: 2)])
+        try device.load([
+            try Device.completion("b", due: 7, on: 3, after: 1, timeZone: auckland),
+            try Device.completion("c", due: 7, on: 5, after: 2, timeZone: auckland)
+        ])
+        // The first one was done early, so another one is due on 9 January.
+        #expect(device.occurrences == ["first 2 done", "ecg 7 done", "ecg 9 done", "ecg 11 open"])
+    }
+}

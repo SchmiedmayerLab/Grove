@@ -33,7 +33,7 @@ struct OccurrenceTimeTests {
         }
         if isDone {
             let id = TaskOccurrence.ID(task: TaskIdentifier(system: system, value: "x"), date: date, time: time)
-            let completion = ModelsR4.Task(completing: id, id: "c", versionID: "x", subject: "Patient/x", at: "2020-01-01T00:00:00Z", result: nil)
+            let completion = ModelsR4.Task(status: .completed, of: id, id: "c", versionID: "x", subject: "Patient/x", at: "2020-01-01T00:00:00Z")
             try store.apply([.complete(completion)])
         }
         return try #require(SchedulerState(store.snapshot(generation: 0)).occurrences(in: date...date).first)

@@ -146,8 +146,8 @@ struct StudyMigrationTests {
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func everythingThatTheSchedulerSupportsMoves() async throws {
+    @Test(arguments: [false, true])
+    func everythingMoves(isECGDone: Bool) async throws {
         let device = Device()
         let study = try study()
         // The user joined 18 days ago, and has installed the app again today.
@@ -155,24 +155,29 @@ struct StudyMigrationTests {
         #expect(try device.oldEvents == ["110 -18", "110 -4", "120 0", "130 0", "110 10"].sorted { $0.numbers.day < $1.numbers.day })
         try device.completeOldEvents(110)
         try device.completeOldEvents(120)
+        if isECGDone {
+            try device.completeOldEvents(130)
+            // `StudyManager` starts to listen a moment after it was created, and creates the next one a moment after the completion.
+            for _ in 0..<1000 where try !device.oldEvents.contains("131 5") {
+                try await _Concurrency.Task.sleep(for: .milliseconds(5))
+            }
+        }
 
         let participation = StudyParticipation(joinedOn: device.today.adding(days: -18))
         #expect(try await device.migration.register(study, for: participation) == .done)
         // What was done stays done, also if its day is another one now.
-        #expect(device.newOccurrences() == ["110 -18 done", "120 -18 done", "110 -4 done", "110 10"].sorted { $0.numbers.day < $1.numbers.day })
+        let ecg = isECGDone ? ["130 -18 done", "131 5"] : ["130 -18"]
+        #expect(device.newOccurrences() == (["110 -18 done", "120 -18 done", "110 -4 done", "110 10"] + ecg).sorted { $0.numbers < $1.numbers })
         #expect(device.new.issues.isEmpty)
-        // The ECG stays in the old scheduler, because only that one can create the next one.
-        #expect(try device.oldEvents == ["130 0"])
-        try device.completeOldEvents(130)
-        // `StudyManager` starts to listen a moment after it was created, and creates the next one a moment after the completion.
-        for _ in 0..<1000 where try device.oldEvents.count < 2 {
-            try await _Concurrency.Task.sleep(for: .milliseconds(5))
-        }
-        #expect(try device.oldEvents == ["130 0 done", "131 5"])
-        #expect(try device.migration.unimportedOutcomes().count == 1)
+        #expect(try device.oldEvents.isEmpty)
+        #expect(try device.migration.unimportedOutcomes().isEmpty)
 
-        #expect(try await device.migration.register(study, for: participation) == .done)
-        #expect(device.newOccurrences().count == 4)
+        // From now on, the new scheduler creates the next one.
+        if !isECGDone {
+            let occurrence = try #require(device.new.occurrences(on: device.today.adding(days: -18)).last)
+            try await device.new.complete(occurrence)
+            #expect(device.newOccurrences().filter { $0.hasPrefix("13") } == ["130 -18 done", "131 5"])
+        }
     }
 
     /// The user has left and joined again before this device is updated. Nothing in between was missed.
@@ -187,7 +192,7 @@ struct StudyMigrationTests {
         participation.leave(on: device.today.adding(days: -30))
         participation.rejoin(on: device.today.adding(days: -5), .resume)
         #expect(try await device.migration.register(study, for: participation) == .done)
-        #expect(device.newOccurrences() == ["120 -60 done", "110 -4", "110 10"])
+        #expect(device.newOccurrences() == ["120 -60 done", "130 -60", "110 -4", "110 10"])
     }
 
     /// The tasks end, but nothing is imported. The app can find that out before it deletes the old data.
@@ -284,7 +289,7 @@ struct StudyMigrationTests {
         participation.rejoin(on: device.today.adding(days: -10), .startOver)
         #expect(try await device.migration.register(study, for: participation) == .done)
         #expect(!device.newOccurrences(enrollment: 2).contains { $0.hasPrefix("140") })
-        #expect(try device.oldEvents == ["130 0"])
+        #expect(try device.oldEvents.isEmpty)
         #expect(device.newOccurrences(enrollment: 2).contains("120 -10"))
     }
 
@@ -302,8 +307,8 @@ struct StudyMigrationTests {
         var participation = StudyParticipation(joinedOn: device.today.adding(days: -18))
         participation.rejoin(on: device.today.adding(days: 1), .startOver)
         #expect(try await device.migration.register(study, for: participation) == .done)
-        #expect(device.newOccurrences(enrollment: 2) == ["110 1", "120 1", "110 15"])
-        #expect(try device.oldEvents == ["130 0"])
+        #expect(device.newOccurrences(enrollment: 2) == ["110 1", "120 1", "130 1", "110 15"])
+        #expect(try device.oldEvents.isEmpty)
         #expect(try device.migration.unimportedOutcomes().count == outcomes)
     }
 }
@@ -311,9 +316,9 @@ struct StudyMigrationTests {
 
 extension String {
     /// The numbers in the description of an event.
-    fileprivate var numbers: (schedule: Int, day: Int) {
+    fileprivate var numbers: (day: Int, schedule: Int) {
         let parts = split(separator: " ").compactMap { Int($0) }
-        return (parts[0], parts[1])
+        return (parts[1], parts[0])
     }
 }
 #endif

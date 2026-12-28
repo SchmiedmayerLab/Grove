@@ -18,10 +18,8 @@ import GroveStudyDefinition
 struct StudyTasks: Sendable {
     /// The reason why a schedule of a study has no task.
     enum Omission: Error, Hashable, Sendable {
-        /// It starts when the user has done something else, which the scheduler doesn't support yet.
-        case isFollowUp
-        /// Another schedule starts when the user has done its component. The old scheduler can only notice this if it keeps the component.
-        case hasFollowUp
+        /// It starts when the user has done a component, but nothing else in the study makes them do it.
+        case hasNoTrigger
         /// It starts with an event that never happens.
         case unsupportedEvent
         /// The study has no such component, or it is one that the user doesn't have to do anything for.
@@ -64,7 +62,6 @@ struct StudyTasks: Sendable {
         // The rules count first. Otherwise, an old release with a new revision of the study would end the tasks that only newer rules know.
         self.revision = Self.rulesVersion * Self.studyRevisionLimit + Int(definition.studyRevision)
 
-        let componentsWithFollowUp = Set(definition.componentSchedules.compactMap(\.trigger))
         var definitions: [TaskDefinition] = []
         var omissions: [UUID: Omission] = [:]
         var newIDs: [String: String] = [:]
@@ -73,12 +70,6 @@ struct StudyTasks: Sendable {
             do {
                 guard schedules.insert(schedule.id).inserted else {
                     throw Omission.isDuplicate
-                }
-                guard schedule.trigger == nil else {
-                    throw Omission.isFollowUp
-                }
-                guard !componentsWithFollowUp.contains(schedule.componentId) else {
-                    throw Omission.hasFollowUp
                 }
                 var task = try TaskDefinition(schedule, of: study, for: enrollment)
                 task.earliestDay = enrollment.lastStart
@@ -128,19 +119,6 @@ extension StudyTasks {
             self.start = participation.periods.first { $0.enrollment == last.enrollment }?.start ?? last.start
             self.lastStart = last.start
             self.end = last.end
-        }
-    }
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension StudyDefinition.ComponentSchedule {
-    /// The component whose completion starts this schedule.
-    fileprivate var trigger: StudyDefinition.Component.ID? {
-        if case .once(.event(.completedTask(let componentId), _, _)) = scheduleDefinition {
-            componentId
-        } else {
-            nil
         }
     }
 }

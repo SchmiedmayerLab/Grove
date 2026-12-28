@@ -10,6 +10,7 @@
 import Foundation
 import GroveFHIRScheduler
 @_spi(APISupport) import GroveScheduler
+import ModelsR4
 import SwiftData
 
 
@@ -24,10 +25,14 @@ struct MovingTasks: EarlierScheduler {
     let scheduler: Scheduler
     /// The new ids of the tasks, by the ids that they have in the old scheduler.
     let newIDs: [String: String]
+    /// The new ids of the tasks that follow others, each with the ids of those.
+    let triggers: [String: Set<String>]
     /// The first date that the new tasks are about. Everything before that belongs to other tasks, which had the same ids in the old scheduler.
     let earliestDate: LocalDate?
     /// The new ids of tasks that were due once before that date. They aren't stored, but the old scheduler doesn't show them any more.
     let tasksOfThePast: [String]
+    /// Why the user skipped a task, or `nil` if they did it.
+    let skipReason: @MainActor (Outcome) -> CodeableConcept?
 
     func adapt(_ definition: TaskDefinition, today: LocalDate, for user: String) throws -> TaskDefinition {
         try scheduler.userDidSignIn(user)
@@ -38,6 +43,12 @@ struct MovingTasks: EarlierScheduler {
             predicate: #Predicate { ids.contains($0.id) },
             sortBy: [SortDescriptor(\.effectiveFrom)]
         ))
+        if triggers[definition.id] != nil {
+            var definition = definition
+            // The user has done the first trigger on that day, so every follow-up that the old scheduler has shown is on that day or later.
+            definition.firstDay = dueEvents(in: versions, of: user).first.map { LocalDate($0.triggeredAt) } ?? definition.firstDay
+            return definition
+        }
         guard let latest = versions.last else {
             return definition
         }
@@ -65,8 +76,10 @@ struct MovingTasks: EarlierScheduler {
         try scheduler.userDidSignIn(user)
         var descriptor = FetchDescriptor<Outcome>()
         descriptor.relationshipKeyPathsForPrefetching = [\.task]
+        let outcomes = try scheduler.context.fetch(descriptor)
+        let followUps = try followUps(of: user, outcomes: outcomes)
         var times: [PersistentIdentifier: EventTimes] = [:]
-        return try scheduler.context.fetch(descriptor).compactMap { outcome in
+        return followUps.restored + outcomes.compactMap { outcome in
             let task = outcome.task
             guard let newID = newIDs[task.id], scheduler.isOutcome(outcome, of: user) else {
                 return nil
@@ -84,7 +97,9 @@ struct MovingTasks: EarlierScheduler {
                 time: eventTimes.time(of: outcome.occurrenceStartDate),
                 completedAt: outcome.completionDate,
                 timeZone: eventTimes.timeZone,
-                origin: EarlierCompletion.Origin(task: task.id, effectiveFrom: task.effectiveFrom, start: outcome.occurrenceStartDate)
+                origin: EarlierCompletion.Origin(task: task.id, effectiveFrom: task.effectiveFrom, start: outcome.occurrenceStartDate),
+                skipReason: skipReason(outcome),
+                triggeredAt: followUps.triggerDates[task.persistentModelID]
             )
         }
     }
@@ -122,7 +137,9 @@ struct MovingTasks: EarlierScheduler {
     /// existed. So the task only applies from the day after the last difference.
     private func firstDay(of definition: TaskDefinition, replacing versions: [EarlierTask], today: LocalDate) -> LocalDate? {
         let schedule = definition.schedule
-        let startDate = schedule.startDate(stored: nil, today: today)
+        guard let startDate = schedule.startDate(stored: nil, today: today) else {
+            return nil
+        }
         guard schedule.rhythm != .once else {
             // It stays open until the user does it, and the completion of an earlier version needs an occurrence.
             return startDate
@@ -150,6 +167,107 @@ struct MovingTasks: EarlierScheduler {
         }
         // If the task is over, it still needs an occurrence. Otherwise, it isn't stored, and its completions have nothing to point to.
         return schedule.lastOccurrence(ifOverOn: firstDay ?? today, startDate: startDate) ?? firstDay
+    }
+}
+
+
+// MARK: Tasks that follow others
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension MovingTasks {
+    /// An event of a task that follows others.
+    ///
+    /// The old scheduler can't express that a task follows others. `StudyManager` gives the task a new version instead whenever the user has done one of them, and
+    /// that version is due once.
+    private struct DueEvent {
+        /// The versions with this event. There are several if something else about the task has changed.
+        var versions: [EarlierTask]
+        /// When the user did the other task.
+        let triggeredAt: Date
+    }
+
+    /// The events of a task that follows others, the first one first.
+    ///
+    /// - Parameters:
+    ///   - versions: All versions of the task, the first one first.
+    ///   - user: The reference to the user. What the task did for others doesn't count.
+    private func dueEvents(in versions: [EarlierTask], of user: String) -> [DueEvent] {
+        var events: [DueEvent] = []
+        for version in versions {
+            if let last = events.last?.versions.last, last.schedule.startDate == version.schedule.startDate {
+                events[events.count - 1].versions.append(version)
+            } else {
+                events.append(DueEvent(versions: [version], triggeredAt: version.effectiveFrom))
+            }
+        }
+        return events.filter { event in
+            scheduler.movedTasks.owner(at: event.triggeredAt)?.hasID(user) ?? true
+                && earliestDate.map { $0 <= LocalDate(event.triggeredAt) } ?? true
+        }
+    }
+
+    /// What the versions of all tasks say that follow others.
+    ///
+    /// When the user does such a task before its time, `StudyManager` creates the next version, which deletes the outcome of the current one. So a task that follows
+    /// itself was done if it has a later event.
+    ///
+    /// - Returns: The completions without an outcome, and when each version's event was triggered.
+    private func followUps(
+        of user: String,
+        outcomes: [Outcome]
+    ) throws -> (restored: [EarlierCompletion], triggerDates: [PersistentIdentifier: Date]) {
+        var restored: [EarlierCompletion] = []
+        var triggerDates: [PersistentIdentifier: Date] = [:]
+        let doneVersions = Set(outcomes.map(\.task.persistentModelID))
+        for (id, newID) in newIDs {
+            guard let triggers = triggers[newID] else {
+                continue
+            }
+            let versions = try scheduler.context.fetch(FetchDescriptor<EarlierTask>(
+                predicate: #Predicate { $0.id == id },
+                sortBy: [SortDescriptor(\.effectiveFrom)]
+            ))
+            let events = dueEvents(in: versions, of: user)
+            for event in events {
+                for version in event.versions {
+                    triggerDates[version.persistentModelID] = event.triggeredAt
+                }
+            }
+            guard triggers.contains(newID) else {
+                continue
+            }
+            let otherCompletions = outcomes
+                .filter { outcome in newIDs[outcome.task.id].map { $0 != newID && triggers.contains($0) } ?? false }
+                .map(\.completionDate)
+            for (event, next) in zip(events, events.dropFirst()) {
+                guard doneVersions.isDisjoint(with: event.versions.map(\.persistentModelID)) else {
+                    continue
+                }
+                // The next event can also come from another task, for example if the user had to start again on this device.
+                guard !otherCompletions.contains(where: { $0 <= next.triggeredAt && next.triggeredAt.timeIntervalSince($0) < 60 }) else {
+                    continue
+                }
+                let version = event.versions[event.versions.count - 1]
+                let times = EventTimes(version.schedule)
+                restored.append(EarlierCompletion(
+                    // Two devices with the same old data have to write the same.
+                    id: DerivedID.make(from: [user, id, String(Int64(event.triggeredAt.timeIntervalSince1970 * 1000))]),
+                    task: newID,
+                    date: times.date(of: version.schedule.startDate),
+                    time: times.time(of: version.schedule.startDate),
+                    completedAt: next.triggeredAt,
+                    timeZone: times.timeZone,
+                    origin: EarlierCompletion.Origin(
+                        task: id,
+                        effectiveFrom: version.effectiveFrom,
+                        start: version.schedule.startDate,
+                        isRestored: true
+                    ),
+                    triggeredAt: event.triggeredAt
+                ))
+            }
+        }
+        return (restored, triggerDates)
     }
 }
 

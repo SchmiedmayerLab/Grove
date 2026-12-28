@@ -89,7 +89,10 @@ extension SimulatedWorld {
             // A task that would never be due isn't stored.
             return definition.schedule.end == .never && definition.schedule.rhythm != .once ? ["A task isn't stored at all."] : []
         }
-        let startDate: LocalDate = if case .on(let date) = definition.schedule.start { date } else { latest.storedSchedule.startDate }
+        guard let storedStartDate = latest.storedSchedule.startDate else {
+            return ["A task follows others."]
+        }
+        let startDate = if case .on(let date) = definition.schedule.start { date } else { storedStartDate }
         let dueDates = DueDates(rhythm: definition.schedule.rhythm, startDate: startDate)
         let lastDay = definition.schedule.lastDay(startDate: startDate) ?? .distantFuture
         var problems: Set<String> = []
@@ -100,7 +103,7 @@ extension SimulatedWorld {
                 problems.insert("An old version applies in the future.")
             }
             let isExpected = dueDates.contains(day) && day <= lastDay
-            let isDue = version?.storedSchedule.dueDates.contains(day) ?? false
+            let isDue = version?.storedSchedule.dueDates?.contains(day) ?? false
             if isExpected != isDue {
                 problems.insert(isDue ? "There are too many occurrences in the future." : "Occurrences are missing in the future.")
             }
@@ -131,7 +134,7 @@ extension SimulatedWorld {
                 switch change {
                 case let .end(id, _, revision, _), let .void(id, revision, _):
                     history.versions.contains { $0.id == id } ? revision : nil
-                case .create, .complete, .undo:
+                case .create, .complete, .skip, .undo:
                     nil
                 }
             }.first

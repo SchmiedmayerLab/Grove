@@ -36,8 +36,7 @@ extension FHIRScheduler {
     /// Call this whenever the app starts, right after the user has joined, and whenever the study or the participation has changed. Try to load the current
     /// version of the study before that. If the app has used `StudyManager` before, call `SchedulerMigration.register(_:for:)` instead.
     ///
-    /// Schedules that the scheduler doesn't support are left out. These are the ones that start when the user has done something else, and all other schedules
-    /// of the component that has to be done before. An app that needs them keeps `StudyManager`, which still shows them.
+    /// Schedules that can't have a task are left out, for example because the study has no title for the component. The log says why.
     ///
     /// - Parameters:
     ///   - study: The study.

@@ -103,7 +103,7 @@ See D30 to D32 for what this means for users.
 Two devices have two separate histories of versions, which are hard to merge. Completions can simply be added together.
 The old store is kept so that a later release can import more.
 
-### D12: Relative schedules belong to the task's definition, and come later
+### D12: Relative schedules belong to the task's definition
 
 Every device can then calculate a follow-up from the stored completion.
 
@@ -111,7 +111,7 @@ An app can still create tasks by itself in special cases, but the scheduler does
 
 *Rejected:* the app creates the follow-up when it sees a completion. Two devices would create it twice or not at all, and undoing a completion would need a cleanup. `GroveStudy` works this way today.
 
-This isn't part of the first iteration, and neither are recorded events as triggers. Both have to be possible with the format from the start.
+The first iteration only had to make sure that the format allows it. Tasks that are due once after another one were added soon after ([D36](#d36-every-trigger-leads-to-a-follow-up)). Repeating follow-ups and recorded events as triggers are still missing.
 
 ### D13: Apps use small Grove types, not FHIR resources
 
@@ -185,6 +185,8 @@ FHIR's `count` can't be used, because it counts within the active period, which 
 
 `cancelled` means that the occurrence was skipped, for example because a study excused the participant. `failed` means that it was closed without being done.
 If there is a completion as well, the occurrence counts as done.
+
+An app can also write `cancelled`, if the user skips something ([D36](#d36-every-trigger-leads-to-a-follow-up)). It never writes `failed`. When an app moves from the old scheduler, it says which old completions mean "skipped".
 
 ### D24: A new task has no occurrences in the past
 
@@ -307,7 +309,7 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | | Assumption | Where |
 |---|---|---|
 | **A3** | Versions written by the scheduler have an id derived from the user, the task, the run and the revision. | [Ids](data-format.md#ids) |
-| **A9** | The format and the rules for relative schedules. In particular, every completed occurrence gets its own follow-up. | [Relative schedules](occurrences.md#relative-schedules) |
+| **A9** | The format and the rules for relative schedules, except for what D36 says. In particular: a follow-up of something that was skipped early counts from its day, a `failed` occurrence has no follow-up, and one that would be due during a break comes on the first day after it. | [Relative schedules](occurrences.md#relative-schedules) |
 | **A11** | The names of all extensions, code systems and codes. | [Data format](data-format.md) |
 | **A12** | Every platform calculates dates with its own implementation of the rules, not with its calendar library. | [Calculating occurrences](occurrences.md#calculating-occurrences) |
 | **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. An occurrence never ends before it starts. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |
@@ -320,10 +322,11 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | **A26** | The data of the old scheduler belongs to the first user who signs in, and what it records later to whoever is signed in then. | [Whose data it is](migration.md#whose-data-it-is) |
 | **A27** | During the first 7 days of an enrollment without a break, tasks also apply on the days before they were registered. | [Registering](studies.md#registering) |
 | **A28** | The names, the numbers and the rules by which a study becomes tasks. | [Studies](studies.md) |
+| **A29** | Completions that the old scheduler has deleted are imported as done, and marked. The user can also have skipped them. | [Tasks that follow others](migration.md#tasks-that-follow-others) |
 
 ## Open questions
 
-Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 became D28, Q10 became part of D14, Q15 became part of D19, and Q16 became D26.
+Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 became D28, Q10 became part of D14, Q15 became part of D19, Q16 became D26, and Q17 became part of [D23](#d23-a-server-can-close-an-occurrence) and D36.
 
 ### Affect the data format
 
@@ -344,7 +347,6 @@ Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 
 ### Specific to My Heart Counts
 
 - **Q14: Are completions restored that were lost in earlier reinstalls?** The server still has the questionnaire answers and other results, so some of them could be rebuilt.
-- **Q17: How does an app migrate outcomes that don't mean "done"?** My Heart Counts marks an ECG that a participant can't record as skipped. The format has `cancelled` for this ([D23](#d23-a-server-can-close-an-occurrence)), but only servers write it so far. The app would have to say what each outcome means.
 
 ## To be tested before the format is final
 

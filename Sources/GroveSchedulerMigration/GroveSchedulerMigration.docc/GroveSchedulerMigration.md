@@ -58,7 +58,21 @@ The completion policy `.sameDay` is stricter in the new scheduler. It only allow
 
 The old titles and instructions, and values that your app has attached to tasks or outcomes, don't move.
 
-- Important: Every outcome becomes a completion. If your app marks outcomes that mean something else, such as "skipped", don't move these tasks yet.
+### Skipped tasks
+
+The old scheduler only knows that a task was done. If your app lets the user skip a task, and stores this with the outcome, tell the migration how to recognize it:
+
+```swift
+SchedulerMigration { outcome in
+    outcome.skipReason.map { CodeableConcept(text: "\($0)") }
+}
+```
+
+- Important: Without this, every outcome is imported as done, and this can't be corrected later.
+
+### Tasks that follow others
+
+If the new schedule of a task starts `.after(_:days:)` another one, the migration reads from the old versions of the task what the user has done. This works for the tasks of `StudyManager`, which creates a new version whenever the user has done the other task. It also finds completions that the old scheduler has deleted, because the user did the task before its time.
 
 ### When the user signs out
 

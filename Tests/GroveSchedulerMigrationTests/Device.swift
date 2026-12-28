@@ -12,6 +12,7 @@ import Grove
 @_spi(APISupport) @_spi(TestingSupport) @testable import GroveScheduler
 @testable import GroveSchedulerMigration
 import GroveTesting
+import struct ModelsR4.CodeableConcept
 import Testing
 
 
@@ -25,7 +26,7 @@ final class Device {
 
     let old: Scheduler
     let new: FHIRScheduler
-    let migration = SchedulerMigration()
+    let migration: SchedulerMigration
     let today = LocalDate(.now)
 
     /// The events of the old scheduler until the end of today, such as "bp -3 09:00 done", with their dates relative to today.
@@ -47,7 +48,12 @@ final class Device {
         }
     }
 
-    init(_ backend: (any FHIRScheduler.Backend)? = OnDeviceSchedulerBackend(persistence: .inMemory), persistence: Scheduler.PersistenceConfiguration = .inMemory) {
+    init(
+        _ backend: (any FHIRScheduler.Backend)? = OnDeviceSchedulerBackend(persistence: .inMemory),
+        persistence: Scheduler.PersistenceConfiguration = .inMemory,
+        skipReason: @escaping @MainActor (Outcome) -> CodeableConcept? = { _ in nil }
+    ) {
+        migration = SchedulerMigration(skipReason: skipReason)
         old = Scheduler(persistence: persistence)
         new = FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: backend)
         withDependencyResolution {

@@ -28,7 +28,9 @@ struct UnconfirmedCallsTests {
             [.create(try BackendContract.version("b")), .end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, change: BackendContract.change)],
             [.void(serviceRequest: "b", revision: FHIRScheduler.TaskSetRevision(set: revision.set, run: 3, revision: nil), change: BackendContract.change)],
             [.complete(try BackendContract.completion("c"))],
-            [.undo(task: "c", at: DateTime("2027-01-05T10:00:00.5-03:30"))]
+            [.undo(task: "c", at: DateTime("2027-01-05T10:00:00.5-03:30"))],
+            [.skip(try BackendContract.completion("d", status: .cancelled))],
+            [.undo(task: "d", at: DateTime("2027-01-05T10:00:00Z"))]
         ]
         let list = try UnconfirmedCalls(user: "x", directory: directory)
         #expect(list.all().isEmpty)
@@ -55,12 +57,16 @@ struct UnconfirmedCallsTests {
         let list = try UnconfirmedCalls(user: "x", directory: directory)
         var store = ResourceStore()
         let created = try list.add(try store.apply([.create(try BackendContract.version("a")), .complete(try BackendContract.completion("c"))]))
+        let skipped = try list.add(try store.apply([.skip(try BackendContract.completion("d", status: .cancelled))]))
+        #expect(!ResourceStore().contains(skipped))
         let before = store
         let changed = try list.add(try store.apply([
             .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change),
-            .undo(task: "c", at: DateTime("2027-01-05T10:00:00+01:00"))
+            .undo(task: "c", at: DateTime("2027-01-05T10:00:00+01:00")),
+            .undo(task: "d", at: DateTime("2027-01-05T10:00:00+01:00"))
         ]))
         #expect(store.contains(created))
+        #expect(store.contains(skipped))
         #expect(store.contains(changed))
         #expect(!before.contains(changed))
         try FileManager.default.removeItem(at: directory)

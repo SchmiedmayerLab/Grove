@@ -134,6 +134,7 @@ The scheduler compares what the app defined, not the JSON: title, instructions, 
 It doesn't compare the start of the active period, the authoring date or the registration mark.
 
 The start date is only compared if the app asks for a specific one, see below.
+For a task that follows others, the tasks that it follows are compared with their numbers of days, in any order.
 
 With a new revision, a change that only affects the texts creates a new version too. Texts are compared character by character, so "é" as one character and as "e" with an accent are different.
 
@@ -146,6 +147,8 @@ An app has three choices:
 | doesn't set a start date | the day of the first registration | keep it |
 | sets a start date | that date | use the date that the app sets. A different date is a change. |
 | sets an initial start date (**assumption A14**) | that date | keep the stored one. It is never compared. |
+
+A task that [follows others](occurrences.md#relative-schedules) has no start date. If it becomes one with a start date and the app doesn't set it, that is the day of the change.
 
 If an app doesn't set a start date, but a [first day](#writing-a-first-version) in the past, the schedule counts from that day.
 
@@ -203,6 +206,7 @@ If the call reaches the server days later, the new version still begins on the d
 
 A first version or a replacement that would never have an occurrence isn't written, for example because its end is in the past or a one-time task is already over.
 The old versions still end.
+A task that follows others is always written, unless its end is before its first day, because nobody knows yet whether it will be due.
 
 "Today" and "yesterday" are local dates on the device.
 
@@ -227,7 +231,7 @@ Like registering, ending first catches up with the server. If one of its changes
 A registration of this run that is still waiting for the server on this device is cancelled, and nothing more is [imported](migration.md) for it. If another end of this run is waiting, the earlier date counts, because an ended version can't be changed again.
 
 **Resuming a set** means registering it with the next run. All of its tasks get new versions that apply from today, also if their content hasn't changed.
-They keep their start dates, so "every 2 weeks" keeps its rhythm. One-time tasks whose day is over aren't written again.
+They keep their start dates, so "every 2 weeks" keeps its rhythm. One-time tasks whose day is over aren't written again. Tasks that follow others are, and what was due during the break then comes on the first day after it.
 
 The app has to make sure of three things, because only it knows whether the user is taking part:
 
@@ -248,7 +252,7 @@ Completing writes one `Task`, see [Data format](data-format.md#a-completion-task
 
 1. If the occurrence is already done on this device, the app gets the existing completion, and nothing is written. The exception is a call with a result that no completion refers to yet. This writes another completion, whatever the policy says, so that the result isn't lost ([D25](decisions.md#d25-a-second-result-is-stored-too)).
 2. If the completion policy doesn't allow it, the app gets an error.
-3. Otherwise, a completion is written. This is also possible for a skipped or failed occurrence, which is then done.
+3. Otherwise, a completion is written. This is also possible for a skipped or failed occurrence, which is then done. Tasks that follow it [keep their day](occurrences.md#when-a-trigger-happens).
 
 The completion points to the version that the user saw, also if the task has changed since then (D3). If the text of another version was shown because the right one was missing, it is that one. Whether it is allowed now depends on the current version.
 
@@ -260,11 +264,24 @@ Two references mean the same result if their `reference` is equal, or if they ha
 If two devices complete the same occurrence while they are offline, both completions are stored and keep their results. The occurrence shows as done once.
 A server that counts progress has to count done occurrences, not `Task`s.
 
-## Undoing a completion
+## Skipping an occurrence
 
-Undoing sets all completions of the occurrence that the device knows to `entered-in-error`.
-The occurrence is then open again, unless a server had marked it as skipped or failed.
+An app can let the user skip an occurrence that they don't want to do or can't do, and say why.
+This writes a `Task` with the status `cancelled`, and counts right away like a completion.
+
+- Nothing is written if the occurrence isn't open.
+- The completion policy doesn't matter. It limits when the user can do a task.
+- There is no reminder any more.
+- Tasks that follow it are due as if the user had done it ([D36](decisions.md#d36-every-trigger-leads-to-a-follow-up)). If the user skips it before its day, they [count from its day](occurrences.md#when-a-trigger-happens).
+
+## Undoing
+
+Undoing a completion sets all completions of the occurrence that the device knows to `entered-in-error`.
+The occurrence is then open again, unless it was also skipped, or a server has marked it as failed.
+Undoing a skip does the same with all `Task`s that say `cancelled`, also with those from a server.
+
 If no version creates an occurrence for that date and time any more, it disappears instead.
+[Follow-ups](occurrences.md#which-day-a-follow-up-is-due) that are still open disappear too.
 Completing it again writes a new `Task` with a new id.
 
 | What happens | Result on all devices after syncing |

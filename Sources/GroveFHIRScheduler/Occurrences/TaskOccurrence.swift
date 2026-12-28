@@ -38,10 +38,16 @@ public struct TaskOccurrence: Identifiable, Hashable, Sendable {
         case open
         /// The user completed the occurrence.
         case done
-        /// The occurrence was cancelled, for example because a study excused the participant.
+        /// The user skipped the occurrence, or a study excused them from it. They can still complete it.
         case skipped
         /// The occurrence was closed without being done.
         case failed
+    }
+
+    /// A `Task` that says that an occurrence was skipped.
+    struct Skip: Hashable, Sendable {
+        let id: String
+        let authoredOn: PointInTime
     }
 
     /// Identifies the occurrence.
@@ -59,6 +65,8 @@ public struct TaskOccurrence: Identifiable, Hashable, Sendable {
     public let version: TaskVersion?
     /// All completions of the occurrence, the earliest one first. There can be several if several devices completed it.
     public let completions: [Completion]
+    /// The stored resources that say that the occurrence was skipped, also if the user completed it afterwards.
+    let skips: [Skip]
     /// Why the occurrence was skipped or has failed, if someone wrote it down.
     public let statusReason: CodeableConcept?
 
@@ -149,6 +157,7 @@ extension TaskOccurrence {
             instructions: occurrence.instructions,
             version: occurrence.version,
             completions: current?.completions ?? [],
+            skips: current?.skips ?? [],
             statusReason: current?.statusReason,
             completionPolicy: (current ?? occurrence).completionPolicy,
             duration: (current ?? occurrence).duration,

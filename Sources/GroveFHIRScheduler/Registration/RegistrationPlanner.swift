@@ -183,7 +183,8 @@ struct RegistrationPlanner: Sendable {
             // A task that was ended on its first day never applied, but it has started. Without this, a task that is due once would come back.
             let firstDay = firstDay(of: definition, isStored: !stored.versions.isEmpty)
             let startDate = definition.schedule.startDate(stored: stored.lastWritten?.startDate, today: firstDay)
-            let version = makeVersion(definition, of: task, as: revision, startDate: startDate, firstDay: max(firstDay, startDate), replacing: nil)
+            let firstDayOfTask = max(firstDay, startDate ?? firstDay)
+            let version = makeVersion(definition, of: task, as: revision, startDate: startDate, firstDay: firstDayOfTask, replacing: nil)
             if let version {
                 plan.units.append(endsOfLateVersions + [.create(version)])
             } else {
@@ -220,7 +221,7 @@ struct RegistrationPlanner: Sendable {
         with definition: TaskDefinition,
         of task: TaskIdentifier,
         as revision: FHIRScheduler.TaskSetRevision,
-        startDate storedStartDate: LocalDate
+        startDate storedStartDate: LocalDate?
     ) -> [FHIRScheduler.Change] {
         let ends = stored.active.map { end($0, on: yesterday, by: revision) }
         // Another device can have ended a version later than yesterday, if it is already tomorrow there. That can't be changed any more.
@@ -252,7 +253,7 @@ struct RegistrationPlanner: Sendable {
         _ definition: TaskDefinition,
         of task: TaskIdentifier,
         as revision: FHIRScheduler.TaskSetRevision,
-        startDate: LocalDate,
+        startDate: LocalDate?,
         firstDay: LocalDate,
         replacing replaced: String?
     ) -> ServiceRequest? {
@@ -265,9 +266,10 @@ struct RegistrationPlanner: Sendable {
             times: definition.schedule.times,
             duration: definition.schedule.duration,
             statedStartDate: startDate,
+            triggers: definition.schedule.triggers(in: identifierSystem),
             period: ActivePeriod(firstDay: firstDay, lastDay: lastDay)
         )
-        guard schedule.hasOccurrence else {
+        guard schedule.canHaveOccurrence else {
             return nil
         }
         return ServiceRequest(
@@ -295,16 +297,29 @@ extension StoredVersion {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskSchedule {
-    /// The start date for a new version of a task.
+    /// The start date for a new version of a task, or `nil` if it follows others.
     ///
     /// - Parameters:
     ///   - storedStartDate: The start date of the latest version, if there is one.
     ///   - today: The current date.
-    package func startDate(stored storedStartDate: LocalDate?, today: LocalDate) -> LocalDate {
+    package func startDate(stored storedStartDate: LocalDate?, today: LocalDate) -> LocalDate? {
         switch start {
         case .on(let date): date
         case .whenRegistered: storedStartDate ?? today
         case .initially(let date): storedStartDate ?? date
+        case .after: nil
+        }
+    }
+
+    /// The tasks that a task follows.
+    ///
+    /// - Parameter system: The system of the identifiers of all tasks of this app.
+    fileprivate func triggers(in system: String) -> [StoredSchedule.Trigger] {
+        guard case .after(let triggers) = start else {
+            return []
+        }
+        return triggers.map {
+            StoredSchedule.Trigger(task: TaskIdentifier(system: $0.system ?? system, value: $0.task), days: Int64($0.days))
         }
     }
 }
@@ -321,6 +336,10 @@ extension TaskDefinition {
     func hasSameContent(as version: TaskVersion, inSameRevision isInSameRevision: Bool = false) -> Bool {
         let stored = version.storedSchedule
         if case .on(let startDate) = schedule.start, startDate != stored.startDate {
+            return false
+        }
+        // The tasks of an app all have the same system, so it can be taken from the stored version.
+        guard Set(schedule.triggers(in: version.task.system)) == Set(stored.triggers) else {
             return false
         }
         func isSame(_ text: Text?, _ stored: Text?) -> Bool {

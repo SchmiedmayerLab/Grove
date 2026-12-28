@@ -145,7 +145,8 @@ struct DataFormatTests {
     func writesAndReadsTheExampleOfACompletion() throws {
         let occurrence = TaskOccurrence.ID(task: Self.task, date: "2027-01-04", time: "09:00")
         let resource = ModelsR4.Task(
-            completing: occurrence,
+            status: .completed,
+            of: occurrence,
             id: "5f0c7a52-3c0e-4b0e-9d59-0a4b1f6f7f11",
             versionID: "83d93513611660dfa83da9af535c0cbd",
             subject: "Patient/example",
@@ -171,11 +172,55 @@ struct DataFormatTests {
                 times: schedule.times,
                 duration: schedule.duration,
                 statedStartDate: "2027-01-04",
+                triggers: [],
                 period: ActivePeriod(firstDay: "2027-01-04", lastDay: schedule.lastDay(startDate: "2027-01-04"))
             )
             let json = try LosslessJSONValue(encoding: Timing(stored))
             #expect(try StoredSchedule(Self.decode(json)) == stored, "\(json)")
         }
+    }
+
+    /// The example from "Relative schedules" in `docs/fhir-scheduler/occurrences.md`, with a second task that this one follows.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func writesAndReadsAScheduleThatFollowsOthers() throws {
+        let system = "https://example.org/my-app/tasks"
+        let stored = StoredSchedule(
+            rhythm: .once,
+            times: ["09:00"],
+            duration: nil,
+            statedStartDate: nil,
+            triggers: [
+                StoredSchedule.Trigger(task: TaskIdentifier(system: system, value: "walking-test"), days: 3),
+                StoredSchedule.Trigger(task: TaskIdentifier(system: system, value: "running-test"), days: Int64(Int32.max))
+            ],
+            period: ActivePeriod(firstDay: "2027-01-05", lastDay: nil)
+        )
+        func start(_ task: String, _ days: String) -> String {
+            """
+            {
+              "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start",
+              "extension": [
+                { "url": "task", "valueIdentifier": { "system": "\(system)", "value": "\(task)" } },
+                { "url": "days", "valueUnsignedInt": \(days) }
+              ]
+            }
+            """
+        }
+        let expected = """
+        {
+          "repeat": {
+            "extension": [\(start("walking-test", "3")), \(start("running-test", "2147483647"))],
+            "boundsPeriod": { "start": "2027-01-05" },
+            "count": 1,
+            "timeOfDay": ["09:00:00"]
+          }
+        }
+        """
+        let json = try LosslessJSONValue(encoding: Timing(stored))
+        #expect(try json == LosslessJSONValue(parsing: Data(expected.utf8)))
+        #expect(try StoredSchedule(Self.decode(json)) == stored)
+        #expect(stored.startDate == nil)
     }
 
     /// Compares with JSON that is written by hand, because reading and writing could contain the same mistake.
@@ -188,6 +233,7 @@ struct DataFormatTests {
                 times: schedule.times,
                 duration: schedule.duration,
                 statedStartDate: nil,
+                triggers: [],
                 period: ActivePeriod(firstDay: "2027-01-04", lastDay: nil)
             )
             var json = try LosslessJSONValue(encoding: Timing(stored))["repeat"]

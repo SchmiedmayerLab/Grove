@@ -43,6 +43,7 @@ The new scheduler fixes this with three changes:
 | A task and its schedule | `ServiceRequest` with a `Timing` | yes, one resource per version |
 | An open occurrence of a task | none | no, calculated when needed |
 | A completed occurrence | `Task` with status `completed` | yes, one resource per completion |
+| A skipped occurrence | `Task` with status `cancelled` | yes |
 
 For example, "measure your blood pressure every other Monday at 9:00" is one `ServiceRequest`.
 The scheduler calculates that there is an occurrence on 4 January 2027 at 9:00.
@@ -55,14 +56,15 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 |---|---|
 | Reading and writing the [data format](data-format.md), and calculating [occurrences](occurrences.md) | implemented |
 | [Registering](behavior.md#registering-tasks), changing, removing, [ending and resuming](behavior.md#ending-and-resuming-a-task-set) tasks | implemented |
-| [Completing](behavior.md#completing-an-occurrence) and [undoing](behavior.md#undoing-a-completion) | implemented |
+| [Completing](behavior.md#completing-an-occurrence), [skipping](behavior.md#skipping-an-occurrence) and [undoing](behavior.md#undoing) | implemented |
+| [Tasks that follow another task](occurrences.md#relative-schedules) | implemented for tasks that are due once after each time |
 | Backend [on the device](backends.md#on-the-device), on disk or in memory | implemented, on top of the store in `GroveFHIRStore` |
 | [Firebase backend](backends.md#firebase) with its security rules | implemented in `GroveFirebaseFHIRScheduler`, and tested with the Firestore emulator |
 | [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS. On macOS and watchOS, there are reminders, but no refresh in the background. |
 | Texts from an app's [string catalog](behavior.md#texts-from-a-string-catalog) | implemented |
 | [Migration](migration.md) from `GroveScheduler` | implemented in `GroveSchedulerMigration`, and tested with the old scheduler's own database |
 | User interface | A list for one day and a tile for one task, in `GroveFHIRSchedulerUI`. What else apps need is open ([Q18](decisions.md#open-questions)). |
-| [The tasks of a study](studies.md) | implemented in `GroveFHIRStudy`, except those that follow another task. `GroveStudy` itself still uses the old scheduler, and both can be used together. |
+| [The tasks of a study](studies.md) | implemented in `GroveFHIRStudy`. `GroveStudy` itself still uses the old scheduler, and both can be used together. |
 
 ## Documents
 
@@ -92,7 +94,8 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | **Revision** | A whole number that an app increases whenever something in its task set changes. |
 | **Run** | A number that counts how often a task set was started. It is 1, unless the set was ended and started again. |
 | **Registration mark** | The note on a version that says which task set, in which run and revision, wrote it. |
-| **Trigger** | Something that happened and that a task's schedule counts from, such as the completion of another task. Planned. |
+| **Trigger** | Something that happened and that makes a task due. For now, this is another task that was done or skipped. |
+| **Follow-up** | A task that is due a number of days after a trigger. |
 | **Recorded event** | A stored note that something happened, which can be a trigger. Planned. |
 | **Study component** | One part of a study that a participant gets as a task, such as a questionnaire or a walking test. |
 | **Enrollment** | The time from the day on which a participant joins a study until they start over. It can have breaks, see [When a user takes part](studies.md#when-a-user-takes-part). |
@@ -118,7 +121,7 @@ R13 still has to be confirmed (assumption A19).
 | **R9** | Dates are calculated exactly as described in [Schedules and occurrences](occurrences.md), whatever a platform's calendar library would return. | iOS and Android disagree about "every month on the 31st". |
 | **R10** | A resource that the scheduler doesn't support is reported and left untouched. It is never skipped silently, guessed at, rewritten or deleted. | An older app misreads or destroys what a newer app or a server wrote. |
 | **R11** | Tasks are registered only after the backend has caught up with the server. | An app that was just reinstalled treats an existing user as a new one. |
-| **R12** | `Task.executionPeriod.end` keeps the UTC offset it was written with, and its exact text. | The local date of a completion is lost, and [relative schedules](occurrences.md#relative-schedules) need it. |
+| **R12** | `Task.executionPeriod.end` keeps the UTC offset it was written with, and its exact text. | The local date on which something was done or skipped is lost, and [relative schedules](occurrences.md#relative-schedules) need it. |
 | **R13** | No stored name contains the name of the Swift module. | Renaming the module needs a data migration. |
 
 ## Shared and platform-specific parts
@@ -127,7 +130,7 @@ R13 still has to be confirmed (assumption A19).
 |---|---|
 | all stored resources and their fields | names and shape of the programming interface |
 | calculating occurrences, versions and states | how the user interface learns about changes |
-| what registering, completing and undoing writes, except where it's [not guaranteed](behavior.md#what-happens-to-each-task) | how reminders are delivered, and how many at a time. The time for tasks that take the whole day has to be the same. |
+| what registering, completing, skipping and undoing writes, except where it's [not guaranteed](behavior.md#what-happens-to-each-task) | how reminders are delivered, and how many at a time. The time for tasks that take the whole day has to be the same. |
 | what a backend has to guarantee | which backends exist |
 | choosing a translation from the stored ones, see [Texts and translations](behavior.md#texts-and-translations) | how fixed texts are looked up in the app |
 

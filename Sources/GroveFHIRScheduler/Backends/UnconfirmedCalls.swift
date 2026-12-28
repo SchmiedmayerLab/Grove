@@ -106,6 +106,6 @@ extension ResourceStore {
 extension ResourceStore.Entry {
     /// Whether the resource has the status with which it is created.
     fileprivate var isNew: Bool {
-        [RequestStatus.active.rawValue, TaskStatus.completed.rawValue].contains(json["status"]?.text)
+        [RequestStatus.active.rawValue, TaskStatus.completed.rawValue, TaskStatus.cancelled.rawValue].contains(json["status"]?.text)
     }
 }
