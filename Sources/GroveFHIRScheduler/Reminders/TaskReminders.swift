@@ -261,11 +261,9 @@ extension TaskReminders {
                 continue
             }
             if lock !== self.lock {
-                // The reminder can have arrived after the ones of the user were removed, and can even be visible already. The next user can have the same
-                // one, which it has replaced then, so their reminders are updated right away.
+                // The reminder can have arrived after the ones of the user were removed, and can even be visible already.
                 await center.removePending([request.identifier])
                 await center.removeDelivered([request.identifier])
-                await update()
                 return
             }
         }

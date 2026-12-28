@@ -18,6 +18,11 @@ enum ReminderFormat {
     static let prefix = "\(Bundle.main.bundleIdentifier ?? "app").tasks.reminder"
     static let occurrenceKey = "\(prefix).occurrence"
 
+    /// The identifier contains the user. Otherwise, a reminder that arrives late for a user who has signed out could replace the one of the next user.
+    static func identifier(of occurrence: TaskOccurrence) -> String {
+        "\(prefix).\(occurrence.subject).\(occurrence.id.task).\(occurrence.date)\(occurrence.time.map { "T\($0)" } ?? "")"
+    }
+
     static func isReminder(_ id: String) -> Bool {
         id.hasPrefix(prefix + ".")
     }
@@ -57,7 +62,7 @@ extension UNNotificationRequest {
         calendar.timeZone = timeZone
         let components = calendar.dateComponents([.era, .year, .month, .day, .hour, .minute, .second], from: reminder.date)
         self.init(
-            identifier: "\(ReminderFormat.prefix).\(occurrence.id.task).\(occurrence.date)\(occurrence.time.map { "T\($0)" } ?? "")",
+            identifier: ReminderFormat.identifier(of: occurrence),
             content: content,
             trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         )

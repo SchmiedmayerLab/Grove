@@ -13,6 +13,7 @@ import Foundation
 import GroveFHIRSchedulerTesting
 @testable import GroveFirebaseFHIRScheduler
 import ModelsR4
+import Synchronization
 import Testing
 
 
@@ -380,13 +381,22 @@ struct FirestoreSchedulerBackendTests {
         }
         try await device.goOnline()
         // Nobody listens to the backend, so nothing is reported. The answers for the calls arrive one after the other.
-        let end = ContinuousClock.now + .milliseconds(300)
-        while ContinuousClock.now < end {
+        let isAnswered = Mutex(false)
+        let answers = _Concurrency.Task {
+            try await device.firestore.waitForPendingWrites()
+            isAnswered.withLock { $0 = true }
+        }
+        var numberOfChecks = 0
+        while !isAnswered.withLock({ $0 }) || numberOfChecks < 20 {
+            numberOfChecks += 1
             let snapshot = try await backend.save([])
             #expect(snapshot.tasks.count == 10)
             #expect(snapshot.tasks.allSatisfy { $0.status.value == .enteredInError })
             #expect(snapshot.unconfirmed.count == 10)
         }
+        try await answers.value
+        let collection = device.firestore.collection("testUsers/readonly\(user)/schedulerTasks")
+        #expect(try await collection.getDocuments(source: .server).isEmpty)
     }
 
     /// Every database has its own queue of unsent writes. A call that waits in one of them is not refused because it is missing in the other one.

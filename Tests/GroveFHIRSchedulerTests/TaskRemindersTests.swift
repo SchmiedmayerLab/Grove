@@ -395,13 +395,13 @@ struct TaskRemindersTests {
         try await scheduler.register([task("a", title: "New", count: 1)], as: Self.set, revision: 1)
         await reminders.update()
         #expect(center.summary == ["01-04 09:00 New"])
-        let count = center.added.count
+        // One of their reminders is visible already.
+        let delivered = try #require(center.requests.values.first)
+        center.visible[delivered.identifier] = delivered.content
         center.adding?.resume()
         await update.value
         #expect(center.summary == ["01-04 09:00 New"])
-        #expect(center.visible.isEmpty)
-        // Only a reminder that has replaced the one of the next user makes it necessary to add that one again.
-        #expect(center.added.count == (result == .isPending ? count + 2 : result == .isDelivered ? count + 1 : count))
+        #expect(center.visible.values.map(\.title) == ["New"])
     }
 
     /// The answer to a refresh is for the user who was signed in when it began.
