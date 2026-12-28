@@ -13,22 +13,23 @@ import Foundation
 import Testing
 
 
-/// Tests on which date an event that takes the whole day is, if it was completed while the user was in another time zone.
+/// Tests on which date an event that takes the whole day is, if it was completed, or if its task moves, while the user is in another time zone.
 @Suite
 @MainActor
 struct WholeDayTests {
     /// What the recurrence rule of a task contains. The old scheduler takes the rest from the start.
     enum Rule: CaseIterable, Sendable {
-        case daily, everyThreeDays, everyThreeDaysWithHour
+        case daily, everyTwoDays, everyThreeDays, everyThreeDaysWithHour
         case weekly, weeklyWithTime, twoWeekdays, twoWeekdaysWithTime, twoWeekdaysWithMinutes
         case monthly, twoDaysOfTheMonth, twoDaysOfTheMonthWithTime
-        case yearly
+        case yearly, twoDaysOfTheYear
 
         @available(iOS 18, macOS 15, watchOS 11, *)
         func recurrence(_ calendar: Calendar) -> Calendar.RecurrenceRule { // swiftlint:disable:this cyclomatic_complexity
             let weekdays: [Calendar.RecurrenceRule.Weekday] = [.every(.monday), .every(.tuesday)]
             return switch self {
             case .daily: .daily(calendar: calendar)
+            case .everyTwoDays: .daily(calendar: calendar, interval: 2)
             case .everyThreeDays: .daily(calendar: calendar, interval: 3)
             case .everyThreeDaysWithHour: .daily(calendar: calendar, interval: 3, hours: [20])
             case .weekly: .weekly(calendar: calendar, interval: 2)
@@ -40,18 +41,22 @@ struct WholeDayTests {
             case .twoDaysOfTheMonth: .monthly(calendar: calendar, daysOfTheMonth: [1, 2])
             case .twoDaysOfTheMonthWithTime: .monthly(calendar: calendar, daysOfTheMonth: [1, 2], hours: [9], minutes: [0], seconds: [0])
             case .yearly: .yearly(calendar: calendar)
+            case .twoDaysOfTheYear: .yearly(calendar: calendar, daysOfTheYear: [152, 153])
             }
         }
     }
 
-    /// The events that the old scheduler shows on a device: it moves the start to midnight there, and then every event.
+    /// The events that the rule gives on a device: the old scheduler moves the start to midnight there.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func ruleEvents(of recurrence: Calendar.RecurrenceRule, from start: Date, on device: TimeZone, days: Int) -> [Date] {
+        let deviceStart = calendar(in: device).startOfDay(for: start)
+        return Array(recurrence.recurrences(of: deviceStart, in: deviceStart..<start.addingTimeInterval(TimeInterval(days) * 86_400)))
+    }
+
+    /// The events that the old scheduler shows on a device: it moves every event of the rule to midnight there.
     @available(iOS 18, macOS 15, watchOS 11, *)
     private static func events(of recurrence: Calendar.RecurrenceRule, from start: Date, on device: TimeZone, days: Int) -> [Date] {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = device
-        let deviceStart = calendar.startOfDay(for: start)
-        let end = start.addingTimeInterval(TimeInterval(days) * 86_400)
-        return recurrence.recurrences(of: deviceStart, in: deviceStart..<end).map { calendar.startOfDay(for: $0) }
+        ruleEvents(of: recurrence, from: start, on: device, days: days).map(calendar(in: device).startOfDay(for:))
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -61,7 +66,7 @@ struct WholeDayTests {
         return calendar
     }
 
-    /// No time zone is more than 14 hours ahead of GMT, or 12 hours behind it.
+    /// No time zone is more than 14 hours ahead of GMT, or 12 hours behind it. No time zone changes its clocks here.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: Rule.allCases)
     func completedInAnotherTimeZone(rule: Rule) throws {
@@ -70,16 +75,30 @@ struct WholeDayTests {
             let recurrence = rule.recurrence(Self.calendar(in: home))
             // A Monday, on which all of these tasks are due.
             let start = home.start(of: "2026-06-01")
-            let expected = Self.events(of: recurrence, from: start, on: home, days: 40).map { LocalDate($0, in: home) }
-            #expect(expected.first == "2026-06-01")
-            let times = EventTimes(try Device.wholeDays(startingAt: start, recurrence))
-            #expect(times.firstDate == "2026-06-01")
+            let schedule = try Device.wholeDays(startingAt: start, recurrence)
+            let dueDates = Self.events(of: recurrence, from: start, on: home, days: 40).map { LocalDate($0, in: home) }
+            #expect(dueDates.first == "2026-06-01")
             for offset in stride(from: -12, through: 14, by: 0.5) {
-                let device = try #require(TimeZone(secondsFromGMT: Int(offset * 3600)))
-                let dates = Self.events(of: recurrence, from: start, on: device, days: 30).map(times.date(of:))
-                // The time of the first event can already be over at the midnight from which the old scheduler counts there.
-                #expect(dates == Array(expected.drop { $0 < dates[0] }.prefix(dates.count)), "from \(homeOffset) to \(offset)")
-                #expect(expected.prefix(2).contains(dates[0]))
+                let place = try #require(TimeZone(secondsFromGMT: Int(offset * 3600)))
+                let events = Self.events(of: recurrence, from: start, on: place, days: 30)
+                let expected = if rule == .daily {
+                    // The task is due every day, so it counts for the day that the user saw.
+                    events.map { max(LocalDate($0, in: place), "2026-06-01") }
+                } else {
+                    // If the rule doesn't contain the days, the start can have moved them to the day before.
+                    Self.ruleEvents(of: recurrence, from: start, on: place, days: 30).map { event in
+                        dueDates.first { $0 >= LocalDate(event, in: home) }
+                    }
+                }
+                for currentTimeZone in [place, home] {
+                    // Without the time zone, the date is only certain up to 10 hours behind Greenwich and 13 hours ahead of it.
+                    guard currentTimeZone == place || (-10...13).contains(offset) else {
+                        continue
+                    }
+                    let times = EventTimes(schedule, currentTimeZone: currentTimeZone)
+                    #expect(times.firstDate == "2026-06-01")
+                    #expect(events.map(times.date(of:)) == expected, "from \(homeOffset) to \(offset), now in \(currentTimeZone)")
+                }
             }
         }
     }
@@ -88,24 +107,39 @@ struct WholeDayTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: Rule.allCases)
     func clockChanges(rule: Rule) throws {
-        let timeZones = try ["GMT", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "Asia/Tokyo", "Australia/Sydney"]
+        let timeZones = try ["GMT", "Europe/London", "America/New_York", "Asia/Tokyo", "Australia/Sydney"]
             .map { try #require(TimeZone(identifier: $0)) }
         for (home, startDate) in timeZones.flatMap({ home in ["2026-01-05", "2026-06-01"].map { (home, $0 as LocalDate) } }) {
             let recurrence = rule.recurrence(Self.calendar(in: home))
             let start = home.start(of: startDate)
             let schedule = try Device.wholeDays(startingAt: start, recurrence)
-            let expected = Set(Self.events(of: recurrence, from: start, on: home, days: 440).map { LocalDate($0, in: home) })
-            for device in timeZones {
-                let times = EventTimes(schedule, currentTimeZone: device)
+            let dueDates = Set(Self.events(of: recurrence, from: start, on: home, days: 440).map { LocalDate($0, in: home) })
+            for place in timeZones {
+                let times = EventTimes(schedule, currentTimeZone: place)
                 // When the clocks change, the old scheduler can show two events at the same midnight. Only one of them can be completed.
-                let events = Set(Self.events(of: recurrence, from: start, on: device, days: 430))
-                // At a midnight that is the same at home, the user could also have been at home. This can count one day twice after a clock change.
-                let sharedEvents = events.filter { home.start(of: LocalDate($0, in: home)) == $0 }
-                for events in [sharedEvents, events.subtracting(sharedEvents)] {
-                    let dates = Set(events.map(times.date(of:)))
-                    #expect(dates.count == events.count, "from \(home) to \(device), \(startDate)")
-                    #expect(dates.isSubset(of: expected), "from \(home) to \(device), \(startDate)")
-                }
+                // It can also show a task on the day before it starts. This counts for the first day.
+                let events = Set(Self.events(of: recurrence, from: start, on: place, days: 430).filter { LocalDate($0, in: place) >= startDate })
+                let dates = events.map(times.date(of:))
+                #expect(dueDates.isSuperset(of: dates), "from \(home) to \(place), \(startDate)")
+                // After a clock change in only one of the places, the old scheduler can show "every 2 days" on two days in a row.
+                #expect(Set(dates).count >= events.count - (rule == .everyTwoDays ? 1 : 0), "from \(home) to \(place), \(startDate)")
+            }
+        }
+    }
+
+    /// The user completes the events of a trip, and is home again when the task moves. The clocks change on the same days in both places.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: Rule.allCases, [["Europe/London", "Europe/Athens"], ["America/New_York", "America/Los_Angeles"]])
+    func homeAgain(rule: Rule, identifiers: [String]) throws {
+        let timeZones = try identifiers.map { try #require(TimeZone(identifier: $0)) }
+        for (home, startDate) in timeZones.flatMap({ home in ["2026-01-05", "2026-06-01"].map { (home, $0 as LocalDate) } }) {
+            let recurrence = rule.recurrence(Self.calendar(in: home))
+            let start = home.start(of: startDate)
+            let schedule = try Device.wholeDays(startingAt: start, recurrence)
+            for place in timeZones {
+                let events = Self.events(of: recurrence, from: start, on: place, days: 430)
+                let dates = events.map(EventTimes(schedule, currentTimeZone: place).date(of:))
+                #expect(events.map(EventTimes(schedule, currentTimeZone: home).date(of:)) == dates, "from \(home) to \(place), \(startDate)")
             }
         }
     }
@@ -114,16 +148,17 @@ struct WholeDayTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: Rule.allCases)
     func completedAtHome(rule: Rule) throws {
-        let homes = try ["GMT", "Europe/Berlin", "America/New_York", "Australia/Sydney"].map { try #require(TimeZone(identifier: $0)) }
+        let homes = try ["Europe/Berlin", "America/New_York", "Pacific/Kiritimati"].map { try #require(TimeZone(identifier: $0)) }
         let timeZones = try ["GMT", "Europe/London", "Africa/Tunis", "Asia/Kolkata", "Australia/Lord_Howe", "America/Los_Angeles"]
             .map { try #require(TimeZone(identifier: $0)) }
-        for (home, startDate) in homes.flatMap({ home in ["2026-01-05", "2026-06-01"].map { (home, $0 as LocalDate) } }) {
+        for (home, startDate) in homes.flatMap({ home in ["2026-01-05", "2026-06-02"].map { (home, $0 as LocalDate) } }) {
             let recurrence = rule.recurrence(Self.calendar(in: home))
             let start = home.start(of: startDate)
             let schedule = try Device.wholeDays(startingAt: start, recurrence)
             let events = Self.events(of: recurrence, from: start, on: home, days: 430)
             for timeZone in timeZones {
                 let times = EventTimes(schedule, currentTimeZone: timeZone)
+                #expect(times.firstDate == LocalDate(events[0], in: home))
                 #expect(events.map(times.date(of:)) == events.map { LocalDate($0, in: home) }, "from \(home), now in \(timeZone), \(startDate)")
             }
         }
@@ -222,17 +257,24 @@ struct WholeDayTests {
         #expect(times.date(of: start) == "2026-03-08")
     }
 
-    /// The clocks change on this day, so noon isn't in the middle of it.
+    /// The rule doesn't contain where the task was created, so the day that the user saw counts, however far away they are now.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func nearestMidnightOnADayWithAClockChange() throws {
-        let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
-        let noon = berlin.date(of: "2026-03-29", at: "12:00")
-        for (hours, date) in [(0, LocalDate("2026-03-29")), (1, "2026-03-30")] {
-            let start = noon.addingTimeInterval(TimeInterval(hours * 3600))
-            let times = EventTimes(try Device.wholeDays(startingAt: start, nil), currentTimeZone: berlin)
-            #expect(times.firstDate == date)
-            #expect(times.date(of: start) == date)
+    @Test(arguments: ["Pacific/Honolulu", "America/Los_Angeles", "Europe/Berlin", "Asia/Tokyo", "Pacific/Auckland"])
+    func unknownTimeZone(identifier: String) throws {
+        let place = try #require(TimeZone(identifier: identifier))
+        let start = place.start(of: "2026-06-01")
+        let recurrences: [Calendar.RecurrenceRule?] = [
+            nil,
+            Rule.daily.recurrence(.autoupdatingCurrent),
+            Rule.twoWeekdays.recurrence(.autoupdatingCurrent)
+        ]
+        for recurrence in recurrences {
+            let times = EventTimes(try Device.wholeDays(startingAt: start, recurrence))
+            #expect(times.firstDate == "2026-06-01")
+            #expect(times.date(of: start) == "2026-06-01")
+            if recurrence != nil {
+                #expect(times.date(of: place.start(of: "2026-12-15")) == "2026-12-15")
+            }
         }
     }
 }
