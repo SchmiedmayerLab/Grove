@@ -148,6 +148,13 @@ The first draft of these documents contained 20 assumptions. The five most impor
 |---|---|---|---|---|
 | **L68** | What should the views for the new scheduler look like? | – | They are kept simple, and don't have to be the same as those in `GroveSchedulerUI`. The specific aspects are decided later. | [Q18](decisions.md#open-questions) |
 
+## 28 December 2026: the file on the device
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L69** | Should the backend on the device use SQLite instead of a file with lines? | A file for now, and SQLite if another process has to write (recommended) · SQLite from the beginning | SQLite from the beginning. It is ready for later needs, and no app ever has to import an old file. It is built after the user interface. | [Why not SQLite](backends.md#why-not-sqlite), until it is built |
+| **L70** | Does the backend on the device use SQLite directly? | – | It uses a general store for FHIR resources on top of SQLite, which can be useful for other things too. The store starts with only what the scheduler needs, gives resources back exactly as they were written, and never merges resources unless that is turned on. This can change later. | Not built yet |
+
 ## Left open on purpose
 
 | Topic | State |

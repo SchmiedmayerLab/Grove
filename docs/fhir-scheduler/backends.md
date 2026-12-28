@@ -156,6 +156,9 @@ This has three advantages: a call is stored completely or not at all (B9), savin
 
 ### Why not SQLite
 
+> [!NOTE]
+> It is decided that this backend will use SQLite before the first release ([L69](decision-log.md)). This section describes the file until then.
+
 A database would work too. A file with lines fits better for now, because of how the scheduler uses it:
 
 - **It reads everything once.** The scheduler keeps all resources in memory and calculates everything from them, so it would never use what a database is best at: finding a few rows without reading the others.
