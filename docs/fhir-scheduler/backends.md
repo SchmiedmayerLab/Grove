@@ -70,6 +70,7 @@ enum Change: Sendable {
     case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision, change: String)
     case void(serviceRequest: String, revision: TaskSetRevision, change: String)
     case complete(ModelsR4.Task)
+    case skip(ModelsR4.Task)
     case undo(task: String, at: DateTime)
 }
 ```

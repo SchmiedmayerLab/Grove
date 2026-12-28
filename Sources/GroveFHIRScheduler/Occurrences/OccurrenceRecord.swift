@@ -83,8 +83,7 @@ extension OccurrenceRecord {
 
     private static func whenItHappened(_ task: ModelsR4.Task) throws(UnsupportedFormat) -> (at: PointInTime, on: LocalDate) {
         // A server doesn't always know when the user skipped an occurrence.
-        let isWrittenDown = task.executionPeriod?.end != nil && [.completed, .cancelled].contains(task.status.value)
-        guard let dateTime = (isWrittenDown ? task.executionPeriod?.end : task.authoredOn)?.value,
+        guard let dateTime = (task.executionPeriod?.end ?? task.authoredOn)?.value,
               let pointInTime = dateTime.pointInTime, let day = LocalDate(dateTime.date) else {
             throw UnsupportedFormat("The time at which the occurrence was done or skipped has no time or no UTC offset.")
         }

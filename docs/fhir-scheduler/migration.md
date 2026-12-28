@@ -131,16 +131,19 @@ What the user has done is therefore read from the old versions:
 
 1. Versions one after another with the same start belong to one **event**. They only differ in something else, such as the text.
 2. The user did the trigger when the first of these versions was created (`effectiveFrom`).
-3. If the task follows itself and there is a later event, the user has done this one. If its completion is missing, it is restored: it was done when the next event was created. The exception is if the user did another trigger within the minute before that.
+3. If the task follows itself and there is a later event, the user has done this one. If its completion is missing, it is restored: it was done when the next event was created. The exception is if the user did another trigger at the same time. If several tasks have got a new event then, only the one that was due first was done.
+4. If an event still has no trigger that the user has done, the completion of the trigger is missing. This happens if they did the first ECG before its day, and its text has changed before that day. It is restored for the one that was due first, among the triggers that are due once. If the task also follows a repeating one, nothing is restored, because it can have been that one.
+
+"At the same time" means within a minute, because `StudyManager` creates the events a moment later.
 
 A restored completion is marked with `restored`, because the old scheduler doesn't say whether the user did or skipped the event. It is imported as done (**assumption A29**).
 
 **The first day** is the local date on which the first of these versions was created. No trigger before that day led to a follow-up. It isn't moved to the last time that the user has joined, because the task would then not know the last trigger from before.
 
 **The occurrence** of a completion is found with the day on which the user did the trigger, and not with the old date. The study can have changed the number of days since, and `StudyManager` keeps the date of an event that is still to come.
-The completions of all these tasks are assigned in the order in which the user made them, because each one can lead to the next. Each one gets the follow-up that is due on the day of its trigger plus the number of days, or at most one day away from it, because the user can have been in another time zone. If there is none, it gets this date.
+The completions of all these tasks are assigned in the order in which the user made them, because each one can lead to the next. Each one gets the free follow-up whose trigger was on the same day, or at most one day away from it, because the user can have been in another time zone. If there are several, it is the nearest day, and then the earliest date. If there is none, it gets the day of the trigger plus the number of days.
 
-If the user did two ECGs on the same day, the old scheduler has never shown another one. In the new scheduler, they go on.
+If the user did two ECGs on the same day, the old scheduler has never shown another one, because the next event would have been the same. In the new scheduler, they go on.
 
 **Accepted:** if a device without the old data registers the tasks first, they only apply from that day on. A follow-up that was due before then, and all that would come after it, are lost on both devices. The same happens if a user has no old data at all, see [Before My Heart Counts can switch](#before-my-heart-counts-can-switch).
 

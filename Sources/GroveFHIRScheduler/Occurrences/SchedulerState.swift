@@ -26,8 +26,8 @@ struct TaskHistory: Sendable {
     fileprivate(set) var versions: [StoredVersion] = []
     /// What happened to the occurrences of the task, without records that are `entered-in-error`.
     fileprivate(set) var records: [LocalDate: [OccurrenceRecord]] = [:]
-    /// The dates on which the task is due because it follows others, each with the id of the version that applies then.
-    private(set) var followUps: [LocalDate: String] = [:]
+    /// The dates on which the task is due because it follows others.
+    private(set) var followUps: [LocalDate: FollowUp] = [:]
     fileprivate var catalogTexts: CatalogTexts?
 
     /// The version that applies on a date, out of some versions of a task.
@@ -254,7 +254,7 @@ extension TaskHistory {
                 continue
             }
             let dates = version.storedSchedule.dueDates?.dates(in: range).filter { self.version(on: $0)?.id == version.id }
-                ?? followUps.filter { $0.value == version.id && range.contains($0.key) }.map(\.key)
+                ?? followUps.filter { $0.value.versionID == version.id && range.contains($0.key) }.map(\.key)
             for date in dates {
                 for time in version.storedSchedule.occurrenceTimes {
                     let id = TaskOccurrence.ID(task: task, date: date, time: time)

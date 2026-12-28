@@ -59,9 +59,9 @@ struct FollowUpMigrationTests {
             }
         }
 
-        init(joinedOn day: Int, backend: any FHIRScheduler.Backend = OnDeviceSchedulerBackend(persistence: .inMemory)) throws {
+        init(joinedOn day: Int, firstDueOn dueDay: Int? = nil, backend: any FHIRScheduler.Backend = OnDeviceSchedulerBackend(persistence: .inMemory)) throws {
             device = Device(backend) { $0.reason.map { CodeableConcept(text: FHIRPrimitive(FHIRString($0))) } }
-            try device.createOldTask("first", since: day, .once(at: Device.date(day + 1, hour: 12)))
+            try device.createOldTask("first", since: day, .once(at: Device.date(dueDay ?? day + 1, hour: 12)))
         }
 
         /// Does the first ECG, or the next one.
@@ -82,11 +82,11 @@ struct FollowUpMigrationTests {
             )
         }
 
-        /// Changes something about the task, as a new revision of the study does. The event stays the same.
-        func update(on day: Int) throws {
-            let task = try #require(try device.old.queryTasks(for: Device.date(-1000)..<Device.date(1000), predicate: #Predicate { $0.id == "ecg" }).last)
+        /// Changes something about a task, as a new revision of the study does. The event stays the same.
+        func update(_ id: String = "ecg", on day: Int) throws {
+            let task = try #require(try device.old.queryTasks(for: Device.date(-1000)..<Device.date(1000), predicate: #Predicate { $0.id == id }).last)
             _ = try device.old.createOrUpdateTask(
-                id: "ecg",
+                id: id,
                 title: "Title \(day)",
                 instructions: "Instructions",
                 schedule: task.schedule,
@@ -95,13 +95,11 @@ struct FollowUpMigrationTests {
             )
         }
 
-        func migrate() async throws {
+        func migrate(_ others: TaskDefinition...) async throws {
             let ecg = TaskSchedule.once(at: "12:00", starting: .after([.init(task: "first", days: days), .init(task: "ecg", days: days)]))
             let first = try #require(try device.old.queryTasks(for: Device.date(-1000)..<Device.date(1000), predicate: #Predicate { $0.id == "first" }).first)
-            #expect(try await device.migrate(
-                TaskDefinition("first", .once(on: LocalDate(first.schedule.startDate), at: "12:00")),
-                TaskDefinition("ecg", ecg)
-            ) == .done)
+            let tasks = [TaskDefinition("first", .once(on: LocalDate(first.schedule.startDate), at: "12:00")), TaskDefinition("ecg", ecg)]
+            #expect(try await device.migration.register(tasks + others, as: Device.set, revision: 1) == .done)
         }
     }
 
@@ -163,6 +161,83 @@ struct FollowUpMigrationTests {
         #expect(occurrences.filter { $0.hasPrefix("ecg") && $0.hasSuffix("open") } == (openECG.map { ["ecg \($0) open"] } ?? []), "\(occurrences)")
     }
 
+    /// The user did the first ECG before its day, and then its text changed, which deletes its outcome too.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func firstECGThatWasDoneEarlyIsStillThere() async throws {
+        let participant = try Participant(joinedOn: -4, firstDueOn: 3)
+        try participant.complete("first", on: -2, hour: 9)
+        // `StudyManager` creates everything that follows the ECG, one after another.
+        _ = try participant.device.old.createOrUpdateTask(
+            id: "survey",
+            title: "Title",
+            instructions: "Instructions",
+            schedule: .once(at: Device.date(-1, hour: 12)),
+            effectiveFrom: Device.date(-2, hour: 9).addingTimeInterval(0.01)
+        )
+        try participant.update("first", on: -1)
+        #expect(try participant.device.old.context.fetch(.init(predicate: #Predicate<Outcome> { _ in true })).isEmpty)
+        #expect(try participant.openECG == 3)
+        try await participant.migrate(TaskDefinition("survey", .once(at: "12:00", starting: .after("first", days: 1))))
+        #expect(participant.occurrences == ["survey -1 open", "ecg 3 open", "first 3 done"])
+        #expect(participant.device.new.occurrences(on: participant.device.today.adding(days: 3)).last?.completions.count == 1)
+    }
+
+    /// Both tasks get a new event whenever one of them is done, but the user has only done one of them.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func twoTasksThatFollowEachOther() async throws {
+        let device = Device()
+        func createNext(after day: Int) throws {
+            // `StudyManager` creates them one after another.
+            for (index, (id, days)) in [("noon", 5), ("evening", 14)].enumerated() {
+                _ = try device.old.createOrUpdateTask(
+                    id: id,
+                    title: "Title",
+                    instructions: "Instructions",
+                    schedule: .once(at: Device.date(day + days, hour: 12)),
+                    effectiveFrom: Device.date(day, hour: 9).addingTimeInterval(Double(index) / 100),
+                    shadowedOutcomesHandling: .delete
+                )
+            }
+        }
+        try createNext(after: -13)
+        // The one at noon was done on day -8 and on day -3.
+        try createNext(after: -8)
+        try createNext(after: -3)
+        let triggers = { (days: Int) in TaskSchedule.Start.after([.init(task: "noon", days: days), .init(task: "evening", days: days)]) }
+        #expect(try await device.migrate(
+            TaskDefinition("noon", .once(at: "12:00", starting: triggers(5))),
+            TaskDefinition("evening", .once(at: "12:00", starting: triggers(14)))
+        ) == .done)
+        #expect(device.newOccurrences.filter { $0.hasSuffix("done") } == ["noon -8 12:00 done", "noon -3 12:00 done"])
+    }
+
+    /// The user has started over on another device, while this one still had the old release.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [9, 13])
+    func ecgAfterStartingOver(hour: Int) async throws {
+        let participant = try Participant(joinedOn: -13)
+        try participant.complete("first", on: -12, hour: 13)
+        try participant.complete(on: -7, hour: 13)
+        try participant.complete(on: -2, hour: hour)
+        let today = participant.device.today
+        let triggers = TaskSchedule.Start.after([.init(task: "first", days: 5), .init(task: "ecg", days: 5)])
+        let status = try await participant.device.migration.register(
+            [TaskDefinition("first", .once(on: today.adding(days: -4), at: "12:00")), TaskDefinition("ecg", .once(at: "12:00", starting: triggers))],
+            as: Device.set,
+            revision: 1,
+            run: 1,
+            renamed: [:],
+            afterEnding: [],
+            preparation: nil,
+            since: today.adding(days: -5)
+        )
+        #expect(status == .done)
+        // Only the ECG of day -2 belongs to the new enrollment. It doesn't matter whether the old scheduler has deleted its outcome.
+        #expect(participant.occurrences.filter { $0.hasPrefix("ecg") } == ["ecg -2 done", "ecg 3 open"])
+    }
+
     /// The old scheduler keeps the date of the next ECG when a study changes the number of days, but the new one doesn't know the old number.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -201,6 +276,17 @@ struct FollowUpMigrationTests {
         #expect(try participant.openECG == nil)
         try await participant.migrate()
         #expect(participant.occurrences == ["first -2 done", "ecg 3 done", "ecg 8 open"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func firstECGThatWasSkippedEarly() async throws {
+        let participant = try Participant(joinedOn: -9, firstDueOn: -4)
+        try participant.complete("first", on: -8, hour: 18, reason: "noWatch")
+        try participant.complete(on: -3, hour: 18)
+        try await participant.migrate()
+        // The next one counts from the day of the first one now. The user has done it early then, so it isn't missed.
+        #expect(participant.occurrences == ["first -4 skipped", "ecg 1 done", "ecg 2 open"])
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

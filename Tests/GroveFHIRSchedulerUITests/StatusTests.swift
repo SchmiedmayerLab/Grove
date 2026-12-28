@@ -141,6 +141,7 @@ struct StatusTests {
                 instructions: nil,
                 version: open.version,
                 completions: [],
+                skips: [],
                 statusReason: nil,
                 completionPolicy: open.completionPolicy,
                 duration: open.duration,

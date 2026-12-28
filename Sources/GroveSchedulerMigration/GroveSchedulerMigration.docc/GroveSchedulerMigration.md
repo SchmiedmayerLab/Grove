@@ -63,8 +63,10 @@ The old titles and instructions, and values that your app has attached to tasks 
 The old scheduler only knows that a task was done. If your app lets the user skip a task, and stores this with the outcome, tell the migration how to recognize it:
 
 ```swift
+import ModelsR4
+
 SchedulerMigration { outcome in
-    outcome.skipReason.map { CodeableConcept(text: "\($0)") }
+    outcome.skipReason.map { CodeableConcept(text: $0.asFHIRStringPrimitive()) }
 }
 ```
 

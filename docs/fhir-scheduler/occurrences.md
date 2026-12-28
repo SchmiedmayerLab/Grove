@@ -139,7 +139,7 @@ Their status decides whether the occurrence is open, done, skipped or failed, se
 
 - **A completion without an occurrence.** A completion can have a date and time for which no version creates an occurrence, for example because the task moved to another time after the user had completed it. It is then shown as a done occurrence of its own (R7), which lasts until the end of its day. The same applies to a skipped occurrence, because it can still be a [trigger](#when-a-trigger-happens), and the user has to be able to undo it. A `failed` one isn't shown in this case.
 - **Several completions.** If an occurrence has several completions, the one with the earliest `executionPeriod.end`, compared as points in time, counts wherever only one can be used. If two are equal, it is the one whose `id` comes first when compared character by character.
-- **The title.** A done occurrence is shown with the title and instructions of the version that its completion points to, because this is what the user saw. If that version is missing or its title can't be read, the version that creates the occurrence is used, then the version that applies on that date, and then the latest version with a title. If there is none, the value of the task identifier is shown. All other occurrences use the version that creates them. An app can show its own text for that version instead, see [Texts from a string catalog](behavior.md#texts-from-a-string-catalog).
+- **The title.** A done occurrence is shown with the title and instructions of the version that its completion points to, because this is what the user saw. If that version is missing or its title can't be read, the version that creates the occurrence is used, then the version that applies on that date, and then the latest version with a title. If there is none, the value of the task identifier is shown. A skipped occurrence that no version creates is shown in the same way, with the version that the `Task` with its `statusReason` points to. All other occurrences use the version that creates them. An app can show its own text for that version instead, see [Texts from a string catalog](behavior.md#texts-from-a-string-catalog).
 
 "Missed" is not a stored state. An occurrence is missed if it is over and still open.
 
@@ -213,9 +213,9 @@ The start extension names the trigger instead of a date:
 - `days` is the number of days from the trigger to the follow-up, from 0 to 2,147,483,647. If the task names itself, it is at least 1.
 - A task with several triggers has one start extension for each of them. No task may be named twice, and a fixed start date can't be combined with a trigger.
 - The schedule has `count: 1`. Everything else is unsupported for now.
-- The active period can have an end, unlike for other tasks that are due once.
+- The active period can have an end.
 
-Any other content of the extension makes the version unsupported, so an older release reports a kind of trigger that it doesn't know.
+Any other content of the extension makes the version unsupported, also inside the identifier, so an older release reports a kind of trigger that it doesn't know.
 
 ### When a trigger happens
 
@@ -231,19 +231,19 @@ This `Task` gives two dates:
 - **`T`, the day on which it happened:** the local date in this field as it was written, with the UTC offset of the device at that moment (R12). If the user does something two days late, the follow-up also comes two days later.
 - **`C`, the day from which the follow-up counts:** the same as `T`. There are two exceptions, where `D` is the date of the occurrence:
   - If it was skipped before its day, `C = D`. Someone who skips the ECG of 11 January on 7 January gets the next one on 16 January, and not on 12 January.
-  - If the task names itself and `T + days` isn't after `D`, `C = D`. Otherwise, a second ECG on the same day would lead to itself, and no ECG would ever come again.
+  - If it is an occurrence of the follow-up itself, and `T + days` isn't after `D`, `C = D`. Otherwise, a second ECG on the same day would lead to itself, and no ECG would ever come again.
 
 ### Which day a follow-up is due
 
 A trigger leads to at most one follow-up of a task.
 
 Each version that names the trigger would put the follow-up on a day `P`. This is `C + days`, or the first day of the version's active period if that is later.
-The first day may only be used if the task has a version that names the trigger and whose active period starts on `T` or before.
+The first day may only be used if the task has a version that names the trigger and whose active period starts on `T` or before. Otherwise, this version doesn't count for this trigger.
 
 Go through these versions in the order of their [priority](#all-versions-of-a-task), the lowest first. The first one for which one of these is true decides:
 
 1. It is the version that applies on `P`. The follow-up is due on `P`.
-2. An occurrence of the task on `P` was completed or skipped. That is the follow-up, and there is no other one.
+2. An occurrence on `P` was completed or skipped by a `Task` that points to this version. That is the follow-up, and there is no other one. A `Task` that points to another version is about the follow-up of another trigger.
 
 Versions with the status `entered-in-error` are included, although they never apply. An unsupported version names no trigger.
 

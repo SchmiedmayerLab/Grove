@@ -108,11 +108,14 @@ struct CompletionImport: Sendable {
         in history: TaskHistory,
         imported: Set<String>
     ) -> TaskOccurrence.ID {
-        let schedule = (history.version(on: completion.date) ?? StoredTask(history).latest)?.supported?.storedSchedule
-        let day = completion.triggeredAt.map { LocalDate($0, in: completion.timeZone) }
-        let dates = day.flatMap { day in schedule?.triggers.compactMap { day.adding(days: $0.days) } } ?? [completion.date]
+        let triggerDay = completion.triggeredAt.map { LocalDate($0, in: completion.timeZone) }
         func distance(to date: LocalDate) -> Int64 {
-            dates.map { abs($0.dayNumber - date.dayNumber) }.min() ?? .max
+            let days = if let triggerDay {
+                (history.followUps[date]?.triggerDays ?? []).map { $0.dayNumber - triggerDay.dayNumber }
+            } else {
+                [date.dayNumber - completion.date.dayNumber]
+            }
+            return days.map(abs).min() ?? .max
         }
         let taken = Set(history.records.values.joined().filter { imported.contains($0.id) }.map(\.occurrence))
         let nearest = history.followUps.keys
@@ -121,10 +124,15 @@ struct CompletionImport: Sendable {
             .flatMap { history.scheduledOccurrences(of: task, on: $0) }
             .filter { !taken.contains($0) }
             .min { (distance(to: $0.date), $0) < (distance(to: $1.date), $1) }
+        if let nearest {
+            return nearest
+        }
         // Without the trigger, it is still shown, and it can still lead to others (R7).
-        return nearest ?? TaskOccurrence.ID(
+        let schedule = (history.version(on: completion.date) ?? StoredTask(history).latest)?.supported?.storedSchedule
+        let dueDays = triggerDay.flatMap { day in schedule?.triggers.compactMap { day.adding(days: $0.days) } } ?? []
+        return TaskOccurrence.ID(
             task: task,
-            date: dates.min() ?? completion.date,
+            date: dueDays.min() ?? completion.date,
             time: schedule.map { $0.occurrenceTimes[0] } ?? completion.time
         )
     }

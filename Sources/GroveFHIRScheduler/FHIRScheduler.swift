@@ -1049,7 +1049,7 @@ extension FHIRScheduler {
         return completion
     }
 
-    /// Undoes the completion of an occurrence, which is then open again.
+    /// Undoes the completion of an occurrence. It is then open again, unless it was also skipped.
     ///
     /// What happens to the results is up to the app.
     ///
@@ -1103,7 +1103,8 @@ extension FHIRScheduler {
             connection.completionsLock.signal()
         }
         let occurrence = try currentState(of: occurrence, for: connection)
-        guard occurrence.state == .open else {
+        // Unlike a completion, there is nothing to keep if the task doesn't have the occurrence any more.
+        guard state.occurrence(occurrence.id)?.state == .open else {
             return
         }
         let change = try Change.skip(occurrence, by: connection.backend.subject, at: environment.now(), in: environment.timeZone(), reason: reason)

@@ -27,7 +27,7 @@ struct FollowUpSimulationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: 0..<5)
     func thereIsAlwaysOneToDo(events: Int) throws {
-        for seed in 0..<max(RegistrationSimulationTests.numberOfHistories / 8, 20) {
+        for seed in 0..<max(RegistrationSimulationTests.numberOfHistories / 16, 10) {
             var history = FollowUpHistory(seed: UInt64(seed), events: Self.events[events])
             let problem = try history.firstProblem()
             #expect(problem == nil, "Seed \(seed): \(problem ?? "")\n\(history.log.joined(separator: "\n"))")

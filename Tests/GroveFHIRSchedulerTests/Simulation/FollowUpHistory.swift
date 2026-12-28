@@ -11,9 +11,11 @@ import Foundation
 import ModelsR4
 
 
-/// A participant does a task that leads to itself again and again, such as an ECG every 5 days, and a survey that follows it.
+/// A participant does a task that leads to itself again and again, such as an ECG every 5 days, and a survey that follows it. They also walk every 2 days, and
+/// say later how that was.
 ///
-/// They are late or early, skip some, leave the study and join it again, and the study changes. There must always be exactly one ECG to do.
+/// They are late or early, skip some, leave the study and join it again, and the study changes. There must always be exactly one ECG to do, and nothing that
+/// they have to do may disappear because they do something else.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct FollowUpHistory {
     /// What can happen besides doing the tasks.
@@ -67,7 +69,9 @@ struct FollowUpHistory {
         try register()
         var past: Set<String> = []
         for _ in 0..<Int.random(in: 30..<120, using: &generator) {
-            try liveOneDay()
+            if let problem = try liveOneDay() {
+                return problem
+            }
             let occurrences = state.occurrences(in: Self.start...today.adding(days: 400))
             let ecgs = occurrences.filter { $0.id.task.value == "ecg" && $0.state == .open }
             let hasStarted = occurrences.contains { $0.id.task.value == "first" && $0.state != .open }
@@ -85,7 +89,7 @@ struct FollowUpHistory {
         return nil
     }
 
-    private mutating func liveOneDay() throws {
+    private mutating func liveOneDay() throws -> String? {
         for hour in [8, 12, 20] {
             self.hour = hour
             switch Int.random(in: 0..<100, using: &generator) {
@@ -100,23 +104,31 @@ struct FollowUpHistory {
                 daysBetween = events.contains(.otherDays) ? generator.pick(Self.days) : daysBetween
                 time = events.contains(.otherTimes) ? generator.pick(["08:00", "12:00", "18:00"]) : time
                 try register()
-            case 10..<50:
-                try doSomething()
+            case 10..<60:
+                if let problem = try doSomething() {
+                    return problem
+                }
             default:
                 break
             }
         }
+        return nil
     }
 
-    /// Does or skips the first task that is due, or sometimes one that isn't due yet. This also happens while the user doesn't take part.
-    private mutating func doSomething() throws {
+    /// Does or skips a task that is due, or sometimes one that isn't due yet. This also happens while the user doesn't take part.
+    ///
+    /// - Returns: What is wrong afterwards.
+    private mutating func doSomething() throws -> String? {
         let open = state.occurrences(in: Self.start...today.adding(days: 30)).filter { $0.state == .open }
-        guard let occurrence = open.first(where: { $0.date <= today }) ?? (generator.chance(0.2) ? open.first : nil) else {
-            return
+        let choices = generator.chance(0.1) ? open : open.filter { $0.date <= today }
+        // The ones that were missed long ago would otherwise come first.
+        let task = Set(choices.map(\.id.task)).sorted().randomElement(using: &generator)
+        guard let occurrence = choices.filter({ $0.id.task == task }).suffix(3).randomElement(using: &generator) else {
+            return nil
         }
         numberOfTasks += 1
         let isSkipped = generator.chance(0.25)
-        let task = ModelsR4.Task(
+        let resource = ModelsR4.Task(
             status: isSkipped ? .cancelled : .completed,
             of: occurrence.id,
             id: "t\(numberOfTasks)",
@@ -125,7 +137,9 @@ struct FollowUpHistory {
             at: try now
         )
         log.append("\(today) \(hour) \(isSkipped ? "skip" : "do") \(occurrence.id.task.value) \(occurrence.date) of \(occurrence.shownVersionID.prefix(4))")
-        try save([FHIRScheduler.Change(storing: task)])
+        try save([FHIRScheduler.Change(storing: resource)])
+        let missing = open.first { $0.id != occurrence.id && state.occurrence($0.id)?.state != .open }
+        return missing.map { "\(today): \($0.id.task.value) on \($0.date) has disappeared because of \(occurrence.id.task.value) on \(occurrence.date)." }
     }
 
     private mutating func leaveOrJoin() throws {
@@ -148,7 +162,9 @@ struct FollowUpHistory {
                 times: [time],
                 start: .after([.init(task: "first", days: daysBetween), .init(task: "ecg", days: daysBetween)])
             )),
-            TaskDefinition(id: "survey", title: "Survey", schedule: .once(starting: .after("ecg", days: 3)))
+            TaskDefinition(id: "survey", title: "Survey", schedule: .once(starting: .after("ecg", days: 3))),
+            TaskDefinition(id: "walk", title: "Walk", schedule: .daily(every: 2)),
+            TaskDefinition(id: "feedback", title: "How was it?", schedule: .once(starting: .after("walk", days: daysBetween)))
         ]
         let revision = FHIRScheduler.TaskSetRevision(set: Self.set, run: run, revision: revision)
         try apply(try planner.plan(registering: tasks, as: revision, in: state))

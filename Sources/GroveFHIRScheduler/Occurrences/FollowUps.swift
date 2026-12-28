@@ -7,6 +7,16 @@
 //
 
 
+/// Why a task is due on a date that follows others.
+@available(iOS 18, macOS 15, watchOS 11, *)
+struct FollowUp: Sendable {
+    /// The version that applies on the date.
+    let versionID: String
+    /// The days on which the user did or skipped what the task follows. There can be several that lead to the same date.
+    fileprivate(set) var triggerDays: [LocalDate]
+}
+
+
 /// An occurrence that was done or skipped, and that makes other tasks due.
 ///
 /// This implements "When a trigger happens" in `docs/fhir-scheduler/occurrences.md`.
@@ -53,7 +63,7 @@ extension TaskHistory {
         Set(versions.lazy.compactMap { $0.supported?.storedSchedule.triggers }.joined().map(\.task))
     }
 
-    /// The dates on which a task is due that follows others, each with the id of the version that applies then.
+    /// The dates on which a task is due that follows others.
     ///
     /// This implements "Which day a follow-up is due" in `docs/fhir-scheduler/occurrences.md`. The rules look simpler than they are: small changes can end a task
     /// that follows itself for good, or make it due twice as often. Change them only together with the simulation in `FollowUpSimulationTests`.
@@ -61,29 +71,34 @@ extension TaskHistory {
     /// - Parameters:
     ///   - task: The task.
     ///   - events: What happened to a task that this one follows.
-    func followUps(of task: TaskIdentifier, after events: (TaskIdentifier) -> [TriggerEvent]) -> [LocalDate: String] {
+    func followUps(of task: TaskIdentifier, after events: (TaskIdentifier) -> [TriggerEvent]) -> [LocalDate: FollowUp] {
         let versions = versions
+            // Without an active period, a version can't be compared with others.
+            .filter { $0.supported != nil }
             .sorted { $1.hasPriority(over: $0) }
-            .compactMap { stored in stored.supported.map { (version: $0, firstDay: $0.storedSchedule.period.firstDay) } }
-        var followUps: [LocalDate: String] = [:]
+            .compactMap(\.supported)
+        var followUps: [LocalDate: FollowUp] = [:]
         for trigger in triggers {
-            let versions = versions.compactMap { version, firstDay in
-                version.storedSchedule.triggers.first { $0.task == trigger }.map { (id: version.id, firstDay: firstDay, days: $0.days) }
+            let versions = versions.compactMap { version in
+                let schedule = version.storedSchedule
+                return schedule.triggers.first { $0.task == trigger }.map { (id: version.id, period: schedule.period, days: $0.days) }
             }
             for event in events(trigger) {
                 // A task that didn't exist when the trigger happened has nothing to catch up on.
-                let isPromised = versions.contains { $0.firstDay <= event.day }
+                let isPromised = versions.contains { $0.period.firstDay <= event.day }
                 for version in versions {
-                    guard let dueDay = event.dueDay(of: task, after: version.days), dueDay >= version.firstDay || isPromised else {
+                    guard let dueDay = event.dueDay(of: task, after: version.days), dueDay >= version.period.firstDay || isPromised else {
                         continue
                     }
-                    let date = max(dueDay, version.firstDay)
-                    if self.version(on: date)?.id == version.id {
-                        followUps[date] = version.id
+                    let date = max(dueDay, version.period.firstDay)
+                    // Looking for the version that applies is slow, and there can be thousands of events.
+                    if version.period.contains(date), self.version(on: date)?.id == version.id {
+                        followUps[date, default: FollowUp(versionID: version.id, triggerDays: [])].triggerDays.append(event.day)
                         break
                     }
-                    // The user has done it before the version changed. Otherwise, it would come again on another day.
-                    if records[date]?.contains(where: { $0.trigger != nil }) == true {
+                    // The user has done it before the version changed. Otherwise, it would come again on another day. If they have done it in another version,
+                    // it was the follow-up of another trigger.
+                    if records[date]?.contains(where: { $0.versionID == version.id && $0.trigger != nil }) == true {
                         break
                     }
                 }

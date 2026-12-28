@@ -64,6 +64,9 @@ public struct TaskSchedule: Hashable, Sendable {
         ///
         /// The task is due every time that this happens. It counts from the day on which the user did the other task, and not from the day on which that one was
         /// due.
+        ///
+        /// Use the completion policy ``TaskDefinition/CompletionPolicy/afterStart`` or ``TaskDefinition/CompletionPolicy/anytime`` for a task that follows itself.
+        /// With the others, a missed day ends it, unless the user skips that occurrence.
         case after([Trigger])
 
         /// A number of days after another task was done or skipped. See ``after(_:)``.
@@ -80,7 +83,8 @@ public struct TaskSchedule: Hashable, Sendable {
     public struct Trigger: Hashable, Sendable {
         /// The id of the other task.
         public let task: String
-        /// The system of the other task's identifier, if a server has set it. Without one, it is another task of this app.
+        /// The system of the other task's identifier. It is `nil` in a trigger that the app creates, which stands for the app's own system, and always set in a
+        /// stored version.
         public let system: String?
         /// The number of days from the other task to this one.
         public let days: Int

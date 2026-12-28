@@ -87,7 +87,7 @@ Details that aren't in this log were filled in while writing or building. The on
 | **L38** | Is the rule for a task that follows another one part of its definition? | Part of the definition (recommended) · The app creates the task | Part of the definition. Apps can still create tasks themselves in special cases. | [D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition) |
 | **L39** | Does the switch from SwiftData to FHIR need more feedback? | – | No, it is settled. Two other questions wait for an answer in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83): whether a server has to accept a completion first, and how this fits the study guide. | [D1](decisions.md#d1-all-stored-data-is-fhir-r4), open questions [Q1 and Q2](decisions.md#open-questions) |
 | **L40** | Where is the design written down? | – | In the repository, as documents that are kept up to date. They should prepare the Android version, protect the rules when someone changes the iOS module, and help people and agents to understand the design. | [Overview](README.md) |
-| **L41** | Tasks that depend on another task, and events of an app as triggers | – | Both are needed at some point, but not in the first iteration. The documents have to describe them as planned. Events have to be stored for this. | [D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition), [Relative schedules](occurrences.md#relative-schedules), [Recorded events](occurrences.md#recorded-events-planned) |
+| **L41** | Tasks that depend on another task, and events of an app as triggers | – | Both are needed at some point, but not in the first iteration. The documents have to describe them as planned. Events have to be stored for this. | [D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition), [Relative schedules](occurrences.md#relative-schedules), [Recorded events](occurrences.md#recorded-events-planned). **Narrowed by L83** |
 
 ## 27 December 2026: confirming the main assumptions
 
@@ -204,7 +204,7 @@ The maintainer said that these may change or be added later. The reasons are in 
 - The scheduler does something with the result of an undone completion (L33).
 - Servers send a push after a completion (L34, L35).
 - The migration imports everything (L37).
-- Tasks that depend on another task, and events of an app as triggers (L41).
+- Events of an app as triggers, and repeating follow-ups (L41, L83).
 - Changes apply from the next day (L44).
 - A study moves a task only for new participants (L46).
 - Months without the wanted day are skipped (L49).

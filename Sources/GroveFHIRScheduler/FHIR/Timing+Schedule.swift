@@ -147,7 +147,9 @@ extension StoredSchedule {
             guard start.value == nil, start.id == nil, start.extension?.count == 2,
                   let task = try start.onlyExtension(SchedulerFormat.Part.task), case .identifier(let identifier) = task.value,
                   let days = try start.onlyExtension(SchedulerFormat.Part.days), case .unsignedInt(let number) = days.value,
-                  [task, days].allSatisfy({ $0.extension == nil && $0.id == nil }), let task = TaskIdentifier(identifier) else {
+                  [task, days].allSatisfy({ $0.extension == nil && $0.id == nil }), let task = TaskIdentifier(identifier),
+                  // Anything else can mean something that this release doesn't know.
+                  task.fhirIdentifier == identifier else {
                 throw UnsupportedFormat("A start names something other than another task and a number of days.")
             }
             try task.checkCharacters()

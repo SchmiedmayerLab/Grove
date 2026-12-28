@@ -103,6 +103,8 @@ schedule: .once(at: "12:00", starting: .after([
 ]))
 ```
 
+Use the completion policy ``TaskDefinition/CompletionPolicy/afterStart`` or ``TaskDefinition/CompletionPolicy/anytime`` for such a task. With the others, a missed day ends it, unless the user skips that occurrence.
+
 ### Changing tasks
 
 Increase the revision whenever something in the set changes. The scheduler ends the stored version of a changed task and stores a new one, so that a completion always shows what the user saw at that time. Tasks that aren't part of the set any more end. Changes apply from the beginning of the current day.

@@ -362,7 +362,7 @@ FHIR recommends `revoked` for this case. It can't be used here, because the acti
   It is made from these five values, joined with line feeds and encoded in UTF-8: `subject.reference`, the identifier's system, the identifier's value, and the run and the revision as decimal numbers.
   The id is the first 32 characters of the lowercase hexadecimal SHA-256 hash.
 - **A version written by a server** can have any valid FHIR id.
-- **A completion or a skip written by the scheduler** has a random UUID in lowercase. A [migrated](migration.md) one has the id it had in the old scheduler, in lowercase. If the old scheduler had [deleted it](migration.md#tasks-that-follow-others), the id is derived from `subject.reference`, the old task id, and the point in time at which the old event was created, as a number of milliseconds since 1970.
+- **A completion or a skip written by the scheduler** has a random UUID in lowercase. A [migrated](migration.md) one has the id it had in the old scheduler, in lowercase. If the old scheduler had [deleted it](migration.md#tasks-that-follow-others), the id is derived from `subject.reference`, the old task id, and the point in time at which the first old version with this event was created, as a number of milliseconds since 1970.
 - **A `Task` written by a server** can have any valid FHIR id.
 
 The user is part of the derived id because FHIR ids have to be unique per resource type on a whole server. All devices therefore have to use exactly the same text in `subject.reference`.

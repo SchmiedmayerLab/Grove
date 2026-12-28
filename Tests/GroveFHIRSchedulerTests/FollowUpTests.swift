@@ -135,6 +135,25 @@ struct FollowUpTests {
         #expect(device.tasks == ["walk 12 open"])
     }
 
+    /// The user still sees the occurrence, for example because they are choosing a reason, but the task doesn't have it any more.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func occurrenceThatHasDisappearedIsNotSkipped() async throws {
+        let device = try await Device()
+        let ecg = Self.ecg()
+        try await device.register(ecg[0], ecg[1])
+        try await device.scheduler.complete(device.occurrence("first", 4))
+        let shown = try device.occurrence("ecg", 9)
+        try await device.scheduler.undoCompletion(of: device.occurrence("first", 4))
+        device.clock.now += 86_400
+        try await device.scheduler.complete(device.occurrence("first", 4))
+        try await device.scheduler.skip(shown)
+        #expect(device.tasks == ["first 4 done", "ecg 10 open"])
+        // What the user has really done is kept.
+        try await device.scheduler.complete(shown)
+        #expect(device.tasks == ["first 4 done", "ecg 9 done", "ecg 10 open"])
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func skippingNeedsTheRightUser() async throws {

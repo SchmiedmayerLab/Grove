@@ -68,6 +68,9 @@ public struct TaskTile: View {
     ///
     /// The user can take this back as long as they could complete the occurrence again, unless the completion has a result.
     ///
+    /// The tile can't skip an occurrence. An app that lets the user do this with `FHIRScheduler.skip(_:reason:)` also has to offer
+    /// `FHIRScheduler.undoSkipping(_:)`.
+    ///
     /// - Parameter occurrence: The occurrence.
     public init(_ occurrence: TaskOccurrence) {
         self.occurrence = occurrence
@@ -157,7 +160,7 @@ private struct DoneTile: View {
 }
 
 
-/// An occurrence that the user can't complete any more.
+/// An occurrence that the tile doesn't offer any more.
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct ClosedTile: View {
     let occurrence: TaskOccurrence
