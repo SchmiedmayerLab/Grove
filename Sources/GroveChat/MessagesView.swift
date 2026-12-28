@@ -13,6 +13,61 @@ private import GroveFoundation
 public import SwiftUI
 
 
+/// Paces how often an answer that is still streaming redraws the conversation.
+///
+/// A model delivers up to a hundred tokens a second, each its own change to the chat. Drawing every one lays out
+/// the whole answer per token, and a lazy stack driven straight from the binding at that rate lays the newest rows
+/// out without ever drawing them, leaving a blank page until the reader scrolls. So answers that are still arriving
+/// are drawn at most every ``interval``, their newest text always last, while anything else — a new message, a
+/// finished answer, an edit — is drawn at once.
+///
+/// UI tests do not catch the blank page: with accessibility automation running, the rows are drawn. The GroveChat
+/// test app shows it, with the pacer taken out, when launched with
+/// `--openLongChat fibonacci-chat --streamOnOpen fibonacci-chat --streamPace 120`.
+@available(iOS 18, macOS 15, watchOS 11, *)
+@MainActor
+@Observable
+final class StreamedAnswerPacer {
+    /// About as fast as reading a streamed answer benefits from.
+    static let interval: Duration = .milliseconds(50)
+
+    /// The chat to draw; `nil` until the chat first changes, which leaves the binding's value to be drawn.
+    private(set) var chat: Chat?
+    @ObservationIgnored private var lastShown: ContinuousClock.Instant?
+    /// The newest chat held back, which the paced update draws when it comes due.
+    @ObservationIgnored private var pendingChat: Chat?
+    @ObservationIgnored private var pendingUpdate: Task<Void, Never>?
+
+    /// Takes in a change to the chat.
+    func receive(_ newValue: Chat, after oldValue: Chat) {
+        guard MessagesView.onlyChangesArrivingAnswers(from: oldValue, to: newValue),
+              let lastShown, ContinuousClock.now < lastShown + Self.interval else {
+            show(newValue)
+            return
+        }
+        pendingChat = newValue
+        guard pendingUpdate == nil else {
+            return
+        }
+        pendingUpdate = Task { [weak self] in
+            try? await Task.sleep(until: lastShown + Self.interval, clock: .continuous)
+            guard !Task.isCancelled, let self, let pendingChat else {
+                return
+            }
+            show(pendingChat)
+        }
+    }
+
+    private func show(_ chat: Chat) {
+        pendingUpdate?.cancel()
+        pendingUpdate = nil
+        pendingChat = nil
+        self.chat = chat
+        lastShown = .now
+    }
+}
+
+
 /// Displays a ``Chat`` containing multiple ``ChatEntity``s with different ``ChatEntity/Role-swift.enum``s in a typical chat-like fashion.
 ///
 /// The `View` automatically scrolls down to the newest message that is added to the passed ``Chat`` SwiftUI `Binding`.
@@ -145,13 +200,19 @@ public struct MessagesView: View {
     @State private var isScrolling = false
     @Environment(\.chatColumns) private var columns
     @State private var scrollPosition = ScrollPosition()
+    @State private var pacer = StreamedAnswerPacer()
     @Environment(\.chatHiddenMessages) private var hiddenMessages
     @Environment(\.chatEmptyState) private var emptyState
     @Environment(\.chatErrorState) private var errorState
     @Environment(\.chatGeneration) private var generation
 
+    /// The chat as the conversation draws it: the binding's value, with a streaming answer's growth paced.
+    private var shownChat: Chat {
+        pacer.chat ?? chat
+    }
+
     private var visibleMessages: [ChatEntity] {
-        chat.filter { !messagesVisibility.hides($0, namedAsHidden: hiddenMessages) }
+        shownChat.filter { !messagesVisibility.hides($0, namedAsHidden: hiddenMessages) }
     }
 
     private var shouldDisplayTypingIndicator: Bool {
@@ -160,16 +221,16 @@ public struct MessagesView: View {
         // leave it spinning after a cancelled answer, since the user's message is still the most recent one.
         // Once the answer's own words, or a picture's placeholder, are on screen they show the work themselves.
         if let generation {
-            return generation.isGenerating && chat.last?.role != .assistant(.response)
+            return generation.isGenerating && shownChat.last?.role != .assistant(.response)
         }
         return switch typingIndicator {
         case .automatic:
-            switch chat.last?.role {
+            switch shownChat.last?.role {
             case .user:
                 true
             // Ensure that the typing indicator is not shown when the chat only contains hidden messages.
             case .hidden:
-                chat.contains { $0.role == .user || $0.role == .assistant(.response) }
+                shownChat.contains { $0.role == .user || $0.role == .assistant(.response) }
             default:
                 false
             }
@@ -182,9 +243,9 @@ public struct MessagesView: View {
 
     private var messageStack: some View {
         let messages = visibleMessages
-        // A conversation is small enough to lay out eagerly, and a lazily materialized first row can
-        // miss its appear events entirely — leaving a streamed answer parsed but never rendered.
-        return VStack(spacing: 0) {
+        // Lazy, so a long conversation costs what is on screen: laid out eagerly, every message off screen kept
+        // its own layers and was laid out again on every streamed token and every scrolled frame.
+        return LazyVStack(spacing: 0) {
             ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                 // Only the last message of a sender's run carries the bubble's tail, the way Messages
                 // marks where a turn ends.
@@ -257,6 +318,10 @@ public struct MessagesView: View {
             isScrolling = newPhase.isScrolling
         }
         .onChange(of: chat) { oldValue, newValue in
+            pacer.receive(newValue, after: oldValue)
+        }
+        // Following what is drawn rather than what arrived keeps the scroll in step with the paced answer.
+        .onChange(of: shownChat) { oldValue, newValue in
             if newValue.count > oldValue.count && newValue.last?.role == .user {
                 // The user just sent a message; always bring it into view.
                 scrollToBottom()
@@ -337,6 +402,15 @@ public struct MessagesView: View {
         }
         // A finished message that changes again — a citation attached, say — is not being streamed either.
         return !previousLast.complete || previousLast.content.images.contains(.generating)
+    }
+
+    /// Whether a change touches nothing but answers that are still arriving, the one change worth pacing.
+    ///
+    /// Such an answer need not be the last message: the participant can speak or write before it is finished.
+    static func onlyChangesArrivingAnswers(from previous: Chat, to current: Chat) -> Bool {
+        previous.count == current.count && zip(previous, current).allSatisfy { old, new in
+            old == new || (old.id == new.id && !old.complete && !new.complete)
+        }
     }
 
     /// Room between a message and the one before it.

@@ -29,6 +29,12 @@ struct ChatTestView: View {
         ProcessInfo.processInfo.arguments.contains("--drawOnLaunch")
     }
 
+    /// Whether the long conversations are on offer: not in the documentation's pictures, and not under the UI tests,
+    /// which expect the navigation bar as it is.
+    private static var offersLongChats: Bool {
+        !DocumentationConversation.isRequested && !ProcessInfo.processInfo.arguments.contains("--testMode")
+    }
+
     /// Whether this launch taps Send as soon as an exclamation mark is typed.
     ///
     /// XCTest waits for the app before it taps, so a test can type what comes before and after a tap, but not tap in between.
@@ -47,6 +53,7 @@ struct ChatTestView: View {
     @State private var lastError: (any Error)?
     @State private var generationTask: Task<Void, Never>?
     @State private var hasSentWhileTyping = false
+    @State private var showsLongChats = LongChatsView.requestedAtLaunch != nil
 
 
     var body: some View {
@@ -85,6 +92,16 @@ struct ChatTestView: View {
                         }
                     }
                 }
+                if Self.offersLongChats {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Long Chats", systemImage: "text.bubble") {
+                            showsLongChats = true
+                        }
+                    }
+                }
+            }
+            .navigationDestination(isPresented: $showsLongChats) {
+                LongChatsView()
             }
             .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)) { notification in
                 if Self.sendsWhileTyping, let textView = notification.object as? UITextView {
