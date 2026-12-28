@@ -354,6 +354,23 @@ struct StudyRegistrationTests {
         #expect(app.occurrences.isEmpty)
     }
 
+    /// A call that isn't valid has no effect, also not on another one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func invalidCallWhileTheStudyIsRead() async throws {
+        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        let set = StudyTasks.set(of: TestStudy.id)
+        let call = try await startRegistering(study(), StudyParticipation(joinedOn: "2027-01-05"), with: app.scheduler)
+        await #expect(throws: FHIRScheduler.InvalidTaskSet.self) {
+            try await app.scheduler.end(set, run: 0, on: "2027-01-05")
+        }
+        await #expect(throws: FHIRScheduler.InvalidTaskSet.self) {
+            try await app.scheduler.register([], as: set, revision: -1)
+        }
+        #expect(try await call.value == .done)
+        #expect(!app.occurrences.isEmpty)
+    }
+
     /// The device learns about an earlier departure while the first one is still waiting for the server.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

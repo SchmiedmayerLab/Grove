@@ -224,7 +224,7 @@ The app passes the date on which the user stopped taking part. From this date on
 3. `grove-scheduler-ended-by` names the set and the run, but no revision. This keeps devices that don't know about it yet from bringing these tasks back with a newer revision.
 
 Like registering, ending first catches up with the server. If one of its changes has no effect because another device was faster, it runs again.
-A registration of this run that is still waiting for the server on this device is cancelled, together with its [import](migration.md). If another end of this run is waiting, the earlier date counts, because an ended version can't be changed again.
+A registration of this run that is still waiting for the server on this device is cancelled, and nothing more is [imported](migration.md) for it. If another end of this run is waiting, the earlier date counts, because an ended version can't be changed again.
 
 **Resuming a set** means registering it with the next run. All of its tasks get new versions that apply from today, also if their content hasn't changed.
 They keep their start dates, so "every 2 weeks" keeps its rhythm. One-time tasks whose day is over aren't written again.

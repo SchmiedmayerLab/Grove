@@ -39,6 +39,39 @@ private actor TestStandard: Standard, HealthKitConstraint {
 }
 
 
+/// Keeps everything in memory, but can't store any completions until it is repaired.
+@available(iOS 18, macOS 15, watchOS 11, *)
+private actor BackendWithoutCompletions: FHIRScheduler.Backend {
+    struct Failure: Error {}
+
+    private let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+    private var isBroken = true
+
+    nonisolated var subject: String {
+        backend.subject
+    }
+
+    nonisolated var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
+        backend.updates
+    }
+
+    func repair() {
+        isBroken = false
+    }
+
+    func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
+        guard !isBroken || changes.allSatisfy({ $0.reference.hasPrefix("ServiceRequest/") }) else {
+            throw Failure()
+        }
+        return try await backend.save(changes)
+    }
+
+    func catchUp() async throws -> FHIRScheduler.Snapshot {
+        try await backend.catchUp()
+    }
+}
+
+
 /// Users who have taken part in a study with `StudyManager`. It always uses the current time, so all dates are relative to today.
 @Suite(.serialized, .timeLimit(.minutes(5)))
 @MainActor
@@ -208,21 +241,50 @@ struct StudyMigrationTests {
         #expect(try device.migration.unimportedOutcomes().count == 2)
     }
 
-    /// A task on a certain date was for the enrollment in which it was due.
+    /// The tasks are registered, but what the user has done can't be stored before they leave.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
-    func taskOnADateBeforeStartingOver() async throws {
+    func userLeavesBeforeTheImportWorks() async throws {
+        let backend = BackendWithoutCompletions()
+        let device = Device(backend)
+        let study = try study()
+        try await device.manager.enroll(in: study, enrollmentDate: Device.date(-18))
+        try device.completeOldEvents(110)
+        var participation = StudyParticipation(joinedOn: device.today.adding(days: -18))
+        await #expect(throws: BackendWithoutCompletions.Failure.self) {
+            try await device.migration.register(study, for: participation)
+        }
+        #expect(!device.newOccurrences().isEmpty)
+        await backend.repair()
+        participation.leave(on: device.today)
+        #expect(try await device.migration.register(study, for: participation) == .done)
+        await device.new.refresh()
+        #expect(device.newOccurrences().allSatisfy { !$0.hasSuffix("done") })
+        #expect(try device.migration.unimportedOutcomes().count == 2)
+    }
+
+    /// A task on a certain date was for the enrollment in which it was due. The old scheduler doesn't show it any more either.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true], [false, true])
+    func taskOnADateBeforeStartingOver(isDone: Bool, hasMovedBefore: Bool) async throws {
         let device = Device()
         let calendar = Calendar(identifier: .gregorian)
         let study = try study { study in
             study.addSchedule(140, of: 1, .once(.date(calendar.dateComponents([.year, .month, .day], from: Device.date(-30)))))
         }
         try await device.manager.enroll(in: study, enrollmentDate: Device.date(-60))
-        try device.completeOldEvents(140)
+        if isDone {
+            try device.completeOldEvents(140)
+        }
         var participation = StudyParticipation(joinedOn: device.today.adding(days: -60))
+        if hasMovedBefore {
+            #expect(try await device.migration.register(study, for: participation) == .done)
+            #expect(device.newOccurrences().contains(isDone ? "140 -30 done" : "140 -30"))
+        }
         participation.rejoin(on: device.today.adding(days: -10), .startOver)
         #expect(try await device.migration.register(study, for: participation) == .done)
         #expect(!device.newOccurrences(enrollment: 2).contains { $0.hasPrefix("140") })
+        #expect(try device.oldEvents == ["130 0"])
         #expect(device.newOccurrences(enrollment: 2).contains("120 -10"))
     }
 

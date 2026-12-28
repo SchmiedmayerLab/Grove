@@ -32,14 +32,15 @@ extension SchedulerMigration {
     ///     data couldn't be stored.
     @discardableResult
     public func register(_ study: StudyBundle, for participation: StudyParticipation) async throws -> FHIRScheduler.TaskSetStatus {
-        try await scheduler.register(study, for: participation) { tasks, enrollment, set, run, endedRuns in
+        try await scheduler.register(study, for: participation) { tasks, enrollment, set, run in
             try await self.register(
                 tasks.definitions,
                 as: set,
                 revision: tasks.revision,
-                run: run,
+                run: run.number,
                 renamed: tasks.newIDs,
-                afterEnding: endedRuns,
+                afterEnding: run.endedRuns,
+                preparation: run.preparation,
                 since: enrollment.number > 1 ? enrollment.start : nil
             )
         }

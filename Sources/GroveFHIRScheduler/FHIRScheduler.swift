@@ -576,8 +576,7 @@ extension FHIRScheduler {
     ///     then tries to store them again by itself.
     @discardableResult
     public func register(_ tasks: [TaskDefinition], as set: String, revision: Int, run: Int = 1) async throws -> TaskSetStatus {
-        overtakePreparations(of: set)
-        return try await register(tasks, as: set, revision: revision, run: run, from: nil)
+        try await register(tasks, as: set, revision: revision, run: run, from: nil)
     }
 
     /// Has to be called before the tasks of a set are prepared, for example by reading files, if they are registered afterwards.
@@ -602,15 +601,18 @@ extension FHIRScheduler {
         return true
     }
 
-    /// Lets all calls that are still preparing the tasks of a set have no effect, because the app has registered or ended it directly.
-    package func overtakePreparations(of set: String) {
-        lastPreparations[set] = numberOfPreparations
+    /// Lets all calls that are still preparing the tasks of a set have no effect, if the app has registered or ended it without preparing anything.
+    private func overtakePreparations(of set: String, by preparation: Int?) {
+        if preparation == nil {
+            lastPreparations[set] = numberOfPreparations
+        }
     }
 
     /// Registers all tasks of a task set, and imports what another scheduler has recorded for them.
     ///
     /// - Parameters:
     ///   - endedRuns: Earlier runs of the set that end before that, the first one first.
+    ///   - preparation: The number from ``beginPreparing()``, if the tasks were prepared and ``endPreparing(_:of:)`` has allowed to register them.
     ///   - earlierScheduler: The other scheduler, or `nil` if there is none. The import runs right after the tasks were registered, also if that
     ///     happens later.
     @discardableResult
@@ -620,10 +622,12 @@ extension FHIRScheduler {
         revision: Int,
         run: Int,
         afterEnding endedRuns: [EndedRun] = [],
+        preparation: Int? = nil,
         from earlierScheduler: (any EarlierScheduler)?
     ) async throws -> TaskSetStatus {
         let revision = TaskSetRevision(set: set, run: run, revision: revision)
         try revision.validate(tasks)
+        overtakePreparations(of: set, by: preparation)
         cancelRegistrations(of: set)
         moveEnds(to: endedRuns, in: set)
         registeredTasks[set] = (tasks, revision)
@@ -670,15 +674,24 @@ extension FHIRScheduler {
     ///     store them again by itself.
     @discardableResult
     public func end(_ set: String, run: Int, on date: LocalDate) async throws -> TaskSetStatus {
-        overtakePreparations(of: set)
-        return try await end(set, runs: [EndedRun(run: run, date: date)])
+        try await end(set, runs: [EndedRun(run: run, date: date)])
     }
 
     /// Ends several runs of a task set, the first one first.
+    ///
+    /// - Parameters:
+    ///   - set: The URI of the task set.
+    ///   - runs: The runs.
+    ///   - preparation: The number from ``beginPreparing()``, if ``endPreparing(_:of:)`` has allowed this.
     @discardableResult
-    package func end(_ set: String, runs: [EndedRun]) async throws -> TaskSetStatus {
+    package func end(_ set: String, runs: [EndedRun], preparation: Int? = nil) async throws -> TaskSetStatus {
         for run in runs {
             try TaskSetRevision(set: set, run: run.run, revision: nil).validate([])
+        }
+        overtakePreparations(of: set, by: preparation)
+        if let run = registeredTasks[set]?.revision.run, runs.contains(where: { $0.run == run }) {
+            // Nothing is imported for tasks that are over, also if they have been registered already.
+            cancelImports(for: set)
         }
         for run in runs {
             cancelRegistrations(of: set, run: run.run)
@@ -694,10 +707,6 @@ extension FHIRScheduler {
                 return false
             }
             return run.map { $0 == revision.run } ?? true
-        }
-        if run != nil, waitingOperations.contains(where: isCancelled) {
-            // The import belongs to a registration that never happens.
-            cancelImports(for: set)
         }
         cancelOperations(where: isCancelled)
     }

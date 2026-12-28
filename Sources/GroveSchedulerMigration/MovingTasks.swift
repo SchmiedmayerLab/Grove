@@ -26,6 +26,8 @@ struct MovingTasks: EarlierScheduler {
     let newIDs: [String: String]
     /// The first date that the new tasks are about. Everything before that belongs to other tasks, which had the same ids in the old scheduler.
     let earliestDate: LocalDate?
+    /// The new ids of tasks that were due once before that date. They aren't stored, but the old scheduler doesn't show them any more.
+    let tasksOfThePast: [String]
 
     func adapt(_ definition: TaskDefinition, today: LocalDate, for user: String) throws -> TaskDefinition {
         try scheduler.userDidSignIn(user)
@@ -46,7 +48,7 @@ struct MovingTasks: EarlierScheduler {
             // It was created for someone else, and was due for them.
             return definition
         }
-        if isOnce, let earliestDate, case .on(let date) = definition.schedule.start, date < earliestDate {
+        if tasksOfThePast.contains(definition.id) {
             return definition
         }
         var definition = definition
@@ -90,7 +92,7 @@ struct MovingTasks: EarlierScheduler {
     func didImportCompletions(of tasks: Set<String>) throws {
         try scheduler.updateMovedTasks { movedTasks in
             for (id, newID) in newIDs {
-                if tasks.contains(newID) {
+                if tasks.contains(newID) || tasksOfThePast.contains(newID) {
                     movedTasks.insert(id)
                 } else if movedTasks.users.count == 1 {
                     // The server has refused the task after it had moved, so the user gets the old one back. If the device had several users, it can

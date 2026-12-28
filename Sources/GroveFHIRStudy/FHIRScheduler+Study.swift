@@ -14,6 +14,17 @@ public import GroveStudyDefinition
 private let logger = Logger(subsystem: "org.grovealliance.scheduler", category: "GroveFHIRStudy")
 
 
+/// A run of the task set of a study that is about to be registered.
+@available(iOS 18, macOS 15, watchOS 11, *)
+struct StudyRun {
+    let number: Int
+    /// The earlier runs, which end first.
+    let endedRuns: [FHIRScheduler.EndedRun]
+    /// The number of the call that has read the study.
+    let preparation: Int
+}
+
+
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRScheduler {
     /// Registers the tasks of a study for a user, and ends them if the user has left it.
@@ -37,18 +48,26 @@ extension FHIRScheduler {
     ///     device. In the last case, the scheduler tries again by itself.
     @discardableResult
     public func register(_ study: StudyBundle, for participation: StudyParticipation) async throws -> TaskSetStatus {
-        try await register(study, for: participation) { tasks, _, set, run, endedRuns in
-            try await self.register(tasks.definitions, as: set, revision: tasks.revision, run: run, afterEnding: endedRuns, from: nil)
+        try await register(study, for: participation) { tasks, _, set, run in
+            try await self.register(
+                tasks.definitions,
+                as: set,
+                revision: tasks.revision,
+                run: run.number,
+                afterEnding: run.endedRuns,
+                preparation: run.preparation,
+                from: nil
+            )
         }
     }
 
     /// Ends the periods that are over, and registers the tasks if the user is taking part.
     ///
-    /// - Parameter register: Registers the tasks of an enrollment as a run of a task set, after ending the earlier runs.
+    /// - Parameter register: Registers the tasks of an enrollment as a run of a task set.
     func register(
         _ study: StudyBundle,
         for participation: StudyParticipation,
-        with register: (StudyTasks, StudyTasks.Enrollment, _ set: String, _ run: Int, _ endedRuns: [EndedRun]) async throws -> TaskSetStatus
+        with register: (StudyTasks, StudyTasks.Enrollment, _ set: String, StudyRun) async throws -> TaskSetStatus
     ) async throws -> TaskSetStatus {
         let set = StudyTasks.set(of: study.id)
         let periods = participation.periods
@@ -63,7 +82,7 @@ extension FHIRScheduler {
         guard endedRuns.count < periods.count else {
             // An earlier call that still reads the study must not register it afterwards.
             _ = endPreparing(preparation, of: set)
-            return try await end(set, runs: endedRuns)
+            return try await end(set, runs: endedRuns, preparation: preparation)
         }
         let result: Result<StudyTasks, any Error>
         do {
@@ -80,10 +99,10 @@ extension FHIRScheduler {
             for (schedule, omission) in tasks.omissions {
                 logger.notice("The schedule \(schedule) of the study \(study.id) is left out: \(String(describing: omission))")
             }
-            return try await register(tasks, enrollment, set, periods.count, endedRuns)
+            return try await register(tasks, enrollment, set, StudyRun(number: periods.count, endedRuns: endedRuns, preparation: preparation))
         case .failure(let error):
             if !endedRuns.isEmpty {
-                try await end(set, runs: endedRuns)
+                try await end(set, runs: endedRuns, preparation: preparation)
             }
             throw error
         }
