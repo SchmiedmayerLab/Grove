@@ -237,6 +237,7 @@ extension TaskHistory {
             completionPolicy: (version ?? shown?.supported)?.completionPolicy ?? .anytime,
             duration: version?.storedSchedule.duration,
             // Nothing can refer to a version with an invalid id, so another one of the task has to do.
+            isScheduled: version != nil,
             shownVersionID: [shown?.id, seenVersionID, version?.id].lazy.compactMap(\.self).first(where: \.isFHIRID) ?? "",
             subject: subject
         )

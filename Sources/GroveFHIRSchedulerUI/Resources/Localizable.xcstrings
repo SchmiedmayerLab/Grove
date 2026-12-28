@@ -19,7 +19,7 @@
       }
     },
     "%@, %@" : {
-      "comment" : "The category and the time of a task",
+      "comment" : "The category or the status of a task, and its time",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47,6 +47,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Completar"
+          }
+        }
+      }
+    },
+    "Completed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erledigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completada"
           }
         }
       }

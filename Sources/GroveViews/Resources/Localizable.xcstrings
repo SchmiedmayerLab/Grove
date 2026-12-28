@@ -14,12 +14,6 @@
     "Completed" : {
       "comment" : "Completed Tile. Subtitle",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erledigt"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",

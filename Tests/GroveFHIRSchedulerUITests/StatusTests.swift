@@ -115,6 +115,19 @@ struct StatusTests {
         #expect(TaskTile.Status(of: withResult, at: start, in: Self.timeZone) == .done(canBeUndone: false))
     }
 
+    /// If the task has moved to another time since, the occurrence would disappear without a way to complete it again.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func undoingAnOccurrenceThatTheTaskDoesNotHaveAnyMore() async throws {
+        let scheduler = Self.scheduler(at: "09:10")
+        try await scheduler.complete(try await Self.occurrence(.anytime, in: scheduler))
+        let moved = TaskDefinition(id: "bp", title: "Title", schedule: .once(on: Self.day, at: "14:00"), completionPolicy: .anytime)
+        try await scheduler.register([moved], as: "https://example.org/set", revision: 2)
+        let occurrences = scheduler.occurrences(on: Self.day)
+        let statuses = occurrences.map { TaskTile.Status(of: $0, at: $0.start(in: Self.timeZone), in: Self.timeZone) }
+        #expect(statuses == [.done(canBeUndone: false), .open(isAllowedNow: true)])
+    }
+
     /// A server can close an occurrence. The user can't complete it then, whatever the policy says.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -131,6 +144,7 @@ struct StatusTests {
                 statusReason: nil,
                 completionPolicy: open.completionPolicy,
                 duration: open.duration,
+                isScheduled: true,
                 shownVersionID: open.shownVersionID,
                 subject: open.subject
             )

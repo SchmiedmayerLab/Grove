@@ -142,6 +142,11 @@ final class TestAppUITests: XCTestCase {
     /// The button becomes available at the start of the occurrence, also if the app was in the background then.
     @MainActor
     func testButtonBecomesAvailable() {
+        // The task starts 20 seconds after it was added, which has to be on the same day.
+        let nextDay = Calendar.current.startOfDay(for: .now.addingTimeInterval(24 * 60 * 60))
+        if nextDay.timeIntervalSinceNow < 60 {
+            Thread.sleep(until: nextDay.addingTimeInterval(1))
+        }
         XCTAssert(app.launchAndWait())
         app.tabBars.buttons["Today"].tap()
         app.buttons["Add Tasks"].tap()

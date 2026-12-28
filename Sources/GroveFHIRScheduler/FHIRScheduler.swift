@@ -943,11 +943,25 @@ extension FHIRScheduler {
     ///     undone already. An app that needs their results should take them from ``TaskOccurrence/completions`` before it calls this.
     @discardableResult
     public func undoCompletion(of occurrence: TaskOccurrence) async throws -> [Reference] {
+        try await undoCompletion(of: occurrence) { _ in true }
+    }
+
+    /// Undoes the completion of an occurrence, unless something about it has changed in the meantime.
+    ///
+    /// - Parameters:
+    ///   - occurrence: The occurrence.
+    ///   - isStillWanted: Is called with the current state of the occurrence. If it returns `false`, nothing changes.
+    @discardableResult
+    package func undoCompletion(of occurrence: TaskOccurrence, if isStillWanted: (TaskOccurrence) -> Bool) async throws -> [Reference] {
         let connection = try await beginChangingCompletions()
         defer {
             connection.completionsLock.signal()
         }
-        let completions = try currentState(of: occurrence, for: connection).completions
+        let occurrence = try currentState(of: occurrence, for: connection)
+        guard isStillWanted(occurrence) else {
+            return []
+        }
+        let completions = occurrence.completions
         let timeZone = environment.timeZone()
         for completion in completions {
             guard self.connection === connection else {

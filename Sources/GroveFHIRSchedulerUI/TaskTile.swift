@@ -103,7 +103,7 @@ private struct OpenTile: View {
                 Text(occurrence.title.localized())
                     .fixedSize(horizontal: false, vertical: true)
             } subheadline: {
-                Details(occurrence: occurrence)
+                Details(occurrence: occurrence, status: nil)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } body: {
@@ -135,8 +135,16 @@ private struct DoneTile: View {
         let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         SimpleTile {
             layout {
-                CompletedTileHeader {
+                TileHeader {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .font(.custom("Task Icon", size: 30, relativeTo: .headline))
+                        .accessibilityHidden(true)
+                } title: {
                     Text(occurrence.title.localized())
+                        .fixedSize(horizontal: false, vertical: true)
+                } subheadline: {
+                    Details(occurrence: occurrence, status: LocalizedStringResource("Completed", bundle: .module))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -163,7 +171,8 @@ private struct ClosedTile: View {
                 Text(occurrence.title.localized())
                     .fixedSize(horizontal: false, vertical: true)
             } subheadline: {
-                Text(status)
+                Details(occurrence: occurrence, status: status)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
             .foregroundStyle(.secondary)
@@ -171,13 +180,15 @@ private struct ClosedTile: View {
 }
 
 
-/// The category and the time of an occurrence, as far as it has them.
+/// The status or the category of an occurrence, and its time, which tells apart several occurrences of a task on the same day.
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct Details: View {
     @Environment(\.timeZone) private var timeZone
     @Environment(\.calendar) private var calendar
 
     let occurrence: TaskOccurrence
+    /// What is shown instead of the category.
+    let status: LocalizedStringResource?
 
     private var time: Text? {
         guard occurrence.time != nil else {
@@ -197,9 +208,9 @@ private struct Details: View {
     }
 
     var body: some View {
-        switch (occurrence.version?.category?.label, time) {
+        switch (status ?? occurrence.version?.category?.label, time) {
         case let (label?, time?):
-            Text("\(Text(label)), \(time)", bundle: .module, comment: "The category and the time of a task")
+            Text("\(Text(label)), \(time)", bundle: .module, comment: "The category or the status of a task, and its time")
         case let (label?, nil):
             Text(label)
         case let (nil, time):

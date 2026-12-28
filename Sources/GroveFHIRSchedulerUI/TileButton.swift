@@ -55,6 +55,7 @@ struct CompleteButton: View {
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct UndoButton: View {
     @Environment(FHIRScheduler.self) private var scheduler
+    @Environment(\.timeZone) private var timeZone
     @State private var viewState: ViewState = .idle
 
     let occurrence: TaskOccurrence
@@ -62,7 +63,10 @@ struct UndoButton: View {
     var body: some View {
         AsyncButton(state: $viewState) {
             try await perform {
-                _ = try await scheduler.undoCompletion(of: occurrence)
+                // Another completion can have arrived since the tile was shown, and it can have a result.
+                try await scheduler.undoCompletion(of: occurrence) { current in
+                    TaskTile.Status(of: current, at: .now, in: timeZone) == .done(canBeUndone: true)
+                }
             }
         } label: {
             Text("Undo", bundle: .module)

@@ -67,6 +67,8 @@ public struct TaskOccurrence: Identifiable, Hashable, Sendable {
 
     /// How long the occurrence lasts, or `nil` if it lasts until the end of its day.
     package let duration: Swift.Duration?
+    /// Whether the task still has the occurrence. If not, it is only there because it was completed, and disappears if that is undone.
+    package let isScheduled: Bool
     /// The id of the version whose title is shown, which a new completion has to point to.
     let shownVersionID: String
     /// The reference to the user. Two users can have the same task at the same time, so the id alone doesn't tell them apart.
@@ -148,6 +150,7 @@ extension TaskOccurrence {
             statusReason: current?.statusReason,
             completionPolicy: (current ?? occurrence).completionPolicy,
             duration: (current ?? occurrence).duration,
+            isScheduled: current?.isScheduled ?? false,
             shownVersionID: occurrence.shownVersionID,
             subject: occurrence.subject
         )
