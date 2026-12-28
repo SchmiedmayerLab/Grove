@@ -48,6 +48,13 @@
     {
       "target": {
         "containerPath": "container:",
+        "identifier": "GroveFHIRSchedulerUITests",
+        "name": "GroveFHIRSchedulerUITests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
         "identifier": "GroveHealthKitFHIRTests",
         "name": "GroveHealthKitFHIRTests"
       }

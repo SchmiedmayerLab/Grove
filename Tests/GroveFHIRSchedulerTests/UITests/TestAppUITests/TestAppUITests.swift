@@ -99,4 +99,54 @@ final class TestAppUITests: XCTestCase {
         XCTAssert(app.staticTexts["Reminders: 0"].waitForExistence(timeout: 20))
         XCTAssert(app.buttons["Walk: Done"].exists)
     }
+
+    @MainActor
+    func testTaskList() {
+        XCTAssert(app.launchAndWait())
+        app.tabBars.buttons["Today"].tap()
+        XCTAssert(app.staticTexts["No Tasks"].waitForExistence(timeout: 5))
+        app.buttons["Add Tasks"].tap()
+
+        // A task that is completed with a button. The user can take it back.
+        let complete = app.buttons["Complete: Temperature"]
+        XCTAssert(complete.waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Measure your temperature."].exists)
+        XCTAssertFalse(app.staticTexts["No Tasks"].exists)
+        complete.tap()
+        let undo = app.buttons["Undo: Temperature"]
+        XCTAssert(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(complete.exists)
+        undo.tap()
+        XCTAssert(complete.waitForExistence(timeout: 5))
+
+        // A task for which the app does something first. Only the app can take it back.
+        app.buttons["Answer Questions: Questions"].tap()
+        app.buttons["Finish Questions"].tap()
+        XCTAssert(app.buttons["Answer Questions: Questions"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Undo: Questions"].exists)
+
+        app.terminate()
+        app.launchArguments = []
+        XCTAssert(app.launchAndWait())
+        app.tabBars.buttons["Today"].tap()
+        XCTAssert(complete.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Answer Questions: Questions"].exists)
+    }
+
+    /// The button becomes available at the start of the occurrence, also if the app was in the background then.
+    @MainActor
+    func testButtonBecomesAvailable() {
+        XCTAssert(app.launchAndWait())
+        app.tabBars.buttons["Today"].tap()
+        app.buttons["Add Tasks"].tap()
+        let complete = app.buttons["Complete: Soon"]
+        XCTAssert(complete.waitForExistence(timeout: 5))
+        XCTAssertFalse(complete.isEnabled)
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 25)
+        app.activate()
+        XCTAssert(complete.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        complete.tap()
+        XCTAssert(app.buttons["Undo: Soon"].waitForExistence(timeout: 5))
+    }
 }

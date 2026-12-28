@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		EB16C215FA6FF6A6DB4FA633 /* Grove in Frameworks */ = {isa = PBXBuildFile; productRef = 0F92A4DAB30C2B17DFC288D9 /* Grove */; };
 		46A087F8003F19E689A3E3F7 /* GroveFHIRScheduler in Frameworks */ = {isa = PBXBuildFile; productRef = 65E36C1E5A066A125BB1E811 /* GroveFHIRScheduler */; };
+		7A94736FAD71C0B7AF2FDF58 /* GroveFHIRSchedulerUI in Frameworks */ = {isa = PBXBuildFile; productRef = 6B0393B95C6043A73B7DF9D5 /* GroveFHIRSchedulerUI */; };
 		366E0C9B81F879393F9BC51C /* GroveScheduler in Frameworks */ = {isa = PBXBuildFile; productRef = BF2BC44F4B5D8AA0F8F3DA0E /* GroveScheduler */; };
 		8EC9B25B29E2B26D06BA8024 /* GroveSchedulerMigration in Frameworks */ = {isa = PBXBuildFile; productRef = 87D3D096483FBC8EC351D7C4 /* GroveSchedulerMigration */; };
 		35B0A52F9E987D874BDFCF71 /* XCTestExtensions in Frameworks */ = {isa = PBXBuildFile; productRef = CEF245408169D653CA053FD6 /* XCTestExtensions */; };
@@ -62,6 +63,7 @@
 			files = (
 				EB16C215FA6FF6A6DB4FA633 /* Grove in Frameworks */,
 				46A087F8003F19E689A3E3F7 /* GroveFHIRScheduler in Frameworks */,
+				7A94736FAD71C0B7AF2FDF58 /* GroveFHIRSchedulerUI in Frameworks */,
 				366E0C9B81F879393F9BC51C /* GroveScheduler in Frameworks */,
 				8EC9B25B29E2B26D06BA8024 /* GroveSchedulerMigration in Frameworks */,
 			);
@@ -122,6 +124,7 @@
 			packageProductDependencies = (
 				0F92A4DAB30C2B17DFC288D9 /* Grove */,
 				65E36C1E5A066A125BB1E811 /* GroveFHIRScheduler */,
+				6B0393B95C6043A73B7DF9D5 /* GroveFHIRSchedulerUI */,
 				BF2BC44F4B5D8AA0F8F3DA0E /* GroveScheduler */,
 				87D3D096483FBC8EC351D7C4 /* GroveSchedulerMigration */,
 			);
@@ -523,6 +526,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 654293E43002D0F400AF6915 /* package */;
 			productName = GroveFHIRScheduler;
+		};
+		6B0393B95C6043A73B7DF9D5 /* GroveFHIRSchedulerUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 654293E43002D0F400AF6915 /* package */;
+			productName = GroveFHIRSchedulerUI;
 		};
 		BF2BC44F4B5D8AA0F8F3DA0E /* GroveScheduler */ = {
 			isa = XCSwiftPackageProductDependency;

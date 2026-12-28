@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
 # FHIR scheduler
 
 > [!IMPORTANT]
-> The new scheduler is being built in the module [`GroveFHIRScheduler`](../../Sources/GroveFHIRScheduler/GroveFHIRScheduler.docc/GroveFHIRScheduler.md) and isn't ready for apps yet, see [What is implemented](#what-is-implemented).
+> The new scheduler is being built in the module [`GroveFHIRScheduler`](../../Sources/GroveFHIRScheduler/GroveFHIRScheduler.docc/GroveFHIRScheduler.md) and shouldn't be used in released apps yet. The format of the stored data can still change, see [What is implemented](#what-is-implemented) and [To be tested before the format is final](decisions.md#to-be-tested-before-the-format-is-final).
 > The scheduler that ships today is [`GroveScheduler`](../../Sources/GroveScheduler/GroveScheduler.docc/GroveScheduler.md).
 
 These documents describe the scheduler that will replace `GroveScheduler`.
@@ -61,7 +61,8 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS. On macOS and watchOS, there are reminders, but no refresh in the background. |
 | Texts from an app's [string catalog](behavior.md#texts-and-translations) | not yet |
 | [Migration](migration.md) from `GroveScheduler` | implemented in `GroveSchedulerMigration`, and tested with the old scheduler's own database. A study's tasks can't move yet, because `GroveStudy` doesn't use the new scheduler. |
-| User interface, and the use in `GroveStudy` | not yet |
+| User interface | A list for one day and a tile for one task, in `GroveFHIRSchedulerUI`. What else apps need is open ([Q18](decisions.md#open-questions)). |
+| Use in `GroveStudy` | not yet |
 
 ## Documents
 

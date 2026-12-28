@@ -12,7 +12,7 @@
 
 Schedule tasks for a user, record when they were done, and share both between their devices as FHIR resources.
 
-> Important: This module is being built and isn't ready for apps yet. A user interface, texts from the string catalog of an app and the use in `GroveStudy` are missing.
+> Important: Don't use this module in an app that is released yet, because the format of the stored data can still change. Texts from the string catalog of an app and the use in `GroveStudy` are missing.
 
 ## Overview
 
@@ -44,7 +44,7 @@ let bloodPressure = TaskDefinition(
 try await scheduler.register([bloodPressure], as: "https://example.org/my-app/task-sets/main", revision: 1)
 ```
 
-The scheduler calculates when the tasks are due. A SwiftUI view that asks for the occurrences updates when a task or a completion changes, also if that happened on another device:
+The scheduler calculates when the tasks are due. The module `GroveFHIRSchedulerUI` has a list that shows them. You can also build your own: a SwiftUI view that asks for the occurrences updates when a task or a completion changes, also if that happened on another device:
 
 ```swift
 struct TaskList: View {

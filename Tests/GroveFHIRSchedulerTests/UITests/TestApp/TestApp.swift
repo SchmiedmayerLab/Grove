@@ -16,7 +16,14 @@ struct UITestsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TasksView()
+            TabView {
+                Tab("Scheduler", systemImage: "wrench") {
+                    TasksView()
+                }
+                Tab("Today", systemImage: "checklist") {
+                    TodayView()
+                }
+            }
                 .grove(appDelegate)
         }
     }

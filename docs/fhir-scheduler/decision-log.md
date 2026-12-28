@@ -142,6 +142,12 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L66** | Is `updates` of a backend a function or a property? | A function, because every call opens a connection (recommended) · A computed property | A computed property. | [Backends](backends.md#who-does-what) |
 | **L67** | What is the backend called that keeps the data in a file? | – | `OnDiskSchedulerBackend`. It was `OnDeviceSchedulerBackend` before. | [On the device](backends.md#on-the-device) |
 
+## 28 December 2026: the user interface
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L68** | What should the views for the new scheduler look like? | – | They are kept simple, and don't have to be the same as those in `GroveSchedulerUI`. The specific aspects are decided later. | [Q18](decisions.md#open-questions) |
+
 ## Left open on purpose
 
 | Topic | State |

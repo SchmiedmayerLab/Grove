@@ -1,0 +1,70 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import GroveFHIRScheduler
+import GroveFHIRSchedulerUI
+import SwiftUI
+
+
+/// Shows the views of `GroveFHIRSchedulerUI`.
+struct TodayView: View {
+    @Environment(FHIRScheduler.self) private var scheduler
+    @State private var presented: TaskOccurrence?
+
+    var body: some View {
+        NavigationStack {
+            TaskList { occurrence in
+                if occurrence.version?.category == .questionnaire {
+                    TaskTile(occurrence, buttonTitle: "Answer Questions") {
+                        presented = occurrence
+                    }
+                } else {
+                    TaskTile(occurrence)
+                }
+            }
+                .navigationTitle("Today")
+                .toolbar {
+                    Button("Add Tasks") {
+                        Task {
+                            try await addTasks()
+                        }
+                    }
+                }
+        }
+            .sheet(item: $presented) { occurrence in
+                Button("Finish Questions") {
+                    Task {
+                        try await scheduler.complete(occurrence)
+                        presented = nil
+                    }
+                }
+            }
+    }
+
+    private func addTasks() async throws {
+        let soon = LocalTime(.now.addingTimeInterval(20))
+        let tasks = [
+            TaskDefinition(
+                id: "temperature",
+                title: "Temperature",
+                instructions: "Measure your temperature.",
+                category: .measurement,
+                schedule: .daily()
+            ),
+            TaskDefinition(
+                id: "questions",
+                title: "Questions",
+                category: .questionnaire,
+                schedule: .daily(at: "09:00", lasting: .seconds(1800)),
+                completionPolicy: .anytime
+            ),
+            TaskDefinition(id: "soon", title: "Soon", schedule: .daily(at: soon), completionPolicy: .sameDayAfterStart)
+        ]
+        try await scheduler.register(tasks, as: "https://example.org/test-app/task-sets/today", revision: 1)
+    }
+}

@@ -241,6 +241,7 @@ var products: [Product] = [
     .library(name: "GroveProviderFHIR", targets: ["GroveProviderFHIR"]),
     // MARK: GroveFHIRScheduler
     .library(name: "GroveFHIRScheduler", targets: ["GroveFHIRScheduler"]),
+    .library(name: "GroveFHIRSchedulerUI", targets: ["GroveFHIRSchedulerUI"]),
     // MARK: GroveFileFormats
     .library(name: "EDFFormat", targets: ["EDFFormat"]),
     // MARK: GroveFoundation
@@ -878,6 +879,19 @@ var targets: [Target] = [
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
+    .target(
+        name: "GroveFHIRSchedulerUI",
+        dependencies: [
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveViews")
+        ],
+        exclude: targetExcludes("GroveFHIRSchedulerUI"),
+        resources: [
+            .process("Resources")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     // Checks that every backend has to pass. It isn't a product, because apps can't write their own backends yet.
     .target(
         name: "GroveFHIRSchedulerTesting",
@@ -905,6 +919,15 @@ var targets: [Target] = [
         exclude: testTargetExcludes("GroveFHIRSchedulerTests", additional: ["UITests"]),
         resources: [
             .process("Resources")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveFHIRSchedulerUITests",
+        dependencies: [
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveFHIRSchedulerUI")
         ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins

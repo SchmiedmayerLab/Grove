@@ -304,6 +304,7 @@ Q6 has been decided and became D19, Q9 became D28, Q10 became part of D14, and Q
 - **Q11: Which system versions are supported?** Both schedulers need iOS 18, macOS 15 and watchOS 11 for now. The new scheduler uses neither SwiftData nor `Calendar.RecurrenceRule`, so older versions are possible, except on watchOS: Grove can't use FHIRModels there with the lowered minimum versions.
 - **Q12: What happens to tasks and completions from before the user signed in?** Moving them into the user's data, or starting fresh.
 - **Q13: How do apps query and filter tasks?** SwiftData predicates aren't available any more.
+- **Q18: What do apps need from the views besides a list for one day?** The views in `GroveFHIRSchedulerUI` are simple on purpose. Those of the old scheduler can also show an icon and a name for an app's own categories, a sheet with more information, a button for a task that is already done, and other alignments. My Heart Counts also shows missed tasks and several days in one list.
 
 ### Specific to My Heart Counts
 
