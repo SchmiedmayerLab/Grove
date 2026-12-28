@@ -10,6 +10,7 @@
 import Foundation
 import Grove
 @testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 @testable import GroveFHIRStudy
 import GroveHealthKit
 @_spi(APISupport) @_spi(TestingSupport) import GroveScheduler
@@ -47,7 +48,7 @@ struct StudyMigrationTests {
     private final class Device {
         let old = Scheduler(persistence: .inMemory)
         let manager = StudyManager(persistence: .inMemory)
-        let new = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: OnDeviceSchedulerBackend(persistence: .inMemory))
+        let new: FHIRScheduler
         let migration = SchedulerMigration()
         let today = LocalDate(.now)
 
@@ -61,7 +62,8 @@ struct StudyMigrationTests {
             }
         }
 
-        init() {
+        init(_ backend: any FHIRScheduler.Backend = OnDeviceSchedulerBackend(persistence: .inMemory)) {
+            new = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: backend)
             withDependencyResolution(standard: TestStandard()) {
                 old
                 manager
@@ -97,7 +99,7 @@ struct StudyMigrationTests {
 
     /// A task every 2 weeks, one that is due once, and an ECG that leads to another one.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private func study() throws -> StudyBundle {
+    private func study(_ change: (inout TestStudy) -> Void = { _ in }) throws -> StudyBundle {
         var study = TestStudy()
         try study.addArticle(1, ["en-US": ("Every 2 weeks", nil)])
         try study.addArticle(2, ["en-US": ("Once", nil)])
@@ -106,6 +108,7 @@ struct StudyMigrationTests {
         study.addSchedule(120, of: 2, .once(.event(.activation, time: .midnight)))
         study.addSchedule(130, of: 3, .once(.event(.activation, time: .midnight)))
         study.addSchedule(131, of: 3, .once(.event(.completedTask(componentId: TestStudy.uuid(3)), offsetInDays: 5, time: .midnight)))
+        change(&study)
         return try study.bundle()
     }
 
@@ -171,6 +174,56 @@ struct StudyMigrationTests {
         participation.rejoin(on: device.today, .resume)
         #expect(try await device.migration.register(study, for: participation) == .done)
         #expect(device.newOccurrences().filter { $0.hasSuffix("done") } == ["110 -18 done", "110 -4 done"])
+    }
+
+    /// The registration never happens, so nothing is imported either, although another device has registered the study.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func userLeavesBeforeTheMigrationReachesTheServer() async throws {
+        let server = SimulatedServer()
+        let study = try study()
+        let backend = await SimulatedServerBackend(server: server)
+        await backend.setSendsBeforeCatchingUp(true)
+        let device = Device(backend)
+        try await device.manager.enroll(in: study, enrollmentDate: Device.date(-18))
+        try device.completeOldEvents(110)
+        var participation = StudyParticipation(joinedOn: device.today.adding(days: -18))
+
+        let otherBackend = await SimulatedServerBackend(server: server)
+        let otherScheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: otherBackend)
+        try await otherScheduler.connect(to: otherBackend)
+        try await otherScheduler.register(study, for: participation)
+        await otherBackend.send()
+
+        await backend.setOnline(false)
+        #expect(try await device.migration.register(study, for: participation) == .waiting)
+        participation.leave(on: device.today)
+        #expect(try await device.migration.register(study, for: participation) == .waiting)
+        await backend.setOnline(true)
+        for _ in 0..<3 {
+            await device.new.refresh()
+            await backend.send()
+        }
+        #expect(device.newOccurrences().allSatisfy { !$0.hasSuffix("done") })
+        #expect(try device.migration.unimportedOutcomes().count == 2)
+    }
+
+    /// A task on a certain date was for the enrollment in which it was due.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskOnADateBeforeStartingOver() async throws {
+        let device = Device()
+        let calendar = Calendar(identifier: .gregorian)
+        let study = try study { study in
+            study.addSchedule(140, of: 1, .once(.date(calendar.dateComponents([.year, .month, .day], from: Device.date(-30)))))
+        }
+        try await device.manager.enroll(in: study, enrollmentDate: Device.date(-60))
+        try device.completeOldEvents(140)
+        var participation = StudyParticipation(joinedOn: device.today.adding(days: -60))
+        participation.rejoin(on: device.today.adding(days: -10), .startOver)
+        #expect(try await device.migration.register(study, for: participation) == .done)
+        #expect(!device.newOccurrences(enrollment: 2).contains { $0.hasPrefix("140") })
+        #expect(device.newOccurrences(enrollment: 2).contains("120 -10"))
     }
 
     /// A device that hasn't been used since the user started over still has old data.

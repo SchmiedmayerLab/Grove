@@ -138,7 +138,7 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
 
         let id = UUID()
         let set: String
-        let kind: Kind
+        var kind: Kind
 
         var isImport: Bool {
             if case .importCompletions = kind { true } else { false }
@@ -576,7 +576,8 @@ extension FHIRScheduler {
     ///     then tries to store them again by itself.
     @discardableResult
     public func register(_ tasks: [TaskDefinition], as set: String, revision: Int, run: Int = 1) async throws -> TaskSetStatus {
-        try await register(tasks, as: set, revision: revision, run: run, from: nil)
+        overtakePreparations(of: set)
+        return try await register(tasks, as: set, revision: revision, run: run, from: nil)
     }
 
     /// Has to be called before the tasks of a set are prepared, for example by reading files, if they are registered afterwards.
@@ -601,6 +602,11 @@ extension FHIRScheduler {
         return true
     }
 
+    /// Lets all calls that are still preparing the tasks of a set have no effect, because the app has registered or ended it directly.
+    package func overtakePreparations(of set: String) {
+        lastPreparations[set] = numberOfPreparations
+    }
+
     /// Registers all tasks of a task set, and imports what another scheduler has recorded for them.
     ///
     /// - Parameters:
@@ -619,6 +625,7 @@ extension FHIRScheduler {
         let revision = TaskSetRevision(set: set, run: run, revision: revision)
         try revision.validate(tasks)
         cancelRegistrations(of: set)
+        moveEnds(to: endedRuns, in: set)
         registeredTasks[set] = (tasks, revision)
         state.showCatalogTexts(of: tasks, in: revision, system: identifierSystem)
         #if canImport(Darwin)
@@ -663,7 +670,8 @@ extension FHIRScheduler {
     ///     store them again by itself.
     @discardableResult
     public func end(_ set: String, run: Int, on date: LocalDate) async throws -> TaskSetStatus {
-        try await end(set, runs: [EndedRun(run: run, date: date)])
+        overtakePreparations(of: set)
+        return try await end(set, runs: [EndedRun(run: run, date: date)])
     }
 
     /// Ends several runs of a task set, the first one first.
@@ -675,9 +683,11 @@ extension FHIRScheduler {
         for run in runs {
             cancelRegistrations(of: set, run: run.run)
         }
+        moveEnds(to: runs, in: set)
         return try await schedule(runs.map { Operation(set: set, kind: .end(run: $0.run, date: $0.date)) })
     }
 
+    /// - Parameter run: The run that ends, or `nil` if another registration replaces the ones of all runs.
     private func cancelRegistrations(of set: String, run: Int? = nil) {
         func isCancelled(_ operation: Operation) -> Bool {
             guard operation.set == set, case .register(_, let revision, _) = operation.kind else {
@@ -685,7 +695,28 @@ extension FHIRScheduler {
             }
             return run.map { $0 == revision.run } ?? true
         }
+        if run != nil, waitingOperations.contains(where: isCancelled) {
+            // The import belongs to a registration that never happens.
+            cancelImports(for: set)
+        }
         cancelOperations(where: isCancelled)
+    }
+
+    /// Lets the earliest end of a run count, if another one is still waiting. The end of a version can't change once it is stored.
+    ///
+    /// The operations stay in their order, because a run has to end before the next one begins.
+    private func moveEnds(to runs: [EndedRun], in set: String) {
+        func moved(_ operation: Operation) -> Operation {
+            guard operation.set == set, case let .end(run, date) = operation.kind,
+                  let end = runs.first(where: { $0.run == run }), end.date < date else {
+                return operation
+            }
+            var operation = operation
+            operation.kind = .end(run: run, date: end.date)
+            return operation
+        }
+        waitingOperations = waitingOperations.map(moved)
+        finishedOperations = finishedOperations.map(moved)
     }
 
     /// A later import reads everything again, so it replaces an earlier one.

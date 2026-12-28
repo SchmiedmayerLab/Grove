@@ -73,6 +73,8 @@ An app does this whenever it starts, right after the user has joined, and whenev
 2. For every period that has ended, the first one first, it [ends the run](behavior.md#ending-and-resuming-a-task-set). A period has ended if its end is today or earlier, or if another one follows. In the second case, the end can still be tomorrow on this device.
 3. If the last period hasn't ended, it registers the tasks with the number of periods as the run.
 
+The tasks don't apply before the `start` of the last period, also if it is still the day before on this device.
+
 Every device does step 2 for all periods, not only the one on which the user has left. Another device can have added a task before it knew that the period was over.
 Because the enrollments share a task set, step 3 also ends what is left of an earlier enrollment if step 2 was never done.
 
@@ -183,7 +185,7 @@ The first day of the enrollment is the `start` of the first period that has its 
 - The old id of a task is `studyComponentTask.<study id>.<component id>.<schedule id>`, with the UUIDs in uppercase. It becomes the new identifier of the current enrollment.
 - **One-time tasks** that counted from the activation have another date now. If they were done, they stay done, unless the user did them ahead of time and the new date is still to come. If they weren't, they stay open ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)), also if the user has had a break since.
 - **After a break**, repeating tasks aren't missed on days before the user joined again.
-- **After starting over**, only what the user has done since the first day of the current enrollment is imported. The rest stays in the old scheduler, unless it has moved before.
+- **After starting over**, only what the user has done since the first day of the current enrollment is imported. The rest stays in the old scheduler, unless it has moved before. One-time tasks on a date before that day don't come back.
 - **If the user has left**, nothing is imported.
 - `StudyManager` can keep registering the study. The old scheduler [doesn't show the moved tasks](migration.md#stopping-the-old-scheduler), and still creates the follow-ups.
 - **When the user leaves or signs out**, the app also has to call `StudyManager.unenroll(from:)`. The old scheduler would otherwise keep showing the tasks that haven't moved. `StudyManager` doesn't know an end in the future either, so the app does the same when that day has come. This deletes what the user did in the old scheduler, so the app first checks whether everything [was imported](migration.md#whose-data-it-is).

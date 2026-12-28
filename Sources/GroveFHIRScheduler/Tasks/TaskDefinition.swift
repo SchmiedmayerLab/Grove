@@ -52,6 +52,10 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     public var firstDay: LocalDate?
     /// Whether another end of the ``schedule`` needs a new revision. It doesn't if the end depends on the user and not on the app, as in a study.
     package var isEndPartOfRevision = true
+    /// The day before which the task doesn't apply, if it is known. On a device further west, it can still be the day before.
+    ///
+    /// It has no effect if the ``firstDay`` is an earlier one.
+    package var earliestDay: LocalDate?
 
     /// Creates a definition.
     ///

@@ -40,7 +40,7 @@ extension SchedulerMigration {
                 run: run,
                 renamed: tasks.newIDs,
                 afterEnding: endedRuns,
-                limits: Limits(completedSince: enrollment.number > 1 ? enrollment.start : nil, missedSince: enrollment.resumedOn)
+                since: enrollment.number > 1 ? enrollment.start : nil
             )
         }
     }

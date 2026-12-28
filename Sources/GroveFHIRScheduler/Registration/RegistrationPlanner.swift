@@ -181,7 +181,7 @@ struct RegistrationPlanner: Sendable {
         }
         guard let latest = stored.latest, let latestVersion = latest.supported else { // 6
             // A task that was ended on its first day never applied, but it has started. Without this, a task that is due once would come back.
-            let firstDay = stored.versions.isEmpty ? min(definition.firstDay ?? today, today) : today
+            let firstDay = firstDay(of: definition, isStored: !stored.versions.isEmpty)
             let startDate = definition.schedule.startDate(stored: stored.lastWritten?.startDate, today: firstDay)
             let version = makeVersion(definition, of: task, as: revision, startDate: startDate, firstDay: max(firstDay, startDate), replacing: nil)
             if let version {
@@ -201,6 +201,19 @@ struct RegistrationPlanner: Sendable {
         }
     }
 
+    /// The first day on which the first version of a task applies, if the task doesn't start later.
+    ///
+    /// - Parameters:
+    ///   - definition: The task.
+    ///   - isStored: Whether there are versions of the task, which never applied.
+    private func firstDay(of definition: TaskDefinition, isStored: Bool) -> LocalDate {
+        let earliestDay = definition.earliestDay ?? today
+        guard !isStored, let firstDay = definition.firstDay else {
+            return max(today, earliestDay)
+        }
+        return max(min(firstDay, today), min(firstDay, earliestDay))
+    }
+
     /// The changes for "Replacing a version". They have to be saved in one call, so that the task can't disappear (B9).
     private func replace(
         _ stored: StoredTask,
@@ -212,7 +225,7 @@ struct RegistrationPlanner: Sendable {
         let ends = stored.active.map { end($0, on: yesterday, by: revision) }
         // Another device can have ended a version later than yesterday, if it is already tomorrow there. That can't be changed any more.
         let lastDays = stored.versions.compactMap { $0.status == .ended ? $0.period?.lastDay : nil }
-        let firstDay = lastDays.max().map { max(today, $0.adding(days: 1)) } ?? today
+        let firstDay = max(today, lastDays.max()?.adding(days: 1) ?? today, definition.earliestDay ?? today)
         let late = Set(stored.late.map(\.id))
         let versionsAfterwards = stored.versions.filter { !late.contains($0.id) }.map { $0.status == .active ? $0.ended(on: yesterday) : $0 }
         let version = makeVersion(

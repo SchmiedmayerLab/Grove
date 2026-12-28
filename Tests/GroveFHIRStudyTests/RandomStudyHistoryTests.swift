@@ -279,13 +279,16 @@ struct RandomStudyHistoryTests {
     func allDevicesAgreeInTheEnd() async throws {
         let first = ProcessInfo.processInfo.environment["GROVE_FIRST_SEED"].flatMap(UInt64.init) ?? 0
         let count = ProcessInfo.processInfo.environment["GROVE_NUMBER_OF_SEEDS"].flatMap(UInt64.init) ?? 40
-        var studies: [StudyBundle] = []
+        var studies: [UInt64: [StudyBundle]] = [:]
         for seed in first..<(first + count) {
-            var generator = Generator(state: seed)
-            if studies.isEmpty || seed.isMultiple(of: 10) {
-                studies = try Self.studies(using: &generator)
+            // Creating a study is slow, so 10 seeds share one. It only depends on the seed, so that a single one can be tried again.
+            let studySeed = seed / 10
+            if studies[studySeed] == nil {
+                var generator = Generator(state: ~studySeed)
+                studies = [studySeed: try Self.studies(using: &generator)]
             }
-            let world = try await World(studies, using: &generator)
+            var generator = Generator(state: seed)
+            let world = try await World(studies[studySeed] ?? [], using: &generator)
             for _ in 0..<Int.random(in: 10...40, using: &generator) {
                 try await world.step(using: &generator)
             }

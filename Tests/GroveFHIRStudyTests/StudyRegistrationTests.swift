@@ -343,6 +343,68 @@ struct StudyRegistrationTests {
         #expect(app.occurrences.isEmpty == hasLeft)
     }
 
+    /// The app ends the task set itself while the study is read.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func appEndsTheTaskSetDirectly() async throws {
+        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        let call = try await startRegistering(study(), StudyParticipation(joinedOn: "2027-01-05"), with: app.scheduler)
+        try await app.scheduler.end(StudyTasks.set(of: TestStudy.id), run: 1, on: "2027-01-05")
+        #expect(try await call.value == .cancelled)
+        #expect(app.occurrences.isEmpty)
+    }
+
+    /// The device learns about an earlier departure while the first one is still waiting for the server.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func earliestDepartureCountsWhileOffline() async throws {
+        let today = Today("2027-01-05")
+        let app = try await App(SimulatedServer(), today)
+        let study = try study { $0.addSchedule(121, of: 2, .repeated(.daily(hour: 9))) }
+        var participation = StudyParticipation(joinedOn: "2027-01-05")
+        try await app.start(study, participation)
+        today.set("2027-01-10")
+        await app.backend.setOnline(false)
+        participation.leave(on: "2027-01-10")
+        #expect(try await app.scheduler.register(study, for: participation) == .waiting)
+        participation.leave(on: "2027-01-08")
+        #expect(try await app.scheduler.register(study, for: participation) == .waiting)
+        await app.backend.setOnline(true)
+        try await app.start(study, participation)
+        #expect(app.occurrences.last == "1 121 2027-01-07 open")
+    }
+
+    /// The user has joined again where it is already the next day.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func resumingWhereItIsStillTheDayBefore() async throws {
+        let server = SimulatedServer()
+        let today = Today("2027-01-05")
+        let app = try await App(server, today, in: #require(TimeZone(secondsFromGMT: -13 * 3600)))
+        let study = try study { study in
+            study.addSchedule(121, of: 2, .repeated(.daily(hour: 9)))
+            study.addSchedule(122, of: 2, .repeated(.daily(hour: 10), offset: DateComponents(day: -10)))
+        }
+        var participation = StudyParticipation(joinedOn: "2027-01-04")
+        try await app.start(study, participation)
+        participation.leave(on: "2027-01-06")
+        today.set("2027-01-20")
+        #expect(app.scheduler.today == "2027-01-19")
+        try await app.start(study, participation)
+        participation.rejoin(on: "2027-01-20", .resume)
+        try await app.start(study, participation)
+        for schedule in [121, 122] {
+            #expect(!app.occurrences.contains("1 \(schedule) 2027-01-19 open"))
+            #expect(app.occurrences.contains("1 \(schedule) 2027-01-20 open"))
+        }
+
+        // The same applies to someone who joins for the first time.
+        let newApp = try await App(SimulatedServer(), today, in: #require(TimeZone(secondsFromGMT: -13 * 3600)))
+        try await newApp.start(study, StudyParticipation(joinedOn: "2027-01-20"))
+        #expect(!newApp.occurrences.contains { $0.contains("2027-01-19") })
+        #expect(newApp.occurrences.contains("1 122 2027-01-20 open"))
+    }
+
     /// It is still the day before on this device, but the next enrollment shows that the user has left in any case.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
