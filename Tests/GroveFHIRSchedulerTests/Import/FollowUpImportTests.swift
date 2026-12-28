@@ -192,6 +192,22 @@ struct FollowUpImportTests {
         #expect(device.occurrences == ["ecg 8 done", "first 9 open"])
     }
 
+    /// The user did the same tasks on two devices, and one of them later than the other. It doesn't matter which one imports its completions first.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true])
+    func twoDevices(isReversed: Bool) throws {
+        let triggers = TaskSchedule.Start.after([.init(task: "first", days: 1), .init(task: "ecg", days: 1)])
+        var device = try Self.device([("2027-01-01", .once(at: "12:00", starting: triggers))])
+        let completions = [
+            [try Device.completion("a", of: "first", due: 9, on: 9), try Device.completion("b", due: 10, on: 10, after: 9, reason: "No watch")],
+            [try Device.completion("c", of: "first", due: 9, on: 9), try Device.completion("d", due: 10, on: 10, after: 9)]
+        ]
+        for completions in isReversed ? completions.reversed() : completions {
+            try device.load(completions)
+        }
+        #expect(device.occurrences == ["first 9 done", "ecg 10 done", "ecg 11 open"])
+    }
+
     /// If only the first completion was stored before the import was interrupted, the second one still gets the same occurrence.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [0, 1])
