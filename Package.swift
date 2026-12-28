@@ -321,7 +321,8 @@ products += [
     .library(name: "GroveFirebaseConfiguration", targets: ["GroveFirebaseConfiguration"]),
     .library(name: "GroveFirestore", targets: ["GroveFirestore"]),
     .library(name: "GroveFirebaseStorage", targets: ["GroveFirebaseStorage"]),
-    .library(name: "GroveFirebaseAccountStorage", targets: ["GroveFirebaseAccountStorage"])
+    .library(name: "GroveFirebaseAccountStorage", targets: ["GroveFirebaseAccountStorage"]),
+    .library(name: "GroveFirebaseFHIRScheduler", targets: ["GroveFirebaseFHIRScheduler"])
 ]
 #endif
 
@@ -872,10 +873,21 @@ var targets: [Target] = [
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
+    // Checks that every backend has to pass. It isn't a product, because apps can't write their own backends yet.
+    .target(
+        name: "GroveFHIRSchedulerTesting",
+        dependencies: [
+            .target(name: "GroveFHIRScheduler"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     .testTarget(
         name: "GroveFHIRSchedulerTests",
         dependencies: [
             .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveFHIRSchedulerTesting"),
             .target(name: "GroveFHIRContract"),
             .target(name: "GroveLocalization"),
             .target(name: "GroveTesting"),
@@ -2036,6 +2048,22 @@ targets += [
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
+    .target(
+        name: "GroveFirebaseFHIRScheduler",
+        dependencies: [
+            .product(
+                name: "FirebaseFirestore",
+                package: "firebase-ios-sdk",
+                condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS])
+            ),
+            .target(name: "GroveFoundation"),
+            .target(name: "GroveFHIRContract"),
+            .target(name: "GroveFHIRScheduler")
+        ],
+        exclude: targetExcludes("GroveFirebaseFHIRScheduler"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     .testTarget(
         name: "GroveFirebaseTests",
         dependencies: [
@@ -2044,6 +2072,23 @@ targets += [
             .target(name: "GroveFirestore")
         ],
         exclude: testTargetExcludes("GroveFirebaseTests", additional: ["UITests"]),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveFirebaseFHIRSchedulerTests",
+        dependencies: [
+            .product(
+                name: "FirebaseFirestore",
+                package: "firebase-ios-sdk",
+                condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS])
+            ),
+            .target(name: "GroveFHIRContract"),
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveFHIRSchedulerTesting"),
+            .target(name: "GroveFirebaseFHIRScheduler"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     )

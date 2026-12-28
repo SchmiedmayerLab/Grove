@@ -24,6 +24,7 @@ single dependency; import the individual products you need.
 - term `GroveFirebaseConfiguration`: Configures the Firebase app; required by the other modules.
 - term `GroveFirebaseAccount`: An account service backed by Firebase Authentication.
 - term `GroveFirebaseAccountStorage`: Persists account details that Firebase Auth itself cannot hold.
+- term `GroveFirebaseFHIRScheduler`: Shares the tasks of `GroveFHIRScheduler` between all devices of a user.
 - term `GroveFirebaseStorage`: File storage backed by Cloud Storage for Firebase.
 - term `GroveFirestore`: A standard that writes exported data into Firestore.
 

@@ -68,11 +68,14 @@ extension SchedulerChange {
 
     /// Whether a snapshot already contains what this change to a completion wanted to store.
     func isStored(in snapshot: SchedulerSnapshot) -> Bool {
-        let (id, status): (String, TaskStatus) = switch self {
-        case .complete(let task): (task.id?.value?.string ?? "", .completed)
-        case .undo(let id, _): (id, .enteredInError)
-        case .create, .end, .void: ("", .completed)
+        switch self {
+        case .complete(let task):
+            // Another device can have undone it already.
+            snapshot.tasks.contains { $0.id == task.id }
+        case .undo(let id, _):
+            snapshot.tasks.contains { $0.id?.value?.string == id && $0.status.value == .enteredInError }
+        case .create, .end, .void:
+            false
         }
-        return snapshot.tasks.contains { $0.id?.value?.string == id && $0.status.value == status }
     }
 }

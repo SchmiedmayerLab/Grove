@@ -48,31 +48,15 @@ struct ResourceLog: Sendable {
     }
 
     private static func resources(in line: Data, number: Int) throws -> [ResourceStore.Entry] {
-        let bundle: LosslessJSONValue
         do {
-            bundle = try LosslessJSONValue(parsing: line)
+            return try ResourceBundle.decode(line)
         } catch {
-            throw DamagedFile(line: number, reason: error)
-        }
-        guard bundle["resourceType"]?.text == "Bundle", case .array(let entries) = bundle["entry"] else {
-            throw DamagedFile(line: number, reason: nil)
-        }
-        return try entries.map { entry in
-            guard let resource = entry["resource"].flatMap(ResourceStore.Entry.init(_:)) else {
-                throw DamagedFile(line: number, reason: nil)
-            }
-            return resource
+            throw DamagedFile(line: number, reason: error.reason)
         }
     }
 
     private static func line(with resources: [LosslessJSONValue]) -> Data {
-        let bundle: LosslessJSONValue = .object([
-            "resourceType": .string("Bundle"),
-            "type": .string("collection"),
-            "entry": .array(resources.map { .object(["resource": $0]) })
-        ])
-        // The JSON contains no line breaks, because they are escaped in strings.
-        return bundle.canonicalBytes() + [newline]
+        ResourceBundle.encode(resources) + [newline]
     }
 
     /// Applies changes that belong together, and stores them in the file.

@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import GroveFHIRContract
+package import GroveFHIRContract
 import ModelsR4
 
 
@@ -16,10 +16,10 @@ import ModelsR4
 /// It gives the guarantees B4 (nothing is overwritten), B5 (a status changes once), B6 (resources stay complete) and B9 (one call is one unit)
 /// for every backend that keeps the resources itself.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct ResourceStore: Sendable {
+package struct ResourceStore: Sendable {
     /// Why changes had no effect.
-    struct Refusal: Error {
-        let reason: String
+    package struct Refusal: Error {
+        package let reason: String
     }
 
     fileprivate enum Resource: Sendable {
@@ -29,10 +29,10 @@ struct ResourceStore: Sendable {
     }
 
     /// A resource as JSON and decoded.
-    struct Entry: Sendable {
-        let json: LosslessJSONValue
+    package struct Entry: Sendable {
+        package let json: LosslessJSONValue
         /// The type and the id of the resource, such as `Task/1234`.
-        let reference: String
+        package let reference: String
         fileprivate let resource: Resource
 
         /// Decodes a resource, or returns `nil` if the JSON doesn't name a type and an id.
@@ -43,6 +43,27 @@ struct ResourceStore: Sendable {
             self.json = json
             self.reference = type + "/" + id
             self.resource = Resource(json)
+        }
+
+        /// Decodes a resource that a server stores under a name.
+        ///
+        /// - Parameters:
+        ///   - json: The resource.
+        ///   - reference: The type and the id that belong to the place where it is stored.
+        package init(_ json: LosslessJSONValue, storedAs reference: String) {
+            if let entry = Entry(json), entry.reference == reference {
+                self = entry
+            } else {
+                let found = (json["resourceType"]?.text ?? "") + "/" + (json["id"]?.text ?? "")
+                self.init(undecodable: json, storedAs: reference, reason: "It is stored as '\(reference)', but says that it is '\(found)'.")
+            }
+        }
+
+        /// Keeps a resource that can't be decoded.
+        package init(undecodable json: LosslessJSONValue, storedAs reference: String, reason: String) {
+            self.json = json
+            self.reference = reference
+            self.resource = .undecodable(UndecodableResource(json: json.canonicalBytes(), reason: reason))
         }
     }
 
@@ -58,6 +79,8 @@ struct ResourceStore: Sendable {
         entries.sorted { $0.key.isOrderedBefore($1.key) }.map(\.value.json)
     }
 
+    package init() {}
+
     /// Stores a resource as it is, and replaces an existing one with the same type and id.
     ///
     /// - Returns: `false` if the JSON doesn't name a type and an id.
@@ -71,7 +94,7 @@ struct ResourceStore: Sendable {
     }
 
     /// Stores resources as they are, and replaces existing ones with the same type and id.
-    mutating func load(_ updated: [Entry]) {
+    package mutating func load(_ updated: [Entry]) {
         for entry in updated {
             load(entry)
         }
@@ -79,6 +102,16 @@ struct ResourceStore: Sendable {
 
     mutating func load(_ entry: Entry) {
         entries[entry.reference] = entry
+    }
+
+    /// Removes resources that a server doesn't have any more.
+    package mutating func remove(where isRemoved: (_ reference: String) -> Bool) {
+        entries = entries.filter { !isRemoved($0.key) }
+    }
+
+    /// A stored resource.
+    package func entry(_ reference: String) -> Entry? {
+        entries[reference]
     }
 
     /// The JSON of a resource.
@@ -99,7 +132,7 @@ struct ResourceStore: Sendable {
     /// The new form of every resource that changes would change, without changing anything yet.
     ///
     /// - Throws: ``Refusal`` if one of the changes has no effect.
-    func result(of changes: [SchedulerChange]) throws -> [Entry] {
+    package func result(of changes: [SchedulerChange]) throws -> [Entry] {
         var updated: [String: LosslessJSONValue] = [:]
         for change in changes {
             let current = updated[change.reference] ?? entries[change.reference]?.json
@@ -109,7 +142,7 @@ struct ResourceStore: Sendable {
     }
 
     /// Creates a snapshot of all resources.
-    func snapshot(number: Int, isCaughtUp: Bool = true, unconfirmed: Set<String> = []) -> SchedulerSnapshot {
+    package func snapshot(number: Int, isCaughtUp: Bool = true, unconfirmed: Set<String> = []) -> SchedulerSnapshot {
         var snapshot = SchedulerSnapshot(number: number, isCaughtUp: isCaughtUp, unconfirmed: unconfirmed)
         for entry in entries.values {
             switch entry.resource {
@@ -150,6 +183,38 @@ extension ResourceStore.Resource {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension SchedulerChange {
+    /// The change that leads to the form of a resource, or `nil` if there is none.
+    init?(leadingTo entry: ResourceStore.Entry) {
+        switch entry.resource {
+        case .serviceRequest(let shared):
+            let lastDay = entry.json["occurrenceTiming"]?["repeat"]?["boundsPeriod"]?["end"]?.text.flatMap { LocalDate($0) }
+            self.init(leadingTo: shared.resource, lastDay: lastDay)
+        case .task(let shared):
+            self.init(leadingTo: shared.resource)
+        case .undecodable:
+            return nil
+        }
+    }
+
+    private init?(leadingTo serviceRequest: ServiceRequest, lastDay: LocalDate?) {
+        let id = serviceRequest.id?.value?.string ?? ""
+        let end = try? TaskSetRevision.end(of: serviceRequest)
+        switch (serviceRequest.status.value, end, lastDay) {
+        case (.active, _, _): self = .create(serviceRequest)
+        case let (.revoked, end?, lastDay?): self = .end(serviceRequest: id, lastDay: lastDay, revision: end)
+        case let (.enteredInError, end?, _): self = .void(serviceRequest: id, revision: end)
+        default: return nil
+        }
+    }
+
+    private init?(leadingTo task: ModelsR4.Task) {
+        switch (task.status.value, task.lastModified?.value) {
+        case (.completed, _): self = .complete(task)
+        case let (.enteredInError, time?): self = .undo(task: task.id?.value?.string ?? "", at: time)
+        default: return nil
+        }
+    }
+
     /// The JSON of the resource after this change. Only the fields that belong to the change are different.
     fileprivate func applied(to current: LosslessJSONValue?) throws -> LosslessJSONValue {
         switch self {

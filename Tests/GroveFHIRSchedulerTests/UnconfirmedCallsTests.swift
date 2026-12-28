@@ -1,0 +1,82 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+@testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
+import ModelsR4
+import Testing
+
+
+@Suite
+struct UnconfirmedCallsTests {
+    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+
+    /// Only the resources are stored, so all kinds of changes have to be readable from them.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func changesSurviveARestart() throws {
+        var store = ResourceStore()
+        let revision = BackendContract.revision
+        let calls: [[SchedulerChange]] = [
+            [.create(try BackendContract.version("a"))],
+            [.create(try BackendContract.version("b")), .end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision)],
+            [.void(serviceRequest: "b", revision: TaskSetRevision(set: revision.set, run: 3, revision: nil))],
+            [.complete(try BackendContract.completion("c"))],
+            [.undo(task: "c", at: DateTime("2027-01-05T10:00:00.5-03:30"))]
+        ]
+        let list = try UnconfirmedCalls(user: "x", directory: directory)
+        #expect(list.all().isEmpty)
+        for changes in calls {
+            let call = try list.add(try store.apply(changes))
+            #expect(call.references == Set(changes.map(\.reference)))
+            #expect(store.contains(call))
+        }
+        let stored = try UnconfirmedCalls(user: "x", directory: directory).all()
+        #expect(stored.map { Set($0.changes) } == calls.map { Set($0) })
+        #expect(try UnconfirmedCalls(user: "y", directory: directory).all().isEmpty)
+        for call in stored {
+            #expect(!ResourceStore().contains(call))
+            list.remove(call.id)
+        }
+        #expect(list.all().isEmpty)
+        try FileManager.default.removeItem(at: directory)
+    }
+
+    /// Whether a call had its effect is decided by the status, because a resource can have changed again in the meantime.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func laterChangesDoNotMakeACallLookRefused() throws {
+        let list = try UnconfirmedCalls(user: "x", directory: directory)
+        var store = ResourceStore()
+        let created = try list.add(try store.apply([.create(try BackendContract.version("a")), .complete(try BackendContract.completion("c"))]))
+        let before = store
+        let changed = try list.add(try store.apply([
+            .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision),
+            .undo(task: "c", at: DateTime("2027-01-05T10:00:00+01:00"))
+        ]))
+        #expect(store.contains(created))
+        #expect(store.contains(changed))
+        #expect(!before.contains(changed))
+        try FileManager.default.removeItem(at: directory)
+    }
+
+    /// A file that something else has written there isn't touched.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func unreadableFilesAreLeftOut() throws {
+        let list = try UnconfirmedCalls(user: "x", directory: directory)
+        var store = ResourceStore()
+        let call = try list.add(try store.apply([.create(try BackendContract.version("a"))]))
+        let file = try #require(FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL }.first { $0.pathExtension == "json" })
+        try Data("{}".utf8).write(to: file.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".json"))
+        try Data().write(to: file.deletingLastPathComponent().appendingPathComponent("notes.txt"))
+        #expect(list.all().map(\.id) == [call.id])
+        try FileManager.default.removeItem(at: directory)
+    }
+}

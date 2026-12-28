@@ -1,0 +1,226 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import FirebaseFirestore
+import Foundation
+import Testing
+
+
+/// The security rules that the documentation gives to apps, which have to enforce B4 and B5 on the server.
+@Suite(.enabled(if: FirestoreEmulator.isRunning, "These tests need the Firestore emulator."), .timeLimit(.minutes(1)))
+struct SecurityRulesTests {
+    /// The attempts run one after the other. A refused write interrupts the connection, and Firestore then sends all writes again that are on their way.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func rules() async throws {
+        let device = try Device()
+        for attempt in Self.attempts {
+            let user = device.firestore.document("testUsers/\(UUID().uuidString)")
+            let version = user.collection("schedulerServiceRequests").document("a")
+            let completion = user.collection("schedulerTasks").document("c")
+            try await version.setData(Self.version())
+            try await completion.setData(Self.completion())
+            do {
+                try await attempt.write(version, completion)
+                #expect(attempt.isAllowed, "\(attempt.name)")
+            } catch {
+                #expect(!attempt.isAllowed, "\(attempt.name): \(error)")
+            }
+        }
+    }
+
+    /// Only the owner of a document can read and write the tasks. The other tests use a path that needs no account.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func usersOnlyHaveAccessToTheirOwnTasks() async throws {
+        let owner = "owner-\(UUID().uuidString)"
+        let documents = [
+            "schedulerServiceRequests/a": #"{"resourceType": {"stringValue": "ServiceRequest"}, "id": {"stringValue": "a"}, "status": {"stringValue": "active"}}"#,
+            "schedulerTasks/c": #"{"resourceType": {"stringValue": "Task"}, "id": {"stringValue": "c"}, "status": {"stringValue": "completed"}}"#
+        ]
+        for (path, fields) in documents {
+            for user in [nil, "stranger", owner] {
+                let isOwner = user == owner
+                let write = try await FirestoreEmulator.send("PATCH", fields: fields, to: "users/\(owner)/\(path)", as: user)
+                #expect(write == (isOwner ? 200 : 403), "\(user ?? "nobody") writes \(path)")
+                let read = try await FirestoreEmulator.send("GET", to: "users/\(owner)/\(path)", as: user)
+                #expect(read == (isOwner ? 200 : 403), "\(user ?? "nobody") reads \(path)")
+            }
+            #expect(try await FirestoreEmulator.send("DELETE", to: "users/\(owner)/\(path)", as: owner) == 403)
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension SecurityRulesTests {
+    /// A write that a device could try.
+    struct Attempt: Sendable {
+        let name: String
+        let isAllowed: Bool
+        let write: @Sendable (_ version: DocumentReference, _ completion: DocumentReference) async throws -> Void
+
+        init(_ name: String, isAllowed: Bool, write: @escaping @Sendable (DocumentReference, DocumentReference) async throws -> Void) {
+            self.name = name
+            self.isAllowed = isAllowed
+            self.write = write
+        }
+    }
+
+    private static let lastDay = "occurrenceTiming.repeat.boundsPeriod.end"
+    private static let endedByURL = "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-ended-by"
+
+    /// Every attempt starts with an active version `a` and a completion `c`.
+    static let attempts: [Attempt] = [
+        // Ending
+        Attempt("End a version", isAllowed: true) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01", "extension": extensions(mark())])
+        },
+        Attempt("End a version without a mark", isAllowed: true) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01"])
+        },
+        Attempt("Void a version", isAllowed: true) { version, _ in
+            try await version.updateData(["status": "entered-in-error", "extension": extensions(mark())])
+        },
+        Attempt("End a version without a last day", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked"])
+        },
+        Attempt("Void a version with a last day", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "entered-in-error", lastDay: "2027-02-01"])
+        },
+        Attempt("Change the last day of an active version", isAllowed: false) { version, _ in
+            try await version.updateData([lastDay: "2027-02-01"])
+        },
+        Attempt("Add only a mark", isAllowed: false) { version, _ in
+            try await version.updateData(["extension": extensions(mark())])
+        },
+        Attempt("End a version twice", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01"])
+            try await version.updateData(["status": "revoked", lastDay: "2027-03-01"])
+        },
+        Attempt("Void a version that has ended", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01"])
+            try await version.updateData(["status": "entered-in-error"])
+        },
+        Attempt("Make a version active again", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01"])
+            try await version.updateData(["status": "active"])
+        },
+        Attempt("Use another status", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "completed", lastDay: "2027-02-01"])
+        },
+        Attempt("Change the title while ending", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01", "code.text": "Other"])
+        },
+        Attempt("Change the first day while ending", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01", "occurrenceTiming.repeat.boundsPeriod.start": "2027-01-05"])
+        },
+        Attempt("Change the frequency while ending", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01", "occurrenceTiming.repeat.frequency": 2])
+        },
+        Attempt("Add something else to the schedule while ending", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01", "occurrenceTiming.code": "x"])
+        },
+        Attempt("Remove an extension while ending", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01", "extension": [mark()]])
+        },
+        Attempt("Change an extension while ending", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01", "extension": [mark("https://example.org/y"), mark()]])
+        },
+        Attempt("Add another extension while ending", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01", "extension": extensions(mark("https://example.org/y"))])
+        },
+        Attempt("Add two marks while ending", isAllowed: false) { version, _ in
+            try await version.updateData(["status": "revoked", lastDay: "2027-02-01", "extension": extensions(mark(), mark())])
+        },
+        // Undoing
+        Attempt("Undo a completion", isAllowed: true) { _, completion in
+            try await completion.updateData(["status": "entered-in-error", "lastModified": "2027-01-05T09:00:00+01:00"])
+        },
+        Attempt("Undo a completion twice", isAllowed: false) { _, completion in
+            try await completion.updateData(["status": "entered-in-error", "lastModified": "2027-01-05T09:00:00+01:00"])
+            try await completion.updateData(["status": "entered-in-error", "lastModified": "2027-01-06T09:00:00+01:00"])
+        },
+        Attempt("Change the result of a completion", isAllowed: false) { _, completion in
+            try await completion.updateData(["output": []])
+        },
+        Attempt("Change the result while undoing", isAllowed: false) { _, completion in
+            try await completion.updateData(["status": "entered-in-error", "output": []])
+        },
+        Attempt("Cancel a completion", isAllowed: false) { _, completion in
+            try await completion.updateData(["status": "cancelled"])
+        },
+        // Creating and deleting
+        Attempt("Create a version", isAllowed: true) { version, _ in
+            try await version.parent.document("b").setData(Self.version("b"))
+        },
+        Attempt("Create a completion", isAllowed: true) { _, completion in
+            try await completion.parent.document("d").setData(Self.completion("d"))
+        },
+        Attempt("Overwrite a version", isAllowed: false) { version, _ in
+            try await version.setData(Self.version().merging(["code": ["text": "Other"]]) { $1 })
+        },
+        // Firestore sends a write again if the connection breaks before the answer arrives.
+        Attempt("Create the same version again", isAllowed: true) { version, _ in
+            try await version.setData(Self.version())
+        },
+        Attempt("End a version again in the same way", isAllowed: true) { version, _ in
+            for _ in 0..<2 {
+                try await version.updateData(["status": "revoked", lastDay: "2027-02-01", "extension": extensions(mark())])
+            }
+        },
+        Attempt("Create the same completion again", isAllowed: true) { _, completion in
+            try await completion.setData(Self.completion())
+        },
+        Attempt("Undo a completion again in the same way", isAllowed: true) { _, completion in
+            for _ in 0..<2 {
+                try await completion.updateData(["status": "entered-in-error", "lastModified": "2027-01-05T09:00:00+01:00"])
+            }
+        },
+        Attempt("Overwrite a completion", isAllowed: false) { _, completion in
+            try await completion.setData(Self.completion().merging(["output": []]) { $1 })
+        },
+        Attempt("Create a version that has ended", isAllowed: false) { version, _ in
+            try await version.parent.document("b").setData(Self.version("b", status: "revoked"))
+        },
+        Attempt("Create a completion that was undone", isAllowed: false) { _, completion in
+            try await completion.parent.document("d").setData(Self.completion("d", status: "entered-in-error"))
+        },
+        Attempt("Create a version with another id", isAllowed: false) { version, _ in
+            try await version.parent.document("b").setData(Self.version("x"))
+        },
+        Attempt("Create a completion among the versions", isAllowed: false) { version, _ in
+            try await version.parent.document("d").setData(Self.completion("d"))
+        },
+        Attempt("Delete a version", isAllowed: false) { version, _ in
+            try await version.delete()
+        },
+        Attempt("Delete a completion", isAllowed: false) { _, completion in
+            try await completion.delete()
+        }
+    ]
+
+    private static func mark(_ url: String = endedByURL) -> [String: Any] {
+        ["url": url, "extension": [["url": "run", "valuePositiveInt": 1]]]
+    }
+
+    private static func extensions(_ added: [String: Any]...) -> [[String: Any]] {
+        [["url": "https://example.org/x", "valueDecimal": 1.5]] + added
+    }
+
+    private static func version(_ id: String = "a", status: String = "active") -> [String: Any] {
+        [
+            "resourceType": "ServiceRequest", "id": id, "status": status, "extension": extensions(), "code": ["text": "Title"],
+            "occurrenceTiming": ["repeat": ["boundsPeriod": ["start": "2027-01-04"], "frequency": 1, "period": 1, "periodUnit": "d"]]
+        ]
+    }
+
+    private static func completion(_ id: String = "c", status: String = "completed") -> [String: Any] {
+        ["resourceType": "Task", "id": id, "status": status, "lastModified": "2027-01-04T09:00:00+01:00", "output": [["valueReference": ["reference": "x"]]]]
+    }
+}

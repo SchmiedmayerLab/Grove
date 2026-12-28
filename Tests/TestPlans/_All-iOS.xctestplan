@@ -118,6 +118,13 @@
     {
       "target": {
         "containerPath": "container:",
+        "identifier": "GroveFirebaseFHIRSchedulerTests",
+        "name": "GroveFirebaseFHIRSchedulerTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
         "identifier": "GroveFirebaseTests",
         "name": "GroveFirebaseTests"
       }

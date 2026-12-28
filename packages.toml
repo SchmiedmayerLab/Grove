@@ -106,7 +106,7 @@ linuxTargets = ["GroveFHIRContract", "GroveProviderFHIR"]
 
 [GroveFHIRScheduler]
 platforms = ["iOS", "macOS", "watchOS", "Linux"]
-targets = ["GroveFHIRScheduler"]
+targets = ["GroveFHIRScheduler", "GroveFHIRSchedulerTesting"]
 tests = ["GroveFHIRSchedulerTests"]
 linuxTargets = ["GroveFHIRScheduler"]
 
@@ -117,9 +117,11 @@ tests = ["EDFFormatTests"]
 
 [GroveFirebase]
 platforms = ["iOS"]
-targets = ["GroveFirebase", "GroveFirebaseAccount", "GroveFirebaseAccountStorage", "GroveFirebaseConfiguration", "GroveFirebaseStorage", "GroveFirestore"]
-tests = ["GroveFirebaseTests"]
+targets = ["GroveFirebase", "GroveFirebaseAccount", "GroveFirebaseAccountStorage", "GroveFirebaseConfiguration", "GroveFirebaseFHIRScheduler", "GroveFirebaseStorage", "GroveFirestore"]
+tests = ["GroveFirebaseTests", "GroveFirebaseFHIRSchedulerTests"]
 uiTests = ["iOS"]
+# Its unit tests need the Firebase emulator, which only the self-hosted runner has.
+self-hosted-ci = ["ui", "unit"]
 
 [GroveFoundation]
 platforms = ["iOS", "macOS", "macCatalyst", "watchOS", "visionOS", "tvOS", "Linux"]
