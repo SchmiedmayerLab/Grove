@@ -622,10 +622,12 @@ extension FHIRScheduler {
             await catchUpAndRunOperations(.operation)
         }.value
         awaitedOperations.subtract(ids)
-        let results = ids.map { results.removeValue(forKey: $0) }
-        try results.forEach { try $0?.get() }
+        let finished = ids.map { results.removeValue(forKey: $0) }
+        for result in finished {
+            try result?.get()
+        }
         // Operations that have finished can be waiting again by now, because another one of the set is about to run.
-        guard results.contains(where: { $0 == nil }) else {
+        guard finished.contains(where: { $0 == nil }) else {
             return .done
         }
         return waitingOperations.contains { ids.contains($0.id) } ? .waiting : .cancelled
