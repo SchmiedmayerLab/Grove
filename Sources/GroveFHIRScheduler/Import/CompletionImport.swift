@@ -27,28 +27,34 @@ struct CompletionImport: Sendable {
 
     /// The resources for all completions that aren't stored yet.
     ///
-    /// Those that fit an occurrence exactly come first. If only some of them can be stored, the next import therefore gives the same result.
+    /// If only some of them can be stored, the next import gives the same result, because it assigns the others in the same order.
     ///
     /// - Parameters:
     ///   - completions: All completions of the other scheduler, also those that are stored already.
     ///   - state: What is stored. A task without any version is left out, because its completions would have nothing to point to.
     func resources(for completions: [EarlierCompletion], in state: SchedulerState) -> [ModelsR4.Task] {
-        var exact: [ModelsR4.Task] = []
-        var others: [ModelsR4.Task] = []
+        var resources: [ModelsR4.Task] = []
         for (id, completions) in Dictionary(grouping: completions, by: \.task).sorted(by: { $0.key < $1.key }) {
             let task = TaskIdentifier(system: identifierSystem, value: id)
             guard let history = state.histories[task], completions.contains(where: { !state.recordIDs.contains($0.id) }) else {
                 continue
             }
+            let stored = StoredTask(history)
+            /// Stand in for a version that applies on the date of an occurrence.
+            let otherVersions = [stored.latest, stored.lastWritten, history.versions.max { $1.wasWritten(after: $0) }].compactMap(\.self)
             let ids = Set(completions.map(\.id))
             /// The occurrences that already have a completion from this device.
             var taken = Set(history.records.values.joined().filter { ids.contains($0.id) }.map(\.occurrence))
+            func add(_ completion: EarlierCompletion, of occurrence: TaskOccurrence.ID) {
+                taken.insert(occurrence)
+                let versions = [history.version(on: occurrence.date)].compactMap(\.self) + otherVersions
+                resources += resource(for: completion, of: occurrence, versions: versions).map { [$0] } ?? []
+            }
             var remaining: [EarlierCompletion] = []
             for completion in completions where !state.recordIDs.contains(completion.id) {
                 let occurrence = TaskOccurrence.ID(task: task, date: completion.date, time: completion.time)
                 if history.scheduledOccurrences(of: task, on: completion.date).contains(occurrence) {
-                    taken.insert(occurrence)
-                    exact += resource(for: completion, of: occurrence, in: history).map { [$0] } ?? []
+                    add(completion, of: occurrence)
                 } else {
                     remaining.append(completion)
                 }
@@ -57,11 +63,10 @@ struct CompletionImport: Sendable {
                 let occurrence = nearestOccurrence(to: completion, of: task, in: history, without: taken)
                     // It is still shown, on its own date (R7).
                     ?? TaskOccurrence.ID(task: task, date: completion.date, time: completion.time)
-                taken.insert(occurrence)
-                others += resource(for: completion, of: occurrence, in: history).map { [$0] } ?? []
+                add(completion, of: occurrence)
             }
         }
-        return exact + others
+        return resources
     }
 
     /// The free occurrence for a completion that doesn't fit any occurrence exactly.
@@ -93,13 +98,10 @@ struct CompletionImport: Sendable {
     }
 
     /// The resource for a completion, or `nil` if it can't be stored.
-    private func resource(for completion: EarlierCompletion, of occurrence: TaskOccurrence.ID, in history: TaskHistory) -> ModelsR4.Task? {
-        let versions = [
-            history.version(on: occurrence.date),
-            TaskHistory.latest(of: history.versions),
-            history.versions.max { $1.wasWritten(after: $0) }
-        ]
-        guard let version = versions.lazy.compactMap(\.self).first(where: { $0.id.isFHIRID }),
+    ///
+    /// - Parameter versions: The versions that it can point to, the best one first.
+    private func resource(for completion: EarlierCompletion, of occurrence: TaskOccurrence.ID, versions: [StoredVersion]) -> ModelsR4.Task? {
+        guard let version = versions.first(where: { $0.id.isFHIRID }),
               // This only fails for a date that FHIR can't express.
               let completedAt = try? ExchangeInstant.fhirDateTime(completion.completedAt, offsetIn: completion.timeZone) else {
             return nil

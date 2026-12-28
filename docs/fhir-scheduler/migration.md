@@ -69,7 +69,7 @@ After step 5, a screen that was already open can still complete something in the
 Whether a completion has been imported can be seen from its id, because it is the same in both schedulers. An undone completion isn't imported again, because its `Task` still exists.
 
 If the migration is interrupted, it starts again from the beginning the next time.
-Completions are written in parts of up to 100, because servers limit how much can be stored at once. Those that fit an occurrence exactly are written first, so an interrupted import ends with the same result.
+Completions are written in parts of up to 100, because servers limit how much can be stored at once. An interrupted import ends with the same result, because the next one assigns the others in the same order.
 
 If one completion of a part is on the server already, the server refuses the whole part (B9). This happens if two devices have the same old store, for example because one was set up from a backup of the other. The import then runs again and leaves out what is there by now.
 
@@ -99,7 +99,7 @@ It deletes tasks that a study doesn't contain any more, together with their comp
 If the app doesn't set a start date for a task, it is the date of the first event in the old scheduler.
 This isn't always the old start date: a task that is due every 2 weeks on Mondays can start on a Wednesday. Weeks started on Sunday in some regions, so the new scheduler could otherwise choose the other week.
 
-Some apps let their tasks start on the current day whenever they are launched, which creates a new old version every day. The rhythm of the last version counts. The start date is the earliest first event of any version that leads to the same rhythm, so that the task has a past. If the last version starts in the future, its first event is the start date.
+Some apps let their tasks start on the current day whenever they are launched, which creates a new old version every day. The rhythm of the last version counts. The start date is the earliest first event of any version from which the schedule is also due on the first event of the last version, so that the task has a past. For a schedule that is due on the day of its start date in a month, that day has to be the same, because 28 and 29 February are only the same day in some years. The end of the schedule has to stay the same too. If the last version starts in the future, its first event is the start date.
 
 If two devices have different start dates, the first one that is stored applies.
 
@@ -113,7 +113,7 @@ Only the number per date is compared, not the times: a task that has moved from 
 Months that the old scheduler skipped, because they have no 31st, are a difference as well.
 "Yesterday" is the last date that is over both on the device and in the time zone of the task.
 
-If the schedule is over, the task applies at the latest from its last due date. It needs an occurrence, or it isn't stored, and its completions can't be imported. This one can show up as missed although it wasn't due in the old scheduler.
+If the schedule has no due date from then on, the task applies from its last due date. It needs an occurrence, or it isn't stored, and its completions can't be imported. This one can show up as missed although it wasn't due in the old scheduler.
 
 A task that is due once applies from its start date, so it stays visible until the user does it. Whether they still can depends on the completion policy: `sameDay` only allows the day itself, but always allowed other days [in the old scheduler](#what-is-different).
 
@@ -123,7 +123,7 @@ The first day is only used if the task isn't stored yet. If a new device of the 
 
 - **Task:** the app says which new task each old task became, because only the app knows this. `GroveStudy` will do it for study tasks.
 - **Date and time:** the old scheduler stored the start of an event as a point in time. It is converted to a local date and time in the time zone of the old version's recurrence rule, which contains the one it was created in. A one-time task has no such rule, so the device's current time zone is used. The same applies to all other old dates.
-- **Whole-day events:** the old scheduler starts them at midnight on the device. If the device is in another time zone than the one of the rule, it moves them back to the last midnight there. Their date is therefore the one whose midnight in the rule's time zone comes next. If there is no rule, or its time zone changes with the device, it is the one whose midnight is closest. The start date and the first day are calculated from the stored start in the same way, and not from the events that the old scheduler shows.
+- **Whole-day events:** the old scheduler starts them at midnight on the device. If the device is in another time zone than the one of the rule, it moves them back to the last midnight there. Their date is therefore the one on which the time of the rule comes next in the time zone of the rule. This is midnight, unless the rule contains another time. If there is no rule, or its time zone changes with the device, it is the date whose midnight is closest. The start date and the first day are calculated from the stored start in the same way, and not from the events that the old scheduler shows. If the clocks change in only one of the two time zones, the old scheduler can show such events a day early. A completion from that time keeps the wrong day, which is accepted.
 - **Occurrence:** each occurrence takes at most one completion from each device ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)). They are assigned in two steps:
   1. Every completion whose date and time are the same as those of an occurrence gets this occurrence.
   2. The others, in the order of their old start, get the occurrence that is still free and whose date and time are nearest, or the earlier one if two are equally near. Only occurrences on the same date can be chosen. For a task that is due once, it can also be its occurrence on another date, if that date is over or at most one day away. This only applies to an occurrence whose version is due once, not if the task repeats by now. One day is allowed because the old time zone is unknown. If it is still to come, the user should do the task again ([D18](decisions.md#d18-when-a-study-moves-a-task-it-moves-for-everyone)).
@@ -139,18 +139,23 @@ These rules were tested with random histories in the old scheduler's own databas
 
 ### Whose data it is
 
-The old store doesn't record which user it belongs to. The device therefore records who signs in to the new scheduler, and when (**assumption A26**):
+The old store doesn't record which user it belongs to. The device therefore records who signs in to the new scheduler (**assumption A26**):
 
 - What the old store contains when the first user signs in belongs to them.
-- What it records after another user has signed in belongs to that user. If the first one signs in again later, the same applies to them.
+- When someone else signs in, all completions that have no owner yet get the last user as their owner. What is recorded from then on belongs to the new user. If the first one signs in again later, the same happens once more.
 
-A completion is only imported for the user to whom it belongs, whenever that is. So it doesn't matter whether the first user ever reached the server.
+This doesn't compare when something was completed, because the clock of the device can have been wrong. The owner is stored with the old completion.
+If the sign-in can't be recorded at that moment, it is recorded as soon as possible. Only then does the time decide who completed what in the meantime.
+
+A completion is only imported for its owner, whenever that is. So it doesn't matter whether the first user ever reached the server.
 
 The old scheduler shows its tasks to everyone, also those of the last user. Someone who isn't the first user therefore only gets a part of this history:
 
-- A task that had already moved when they signed in is a new task for them.
-- Any other task applies at the earliest from the day on which they signed in.
-- A task that was due once before that day was due for someone else, and is a new task for them.
+- A task that had already moved when they signed in for the first time is a new task for them.
+- Any other task applies at the earliest from the day on which they first signed in.
+- A task that is due once, and whose last old version was created before that day, was due for someone else. It is a new task for them.
+
+The first user isn't affected by this. If someone else's tasks have moved in the meantime, the first user still gets the whole history.
 
 Tasks that have moved stay hidden in the old scheduler for all users of the device.
 
@@ -162,7 +167,7 @@ A later release may import the old versions of tasks too. To make this possible:
 
 - the old store is kept after the import,
 - every migrated completion notes which old version it came from, and
-- the app deletes the old data when the user signs out, because it is personal data of someone who isn't signed in any more. The migration has a function for this. It also says which completions haven't been imported, so that the app can warn the user first. If the data stays, nobody else gets it in the new scheduler.
+- the app deletes the old data when the user signs out, because it is personal data of someone who isn't signed in any more. The migration has a function for this. It deletes only what belongs to this user, and keeps the old tasks as long as another user's completions need them. It also says which completions haven't been imported, so that the app can warn the user first. If the data stays, nobody else gets it in the new scheduler.
 
 Such an import would also have to move the completions that were already migrated from the current version to the right old one. How to do this without breaking R4 is open.
 

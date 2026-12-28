@@ -63,12 +63,10 @@ final class Device {
         return Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? .now
     }
 
-    /// The schedule of a task that takes the whole day, as a device in another time zone would have created it.
-    ///
-    /// - Parameter hours: How many hours the clocks there are ahead of the ones on this device.
-    static func wholeDays(startingOn day: Int, every interval: Int, hoursAhead hours: Int) throws -> Schedule {
+    /// The schedule of a task that takes the whole day, as a device in a time zone would have created it.
+    static func wholeDays(startingOn day: Int, every interval: Int, in timeZone: TimeZone = .current) throws -> Schedule {
         var calendar = Calendar.current
-        calendar.timeZone = try #require(TimeZone(secondsFromGMT: TimeZone.current.secondsFromGMT() + hours * 3600))
+        calendar.timeZone = timeZone
         let recurrence = Calendar.RecurrenceRule(calendar: calendar, frequency: .daily, interval: interval)
         let schedule = Schedule(startingAt: date(day), duration: .allDay, recurrence: recurrence)
         // The initializer moves the start to midnight on this device, so it has to be changed afterwards.

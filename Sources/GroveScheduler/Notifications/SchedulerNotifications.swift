@@ -512,7 +512,7 @@ extension SchedulerNotifications {
         let now = range.lowerBound
         let constraint = standard as? any SchedulerNotificationsConstraint
         var upcomingEventsByTask: [[Event]] = []
-        for task in tasks where !scheduler.movedTasks.ids.contains(task.id) {
+        for task in tasks where !scheduler.movedTasks.contains(task.id) {
             if let constraint, await !constraint.shouldScheduleNotifications(for: task) {
                 continue
             }

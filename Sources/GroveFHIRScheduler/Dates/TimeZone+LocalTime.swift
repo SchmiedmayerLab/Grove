@@ -15,7 +15,7 @@ extension TimeZone {
     ///
     /// - A time that doesn't exist because the clocks go forward is moved forward by the length of the gap.
     /// - A time that exists twice because the clocks go back is the first of the two.
-    func date(of day: LocalDate, at time: LocalTime) -> Date {
+    package func date(of day: LocalDate, at time: LocalTime) -> Date {
         // The moment at which clocks in UTC show this date and time.
         let localSeconds = TimeInterval(day.dayNumber * 86_400 + Int64(time.secondOfDay))
         // The UTC offsets on both sides of a possible clock change. A day is more than any offset and any clock change.
@@ -36,5 +36,5 @@ extension TimeZone {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension LocalTime {
-    static let midnight: LocalTime = "00:00"
+    package static let midnight: LocalTime = "00:00"
 }

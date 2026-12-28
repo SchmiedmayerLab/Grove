@@ -81,8 +81,7 @@ struct RandomHistoryTests {
                 )
             case 5:
                 let interval = Int.random(in: 1...3, using: &generator)
-                let hours = Int.random(in: -9...9, using: &generator)
-                return Rhythm(old: try Device.wholeDays(startingOn: day, every: interval, hoursAhead: hours), new: .daily(every: interval))
+                return Rhythm(old: try Device.wholeDays(startingOn: day, every: interval), new: .daily(every: interval))
             default:
                 return Rhythm(old: .once(at: Device.date(day, hour: hour)), new: .once(at: time))
             }
@@ -106,7 +105,6 @@ struct RandomHistoryTests {
                 changes += 1
                 day += Int.random(in: 1...60, using: &generator)
             } while day <= 0
-            // Whole days of another time zone are completed as if the user had travelled since they created the task.
             let events = try device.old.queryEvents(for: Device.date(-10_000)..<Device.date(1)).filter { _ in Bool.random(using: &generator) }
             for event in events {
                 try event.complete(ignoreCompletionPolicy: true)

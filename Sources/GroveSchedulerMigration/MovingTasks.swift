@@ -26,41 +26,42 @@ struct MovingTasks: EarlierScheduler {
     let newIDs: [String: String]
 
     func adapt(_ definition: TaskDefinition, today: LocalDate, for user: String) throws -> TaskDefinition {
-        let movedTasks = try movedTasks(for: user)
+        try scheduler.userDidSignIn(user)
+        let movedTasks = scheduler.movedTasks
         // The user has never seen a task in the old scheduler that had already moved for someone else.
-        let ids = newIDs.filter { $0.value == definition.id && !movedTasks.ids.contains($0.key) }.map(\.key)
+        let ids = newIDs.filter { $0.value == definition.id && !movedTasks.hadMoved($0.key, beforeSignInOf: user) }.map(\.key)
         let versions = try scheduler.context.fetch(FetchDescriptor<EarlierTask>(
             predicate: #Predicate { ids.contains($0.id) },
             sortBy: [SortDescriptor(\.effectiveFrom)]
         ))
-        guard !versions.isEmpty else {
+        guard let latest = versions.last else {
             return definition
         }
         /// The day on which the user signed in, if someone else has used the old scheduler before.
-        let signInDay = movedTasks.users.first { $0.id == user }?.since.map { LocalDate($0) }
+        let signInDay = movedTasks.users.first { $0.hasID(user) }?.since.map { LocalDate($0) }
+        let isOnce = definition.schedule.rhythm == .once
+        if isOnce, let signInDay, LocalDate(latest.effectiveFrom) < signInDay {
+            // It was created for someone else, and was due for them.
+            return definition
+        }
         var definition = definition
         if definition.schedule.start == .whenRegistered, let startDate = startDate(of: definition.schedule, replacing: versions, today: today) {
-            if let signInDay, definition.schedule.rhythm == .once, startDate < signInDay {
-                // It was due for someone else.
-                return definition
-            }
             definition.schedule.start = .initially(startDate)
         }
         if definition.firstDay == nil, let firstDay = firstDay(of: definition, replacing: versions, today: today) {
-            let isOnce = definition.schedule.rhythm == .once
             definition.firstDay = isOnce ? firstDay : max(firstDay, signInDay ?? firstDay)
         }
         return definition
     }
 
     func completions(of user: String) throws -> [EarlierCompletion] {
-        let movedTasks = try movedTasks(for: user)
+        try scheduler.userDidSignIn(user)
         var descriptor = FetchDescriptor<Outcome>()
         descriptor.relationshipKeyPathsForPrefetching = [\.task]
         var times: [PersistentIdentifier: EventTimes] = [:]
         return try scheduler.context.fetch(descriptor).compactMap { outcome in
             let task = outcome.task
-            guard let newID = newIDs[task.id], movedTasks.user(at: outcome.completionDate) == user else {
+            guard let newID = newIDs[task.id], scheduler.isOutcome(outcome, of: user) else {
                 return nil
             }
             // Reading a schedule is slow, and many outcomes have the same one.
@@ -82,20 +83,14 @@ struct MovingTasks: EarlierScheduler {
         try scheduler.updateMovedTasks { movedTasks in
             for (id, newID) in newIDs {
                 if tasks.contains(newID) {
-                    movedTasks.ids.insert(id)
+                    movedTasks.insert(id)
                 } else if movedTasks.users.count == 1 {
                     // The server has refused the task after it had moved, so the user gets the old one back. If the device had several users, it can
                     // have moved for another one of them.
-                    movedTasks.ids.remove(id)
+                    movedTasks.remove(id)
                 }
             }
         }
-    }
-
-    /// The record of the old scheduler, in which the user is the one who is signed in.
-    private func movedTasks(for user: String) throws -> MovedTasks {
-        try scheduler.updateMovedTasks { $0.userDidSignIn(user) }
-        return scheduler.movedTasks
     }
 
     /// The date from which a task counts in the old scheduler, such as for "every 2 weeks".
@@ -108,10 +103,7 @@ struct MovingTasks: EarlierScheduler {
             // The task starts in the future. It isn't due before that, whatever it did in the past.
             return dates.last
         }
-        // Rhythms that agree for four years, which contain a leap year, agree for longer too.
-        let range = latest...latest.adding(days: 4 * 366)
-        let occurrences = schedule.numberOfOccurrences(in: range, startDate: latest)
-        return dates.sorted().first { $0 >= latest || schedule.numberOfOccurrences(in: range, startDate: $0) == occurrences }
+        return dates.sorted().first { $0 >= latest || schedule.hasSameOccurrences(countingFrom: $0, asFrom: latest) }
     }
 
     /// The first day on which the user could do a task, as far as the new schedule describes that correctly.
@@ -147,7 +139,7 @@ struct MovingTasks: EarlierScheduler {
         let lastDifference = Set(earlier.keys).union(current.keys).filter { $0 <= lastDay && earlier[$0] != current[$0] }.max()
         let firstDay = lastDifference?.adding(days: 1) ?? first
         // If the task is over, it still needs an occurrence. Otherwise, it isn't stored, and its completions have nothing to point to.
-        return schedule.lastOccurrence(before: today, startDate: startDate).map { min(firstDay, $0) } ?? firstDay
+        return schedule.lastOccurrence(ifOverOn: firstDay, startDate: startDate) ?? firstDay
     }
 }
 

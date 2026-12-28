@@ -25,7 +25,8 @@ public enum InvalidTaskSet: Error, Hashable, Sendable, CustomStringConvertible {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskSetRevision {
-    func validate() throws(InvalidTaskSet) {
+    /// Checks the revision and the tasks that are registered as it.
+    package func validate(_ tasks: [TaskDefinition]) throws(InvalidTaskSet) {
         // FHIR limits both numbers to 31 bits.
         guard set.isCanonicalURI else {
             throw .set(set, reason: "It has to be a URI without spaces and special characters.")
@@ -35,6 +36,13 @@ extension TaskSetRevision {
         }
         if let revision, !(0...Int(Int32.max)).contains(revision) {
             throw .set(set, reason: "The revision \(revision) isn't a number from 0 to 2,147,483,647.")
+        }
+        var ids: Set<String> = []
+        for task in tasks {
+            try task.validate()
+            guard ids.insert(task.id).inserted else {
+                throw .task(id: task.id, reason: "Another task in the set has the same id.")
+            }
         }
     }
 }

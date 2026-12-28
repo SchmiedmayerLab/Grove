@@ -264,15 +264,33 @@ extension TaskSchedule {
         let dates = DueDates(rhythm: rhythm, startDate: startDate).dates(in: range)
         return Dictionary(uniqueKeysWithValues: dates.map { ($0, max(times.count, 1)) })
     }
-    /// The date of the last occurrence, if the schedule is over on a date.
+    /// The date of the last occurrence, or `nil` if there is one on a date or later.
     ///
     /// - Parameters:
     ///   - date: The date.
     ///   - startDate: The date from which the schedule counts.
-    package func lastOccurrence(before date: LocalDate, startDate: LocalDate) -> LocalDate? {
-        guard let lastDay = lastDay(startDate: startDate), lastDay < date, startDate <= lastDay else {
+    package func lastOccurrence(ifOverOn date: LocalDate, startDate: LocalDate) -> LocalDate? {
+        let dueDates = DueDates(rhythm: rhythm, startDate: startDate)
+        guard let lastDay = lastDay(startDate: startDate), startDate <= lastDay, dueDates.first(notBefore: date).map({ $0 > lastDay }) ?? true else {
             return nil
         }
-        return DueDates(rhythm: rhythm, startDate: startDate).dates(in: startDate...lastDay).last
+        return dueDates.dates(in: startDate...lastDay).last
+    }
+
+    /// Whether the task is due on the same dates from a date on, if the schedule counts from an earlier one.
+    ///
+    /// - Parameters:
+    ///   - earlierDate: The earlier date.
+    ///   - startDate: The date.
+    package func hasSameOccurrences(countingFrom earlierDate: LocalDate, asFrom startDate: LocalDate) -> Bool {
+        let isOnSameDay = switch rhythm {
+        case .once: false
+        case .daily, .weekly, .monthly(_, .some): true
+        // In short months, the 31st and the 30th are the same day, but not in others.
+        case .monthly(_, nil), .yearly: earlierDate.day == startDate.day
+        }
+        return isOnSameDay
+            && DueDates(rhythm: rhythm, startDate: earlierDate).contains(startDate)
+            && lastDay(startDate: earlierDate) == lastDay(startDate: startDate)
     }
 }

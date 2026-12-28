@@ -12,7 +12,7 @@ import ModelsR4
 
 /// What the rules need to know about a stored task.
 @available(iOS 18, macOS 15, watchOS 11, *)
-private struct StoredTask {
+struct StoredTask {
     let versions: [StoredVersion]
     /// The newest revision that has written one of the versions.
     let newestRegistration: TaskSetRevision?
@@ -174,7 +174,7 @@ struct RegistrationPlanner: Sendable {
         }
         guard let latest = stored.latest, let latestVersion = latest.supported else { // 6
             // A task that was ended on its first day never applied, but it has started. Without this, a task that is due once would come back.
-            let firstDay = min(definition.firstDay ?? today, today)
+            let firstDay = stored.versions.isEmpty ? min(definition.firstDay ?? today, today) : today
             let startDate = definition.schedule.startDate(stored: stored.lastWritten?.startDate, today: firstDay)
             let version = makeVersion(definition, of: task, as: revision, startDate: startDate, firstDay: max(firstDay, startDate), replacing: nil)
             if let version {

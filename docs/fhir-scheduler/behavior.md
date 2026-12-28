@@ -160,7 +160,7 @@ The active period begins today, or on the start date if that is in the future ([
 A new task therefore has no occurrences in the past, even if its start date is.
 
 An app that restores a schedule that the user already had, such as during the [migration](migration.md#the-first-day), can pass an earlier first day.
-The active period then begins on that day, or on the start date if that is later. The first day is only used for a first version, and is never compared.
+The active period then begins on that day, or on the start date if that is later. The first day is only used if no version of the task is stored yet, also none that is `entered-in-error`, and is never compared.
 A task that is over is then written too, if it was due on or after its first day. Without the first day, it would be left out, see [Versions that would never have an occurrence](#versions-that-would-never-have-an-occurrence).
 
 ### Ending a version

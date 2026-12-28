@@ -619,12 +619,15 @@ struct FHIRSchedulerConnectionTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func callsThatOverlapSayThatTheyAreDone() async throws {
-        for _ in 0..<20 {
-            let backend = ControllableBackend()
-            let scheduler = try Self.makeScheduler(backend)
-            try await scheduler.register([Self.task()], as: Self.set, revision: 1)
-            async let end = scheduler.end(Self.set, run: 1, on: "2027-01-05")
-            async let start = scheduler.register([Self.task()], as: Self.set, revision: 1, run: 2)
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        for run in 2..<12 {
+            await backend.hold()
+            async let end = scheduler.end(Self.set, run: run - 1, on: "2027-01-05")
+            async let start = scheduler.register([Self.task()], as: Self.set, revision: 1, run: run)
+            await eventually { await backend.numberOfHeldCalls > 0 }
+            await backend.release()
             #expect(try await [end, start] == [.done, .done])
         }
     }

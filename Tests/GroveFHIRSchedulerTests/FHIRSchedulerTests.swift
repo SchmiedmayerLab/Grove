@@ -284,7 +284,7 @@ struct FHIRSchedulerTests {
             }
         }
         #expect(throws: Never.self) {
-            try TaskSetRevision(set: Self.set, run: Int(Int32.max), revision: 0).validate()
+            try TaskSetRevision(set: Self.set, run: Int(Int32.max), revision: 0).validate([])
         }
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
     }

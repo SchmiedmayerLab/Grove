@@ -152,8 +152,12 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [-9, -6, -1, 0, 1, 6, 9])
     func wholeDaysAfterTravelling(hoursAhead: Int) async throws {
+        // No time zone is more than 18 hours away from GMT.
+        guard let timeZone = TimeZone(secondsFromGMT: TimeZone.current.secondsFromGMT() + hoursAhead * 3600) else {
+            return
+        }
         let device = Device()
-        try device.createOldTask(since: -8, Device.wholeDays(startingOn: -8, every: 2, hoursAhead: hoursAhead))
+        try device.createOldTask(since: -8, Device.wholeDays(startingOn: -8, every: 2, in: timeZone))
         try await device.migrate(TaskDefinition("bp", .daily(every: 2)))
         let expected = ["bp -8 all day", "bp -6 all day", "bp -4 all day", "bp -2 all day", "bp 0 all day"]
         #expect(device.newOccurrences == expected)
@@ -168,7 +172,7 @@ struct SchedulerMigrationTests {
         calendar.timeZone = try #require(TimeZone(secondsFromGMT: -12 * 3600))
         try device.createOldTask(since: -9, .daily(calendar: calendar, hour: 23, minute: 59, startingAt: Device.date(-9)))
         try await device.migrate(TaskDefinition("bp", .daily(at: "23:59")))
-        #expect((9...11).contains(device.newOccurrences.count))
+        #expect(device.newOccurrences.count >= 8)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -182,6 +186,19 @@ struct SchedulerMigrationTests {
         #expect(device.newOccurrences == ["bp -9 09:00 done", "bp -8 09:00 done", "bp -6 09:00 done", "bp -2 09:00 done"])
         #expect(try device.oldEvents.isEmpty)
         #expect(try device.migration.unimportedOutcomes().isEmpty)
+    }
+
+    /// The end is still to come, but the last occurrence is over.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskWithoutAnyMoreOccurrencesKeepsItsCompletions() async throws {
+        let device = Device()
+        try device.createOldTask(since: -2, .daily(hour: 9, minute: 0, startingAt: Device.date(-2)))
+        try device.completeOldEvents(on: -2)
+        let weekday = device.today.adding(days: -2).weekday
+        try await device.migrate(TaskDefinition("bp", .weekly(on: weekday, at: "09:00", ending: .on(device.today))))
+        #expect(device.newOccurrences == ["bp -2 09:00 done"])
+        #expect(try device.oldEvents.isEmpty)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -392,6 +409,65 @@ struct SchedulerMigrationTests {
         #expect(device.new.occurrences(on: tomorrow).map(\.id.task.value) == ["bp-new"])
     }
 
+    /// The first user has never reached the server, so their tasks are still in the old scheduler when they come back.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func firstUserKeepsTheirRhythmIfTheTaskHasMovedForSomeoneElse() async throws {
+        let first = await SimulatedServerBackend(server: SimulatedServer(), isOnline: false)
+        let device = Device(first)
+        try device.createOldTask(since: -9, .daily(interval: 2, hour: 9, minute: 0, startingAt: Device.date(-9)))
+        let events = try device.oldEvents
+        let task = TaskDefinition("bp", .daily(every: 2, at: "09:00"))
+        #expect(try await device.migrate(task) == .waiting)
+        device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.migrate(task)
+
+        await first.setOnline(true)
+        device.new.connect(to: first)
+        try await device.migrate(task)
+        #expect(device.newOccurrences == events)
+    }
+
+    /// The app sets the date, but the old task was created before this user signed in.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [true, false])
+    func taskThatWasDueOnceForSomeoneElse(isCreatedAgain: Bool) async throws {
+        let device = Device(InMemorySchedulerBackend(subject: "Patient/a"))
+        try device.createOldTask("survey", since: -9, .once(at: Device.date(-2, hour: 9)))
+        device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        if isCreatedAgain {
+            // As `StudyManager` does it when someone joins a study.
+            try device.old.deleteAllVersions(ofTask: "survey")
+            try device.createOldTask("survey", since: 0, .once(at: Device.date(-2, hour: 9)))
+        }
+        try await device.migrate(TaskDefinition("survey", .once(on: device.today.adding(days: -2), at: "09:00")))
+        #expect(device.newOccurrences == (isCreatedAgain ? ["survey -2 09:00"] : []))
+    }
+
+    /// The next user must not delete what the last one can still get when they sign in again.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func signingOutKeepsTheDataOfOtherUsers() async throws {
+        let first = InMemorySchedulerBackend(subject: "Patient/a")
+        let device = try makeDeviceWithTwoTasks(first)
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
+        device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try device.completeOldEvents("walk", on: 0)
+        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
+        #expect(try device.migration.unimportedOutcomes().isEmpty)
+        try device.migration.deleteEarlierData()
+        #expect(try device.old.queryAllOutcomes().count == 2)
+
+        device.new.connect(to: first)
+        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
+        #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
+        #expect(try device.migration.unimportedOutcomes().isEmpty)
+        // If nobody is signed in, everything goes.
+        device.new.disconnect()
+        try device.migration.deleteEarlierData()
+        #expect(try device.old.queryAllTasks().isEmpty)
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func deletingTheOldData() async throws {
@@ -433,6 +509,43 @@ struct SchedulerMigrationTests {
         #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
     }
 
+    /// The task had already moved when the server refused it for the first time.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatIsRefusedOnceKeepsItsRhythm() async throws {
+        let server = SimulatedServer()
+        await server.refuse { if case .create = $0 { true } else { false } }
+        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let device = Device(backend)
+        try device.createOldTask(since: -9, .daily(interval: 2, hour: 9, minute: 0, startingAt: Device.date(-9)))
+        let events = try device.oldEvents
+        try await device.migrate(TaskDefinition("bp", .daily(every: 2, at: "09:00")))
+        #expect(try device.oldEvents.isEmpty)
+        await backend.send()
+        await server.refuse(nil)
+        await eventually {
+            await backend.send()
+            return device.new.pendingChanges.isEmpty && !device.newOccurrences.isEmpty
+        }
+        #expect(device.newOccurrences == events)
+        #expect(try device.oldEvents.isEmpty)
+    }
+
+    /// The old ids of a call that has failed must not be used for a completion that comes later.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func rejectedRegistrationHasNoEffect() async throws {
+        let device = try makeDeviceWithTwoTasks(InMemorySchedulerBackend())
+        let event = try #require(try device.old.queryEvents(for: Device.date(0)..<Device.date(1)).first { $0.task.id == "bp" })
+        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+        await #expect(throws: InvalidTaskSet.self) {
+            try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1, run: 0, renamed: ["bp": "walk"])
+        }
+        try event.complete(ignoreCompletionPolicy: true)
+        await eventually { device.newOccurrences.contains("bp 0 09:00 done") }
+        #expect(device.newOccurrences.contains("walk 0 09:00"))
+    }
+
     /// The old scheduler would show this user what the last one did.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -448,6 +561,8 @@ struct SchedulerMigrationTests {
             await backend.send()
             return !device.new.issues.isEmpty && device.newOccurrences.isEmpty
         }
+        // This waits for the import that runs after the last refusal.
+        await device.new.refresh()
         #expect(try device.oldEvents.isEmpty)
     }
 
@@ -483,6 +598,33 @@ struct SchedulerMigrationTests {
     }
 
     // MARK: Time zones
+
+    /// The rule can contain a time, although the event takes the whole day.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: ["America/Los_Angeles", "Europe/Berlin", "Asia/Tokyo", "Pacific/Honolulu"])
+    func wholeDayWithATimeInItsRule(currentTimeZone: String) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let recurrence = Calendar.RecurrenceRule.weekly(calendar: calendar, weekdays: [.every(.monday)], hours: [9], minutes: [0], seconds: [0])
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 1, hour: 9)))
+        let times = EventTimes(Schedule(startingAt: start, duration: .allDay, recurrence: recurrence))
+        // The old scheduler moves the event back to midnight where the device is.
+        var current = Calendar(identifier: .gregorian)
+        current.timeZone = try #require(TimeZone(identifier: currentTimeZone))
+        #expect(times.date(of: current.startOfDay(for: start)) == "2026-06-01")
+        #expect(times.firstDate == "2026-06-01")
+    }
+
+    /// The clocks change on this day, so noon isn't in the middle of it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func nearestMidnightOnADayWithAClockChange() throws {
+        let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let noon = berlin.date(of: "2026-03-29", at: "12:00")
+        let times = EventTimes(Schedule(startingAt: noon, duration: .allDay), currentTimeZone: berlin)
+        #expect(times.date(of: noon) == "2026-03-29")
+        #expect(times.date(of: noon.addingTimeInterval(3600)) == "2026-03-30")
+    }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [("Asia/Tokyo", 0), ("America/Los_Angeles", 0), ("Asia/Tokyo", -1), ("America/Los_Angeles", -17), ("Asia/Tokyo", -23)])

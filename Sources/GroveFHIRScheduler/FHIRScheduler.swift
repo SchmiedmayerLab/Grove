@@ -538,16 +538,9 @@ extension FHIRScheduler {
         run: Int,
         from earlierScheduler: (any EarlierScheduler)?
     ) async throws -> TaskSetStatus {
-        try TaskSetRevision(set: set, run: run, revision: revision).validate()
-        var ids: Set<String> = []
-        for task in tasks {
-            try task.validate()
-            guard ids.insert(task.id).inserted else {
-                throw InvalidTaskSet.task(id: task.id, reason: "Another task in the set has the same id.")
-            }
-        }
-        cancelRegistrations(of: set)
         let revision = TaskSetRevision(set: set, run: run, revision: revision)
+        try revision.validate(tasks)
+        cancelRegistrations(of: set)
         var operations = [Operation(set: set, kind: .register(tasks, as: revision, from: earlierScheduler))]
         // An import that fails must not keep an app from registering its tasks without the other scheduler.
         cancelImports(for: set)
@@ -558,8 +551,13 @@ extension FHIRScheduler {
     }
 
     /// Imports what another scheduler has recorded for tasks that are registered already.
+    ///
+    /// An import that is waiting or running already reads everything again before it ends, so this has no effect then.
     @discardableResult
     package func importCompletions(from earlierScheduler: any EarlierScheduler, for set: String) async throws -> TaskSetStatus {
+        guard !waitingOperations.contains(where: { $0.set == set && $0.isImport }) else {
+            return .waiting
+        }
         cancelImports(for: set)
         return try await schedule([Operation(set: set, kind: .importCompletions(from: earlierScheduler))])
     }
@@ -580,7 +578,7 @@ extension FHIRScheduler {
     ///     store them again by itself.
     @discardableResult
     public func end(_ set: String, run: Int, on date: LocalDate) async throws -> TaskSetStatus {
-        try TaskSetRevision(set: set, run: run, revision: nil).validate()
+        try TaskSetRevision(set: set, run: run, revision: nil).validate([])
         cancelRegistrations(of: set, run: run)
         return try await schedule([Operation(set: set, kind: .end(run: run, date: date))])
     }
@@ -600,9 +598,11 @@ extension FHIRScheduler {
         cancelOperations { $0.set == set && $0.isImport }
     }
 
-    /// Lets all imports that have finished run again. They leave out what is stored by now.
+    /// Lets all imports run again. They leave out what is stored by now.
+    ///
+    /// This includes an import that is running, because it doesn't try the same completion twice.
     private func runImportsAgain() {
-        taskSetsToRunAgain.formUnion(finishedOperations.filter(\.isImport).map(\.set))
+        taskSetsToRunAgain.formUnion((finishedOperations + waitingOperations).filter(\.isImport).map(\.set))
     }
 
     private func cancelOperations(where isCancelled: (Operation) -> Bool) {

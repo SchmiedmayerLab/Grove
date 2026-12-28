@@ -19,7 +19,10 @@ struct EventTimes {
     let timeZone: TimeZone
     /// Whether the schedule names the time zone in which the task was created. Otherwise, ``timeZone`` is the current one.
     private let hasTimeZone: Bool
-    private let isAllDay: Bool
+    /// The time at which the events really start, or `nil` for an event that has a time in the new scheduler too.
+    ///
+    /// The old scheduler moves an event that takes the whole day back to midnight, but its recurrence rule can contain another time.
+    private let hiddenTime: LocalTime?
     /// The start of the first event, or of the time from which the events are counted.
     private let start: Date
     private let recurrence: Calendar.RecurrenceRule?
@@ -34,39 +37,50 @@ struct EventTimes {
         return first.map { LocalDate($0, in: timeZone) }
     }
 
-    init(_ schedule: Schedule) {
+    /// - Parameters:
+    ///   - schedule: The schedule.
+    ///   - currentTimeZone: The time zone in which the device is.
+    init(_ schedule: Schedule, currentTimeZone: TimeZone = .current) {
         recurrence = schedule.recurrence
-        timeZone = recurrence?.calendar.timeZone ?? .current
+        timeZone = recurrence?.calendar.timeZone ?? currentTimeZone
         hasTimeZone = recurrence.map { $0.calendar != .autoupdatingCurrent } ?? false
-        isAllDay = schedule.duration.isAllDay
-        if isAllDay {
-            // `Schedule` calculates its events from midnight in the current time zone. If the user has travelled since, they are on other dates.
-            start = timeZone.start(of: Self.date(ofMidnight: schedule.startDate, in: timeZone, isKnown: hasTimeZone))
-        } else {
+        guard schedule.duration.isAllDay else {
+            hiddenTime = nil
             start = schedule.startDate
+            return
         }
+        let time = LocalTime(
+            hour: recurrence?.hours.min() ?? 0,
+            minute: recurrence?.minutes.min() ?? 0,
+            second: recurrence?.seconds.min() ?? 0
+        ) ?? .midnight
+        hiddenTime = time
+        // `Schedule` calculates its events from midnight in the current time zone. If the user has travelled since, they are on other dates.
+        start = timeZone.start(of: Self.date(ofMidnight: schedule.startDate, before: time, in: timeZone, isKnown: hasTimeZone))
     }
 
     /// The date of an event that takes the whole day.
     ///
-    /// It starts at midnight where the user was. The old scheduler moves an event back to the last midnight there, never forward. The event is therefore on
-    /// the date whose midnight in the time zone of its task comes next. If that time zone is unknown, it is the date of the nearest midnight.
-    private static func date(ofMidnight midnight: Date, in timeZone: TimeZone, isKnown isTimeZoneKnown: Bool) -> LocalDate {
-        guard isTimeZoneKnown else {
-            return LocalDate(midnight.addingTimeInterval(12 * 60 * 60), in: timeZone)
-        }
+    /// The old scheduler moves the event back to the last midnight where the user is, never forward. It is therefore on the date on which its time comes next in
+    /// the time zone of its task. If that time zone is unknown, it is the date of the nearest midnight.
+    private static func date(ofMidnight midnight: Date, before time: LocalTime, in timeZone: TimeZone, isKnown isTimeZoneKnown: Bool) -> LocalDate {
         let date = LocalDate(midnight, in: timeZone)
-        return timeZone.start(of: date) == midnight ? date : date.adding(days: 1)
+        let nextDate = date.adding(days: 1)
+        return if isTimeZoneKnown {
+            timeZone.date(of: date, at: time) >= midnight ? date : nextDate
+        } else {
+            midnight.timeIntervalSince(timeZone.start(of: date)) <= timeZone.start(of: nextDate).timeIntervalSince(midnight) ? date : nextDate
+        }
     }
 
     /// The local date of an event that was completed.
     func date(of start: Date) -> LocalDate {
-        isAllDay ? Self.date(ofMidnight: start, in: timeZone, isKnown: hasTimeZone) : LocalDate(start, in: timeZone)
+        hiddenTime.map { Self.date(ofMidnight: start, before: $0, in: timeZone, isKnown: hasTimeZone) } ?? LocalDate(start, in: timeZone)
     }
 
     /// The local time of an event that was completed, or `nil` if it takes the whole day.
     func time(of start: Date) -> LocalTime? {
-        isAllDay ? nil : LocalTime(start, in: timeZone)
+        hiddenTime == nil ? LocalTime(start, in: timeZone) : nil
     }
 
     /// The local dates of all events that start in a range. A date appears once for every event.

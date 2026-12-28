@@ -70,6 +70,42 @@ struct EarlierSchedulerTests {
         }
     }
 
+    /// A backend whose server gets a completion from another device right before the first ones of this device, and answers while more are stored.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private actor OvertakenBackend: SchedulerBackend {
+        nonisolated let subject: String
+        private let server: SimulatedServer
+        private let backend: SimulatedServerBackend
+        private var numberOfImports = 0
+
+        init(_ backend: SimulatedServerBackend, server: SimulatedServer) {
+            self.subject = backend.subject
+            self.backend = backend
+            self.server = server
+        }
+
+        nonisolated func updates() -> AsyncStream<SchedulerBackendUpdate> {
+            backend.updates()
+        }
+
+        func save(_ changes: [SchedulerChange]) async throws -> SchedulerSnapshot {
+            if case .complete = changes.first {
+                numberOfImports += 1
+                if numberOfImports == 1 {
+                    _ = await server.receive(Array(changes.prefix(1)))
+                } else if numberOfImports == 2 {
+                    await backend.send()
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+            }
+            return await backend.save(changes)
+        }
+
+        func catchUp() async throws -> SchedulerSnapshot {
+            try await backend.catchUp()
+        }
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     private static let set = "https://example.org/my-app/task-sets/main"
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -283,6 +319,40 @@ struct EarlierSchedulerTests {
         #expect(devices[1].scheduler.issues.isEmpty)
         await devices[0].scheduler.refresh()
         #expect(Self.states(devices[0].scheduler) == [.done, .done, .done, .open])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func partOfAnImportIsRefusedWhileItIsRunning() async throws {
+        let server = SimulatedServer()
+        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let scheduler = try Self.makeScheduler(OvertakenBackend(backend, server: server))
+        let first: LocalDate = "2026-06-01"
+        let other = OtherScheduler((0..<150).map { first.adding(days: $0) })
+        try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other)
+        await eventually {
+            await backend.send()
+            return scheduler.pendingChanges.isEmpty && scheduler.recordIDs.count == 150
+        }
+        #expect(scheduler.issues.isEmpty)
+    }
+
+    /// A newer registration has its own import, with other tasks.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func importThatWaitsIsNotReplaced() async throws {
+        let backend = ControllableBackend()
+        await backend.hold()
+        let scheduler = try Self.makeScheduler(backend)
+        let other = OtherScheduler(["2027-01-03"])
+        async let status = scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other)
+        await eventually { await backend.numberOfHeldCalls == 1 }
+        let outdated = OtherScheduler([])
+        #expect(try await scheduler.importCompletions(from: outdated, for: Self.set) == .waiting)
+        await backend.release()
+        #expect(try await status == .done)
+        #expect(other.imports == [["bp"]])
+        #expect(outdated.imports.isEmpty)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

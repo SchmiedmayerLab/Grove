@@ -197,6 +197,8 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
     package private(set) var movedTasks = MovedTasks()
     /// Whether there is a record of moved tasks that couldn't be read when the app started.
     private var hasUnreadableMovedTasks = false
+    /// The users who have signed in since the record could be changed for the last time. The date is `nil` for someone who signs in right now.
+    private var unrecordedSignIns: [(user: String, date: Date?)] = []
     private let movedTasksSubject = PassthroughSubject<Void, Never>()
     /// Sends a value when ``movedTasks`` changes, which changes nothing in the database.
     var movedTasksDidChange: some Publisher<Void, Never> {
@@ -732,7 +734,7 @@ extension Scheduler {
     /// Query all upcoming events for a specific task version, in a specific time period.
     public func queryEvents(for task: Task, in range: Range<Date>) throws -> [Event] {
         let taskId = task.id
-        guard !movedTasks.ids.contains(taskId) else {
+        guard !movedTasks.contains(taskId) else {
             return []
         }
         let outcomes = try queryOutcomes(for: range, predicate: #Predicate { $0.id == taskId })
@@ -986,7 +988,7 @@ extension Scheduler {
     /// This scheduler leaves out tasks that were moved with `GroveSchedulerMigration`, in all later versions of the app. If a release has to go back to this
     /// scheduler, call this when the app starts, and don't move the tasks again. What the user has done in the other scheduler in the meantime stays there.
     public func showMovedTasksAgain() throws {
-        try updateMovedTasks { $0.ids = [] }
+        try updateMovedTasks { $0.removeAll() }
     }
 
     /// Changes which tasks another scheduler shows, and updates the events and the notifications of this one.
@@ -997,15 +999,18 @@ extension Scheduler {
         if hasUnreadableMovedTasks, case .onDisk(let directory) = persistence {
             updated = try MovedTasks(in: directory)
         }
-        update(&updated)
-        guard updated != movedTasks else {
-            hasUnreadableMovedTasks = false
-            return
+        for signIn in unrecordedSignIns {
+            if let last = updated.users.last, !last.hasID(signIn.user) {
+                try assignOutcomes(to: last, before: signIn.date)
+            }
+            updated.userDidSignIn(signIn.user, at: signIn.date ?? .now)
         }
-        if case .onDisk(let directory) = persistence {
+        update(&updated)
+        if updated != movedTasks, case .onDisk(let directory) = persistence {
             try updated.write(to: directory)
         }
         hasUnreadableMovedTasks = false
+        unrecordedSignIns = []
         let hasSameTasks = updated.ids == movedTasks.ids
         movedTasks = updated
         if !hasSameTasks {
@@ -1014,12 +1019,77 @@ extension Scheduler {
         }
     }
 
+    /// Records that a user is signed in now. What this scheduler records from now on belongs to them, and everything else to the users before them.
+    ///
+    /// - Throws: An error if this can't be stored now. The next change to the record includes it.
+    package func userDidSignIn(_ user: String) throws {
+        if unrecordedSignIns.last?.user.isIdentical(to: user) != true {
+            unrecordedSignIns.append((user, nil))
+        }
+        do {
+            try updateMovedTasks { _ in }
+        } catch {
+            // When this works again, more outcomes can have been added, so only the time tells them apart.
+            unrecordedSignIns = unrecordedSignIns.map { ($0.user, $0.date ?? .now) }
+            throw error
+        }
+    }
+
+    /// Whether an outcome belongs to a user, once ``userDidSignIn(_:)`` has worked for the current one.
+    package func isOutcome(_ outcome: Outcome, of user: String) -> Bool {
+        // Only a device with several users has outcomes with an owner, and it takes time to read them.
+        let owner = movedTasks.users.count > 1 ? outcome[OutcomeOwner.self].map { MovedTasks.User(id: $0, since: nil) } : nil
+        return (owner ?? movedTasks.users.last)?.hasID(user) ?? true
+    }
+
+    /// Records whose outcomes the existing ones are, because someone else signs in.
+    ///
+    /// This doesn't compare when they were completed, because the clock of the device can have been wrong.
+    ///
+    /// - Parameter date: When the next user signed in, if that was some time ago. Later outcomes are theirs.
+    private func assignOutcomes(to user: MovedTasks.User, before date: Date?) throws {
+        let context = try context
+        for outcome in try context.fetch(FetchDescriptor<Outcome>()) where outcome[OutcomeOwner.self] == nil {
+            if date.map({ outcome.completionDate < $0 }) ?? true {
+                outcome[OutcomeOwner.self] = user.id
+            }
+        }
+        try context.save()
+    }
+
+    /// Deletes what a user has done, for example when they sign out.
+    ///
+    /// The tasks are only deleted if nothing of another user is left, because their outcomes need them. Moved tasks stay hidden.
+    ///
+    /// - Parameter user: The user, or `nil` to delete everything.
+    package func deleteData(of user: String?) throws {
+        if let user {
+            try userDidSignIn(user)
+        }
+        let context = try context
+        let outcomes = try context.fetch(FetchDescriptor<Outcome>())
+        let others = outcomes.filter { outcome in
+            user.map { !isOutcome(outcome, of: $0) } ?? false
+        }
+        guard others.isEmpty else {
+            for outcome in Set(outcomes).subtracting(others) {
+                context.delete(outcome)
+            }
+            try context.save()
+            return
+        }
+        try deleteTasks(context.fetch(FetchDescriptor<Task>()))
+        // The users may only be forgotten once everything is gone.
+        try context.save()
+        try updateMovedTasks { $0.removeUsers() }
+    }
+
     /// Lets a predicate leave out moved tasks. It stays as it is if nothing has moved.
     private func withoutMovedTasks(_ predicate: Predicate<Task>) -> Predicate<Task> {
-        guard !movedTasks.ids.isEmpty else {
+        let moved = Array(movedTasks.ids)
+        guard !moved.isEmpty else {
             return predicate
         }
-        let moved = Array(movedTasks.ids)
         return #Predicate { task in
             !moved.contains(task.id) && predicate.evaluate(task)
         }

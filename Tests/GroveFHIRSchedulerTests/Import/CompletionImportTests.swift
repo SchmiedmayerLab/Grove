@@ -36,8 +36,8 @@ struct CompletionImportTests {
         }
 
         /// Registers a task that the user already had since 1 January 2027.
-        init(_ schedule: TaskSchedule) throws {
-            try register(schedule, revision: 1)
+        init(_ schedule: TaskSchedule, revision: Int = 1) throws {
+            try register(schedule, revision: revision)
         }
 
         /// A completion with the id "a", "b" or similar, in the form "2027-01-05 09:00".
@@ -188,6 +188,22 @@ struct CompletionImportTests {
         // Its occurrence is free again.
         #expect(try device.load(completions + [try Device.completion("b", "2027-01-05 07:00")]) == 1)
         #expect(device.done == ["01-05 09:00"])
+    }
+
+    /// An app that is out of date has stored a version after the newer one, and hasn't cleaned it up.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionNeverPointsToALateVersion() throws {
+        var device = try Device(.daily(at: "09:00"))
+        let late = device
+        device = try Device(.daily(at: "09:00", ending: .on("2027-01-20")), revision: 2)
+        for version in late.store.snapshot(number: 0).serviceRequests {
+            try device.store.apply([.create(version)])
+        }
+        let versions = try #require(device.state.histories[Device.task]?.versions)
+        #expect(versions.map(\.registration?.revision).sorted { ($0 ?? 0) < ($1 ?? 0) } == [1, 2])
+        let resource = try #require(try device.resources(try Device.completions(["2026-12-01 09:00"])).first)
+        #expect(resource.focus?.serviceRequestID == versions.first { $0.registration?.revision == 2 }?.id)
     }
 
     /// Only a task that is still due once takes completions from other days.

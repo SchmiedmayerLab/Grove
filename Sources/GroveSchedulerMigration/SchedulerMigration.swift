@@ -63,24 +63,32 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         }
         // A screen that was open while its task moved can still complete it in the old scheduler.
         outcomeSubscription = earlierScheduler.observeNewOutcomes { [weak self] outcome in
-            guard let self, earlierScheduler.movedTasks.ids.contains(outcome.task.id) else {
+            guard let self, earlierScheduler.movedTasks.contains(outcome.task.id) else {
                 return
             }
             for (set, movingTasks) in movingTasks where movingTasks.newIDs[outcome.task.id] != nil {
-                Swift::Task { [scheduler, logger] in
-                    do {
-                        try await scheduler.importCompletions(from: movingTasks, for: set)
-                    } catch {
-                        logger.error("A completion couldn't be imported. It is imported the next time the app starts: \(error)")
-                    }
+                Swift::Task { [weak self] in
+                    await self?.importCompletions(for: set)
                 }
             }
         }
     }
 
+    private func importCompletions(for set: String) async {
+        // The app can have registered the set again since the import was requested.
+        guard let movingTasks = movingTasks[set] else {
+            return
+        }
+        do {
+            try await scheduler.importCompletions(from: movingTasks, for: set)
+        } catch {
+            logger.error("A completion couldn't be imported. It is imported the next time the app starts: \(error)")
+        }
+    }
+
     private func userDidSignIn(_ user: String) {
         do {
-            try earlierScheduler.updateMovedTasks { $0.userDidSignIn(user) }
+            try earlierScheduler.userDidSignIn(user)
         } catch {
             // Nothing moves until this works, because the first step of every move does it again.
             logger.error("The user couldn't be recorded: \(error)")
@@ -103,7 +111,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     /// If the server can't be reached, this returns `TaskSetStatus.waiting`, and the tasks stay in the old scheduler until it can.
     ///
     /// The old scheduler doesn't know whose data it contains. What it contains when `FHIRScheduler.connect(to:)` is called for the first time belongs to that
-    /// user. When someone else signs in later, only what is recorded from then on belongs to them.
+    /// user. When someone else signs in later, only what is recorded from then on belongs to them. The first user still gets the rest when they come back.
     ///
     /// - Parameters:
     ///   - tasks: All tasks of the set, also those that have moved before.
@@ -129,6 +137,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         }
         // An old id that is listed belongs to the task it was renamed to, also if a new task uses the same id.
         let newIDs = Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }).merging(renamed) { $1 }
+        try TaskSetRevision(set: set, run: run, revision: revision).validate(tasks)
         let movingTasks = MovingTasks(scheduler: earlierScheduler, newIDs: newIDs)
         self.movingTasks[set] = movingTasks
         return try await scheduler.register(tasks, as: set, revision: revision, run: run, from: movingTasks)
@@ -136,27 +145,29 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
 
     /// The outcomes in the old scheduler that belong to the user who is signed in, but aren't in the new one.
     ///
-    /// These are the outcomes of tasks that haven't moved, for example because the app doesn't have them any more. If nobody is signed in, these are all
-    /// outcomes, so call this before `FHIRScheduler.disconnect()`.
+    /// These are the outcomes of tasks that haven't moved, for example because the app doesn't have them any more. If nobody is signed in, these are the
+    /// outcomes of all users, so call this before `FHIRScheduler.disconnect()`. As long as `FHIRScheduler.isConnected` is `false`, it isn't known which outcomes
+    /// were imported, so these are all of the user's.
     public func unimportedOutcomes() throws -> [Outcome] {
         let user = scheduler.user
+        if let user {
+            try earlierScheduler.userDidSignIn(user)
+        }
         let imported = scheduler.recordIDs
-        let movedTasks = earlierScheduler.movedTasks
         return try earlierScheduler.context.fetch(FetchDescriptor<Outcome>()).filter { outcome in
-            !imported.contains(outcome.completionID) && (user == nil || movedTasks.user(at: outcome.completionDate) == user)
+            !imported.contains(outcome.completionID) && user.map { earlierScheduler.isOutcome(outcome, of: $0) } ?? true
         }
     }
 
-    /// Deletes everything in the old scheduler, for example when the user signs out.
+    /// Deletes what the user who is signed in has done in the old scheduler, for example when they sign out.
     ///
-    /// If the data stays, it is never shown to the next user as theirs in the new scheduler, but it is still on the device, and the old scheduler shows tasks
-    /// that haven't moved to everyone. Before you call this, check whether there are ``unimportedOutcomes()`` or changes that the server doesn't have yet,
-    /// which `FHIRScheduler.pendingChanges` contains. They would be lost.
-    ///
+    /// This also deletes the old tasks, unless outcomes of another user are left, which need them. If nobody is signed in, it deletes the data of all users.
     /// Tasks that have moved stay in the new scheduler, also for the next user.
+    ///
+    /// If the data stays, nobody else gets it in the new scheduler, but it is still on the device. Before you call this, check whether there are
+    /// ``unimportedOutcomes()`` or changes that the server doesn't have yet, which `FHIRScheduler.pendingChanges` contains. They would be lost.
     public func deleteEarlierData() throws {
-        try earlierScheduler.deleteTasks(earlierScheduler.context.fetch(FetchDescriptor<GroveScheduler::Task>()))
-        try earlierScheduler.updateMovedTasks { $0.removeUsers() }
+        try earlierScheduler.deleteData(of: scheduler.user)
     }
 }
 #endif

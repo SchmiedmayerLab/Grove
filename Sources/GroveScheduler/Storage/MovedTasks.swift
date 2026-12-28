@@ -21,15 +21,25 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         package let id: String
         /// When the user signed in, or `nil` for the first one, to whom everything before that belongs too.
         package let since: Date?
+
+        /// Whether this is the user with an id. Two ids that Swift treats as equal can belong to different users.
+        package func hasID(_ id: String) -> Bool {
+            self.id.isIdentical(to: id)
+        }
     }
 
     /// The name of the file next to the scheduler's database.
     private static let filename = "moved-tasks.json"
 
-    /// The ids of the moved tasks.
-    package var ids: Set<String> = []
     /// Everyone who has signed in, in this order. What the scheduler records belongs to the last one.
     package private(set) var users: [User] = []
+    /// The moved tasks, and how many users had signed in when each of them moved.
+    private var moves: [String: Int] = [:]
+
+    /// The ids of the moved tasks.
+    package var ids: Set<String> {
+        Set(moves.keys)
+    }
 
     package init() {}
 
@@ -56,21 +66,41 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         try JSONEncoder().encode(self).write(to: directory.appending(component: Self.filename), options: options)
     }
 
+    package func contains(_ id: String) -> Bool {
+        moves[id] != nil
+    }
+
+    /// Whether a task had already moved when a user signed in for the first time. They have never seen it in this scheduler.
+    package func hadMoved(_ id: String, beforeSignInOf user: String) -> Bool {
+        guard let numberOfUsers = moves[id] else {
+            return false
+        }
+        return numberOfUsers <= users.firstIndex { $0.hasID(user) } ?? users.count
+    }
+
+    package mutating func insert(_ id: String) {
+        moves[id] = moves[id] ?? users.count
+    }
+
+    package mutating func remove(_ id: String) {
+        moves[id] = nil
+    }
+
+    mutating func removeAll() {
+        moves = [:]
+    }
+
     /// Records that a user is signed in now. This changes nothing if they were the last one.
-    package mutating func userDidSignIn(_ id: String, at date: Date = .now) {
-        if users.last?.id != id {
+    mutating func userDidSignIn(_ id: String, at date: Date) {
+        if users.last?.hasID(id) != true {
             users.append(User(id: id, since: users.isEmpty ? nil : date))
         }
     }
 
     /// Forgets everyone, after the data was deleted. The next user is the first one again.
-    package mutating func removeUsers() {
+    mutating func removeUsers() {
         users = []
-    }
-
-    /// The user who was signed in at a point in time.
-    package func user(at date: Date) -> String? {
-        users.last { $0.since.map { $0 <= date } ?? true }?.id
+        moves = moves.mapValues { _ in 0 }
     }
 }
 #endif

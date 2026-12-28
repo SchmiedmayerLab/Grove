@@ -114,4 +114,41 @@ struct DueDatesTests {
         schedule.times.append("06:00")
         #expect(schedule.times == ["06:00", "09:00", "21:00"])
     }
+
+    /// Whether a schedule can count from an earlier date without changing when the task is due.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        (TaskSchedule.Rhythm.daily(every: 2), "2027-01-01", "2027-01-05", true),
+        (.daily(every: 2), "2027-01-02", "2027-01-05", false),
+        (.weekly(every: 2, weekdays: []), "2026-12-22", "2027-01-05", true),
+        (.weekly(every: 2, weekdays: []), "2026-12-29", "2027-01-05", false),
+        (.monthly(every: 1, day: nil), "2026-01-31", "2026-04-30", false),
+        (.monthly(every: 1, day: 31), "2026-01-31", "2026-04-30", true),
+        (.yearly(every: 6), "2020-02-29", "2026-02-28", false),
+        (.yearly(every: 3), "2020-02-28", "2026-02-28", true),
+        (.once, "2027-01-01", "2027-01-05", false)
+    ])
+    func hasSameOccurrences(rhythm: TaskSchedule.Rhythm, earlierDate: String, startDate: String, expected: Bool) throws {
+        let earlierDate = try #require(LocalDate(earlierDate))
+        let startDate = try #require(LocalDate(startDate))
+        #expect(TaskSchedule(rhythm: rhythm).hasSameOccurrences(countingFrom: earlierDate, asFrom: startDate) == expected)
+        // The number of occurrences counts from the start.
+        if rhythm != .once {
+            #expect(!TaskSchedule(rhythm: rhythm, end: .after(occurrences: 100)).hasSameOccurrences(countingFrom: earlierDate, asFrom: startDate))
+        }
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        ("2027-01-04", nil),
+        ("2027-01-11", nil),
+        ("2027-01-12", "2027-01-11"),
+        ("2027-02-01", "2027-01-11")
+    ])
+    func lastOccurrenceOfAScheduleThatIsOver(date: String, expected: String?) throws {
+        // It is due on 4 and 11 January.
+        let schedule = TaskSchedule(rhythm: .weekly(every: 1, weekdays: [.monday]), end: .on("2027-01-15"))
+        #expect(schedule.lastOccurrence(ifOverOn: try #require(LocalDate(date)), startDate: "2027-01-01")?.description == expected)
+        #expect(TaskSchedule(rhythm: .daily(every: 1)).lastOccurrence(ifOverOn: "2030-01-01", startDate: "2027-01-01") == nil)
+    }
 }

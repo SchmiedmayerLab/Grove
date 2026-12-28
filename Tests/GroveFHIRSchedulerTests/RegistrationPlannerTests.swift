@@ -178,6 +178,22 @@ struct RegistrationPlannerTests {
         #expect(version.firstDay == "2027-01-01")
     }
 
+    /// The task is stored already, although it never applied.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func resumedTaskDoesNotUseItsFirstDayAgain() throws {
+        for schedule in [TaskSchedule.once(), .daily()] {
+            var device = Device(today: "2027-01-05")
+            var definition = Device.definition("v1", schedule)
+            definition.firstDay = "2027-01-05"
+            try device.register([definition], revision: 1)
+            try device.end(run: 1, on: "2027-01-05")
+            device.today = "2027-01-07"
+            try device.register([definition], revision: 1, run: 2)
+            #expect(device.versions.filter { $0.status == .active }.map(\.period?.firstDay) == (schedule.rhythm == .once ? [] : ["2027-01-07"]))
+        }
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatIsOverIsWrittenIfItAppliedBefore() throws {

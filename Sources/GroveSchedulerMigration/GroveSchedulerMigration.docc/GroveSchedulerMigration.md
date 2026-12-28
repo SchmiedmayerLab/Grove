@@ -60,7 +60,7 @@ The old titles and instructions, and values that your app has attached to tasks 
 
 ### When the user signs out
 
-The old scheduler doesn't know whose data it contains, so the migration records who signs in, and when. What the old scheduler contains when the first user signs in belongs to them. When someone else signs in, only what they do from then on is theirs.
+The old scheduler doesn't know whose data it contains, so the migration records who signs in. What the old scheduler contains when the first user signs in belongs to them. When someone else signs in, only what they do from then on is theirs.
 
 Delete the old data when a user signs out, because it stays on the device otherwise. Do this before you disconnect the scheduler:
 
@@ -72,7 +72,7 @@ if isEverythingStored || userWantsToSignOutAnyway {
 scheduler.disconnect()
 ```
 
-``SchedulerMigration/unimportedOutcomes()`` also contains the outcomes of tasks that your app doesn't have any more. If you keep the data, the user gets the rest of it when they sign in again on this device.
+Both functions only look at what the user who is signed in has done, so another user on the same device doesn't lose anything. ``SchedulerMigration/unimportedOutcomes()`` also contains the outcomes of tasks that your app doesn't have any more. If you keep the data, the user gets the rest of it when they sign in again on this device.
 
 ### Go back to the old scheduler
 
