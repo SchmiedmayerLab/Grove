@@ -132,14 +132,14 @@ struct MovingTasks: EarlierScheduler {
                 }
             }
         }
-        guard let first = earlier.keys.min(), first <= lastDay else {
-            return nil
+        var firstDay: LocalDate?
+        if let first = earlier.keys.min(), first <= lastDay {
+            let current = schedule.numberOfOccurrences(in: first...lastDay, startDate: startDate)
+            let lastDifference = Set(earlier.keys).union(current.keys).filter { $0 <= lastDay && earlier[$0] != current[$0] }.max()
+            firstDay = lastDifference?.adding(days: 1) ?? first
         }
-        let current = schedule.numberOfOccurrences(in: first...lastDay, startDate: startDate)
-        let lastDifference = Set(earlier.keys).union(current.keys).filter { $0 <= lastDay && earlier[$0] != current[$0] }.max()
-        let firstDay = lastDifference?.adding(days: 1) ?? first
         // If the task is over, it still needs an occurrence. Otherwise, it isn't stored, and its completions have nothing to point to.
-        return schedule.lastOccurrence(ifOverOn: firstDay, startDate: startDate) ?? firstDay
+        return schedule.lastOccurrence(ifOverOn: firstDay ?? today, startDate: startDate) ?? firstDay
     }
 }
 

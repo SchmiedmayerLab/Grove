@@ -123,7 +123,7 @@ The first day is only used if the task isn't stored yet. If a new device of the 
 
 - **Task:** the app says which new task each old task became, because only the app knows this. `GroveStudy` will do it for study tasks.
 - **Date and time:** the old scheduler stored the start of an event as a point in time. It is converted to a local date and time in the time zone of the old version's recurrence rule, which contains the one it was created in. A one-time task has no such rule, so the device's current time zone is used. The same applies to all other old dates.
-- **Whole-day events:** the old scheduler starts them at midnight on the device. If the device is in another time zone than the one of the rule, it moves them back to the last midnight there. Their date is therefore the one on which the time of the rule comes next in the time zone of the rule. This is midnight, unless the rule contains another time. If there is no rule, or its time zone changes with the device, it is the date whose midnight is closest. The start date and the first day are calculated from the stored start in the same way, and not from the events that the old scheduler shows. If the clocks change in only one of the two time zones, the old scheduler can show such events a day early. A completion from that time keeps the wrong day, which is accepted.
+- **Whole-day events:** the old scheduler starts them at midnight on the device. If the device is in another time zone than the one of the rule, it moves them back to the last midnight there. Their date is therefore the one on which the time of the rule comes next in the time zone of the rule. This is midnight, unless the rule contains another time. It is the date whose midnight is closest instead if there is no rule, if the time zone of the rule changes with the device, or if the stored start isn't midnight in that time zone, because the task was created somewhere else then. The start date and the first day are calculated from the stored start in the same way, and not from the events that the old scheduler shows. In another time zone, the old scheduler can also count from another day, and show an event a day early or late. If the old schedule isn't due on the date found, but on the day after it or before it, it is that day.
 - **Occurrence:** each occurrence takes at most one completion from each device ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)). They are assigned in two steps:
   1. Every completion whose date and time are the same as those of an occurrence gets this occurrence.
   2. The others, in the order of their old start, get the occurrence that is still free and whose date and time are nearest, or the earlier one if two are equally near. Only occurrences on the same date can be chosen. For a task that is due once, it can also be its occurrence on another date, if that date is over or at most one day away. This only applies to an occurrence whose version is due once, not if the task repeats by now. One day is allowed because the old time zone is unknown. If it is still to come, the user should do the task again ([D18](decisions.md#d18-when-a-study-moves-a-task-it-moves-for-everyone)).
@@ -152,14 +152,14 @@ A completion is only imported for its owner, whenever that is. So it doesn't mat
 The old scheduler shows its tasks to everyone, also those of the last user. Someone who isn't the first user therefore only gets a part of this history:
 
 - A task that had already moved when they signed in for the first time is a new task for them.
+- A task that is due once is a new task for them if its last old version was created before the day on which they first signed in. It was due for someone else then. If it was created again since, it keeps its date, also if that is earlier.
 - Any other task applies at the earliest from the day on which they first signed in.
-- A task that is due once, and whose last old version was created before that day, was due for someone else. It is a new task for them.
 
 The first user isn't affected by this. If someone else's tasks have moved in the meantime, the first user still gets the whole history.
 
 Tasks that have moved stay hidden in the old scheduler for all users of the device.
 
-If the record can't be read because the device is locked, nothing moves until it can. If it is damaged, nobody gets the existing completions, because it isn't known whose they are.
+If the record can't be read because the device is locked, nothing moves until it can. If it is damaged, nobody gets the existing completions that have no owner yet, because it isn't known whose they are.
 
 ### The old store stays on the device
 

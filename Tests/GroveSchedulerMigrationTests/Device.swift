@@ -68,10 +68,15 @@ final class Device {
         var calendar = Calendar.current
         calendar.timeZone = timeZone
         let recurrence = Calendar.RecurrenceRule(calendar: calendar, frequency: .daily, interval: interval)
-        let schedule = Schedule(startingAt: date(day), duration: .allDay, recurrence: recurrence)
+        return try wholeDays(startingAt: timeZone.start(of: LocalDate(.now).adding(days: day)), recurrence)
+    }
+
+    /// The schedule of a task that takes the whole day, with exactly this start.
+    static func wholeDays(startingAt start: Date, _ recurrence: Calendar.RecurrenceRule?) throws -> Schedule {
+        let schedule = Schedule(startingAt: start, duration: .allDay, recurrence: recurrence)
         // The initializer moves the start to midnight on this device, so it has to be changed afterwards.
         var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(schedule)) as? [String: Any])
-        json["startDate"] = calendar.timeZone.start(of: LocalDate(.now).adding(days: day)).timeIntervalSinceReferenceDate
+        json["startDate"] = start.timeIntervalSinceReferenceDate
         return try JSONDecoder().decode(Schedule.self, from: JSONSerialization.data(withJSONObject: json))
     }
 

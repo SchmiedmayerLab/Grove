@@ -201,6 +201,19 @@ struct SchedulerMigrationTests {
         #expect(try device.oldEvents.isEmpty)
     }
 
+    /// The first old event is today, so there is nothing to compare.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatIsOverAndWasOnlyDoneToday() async throws {
+        let device = Device()
+        try device.createOldTask(since: 0, .daily(hour: 0, minute: 0, startingAt: Device.date(0)))
+        try device.completeOldEvents(on: 0)
+        let start = device.today.adding(days: -2)
+        try await device.migrate(TaskDefinition("bp", .weekly(on: start.weekday, at: "09:00", starting: .on(start), ending: .on(device.today))))
+        #expect(device.newOccurrences == ["bp -2 09:00", "bp 0 00:00 done"])
+        #expect(try device.oldEvents.isEmpty)
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatIsPausedStaysPaused() async throws {
@@ -599,20 +612,55 @@ struct SchedulerMigrationTests {
 
     // MARK: Time zones
 
-    /// The rule can contain a time, although the event takes the whole day.
+    /// The rule can contain a time, although the event takes the whole day. The task is due on two days in a row, so only one date is right.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test(arguments: ["America/Los_Angeles", "Europe/Berlin", "Asia/Tokyo", "Pacific/Honolulu"])
+    @Test(arguments: ["America/Los_Angeles", "Europe/Berlin", "Asia/Bangkok", "Asia/Tokyo", "Pacific/Honolulu"])
     func wholeDayWithATimeInItsRule(currentTimeZone: String) throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
-        let recurrence = Calendar.RecurrenceRule.weekly(calendar: calendar, weekdays: [.every(.monday)], hours: [9], minutes: [0], seconds: [0])
+        let weekdays: [Calendar.RecurrenceRule.Weekday] = [.every(.monday), .every(.tuesday)]
+        let recurrence = Calendar.RecurrenceRule.weekly(calendar: calendar, weekdays: weekdays, hours: [9], minutes: [0], seconds: [0])
         let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 1, hour: 9)))
-        let times = EventTimes(Schedule(startingAt: start, duration: .allDay, recurrence: recurrence))
+        let times = EventTimes(try Device.wholeDays(startingAt: calendar.startOfDay(for: start), recurrence))
         // The old scheduler moves the event back to midnight where the device is.
         var current = Calendar(identifier: .gregorian)
         current.timeZone = try #require(TimeZone(identifier: currentTimeZone))
         #expect(times.date(of: current.startOfDay(for: start)) == "2026-06-01")
+        #expect(times.date(of: current.startOfDay(for: start.addingTimeInterval(86_400))) == "2026-06-02")
         #expect(times.firstDate == "2026-06-01")
+    }
+
+    /// The old scheduler takes what the rule doesn't contain, such as the weekday or the time, from midnight where the device is. That can be the day before.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [-10, -6, 0, 6, 10], [false, true])
+    func wholeDayWithAnIncompleteRule(hoursAhead: Int, isMonthly: Bool) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let recurrence = isMonthly
+            ? Calendar.RecurrenceRule.monthly(calendar: calendar, daysOfTheMonth: [1])
+            : .weekly(calendar: calendar, hours: [20], minutes: [0], seconds: [0])
+        // This is a Monday.
+        let start = TimeZone.gmt.start(of: "2026-06-01")
+        let times = EventTimes(try Device.wholeDays(startingAt: start, recurrence))
+
+        // What the old scheduler does on a device in the other time zone.
+        var current = Calendar(identifier: .gregorian)
+        current.timeZone = try #require(TimeZone(secondsFromGMT: hoursAhead * 3600))
+        let events = recurrence.recurrences(of: current.startOfDay(for: start), in: start.addingTimeInterval(-86_400)..<start.addingTimeInterval(70 * 86_400))
+        let expected: [LocalDate] = isMonthly ? ["2026-06-01", "2026-07-01", "2026-08-01"] : ["2026-06-01", "2026-06-08", "2026-06-15"]
+        #expect(Array(events.map { times.date(of: current.startOfDay(for: $0)) }.prefix(3)) == expected)
+    }
+
+    /// The task was created on a device in another time zone than the one of its rule.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func wholeDayWithACalendarFromSomewhereElse() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let start = try #require(TimeZone(identifier: "Europe/Berlin")).start(of: "2026-03-08")
+        let times = EventTimes(try Device.wholeDays(startingAt: start, .daily(calendar: calendar)))
+        #expect(times.firstDate == "2026-03-08")
+        #expect(times.date(of: start) == "2026-03-08")
     }
 
     /// The clocks change on this day, so noon isn't in the middle of it.
@@ -621,9 +669,12 @@ struct SchedulerMigrationTests {
     func nearestMidnightOnADayWithAClockChange() throws {
         let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
         let noon = berlin.date(of: "2026-03-29", at: "12:00")
-        let times = EventTimes(Schedule(startingAt: noon, duration: .allDay), currentTimeZone: berlin)
-        #expect(times.date(of: noon) == "2026-03-29")
-        #expect(times.date(of: noon.addingTimeInterval(3600)) == "2026-03-30")
+        for (hours, date) in [(0, LocalDate("2026-03-29")), (1, "2026-03-30")] {
+            let start = noon.addingTimeInterval(TimeInterval(hours * 3600))
+            let times = EventTimes(try Device.wholeDays(startingAt: start, nil), currentTimeZone: berlin)
+            #expect(times.firstDate == date)
+            #expect(times.date(of: start) == date)
+        }
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -637,7 +688,7 @@ struct SchedulerMigrationTests {
         #expect(EventTimes(schedule).time(of: start) == "09:00:03")
         // The device was in another time zone when it calculated the midnight.
         let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 8))).addingTimeInterval(TimeInterval(hoursOfTheDevice * 3600))
-        let wholeDay = EventTimes(Schedule(startingAt: start, duration: .allDay, recurrence: .daily(calendar: calendar)))
+        let wholeDay = EventTimes(try Device.wholeDays(startingAt: calendar.startOfDay(for: start), .daily(calendar: calendar)))
         #expect(wholeDay.date(of: midnight) == "2026-03-08")
         #expect(wholeDay.time(of: midnight) == nil)
     }

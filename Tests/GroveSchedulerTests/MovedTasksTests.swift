@@ -213,6 +213,15 @@ struct MovedTasksTests {
         }
         let second = try events[1].complete(ignoreCompletionPolicy: true)
         try FileManager.default.removeItem(at: file)
+
+        // If the app is closed before that, the first outcome has its owner already, although the second user is now the first one in the record.
+        let restarted = try makeScheduler(.onDisk(directory: directory))
+        try restarted.userDidSignIn("b")
+        let restored = try #require(try restarted.queryAllOutcomes().first { $0.id == first.id })
+        #expect(restarted.isOutcome(restored, of: "a"))
+        #expect(!restarted.isOutcome(restored, of: "b"))
+        try FileManager.default.removeItem(at: file)
+
         try scheduler.userDidSignIn("b")
         #expect(scheduler.movedTasks.users.map(\.id) == ["a", "b"])
         #expect(scheduler.isOutcome(first, of: "a"))

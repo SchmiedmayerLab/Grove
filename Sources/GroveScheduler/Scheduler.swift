@@ -1037,9 +1037,11 @@ extension Scheduler {
 
     /// Whether an outcome belongs to a user, once ``userDidSignIn(_:)`` has worked for the current one.
     package func isOutcome(_ outcome: Outcome, of user: String) -> Bool {
-        // Only a device with several users has outcomes with an owner, and it takes time to read them.
-        let owner = movedTasks.users.count > 1 ? outcome[OutcomeOwner.self].map { MovedTasks.User(id: $0, since: nil) } : nil
-        return (owner ?? movedTasks.users.last)?.hasID(user) ?? true
+        if let owner = outcome[OutcomeOwner.self] {
+            owner.isIdentical(to: user)
+        } else {
+            movedTasks.users.last?.hasID(user) ?? true
+        }
     }
 
     /// Records whose outcomes the existing ones are, because someone else signs in.
@@ -1076,6 +1078,8 @@ extension Scheduler {
                 context.delete(outcome)
             }
             try context.save()
+            // An event that was completed early is open again.
+            manuallyScheduleNotificationRefresh()
             return
         }
         try deleteTasks(context.fetch(FetchDescriptor<Task>()))

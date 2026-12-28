@@ -109,8 +109,11 @@ struct RandomHistoryTests {
             for event in events {
                 try event.complete(ignoreCompletionPolicy: true)
             }
+            var times: [Date: EventTimes] = [:]
             let before = try device.old.queryEvents(for: Device.date(-10_000)..<Device.date(1)).map { event in
-                (date: EventTimes(event.task.schedule).date(of: event.occurrence.start), isDone: event.isCompleted)
+                let eventTimes = times[event.task.effectiveFrom] ?? EventTimes(event.task.schedule)
+                times[event.task.effectiveFrom] = eventTimes
+                return (date: eventTimes.date(of: event.occurrence.start), isDone: event.isCompleted)
             }
 
             #expect(try await device.migrate(TaskDefinition("bp", new)) == .done)

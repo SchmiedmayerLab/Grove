@@ -14,11 +14,11 @@ import GroveScheduler
 
 /// The local dates and times of the events of a schedule in the old scheduler, in the time zone in which its task was created.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct EventTimes {
+final class EventTimes {
     /// The time zone in which the task was created. A task that is due once doesn't contain it.
     let timeZone: TimeZone
-    /// Whether the schedule names the time zone in which the task was created. Otherwise, ``timeZone`` is the current one.
-    private let hasTimeZone: Bool
+    /// Whether the task was created in ``timeZone``. This is only known for tasks that take the whole day, because they start at midnight.
+    private let isTimeZoneKnown: Bool
     /// The time at which the events really start, or `nil` for an event that has a time in the new scheduler too.
     ///
     /// The old scheduler moves an event that takes the whole day back to midnight, but its recurrence rule can contain another time.
@@ -26,6 +26,8 @@ struct EventTimes {
     /// The start of the first event, or of the time from which the events are counted.
     private let start: Date
     private let recurrence: Calendar.RecurrenceRule?
+    /// The dates on which an event that takes the whole day is due, until two years from now.
+    private lazy var wholeDays = Set(dates(in: .distantPast..<Date.now.addingTimeInterval(2 * 366 * 86_400)))
 
     /// The local date of the first event, or `nil` if the schedule has none.
     var firstDate: LocalDate? {
@@ -43,7 +45,8 @@ struct EventTimes {
     init(_ schedule: Schedule, currentTimeZone: TimeZone = .current) {
         recurrence = schedule.recurrence
         timeZone = recurrence?.calendar.timeZone ?? currentTimeZone
-        hasTimeZone = recurrence.map { $0.calendar != .autoupdatingCurrent } ?? false
+        isTimeZoneKnown = recurrence.map { $0.calendar != .autoupdatingCurrent } ?? false
+            && timeZone.start(of: LocalDate(schedule.startDate, in: timeZone)) == schedule.startDate
         guard schedule.duration.isAllDay else {
             hiddenTime = nil
             start = schedule.startDate
@@ -56,7 +59,7 @@ struct EventTimes {
         ) ?? .midnight
         hiddenTime = time
         // `Schedule` calculates its events from midnight in the current time zone. If the user has travelled since, they are on other dates.
-        start = timeZone.start(of: Self.date(ofMidnight: schedule.startDate, before: time, in: timeZone, isKnown: hasTimeZone))
+        start = timeZone.start(of: Self.date(ofMidnight: schedule.startDate, before: time, in: timeZone, isKnown: isTimeZoneKnown))
     }
 
     /// The date of an event that takes the whole day.
@@ -75,7 +78,12 @@ struct EventTimes {
 
     /// The local date of an event that was completed.
     func date(of start: Date) -> LocalDate {
-        hiddenTime.map { Self.date(ofMidnight: start, before: $0, in: timeZone, isKnown: hasTimeZone) } ?? LocalDate(start, in: timeZone)
+        guard let hiddenTime else {
+            return LocalDate(start, in: timeZone)
+        }
+        let date = Self.date(ofMidnight: start, before: hiddenTime, in: timeZone, isKnown: isTimeZoneKnown)
+        // In another time zone, the old scheduler can count from another day, and show the event a day early or late.
+        return [0, 1, -1].map { date.adding(days: $0) }.first(where: wholeDays.contains) ?? date
     }
 
     /// The local time of an event that was completed, or `nil` if it takes the whole day.
