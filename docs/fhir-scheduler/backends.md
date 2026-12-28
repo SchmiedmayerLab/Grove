@@ -154,6 +154,41 @@ This has three advantages: a call is stored completely or not at all (B9), savin
 - A file that can't be opened, for example because the device is locked, is read later. Only if the system says that there is no file, it counts as empty.
 - A resource changes at most once (B5), so the file never gets larger than twice of what it has to contain. It doesn't have to be cleaned up.
 
+### Why not SQLite
+
+A database would work too. A file with lines fits better for now, because of how the scheduler uses it:
+
+- **It reads everything once.** The scheduler keeps all resources in memory and calculates everything from them, so it would never use what a database is best at: finding a few rows without reading the others.
+- **It only appends.** Resources are never deleted, and change at most once. A new line at the end is already stored completely or not at all, and doesn't need transactions and a journal.
+- **There is only one writer.** The scheduler of the app is the only one that uses the file.
+- **The file is plain FHIR (R1).** It can be read without a tool, there is no database schema that has to be migrated, and nothing has to be kept in agreement with the resources.
+
+What a database wouldn't improve is the start of the app. With 20,000 completions, reading takes about 2 seconds on a Mac, and most of that is decoding JSON. The resources in a database would be the same JSON.
+
+SQLite becomes the better choice if one of these changes: another process has to write, or users have so much data that the scheduler can't keep all of it in memory any more. Only this backend would have to change, and it would have to import the existing file once.
+
+### If a widget has to write
+
+A widget with a "Done" button runs in a process of its own. If it used this backend with the same file, completions would get lost:
+
+1. The app and the widget have both read the file, and know how long it is.
+2. The widget appends a completion.
+3. The app appends something else. It first cuts the file to the length that it knows, because everything after that could be from an interrupted call. **This removes the widget's completion.**
+
+Even without that, both would decide with outdated data. The rules B4 and B5 are checked against what a process has in memory, so both could change the same resource. The app also wouldn't show the widget's completion before its next start.
+
+A widget that only reads is fine: it ignores an incomplete last line. The file has to be in a directory that the app shares with it, which `OnDiskSchedulerBackend(directory:)` allows.
+
+With two writers, every write has to be one step for both processes: lock, read what the other one has written, check the rules, write, unlock. There are three ways:
+
+| Way | What it means |
+|---|---|
+| **SQLite** | A transaction is exactly this step, and SQLite takes care of the locks and of processes that end in the middle of it. A widget can also read just the tasks of today instead of the whole file, which matters because the system gives widgets little memory. |
+| **The same file with a lock** | The backend would have to do the step itself. This is possible, because reading what is new only means reading the lines after the known length. The widget would still have to read the whole file at first. |
+| **Only the app writes** | The button of the widget runs its App Intent in the process of the app. From iOS 27 on, an intent can require this with `allowedExecutionTargets`. Nothing about the storage changes. This is the simplest way if it is enough for the app. |
+
+Neither SQLite nor a lock tells the other process that something has changed. The app and the widget would have to notify each other in all of these cases, and the scheduler would need a way to read again. With SQLite or a lock in a shared directory, the process also has to finish before the system suspends it, because iOS ends apps that hold such a lock while they are suspended.
+
 ## Firebase
 
 The module `GroveFirebaseFHIRScheduler` contains this backend.

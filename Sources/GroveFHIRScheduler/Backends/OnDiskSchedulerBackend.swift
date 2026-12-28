@@ -15,7 +15,8 @@ import GroveFoundation
 ///
 /// Reinstalling the app or changing the device loses the data. An app that needs to avoid this needs a backend with a server.
 ///
-/// Each user has a file of their own. Don't create two backends for the same user and directory at the same time.
+/// Each user has a file of their own. Don't create two backends for the same user and directory at the same time, and none in a widget or another extension of
+/// your app. Otherwise, changes get lost.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public actor OnDiskSchedulerBackend: FHIRScheduler.Backend {
     nonisolated public let subject: String
