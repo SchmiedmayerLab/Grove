@@ -107,7 +107,8 @@ struct RegistrationPlanner: Sendable {
     func plan(registering definitions: [TaskDefinition], as revision: FHIRScheduler.TaskSetRevision, in state: SchedulerState) -> Plan {
         var plan = Plan()
         var registered: Set<TaskIdentifier> = []
-        let isFirstRevision = !state.hasEarlierRevision(than: revision)
+        // An app that is out of date must not add a task to the past either, because a newer revision may have removed it.
+        let isFirstRevision = !state.hasOtherRevision(than: revision)
         for var definition in definitions {
             definition.appliesFromEarliestDay = definition.appliesFromEarliestDay && isFirstRevision
             let task = TaskIdentifier(system: identifierSystem, value: definition.id)
@@ -293,11 +294,11 @@ struct RegistrationPlanner: Sendable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension SchedulerState {
-    /// Whether an earlier revision of the same run has registered something.
-    fileprivate func hasEarlierRevision(than revision: FHIRScheduler.TaskSetRevision) -> Bool {
+    /// Whether another revision of the same run has written or ended something.
+    fileprivate func hasOtherRevision(than revision: FHIRScheduler.TaskSetRevision) -> Bool {
         histories.values.contains { history in
             let stored = StoredTask(history)
-            return stored.set == revision.set && stored.revisions.contains { $0.run == revision.run && revision.isNewer(than: $0) }
+            return stored.set == revision.set && stored.revisions.contains { $0.run == revision.run && !$0.isSameRevision(as: revision) }
         }
     }
 }

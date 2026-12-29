@@ -231,6 +231,29 @@ struct StudyRegistrationTests {
         #expect(app.occurrences.filter { $0.hasPrefix("1 13") } == ["1 131 2027-03-14 open", "1 131 2027-03-28 open"])
     }
 
+    /// The study has removed a task before the user joined, but one of their devices still has the old version of the study.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func outdatedDeviceAddsNothingToThePast() async throws {
+        let server = SimulatedServer()
+        let today = Today("2027-01-05")
+        let participation = StudyParticipation(joinedOn: "2027-01-05")
+        let phone = try await App(server, today)
+        try await phone.start(study(revision: 2), participation)
+        let expected = phone.occurrences
+
+        today.set("2027-02-20")
+        let tablet = try await App(server, today)
+        try await tablet.start(study { study in
+            study.addSchedule(130, of: 2, .repeated(.daily(hour: 9)))
+            study.addSchedule(131, of: 2, .once(.event(.enrollment)))
+        }, participation)
+        #expect(tablet.occurrences.first { $0.hasPrefix("1 13") } == "1 130 2027-02-20 open")
+        await phone.update()
+        try await phone.start(study(revision: 2), participation)
+        #expect(phone.occurrences == expected)
+    }
+
     /// The app was closed before it had registered all tasks.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -267,6 +290,8 @@ struct StudyRegistrationTests {
         participation.rejoin(on: "2027-01-10", .resume)
         today.set("2027-01-12")
         try await app.start(study, participation)
+        // What was due once since they came back is there too, also if its day is over.
+        #expect(app.occurrences.contains("1 120 2027-01-11 open"))
         let days = app.occurrences.filter { $0.hasPrefix("1 121") }.prefix(5)
         #expect(days == ["1 121 2027-01-05 open", "1 121 2027-01-06 open", "1 121 2027-01-10 open", "1 121 2027-01-11 open", "1 121 2027-01-12 open"])
     }

@@ -58,7 +58,7 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     package var earliestDay: LocalDate?
     /// Whether the task applies from the ``earliestDay`` on, also if it is registered later.
     ///
-    /// This only counts for the first revision of a run. What a later one adds applies from the day on which it is added.
+    /// This only counts as long as no other revision of the same run has written anything. What another one adds applies from the day on which it is added.
     package var appliesFromEarliestDay = false
 
     /// Creates a definition.
