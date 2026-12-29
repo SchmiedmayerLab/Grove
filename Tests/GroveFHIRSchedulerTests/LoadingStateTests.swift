@@ -63,6 +63,13 @@ struct LoadingStateTests {
         }
         #expect(scheduler.loadingState == .notLoaded)
 
+        // The device is online again, but the server doesn't let the user read the data.
+        updates.yield(.disconnected(reason: "Not allowed"))
+        while scheduler.issues.isEmpty {
+            await Task.yield()
+        }
+        #expect(scheduler.loadingState == .failed)
+
         updates.yield(.snapshot(FHIRScheduler.Snapshot(generation: 2, isCaughtUp: true)))
         while !scheduler.isCaughtUp {
             await Task.yield()

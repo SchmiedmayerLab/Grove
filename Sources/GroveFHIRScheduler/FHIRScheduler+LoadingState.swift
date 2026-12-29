@@ -15,15 +15,19 @@ extension FHIRScheduler {
         case signedOut
         /// The data is being read. Without data on the device, this lasts until the server has answered, or until the device notices that it is offline.
         case loading
-        /// The data can't be read, for example because the server doesn't allow it. The scheduler tries again, and the reason is in ``FHIRScheduler/issues``.
+        /// There are no tasks on the device, and they can't be read, for example because the server doesn't allow it. The scheduler tries again, and the reason
+        /// is in ``FHIRScheduler/issues``.
         case failed
         /// There are no tasks on the device, and the server hasn't answered yet, for example because the device is offline.
         ///
         /// This doesn't mean that the user has no tasks.
         case notLoaded
-        /// The tasks and completions are those that the device already had, and the server hasn't answered yet. Something new can be missing.
+        /// The tasks and completions are those that the device already had, because nothing has come from the server yet. Something new can be missing.
         case notUpdated
-        /// Everything that the server had when the scheduler connected is there. If there are no tasks now, the user has none.
+        /// Everything that the server had when the scheduler connected is there.
+        ///
+        /// If there are no tasks now, the user has none, except for those that the app still has to register.
+        /// ``FHIRScheduler/register(_:as:revision:run:)`` returns ``FHIRScheduler/TaskSetStatus/waiting`` if they have to wait for the server.
         case loaded
     }
 
@@ -36,12 +40,12 @@ extension FHIRScheduler {
             .signedOut
         } else if isCaughtUp {
             .loaded
-        } else if isConnected {
-            hasTasks ? .notUpdated : .notLoaded
+        } else if hasTasks {
+            .notUpdated
         } else if issues.contains(where: { if case .disconnected = $0 { true } else { false } }) {
             .failed
         } else {
-            .loading
+            isConnected ? .notLoaded : .loading
         }
     }
 }

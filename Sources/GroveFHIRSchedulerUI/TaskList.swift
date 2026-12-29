@@ -116,7 +116,7 @@ private struct NoTasks: View {
         case .loading, .signedOut: nil
         case .failed: Text("Your tasks can't be loaded at the moment.", bundle: .module)
         case .notLoaded: Text("Your tasks haven't been loaded yet. This can take a moment, and your device has to be online.", bundle: .module)
-        // If the device has tasks, but none on this day, it doesn't matter whether it is online.
+        // A device that already has tasks, but none on this day, doesn't have to be online.
         case .notUpdated, .loaded: Text("There is nothing to do on this day.", bundle: .module)
         }
     }
