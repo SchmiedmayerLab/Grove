@@ -38,7 +38,7 @@ public struct StudyTaskOrigin: Hashable, Sendable {
     }
 
     /// What is stored with the task, except for the component, which has its own field.
-    var values: [String: TaskDefinition.Value] {
+    var userInfo: TaskDefinition.UserInfo {
         [Key.study: .string(study.lowercase), Key.enrollment: .integer(enrollment), Key.schedule: .string(schedule.lowercase)]
     }
 
@@ -53,11 +53,11 @@ public struct StudyTaskOrigin: Hashable, Sendable {
     ///
     /// - Returns: `nil` if the task doesn't come from a study, or if the occurrence was done, but its task hasn't arrived on this device yet.
     public init?(_ occurrence: TaskOccurrence) {
-        guard let version = occurrence.version,
-              let study = version.values[Key.study]?.string.flatMap(UUID.init(uuidString:)),
-              let enrollment = version.values[Key.enrollment]?.integer,
+        guard let version = occurrence.version, case let userInfo = version.userInfo,
+              let study = userInfo[Key.study]?.string.flatMap(UUID.init(uuidString:)),
+              let enrollment = userInfo[Key.enrollment]?.integer,
               let component = version.component.flatMap(UUID.init(canonicalURL:)),
-              let schedule = version.values[Key.schedule]?.string.flatMap(UUID.init(uuidString:)) else {
+              let schedule = userInfo[Key.schedule]?.string.flatMap(UUID.init(uuidString:)) else {
             return nil
         }
         self.study = study

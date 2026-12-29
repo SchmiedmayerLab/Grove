@@ -48,6 +48,7 @@ enum SchedulerFormat {
         static let restored: FHIRPrimitive<FHIRURI> = "restored"
         static let key: FHIRPrimitive<FHIRURI> = "key"
         static let value: FHIRPrimitive<FHIRURI> = "value"
+        static let json: FHIRPrimitive<FHIRURI> = "json"
     }
 
     static let root = "https://grovealliance.org/fhir/scheduler/"

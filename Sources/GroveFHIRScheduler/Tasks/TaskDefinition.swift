@@ -46,8 +46,8 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     /// What the app wants to remember about the task, such as what it does when the user starts it.
     ///
     /// Every occurrence has the values of its ``TaskOccurrence/version``. They are a part of the task like its title: other values need a new revision, and a
-    /// completed occurrence keeps the ones from when the user completed it. The keys can only contain ASCII characters without spaces.
-    public var values: [String: Value]
+    /// completed occurrence keeps the ones from when the user completed it.
+    public var userInfo: UserInfo
     /// The first day on which the task applies, if the user already had it before, for example in another scheduler.
     ///
     /// Without one, the task applies from the day on which it is registered for the first time, and nothing before that day is missed. If the ``schedule``
@@ -77,7 +77,7 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     ///   - completionPolicy: When the user may complete an occurrence.
     ///   - reminder: Whether and when a device reminds the user.
     ///   - component: The canonical URL of the study component that the task comes from.
-    ///   - values: What the app wants to remember about the task.
+    ///   - userInfo: What the app wants to remember about the task.
     ///   - firstDay: The first day on which the task applies, if the user already had it before.
     public init(
         id: String,
@@ -88,7 +88,7 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
         completionPolicy: CompletionPolicy = .sameDay,
         reminder: Reminder? = nil,
         component: String? = nil,
-        values: [String: Value] = [:],
+        userInfo: UserInfo = UserInfo(),
         firstDay: LocalDate? = nil
     ) {
         self.id = id
@@ -99,7 +99,7 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
         self.completionPolicy = completionPolicy
         self.reminder = reminder
         self.component = component
-        self.values = values
+        self.userInfo = userInfo
         self.firstDay = firstDay
     }
 }
@@ -122,10 +122,8 @@ extension TaskDefinition {
             "The category needs a code, and a URI without spaces and special characters as its code system."
         } else if let component, component.contains(where: \.isWhitespace) || Canonical(stringLiteral: component).description != component {
             "The component isn't a canonical URL."
-        } else if values.keys.contains(where: { !TaskIdentifier.isValid($0) }) {
-            "The keys of the values may only contain ASCII characters without spaces."
-        } else if let (key, problem) = values.lazy.compactMap({ key, value in value.problem.map { (key, $0) } }).min(by: { $0.0 < $1.0 }) {
-            "The value for '\(key)' \(problem)."
+        } else if let problem = userInfo.problem {
+            problem
         } else if case .after(let triggers) = schedule.start, triggers.contains(where: { $0.task == id && $0.days == 0 }) {
             "A task that follows itself has to be due at least 1 day later."
         } else {

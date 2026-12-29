@@ -61,7 +61,7 @@ struct StudyTasksTests {
         ])
         #expect(tasks.definitions.map(\.component) == Array(repeating: "urn:uuid:abcdef00-0000-4000-8000-000000000001", count: 2))
         // Nobody has to read the id to find out where a task comes from.
-        #expect(tasks.definitions[0].values == [
+        #expect(tasks.definitions[0].userInfo == [
             "study.id": "abcdef00-0000-4000-8000-0000000000ab",
             "study.enrollment": 1,
             "study.schedule": "abcdef00-0000-4000-8000-000000000002"

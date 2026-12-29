@@ -260,12 +260,11 @@ struct FHIRSchedulerTests {
             TaskDefinition(id: "x", title: "x", category: TaskDefinition.Category(system: "not a uri", code: "x"), schedule: .daily()),
             TaskDefinition(id: "x", title: "x", category: TaskDefinition.Category(system: "https://example.org", code: ""), schedule: .daily()),
             TaskDefinition(id: "x", title: "x", category: TaskDefinition.Category(system: "https://example.org", code: " a"), schedule: .daily()),
-            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["not a key": 1]),
-            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["": 1]),
-            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["key": ""]),
-            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["key": 2_147_483_648]),
-            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["key": .decimal(.nan)]),
-            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["key": .decimal(Decimal(string: "1.234567890123456") ?? 0)]),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), userInfo: ["not a key": 1]),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), userInfo: ["": 1]),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), userInfo: ["key": .decimal(.nan)]),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), userInfo: ["key": .json("{")]),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), userInfo: .init { $0["key", as: Double.self] = .infinity }),
             TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "not a uri"),
             TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "https://example.org/q|1 0"),
             TaskDefinition(id: "x", title: "x", instructions: "", schedule: .daily()),
@@ -302,17 +301,18 @@ struct FHIRSchedulerTests {
         let clock = try Clock("2027-01-05T09:00:00Z")
         let scheduler = Self.makeScheduler(clock, backend: OnDeviceSchedulerBackend(persistence: .inMemory))
         var task = Self.task()
-        task.values = ["device": "cuff"]
+        task.userInfo = ["device": "cuff"]
         try await scheduler.register([task], as: Self.set, revision: 1)
         try await scheduler.complete(#require(scheduler.occurrences(on: "2027-01-05").first))
         clock.now += 86_400
-        task.values = ["device": "watch", "attempts": 3]
+        task.userInfo = ["device": "watch", "attempts": 3]
         try await scheduler.register([task], as: Self.set, revision: 2)
         let versions = scheduler.occurrences(in: "2027-01-05"..."2027-01-06").map(\.version)
-        #expect(versions.map(\.?.values) == [["device": "cuff"], ["device": "watch", "attempts": 3]])
-        #expect(versions.last??.values["device"]?.string == "watch")
-        #expect(versions.last??.values["attempts"]?.integer == 3)
-        #expect(versions.last??.values["attempts"]?.decimal == nil)
+        #expect(versions.map(\.?.userInfo) == [["device": "cuff"], ["device": "watch", "attempts": 3]])
+        #expect(versions.last??.userInfo["device"]?.string == "watch")
+        #expect(versions.last??.userInfo["attempts"]?.integer == 3)
+        #expect(versions.last??.userInfo["attempts"]?.decimal == 3)
+        #expect(versions.last??.userInfo["attempts"]?.string == nil)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

@@ -333,19 +333,27 @@ A backend has to be able to say that it couldn't load the tasks, and the schedul
 ### D41: The id of a study task only contains its schedule
 
 It is `study.<enrollment>.<schedule id>`. `StudyManager` put the ids of the study, the component and the schedule into the id of a task, which made it 129 characters long.
-Now, the id only makes sure that two devices that register the same study without knowing about each other mean the same task. Everything else is stored with the task: the component in its own field, and the study, the enrollment and the schedule as [values](#d42-an-app-can-attach-simple-values-to-a-task). An app doesn't take the id apart.
+Now, the id only makes sure that two devices that register the same study without knowing about each other mean the same task. Everything else is stored with the task: the component in its own field, and the study, the enrollment and the schedule as [values](#d42-an-app-can-attach-values-to-a-task). An app doesn't take the id apart.
 
 In Grove, `StudyDefinition.component(for:in:)` returns the component that the user has to do. The old scheduler stored a copy of it with every task, as `studyScheduledTaskAction`. The new one looks it up, so it always fits the current version of the study.
 
 *Rejected:* keeping all three ids. A study that changes the component of a schedule would then get a new task, but every stored task, completion and trigger would contain the long id.
 
-### D42: An app can attach simple values to a task
+### D42: An app can attach values to a task
 
-A task can have values with a key: texts, numbers, and `true` or `false`. They are in an [extension](data-format.md#values-of-the-app) of every version, so an occurrence has them without a copy.
+A task can have values with a key. They are in an [extension](data-format.md#values-of-the-app) of every version, so an occurrence has them without a copy.
+
+Values can have any type that a platform can turn into JSON. A text, a number, and `true` or `false` are stored as FHIR values, so all platforms and servers can read them directly. Everything else is stored as JSON.
+On iOS, a type decides about this with its `Codable` code, so the scheduler needs no protocol of its own. The macro `@UserInfoEntry` turns a value into a property.
+
+Errors aren't hidden, as in `GroveScheduler`: a value that can't be encoded is refused when the task is registered.
 
 *Rejected:*
 
-- Any `Codable` value, as in `GroveScheduler`. Other platforms and servers couldn't read it.
+- A choice of the encoding for each value, as in `GroveScheduler`. Property lists only exist on Apple platforms, and all devices have to write the same.
+- JSON as `base64Binary`. Nobody could read it in a database without decoding it first.
+- Objects as nested FHIR extensions. Every platform would need an encoder and a decoder for this, and an extension can't express an empty list. Other FHIR software still wouldn't know what the fields mean.
+- The name `@Property`, which the macro of `GroveScheduler` has. An app that imports both modules wouldn't compile.
 - No values at all. An app would have to keep them in a place of its own, by the ids of the tasks.
 
 ### D43: The id of a version is calculated
@@ -449,7 +457,7 @@ Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 
 - **Q2: How does this fit the study guide?** Either the guide changes where the two [don't fit together](data-format.md#relation-to-the-grove-study-guide), or the scheduler converts its data. The guide also only allows `http` and `https` URLs for study components, but [the scheduler uses](studies.md#names-and-numbers) `urn:uuid:`. Changing this later creates a new version of every task. Also raised in Grove#83.
 - **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on.
 - **Q4: How does a device choose a translation?** The [current rule](behavior.md#texts-and-translations) hasn't been compared with other platforms yet. It is the one of the system on Apple devices, and Android has its own, for example for a user who prefers European Portuguese if there is only a Brazilian translation.
-- **Q5: What can an app attach to a completion?** `GroveScheduler` allows any `Codable` value. The new scheduler allows references to results, and a reason for something that was skipped. Whether apps need more isn't clear. For tasks, this is decided ([D42](#d42-an-app-can-attach-simple-values-to-a-task)).
+- **Q5: What can an app attach to a completion?** `GroveScheduler` allows any `Codable` value. The new scheduler allows references to results, and a reason for something that was skipped. Whether apps need more isn't clear. For tasks, this is decided ([D42](#d42-an-app-can-attach-values-to-a-task)).
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.
 
 ### Affect the implementation

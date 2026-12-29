@@ -281,6 +281,19 @@
         "extension": [
           {
             "url": "key",
+            "valueString": "dosage-plan"
+          },
+          {
+            "url": "json",
+            "valueString": "{\"dose\":2.5,\"times\":[\"08:00\"]}"
+          }
+        ]
+      },
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-value",
+        "extension": [
+          {
+            "url": "key",
             "valueString": "dose"
           },
           {

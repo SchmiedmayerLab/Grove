@@ -6,71 +6,49 @@
 // SPDX-License-Identifier: MIT
 //
 
+
 public import Foundation
+import GroveFHIRContract
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition {
-    /// Something that an app has attached to a task. All platforms and servers can read it.
+    /// One of the values in a task's ``UserInfo-swift.struct``.
     ///
-    /// ```swift
-    /// TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .daily(), values: ["device": "cuff", "attempts": 3])
+    /// Texts, numbers, and `true` or `false` are stored as FHIR values of their own, so all platforms and servers can read them. Everything else is JSON.
     ///
-    /// if occurrence.version?.values["device"] == "cuff" {
-    ///     // ...
-    /// }
-    /// ```
+    /// Two values are the same if they mean the same. The order of the names in a JSON object doesn't matter, and neither does whether a number is written as
+    /// 3 or as 3.0. Texts are compared character by character.
     public enum Value: Sendable {
-        /// A text, which can't be empty.
         case string(String)
-        /// A whole number between -2,147,483,648 and 2,147,483,647.
         case integer(Int)
-        /// A number with up to 15 digits. It is never the same as an ``integer(_:)``.
         case decimal(Decimal)
         case boolean(Bool)
+        /// Anything else, such as an object or a list, as a JSON text.
+        case json(String)
 
         /// The text, if this is one.
         public var string: String? {
             if case .string(let value) = self { value } else { nil }
         }
 
-        /// The number, if this is a whole one.
+        /// The number, if it is a whole one.
         public var integer: Int? {
             if case .integer(let value) = self { value } else { nil }
         }
 
-        /// The number, if this is a decimal one.
+        /// The number, whether it is a whole one or not.
         public var decimal: Decimal? {
-            if case .decimal(let value) = self { value } else { nil }
+            switch self {
+            case .integer(let value): Decimal(value)
+            case .decimal(let value): value
+            default: nil
+            }
         }
 
         /// The value, if this is `true` or `false`.
         public var boolean: Bool? { // swiftlint:disable:this discouraged_optional_boolean
             if case .boolean(let value) = self { value } else { nil }
-        }
-    }
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskDefinition.Value: Hashable {
-    /// Texts are compared character by character, as on all platforms.
-    public static func == (lhs: Self, rhs: Self) -> Bool {
-        switch (lhs, rhs) {
-        case let (.string(lhs), .string(rhs)): lhs.unicodeScalars.elementsEqual(rhs.unicodeScalars)
-        case let (.integer(lhs), .integer(rhs)): lhs == rhs
-        case let (.decimal(lhs), .decimal(rhs)): lhs == rhs
-        case let (.boolean(lhs), .boolean(rhs)): lhs == rhs
-        default: false
-        }
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        switch self {
-        case .string(let value): hasher.combine(value)
-        case .integer(let value): hasher.combine(value)
-        case .decimal(let value): hasher.combine(value)
-        case .boolean(let value): hasher.combine(value)
         }
     }
 }
@@ -97,29 +75,64 @@ extension TaskDefinition.Value: ExpressibleByStringLiteral, ExpressibleByInteger
 }
 
 
+// MARK: Meaning
+
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition.Value {
-    /// The reason why the value can't be stored, if there is one.
-    var problem: String? {
+    /// What the value means, or `nil` if it is no number or no valid JSON.
+    var meaning: LosslessJSONValue? {
         switch self {
-        case .string(let value) where value.isEmpty:
-            "is an empty text"
-        case .integer(let value) where Int32(exactly: value) == nil:
-            "is a whole number that is too large for FHIR"
-        case .decimal(let value) where !value.isFinite || value.numberOfDigits > 15:
-            // Firestore stores a double, which keeps 15 digits.
-            "is a number with more than 15 digits"
-        default:
-            nil
+        case .string(let value): .string(value)
+        case .integer(let value): .number(value.description)
+        case .decimal(let value): value.isFinite ? .number(value.description) : nil
+        case .boolean(let value): .boolean(value)
+        case .json(let text): try? LosslessJSONValue(parsing: Data(text.utf8), allowsAnyMemberName: true)
+        }
+    }
+
+    /// The simplest value with this meaning. JSON is only used if there is no other way to express it.
+    init(_ meaning: LosslessJSONValue) {
+        switch meaning {
+        case .string(let value):
+            self = .string(value)
+        case .boolean(let value):
+            self = .boolean(value)
+        case .number(let digits):
+            guard let value = Decimal(string: digits, locale: Locale(identifier: "en_US_POSIX")), value.isFinite,
+                  meaning.isKept(as: .number(value.description)) else {
+                self = .json(digits)
+                return
+            }
+            self = Int(value.description).map { .integer($0) } ?? .decimal(value)
+        case .object, .array, .null:
+            self = .json(String(decoding: meaning.canonicalBytes(), as: UTF8.self))
         }
     }
 }
 
 
-extension Decimal {
-    /// The number of digits without zeros at the beginning and at the end.
-    fileprivate var numberOfDigits: Int {
-        let digits = significand.description.filter(\.isNumber)
-        return digits.reversed().drop { $0 == "0" }.count
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskDefinition.Value: Hashable {
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        if let lhs = lhs.meaning, let rhs = rhs.meaning {
+            return lhs.isKept(as: rhs)
+        }
+        // It can't be stored, but it still has to be the same as itself.
+        return switch (lhs, rhs) {
+        case let (.json(lhs), .json(rhs)): lhs == rhs
+        case let (.decimal(lhs), .decimal(rhs)): lhs == rhs
+        default: false
+        }
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        switch meaning.map(Self.init(_:)) {
+        case .string(let value): hasher.combine(value)
+        case .integer(let value): hasher.combine(Decimal(value))
+        case .decimal(let value): hasher.combine(value)
+        case .boolean(let value): hasher.combine(value)
+        // The numbers in it can be written in several ways.
+        case .json, nil: hasher.combine(0)
+        }
     }
 }

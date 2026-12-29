@@ -44,7 +44,7 @@ extension TaskDefinition {
             completionPolicy: CompletionPolicy(schedule.completionPolicy),
             reminder: try Reminder(schedule.notifications),
             component: component.id.canonicalURL,
-            values: origin.values
+            userInfo: origin.userInfo
         )
         isEndPartOfRevision = false
         do {

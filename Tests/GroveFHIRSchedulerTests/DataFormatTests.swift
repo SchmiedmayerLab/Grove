@@ -58,7 +58,7 @@ struct DataFormatTests {
 
     /// Stores a task as the planner does it, and reads it again.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private static func store(_ definition: TaskDefinition) throws -> (json: LosslessJSONValue, values: [String: TaskDefinition.Value]) {
+    private static func store(_ definition: TaskDefinition) throws -> (json: LosslessJSONValue, userInfo: TaskDefinition.UserInfo) {
         let planner = RegistrationPlanner(
             subject: "Patient/example",
             identifierSystem: task.system,
@@ -71,7 +71,7 @@ struct DataFormatTests {
         try store.apply(#require(plan.units.first))
         let snapshot = store.snapshot(generation: 0)
         let version = try #require(snapshot.serviceRequests.first)
-        return (try #require(store.json(of: "ServiceRequest/" + (version.id?.value?.string ?? ""))), try TaskVersion(version).values)
+        return (try #require(store.json(of: "ServiceRequest/" + (version.id?.value?.string ?? ""))), try TaskVersion(version).userInfo)
     }
 
     // MARK: The examples of the document
@@ -563,10 +563,10 @@ struct DataFormatTests {
             title: "Title",
             schedule: .daily(),
             completionPolicy: .anytime,
-            values: ["isUrgent": true, "dose": 2.5, "device": "cuff", "attempts": 3]
+            userInfo: ["isUrgent": true, "dose": 2.5, "device": "cuff", "attempts": 3, "dosage-plan": .json(#"{"times": ["08:00"], "dose": 2.5}"#)]
         )
-        let (json, values) = try Self.store(definition)
-        #expect(values == definition.values)
+        let (json, userInfo) = try Self.store(definition)
+        #expect(userInfo == definition.userInfo)
         let extensions = try #require(json["extension"]?.elements)
         // The first one is the registration mark.
         #expect(try .array(Array(extensions.dropFirst())) == #require(Self.example("values")["extension"]))
@@ -578,15 +578,15 @@ struct DataFormatTests {
         .decimal(3), .decimal(Decimal(sign: .plus, exponent: 100, significand: 7))
     ] as [TaskDefinition.Value])
     func valueStaysTheSame(value: TaskDefinition.Value) throws {
-        let definition = TaskDefinition(id: "bp", title: "Title", schedule: .daily(), values: ["key": value])
-        #expect(try Self.store(definition).values == ["key": value])
+        let definition = TaskDefinition(id: "bp", title: "Title", schedule: .daily(), userInfo: ["key": value])
+        #expect(try Self.store(definition).userInfo == ["key": value])
     }
 
     /// A newer version of the app can know more kinds of values. They never change when a task is due, so the task still works.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func unknownValuesAreLeftOut() throws {
-        var (json, _) = try Self.store(TaskDefinition(id: "bp", title: "Title", schedule: .daily(), values: ["known": 1]))
+        var (json, _) = try Self.store(TaskDefinition(id: "bp", title: "Title", schedule: .daily(), userInfo: ["known": 1]))
         func pair(_ parts: [String: LosslessJSONValue]...) -> LosslessJSONValue {
             .object([
                 "url": .string("https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-value"),
@@ -603,12 +603,12 @@ struct DataFormatTests {
             pair(["url": .string("key"), "valueString": .string("known")], ["url": .string("value"), "valueInteger": .number("2")])
         ])
         let version = try TaskVersion(Self.decode(json))
-        #expect(version.values == ["known": 1])
+        #expect(version.userInfo == ["known": 1])
         var store = ResourceStore()
         store.load(json)
         let state = SchedulerState(store.snapshot(generation: 0))
         #expect(state.unsupported.isEmpty)
-        #expect(state.occurrences(in: "2026-01-05"..."2026-01-05").map(\.version?.values) == [["known": 1]])
+        #expect(state.occurrences(in: "2026-01-05"..."2026-01-05").map(\.version?.userInfo) == [["known": 1]])
     }
 
     // MARK: Texts

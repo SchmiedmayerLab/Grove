@@ -113,17 +113,22 @@ You don't have to increase it if you only correct a text or a translation in you
 
 All devices that register the same revision have to pass the same tasks, whatever their language and their platform are. An older app that isn't updated yet recognizes a newer revision and changes nothing. If a task has changed but the revision hasn't, the change is ignored, and it is in ``FHIRScheduler/issues``.
 
-### Attaching values
+### Attaching information
 
-A task can have values that only your app understands, for example what it does when the user starts the task:
+A task can have information that only your app understands, for example what it does when the user starts the task. Declare a property for it, with any type that is `Codable`:
 
 ```swift
-TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .daily(), values: ["device": "cuff", "attempts": 3])
+extension TaskDefinition.UserInfo {
+    @UserInfoEntry var device: Device?
+    @UserInfoEntry var attempts: Int = 3
+}
 
-let device = occurrence.version?.values["device"]?.string
+let task = TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .daily(), userInfo: .init { $0.device = .cuff })
+
+let device = occurrence.version?.userInfo.device
 ```
 
-They are texts, numbers, and `true` or `false`, so that all platforms and servers can read them. They are a part of the task, so other values need a new revision.
+It is a part of the task, so a change needs a new revision. ``TaskDefinition/UserInfo-swift.struct`` explains how the values are stored, and which ones other platforms and servers can read.
 
 ### Studies
 
@@ -169,6 +174,8 @@ Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task,
 - ``TaskDefinition``
 - ``TaskDefinition/Text``
 - ``TaskDefinition/Category``
+- ``TaskDefinition/UserInfo-swift.struct``
+- ``UserInfoEntry(key:)``
 - ``TaskDefinition/Value``
 - ``TaskSchedule``
 - ``TaskDefinition/CompletionPolicy``

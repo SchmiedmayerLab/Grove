@@ -202,7 +202,7 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L96** | Several properties together say whether the tasks couldn't be loaded. Should the scheduler offer one for this? | Yes (recommended) | Yes. This narrows L88, which left it to the app. | [D40](decisions.md#d40-each-backend-decides-what-works-offline) |
 | **L97** | The old scheduler let apps attach any value to a task, which studies use for what happens when the user does it. How does this work now? | It comes from the study component (recommended) | It comes from the study component, and Grove has a function for it. **Narrowed by L99.** | [D41](decisions.md#d41-the-id-of-a-study-task-only-contains-its-schedule) |
 | **L98** | The ids of study tasks contain three UUIDs. Is this still needed? | Only the schedule (recommended) · Keep the long ids | Only the schedule, together with the number of the enrollment. | [D41](decisions.md#d41-the-id-of-a-study-task-only-contains-its-schedule) |
-| **L99** | Can an app still attach something to a task? | – | Yes, simple pairs of a key and a value, in a FHIR extension. Studies use them for the study, the enrollment and the schedule. | [D42](decisions.md#d42-an-app-can-attach-simple-values-to-a-task) |
+| **L99** | Can an app still attach something to a task? | – | Yes, simple pairs of a key and a value, in a FHIR extension. Studies use them for the study, the enrollment and the schedule. **Extended by L112.** | [D42](decisions.md#d42-an-app-can-attach-values-to-a-task) |
 
 The other 12 assumptions were confirmed together, as they were written.
 
@@ -220,6 +220,14 @@ The other 12 assumptions were confirmed together, as they were written.
 | **L109** | Can stored names contain the name of the Swift module? | As written (assumption A19, recommended) | No. | R13, [D45](decisions.md#d45-the-names-in-the-data-format) |
 | **L110** | How does a server tell a change that it receives twice from one of a slower device? | As written (assumption A24, recommended) | Every change that ends versions has an id of its own. | [D44](decisions.md#d44-every-change-that-ends-versions-has-an-id) |
 | **L111** | Does a completion point to its task with `focus` or with `basedOn`? | As written (assumption A25, recommended) | With `focus`. | [D2](decisions.md#d2-tasks-are-defined-by-servicerequest-and-task-only-stands-for-completions) |
+
+## 29 December 2026: what an app attaches to a task
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L112** | Can an app attach its own types to a task, and have properties for them as in the old scheduler? | – | Yes. The values become `userInfo`, which works like a dictionary, and has properties that a macro creates. | [D42](decisions.md#d42-an-app-can-attach-values-to-a-task) |
+| **L113** | How are types stored that aren't simple values? | A new kind of value for raw data · A protocol for everything that can be stored · What their `Codable` code produces (recommended) | What their `Codable` code produces: simple values as FHIR values, everything else as JSON. | [Values of the app](data-format.md#values-of-the-app) |
+| **L114** | Is the JSON stored as text, as `base64Binary`, or as nested FHIR extensions? | As text (recommended) · As `base64Binary` · As nested extensions | As text. Nested extensions would be too much work for what they offer. | [Values of the app](data-format.md#values-of-the-app) |
 
 ## Left open on purpose
 

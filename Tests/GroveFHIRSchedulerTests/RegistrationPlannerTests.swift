@@ -330,7 +330,7 @@ struct RegistrationPlannerTests {
             completionPolicy: .during,
             reminder: .at("08:45"),
             component: "https://example.org/Questionnaire/bp|1.0",
-            values: ["device": "caf\u{E9}", "attempts": 3, "dose": 2.5, "isUrgent": true]
+            userInfo: ["device": "caf\u{E9}", "attempts": 3, "dose": 2.5, "isUrgent": true]
         )
         let changes: [(inout TaskDefinition) -> Void] = [
             { $0.title = TaskDefinition.Text("Title", language: "en", translations: ["de": "Überschrift"]) },
@@ -347,12 +347,12 @@ struct RegistrationPlannerTests {
             { $0.completionPolicy = .anytime },
             { $0.reminder = .atStart },
             { $0.component = "https://example.org/Questionnaire/bp|1.1" },
-            { $0.values["device"] = "cafe\u{301}" },
-            { $0.values["attempts"] = .decimal(3) },
-            { $0.values["dose"] = 2.51 },
-            { $0.values["isUrgent"] = nil },
-            { $0.values["other"] = "new" },
-            { $0.values = [:] }
+            { $0.userInfo["device"] = "cafe\u{301}" },
+            { $0.userInfo["attempts"] = "3" },
+            { $0.userInfo["dose"] = 2.51 },
+            { $0.userInfo["isUrgent"] = nil },
+            { $0.userInfo["other"] = "new" },
+            { $0.userInfo = [:] }
         ]
         for (index, change) in changes.enumerated() {
             var device = Device(today: "2027-01-05")

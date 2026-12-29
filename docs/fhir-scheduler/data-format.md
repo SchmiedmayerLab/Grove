@@ -152,7 +152,7 @@ The names of the extensions, code systems and codes can still change until the f
 | `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`, optional) and `change` (`id`): the task set, its run and the revision that ended this version, and an id of the change that did this. Without a revision, the [whole run was ended](behavior.md#ending-and-resuming-a-task-set). For a late version that is only cleaned up, it is the newer revision that made it late, see [What happens to each task](behavior.md#what-happens-to-each-task). | The version has the status `active`, or it was ended by someone else. |
 | `grove-scheduler-completion-policy` | `ServiceRequest` | `code`: when the user may complete an occurrence, see [Completion policy](occurrences.md#completion-policy) | `anytime` |
 | `grove-scheduler-reminder` | `ServiceRequest` | `boolean` `true`: remind when the occurrence starts. If it takes the whole day, remind at the time that the app has chosen for such tasks, which is 9:00 by default. `time`: remind at this local time on the day of the occurrence. | No reminder. |
-| `grove-scheduler-value` | `ServiceRequest`, once for each value | `key` (`string`) and `value` (`string`, `integer`, `decimal` or `boolean`): something that the app has [attached](#values-of-the-app) to the task | Nothing is attached. |
+| `grove-scheduler-value` | `ServiceRequest`, once for each value | `key` (`string`), and `value` (`string`, `integer`, `decimal` or `boolean`) or `json` (`string`): something that the app has [attached](#values-of-the-app) to the task | Nothing is attached. |
 | `grove-scheduler-occurrence` | `Task` | `date` (`date`) and `time` (`time`, optional): the occurrence that this `Task` is about | The `Task` doesn't belong to the scheduler and is ignored. |
 | `grove-scheduler-migrated-from` | `Task` | `task` (`string`), `effectiveFrom` (`dateTime`), `start` (`dateTime`) and `restored` (`boolean`): the id and version of the task in the old scheduler, the start of the old event, and whether the old scheduler had [deleted the completion](migration.md#tasks-that-follow-others) | The completion wasn't [migrated](migration.md). It is information for later, and keeps the migration from restoring something for the same event. Its content isn't checked. |
 
@@ -160,22 +160,42 @@ The extensions `grove-scheduler-start` and the standard `timing-dayOfMonth` (see
 
 ### Values of the app
 
-An app can attach values to a task, for example what it does when the user starts the task. Every value has a key, which only contains ASCII characters without spaces:
+An app can attach values to a task, for example what it does when the user starts the task. Every value has a key, which only contains ASCII characters without spaces. Simple values are in the field `value`, and everything else is in `json`:
 
 ```json
-{
-  "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-value",
-  "extension": [
-    { "url": "key", "valueString": "device" },
-    { "url": "value", "valueString": "cuff" }
-  ]
-}
+[
+  {
+    "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-value",
+    "extension": [
+      { "url": "key", "valueString": "device" },
+      { "url": "value", "valueString": "cuff" }
+    ]
+  },
+  {
+    "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-value",
+    "extension": [
+      { "url": "key", "valueString": "dosage-plan" },
+      { "url": "json", "valueString": "{\"dose\":2.5,\"times\":[\"08:00\"]}" }
+    ]
+  }
+]
 ```
 
-- **Kinds:** a text that isn't empty, a whole number that fits into 32 bits, a decimal number with up to 15 digits, which is what Firestore can store, and `true` or `false`. The numbers 3 and 3.0 are different values, because one is an `integer` and the other one a `decimal`.
+- **Kinds:** a platform turns every value into JSON first, with what its language offers for this. On iOS, this is `Codable`. The result decides about the field, so that all platforms choose the same one:
+
+  | The JSON is | Field |
+  |---|---|
+  | a text that FHIR allows as a `string`, so it isn't empty and contains no control characters except for tabs and new lines | `value` as `string` |
+  | a whole number that fits into 32 bits, whether it is written as 3 or as 3.0 | `value` as `integer` |
+  | another number with up to 15 digits, which is what Firestore can store | `value` as `decimal` |
+  | `true` or `false` | `value` as `boolean` |
+  | anything else, such as an object, a list, an empty text or a number with more digits | `json`: the JSON as a `string`, without spaces, and with the names of each object sorted by their UTF-8 bytes |
+
+- **Comparing:** two values are the same if they mean the same. The order of the names in an object doesn't matter, and neither does how a number is written. Texts are compared character by character. Platforms write some things differently, so an app that exists on several ones has to choose one form. For example, Swift writes a UUID in uppercase, and Kotlin in lowercase.
+- **Dates** are texts in the form of ISO 8601 in UTC, such as `2027-01-05T08:00:00.125Z`.
 - **Order:** the values are written after all other extensions, sorted by their keys, character by character. All devices have to write the same resource.
-- **Changes:** the values are part of the version, like the title. Other values need a new revision of the task set, and lead to a new version. The version to which a completion points still has the old ones.
-- **Reading:** a value that can't be read, for example because a newer app has written another kind, is left out. The version stays supported, because values never change when a task is due. If a key appears twice, the first one counts, also if it can't be read.
+- **Changes:** the values are part of the version, like the title. Other values need a new revision of the task set, and lead to a new version. The version to which a completion points still has the old ones. Every version contains all values, so they should be small.
+- **Reading:** a value that can't be read, for example because a newer app has written another kind, is left out. The version stays supported, because values never change when a task is due. If a key appears twice, the first one counts, also if it can't be read. If a value has both fields, `value` counts.
 - Studies use the keys that begin with [`study.`](studies.md#names-and-numbers).
 
 ### What makes a resource unsupported

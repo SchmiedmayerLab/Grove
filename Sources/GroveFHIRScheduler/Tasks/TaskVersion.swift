@@ -7,6 +7,8 @@
 //
 
 import FHIRModelsExtensions
+import Foundation
+import GroveFHIRContract
 public import ModelsR4
 
 
@@ -32,7 +34,7 @@ public struct TaskVersion: Identifiable, Hashable, Sendable {
     /// The canonical URL of the study component that the task comes from.
     public let component: String?
     /// What the app has attached to the task.
-    public let values: [String: TaskDefinition.Value]
+    public let userInfo: TaskDefinition.UserInfo
 
     let storedSchedule: StoredSchedule
     private let shared: SharedResource<ServiceRequest>
@@ -118,7 +120,7 @@ extension TaskVersion {
         self.completionPolicy = try TaskDefinition.CompletionPolicy(serviceRequest)
         self.reminder = try TaskDefinition.Reminder(serviceRequest)
         self.component = serviceRequest.instantiatesCanonical?.first?.value?.description
-        self.values = TaskDefinition.Value.values(of: serviceRequest)
+        self.userInfo = TaskDefinition.UserInfo(serviceRequest)
         self.storedSchedule = try StoredSchedule(timing)
         guard !storedSchedule.triggers.contains(where: { $0.task == task && $0.days == 0 }) else {
             throw UnsupportedFormat("The task follows itself on the same day.")
@@ -298,17 +300,32 @@ extension TaskDefinition.Value {
         }
     }
 
+    /// - Parameter pair: The extension that contains the key and the value.
+    fileprivate init?(in pair: ModelsR4.Extension) {
+        if let value = pair.extensions(named: SchedulerFormat.Part.value).first?.value {
+            self.init(value)
+        } else if let text = pair.extensions(named: SchedulerFormat.Part.json).first?.value?.stringValue?.value?.string,
+                  let meaning = Self.json(text).meaning {
+            self.init(meaning)
+        } else {
+            return nil
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskDefinition.UserInfo {
     /// Reads all values. One that this version of the app doesn't know is left out, because values never change when a task is due.
-    fileprivate static func values(of serviceRequest: ServiceRequest) -> [String: TaskDefinition.Value] {
-        var values: [String: TaskDefinition.Value] = [:]
+    fileprivate init(_ serviceRequest: ServiceRequest) {
+        self.init()
         var keys: Set<String> = []
         for pair in serviceRequest.extensions(named: SchedulerFormat.Extension.value) {
             // If a key appears twice, the first one counts, also if it can't be read.
             if let key = pair.extensions(named: SchedulerFormat.Part.key).first?.value?.stringValue?.value?.string, keys.insert(key).inserted {
-                values[key] = TaskDefinition.Value(pair.extensions(named: SchedulerFormat.Part.value).first?.value)
+                self[key] = TaskDefinition.Value(in: pair)
             }
         }
-        return values
     }
 }
 
@@ -369,12 +386,9 @@ extension ServiceRequest {
             extensions.append(Extension(url: SchedulerFormat.Extension.reminder, value: value))
         }
         // All devices have to write the same resource, so the order matters.
-        extensions += definition.values.sorted { $0.key.isOrderedBefore($1.key) }.map { key, value in
+        extensions += definition.userInfo.map { key, value in
             Extension(
-                extension: [
-                    Extension(url: SchedulerFormat.Part.key, value: .string(FHIRPrimitive(FHIRString(key)))),
-                    Extension(url: SchedulerFormat.Part.value, value: value.fhirValue)
-                ],
+                extension: [Extension(url: SchedulerFormat.Part.key, value: .string(FHIRPrimitive(FHIRString(key)))), value.fhirExtension],
                 url: SchedulerFormat.Extension.value
             )
         }
@@ -413,13 +427,40 @@ extension FHIRScheduler.TaskSetRevision {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition.Value {
-    fileprivate var fhirValue: ModelsR4.Extension.ValueX {
-        switch self {
-        case .string(let value): .string(FHIRPrimitive(FHIRString(value)))
-        case .integer(let value): .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: value))))
-        case .decimal(let value): .decimal(FHIRPrimitive(FHIRDecimal(value)))
+    /// The extension that contains the value. It is JSON if FHIR has no simple value for it, such as for an object, an empty text or a very large number.
+    ///
+    /// Values with the same meaning are always written in the same way, except for the numbers within JSON.
+    fileprivate var fhirExtension: ModelsR4.Extension {
+        let value: ModelsR4.Extension.ValueX? = switch meaning.map(Self.init(_:)) {
+        case .string(let value) where value.isFHIRString: .string(FHIRPrimitive(FHIRString(value)))
+        case .integer(let value): Int32(exactly: value).map { .integer(FHIRPrimitive(FHIRInteger($0))) }
+        // Firestore stores a double, which keeps 15 digits.
+        case .decimal(let value) where value.numberOfDigits <= 15: .decimal(FHIRPrimitive(FHIRDecimal(value)))
         case .boolean(let value): .boolean(FHIRPrimitive(FHIRBool(value)))
+        default: nil
         }
+        if let value {
+            return Extension(url: SchedulerFormat.Part.value, value: value)
+        }
+        let text = String(decoding: meaning?.canonicalBytes() ?? Data(), as: UTF8.self)
+        return Extension(url: SchedulerFormat.Part.json, value: .string(FHIRPrimitive(FHIRString(text))))
+    }
+}
+
+
+extension String {
+    /// FHIR doesn't allow empty strings, and no control characters except for tabs and new lines.
+    fileprivate var isFHIRString: Bool {
+        !isEmpty && unicodeScalars.allSatisfy { $0.value >= 0x20 || ["\t", "\n", "\r"].contains($0) }
+    }
+}
+
+
+extension Decimal {
+    /// The number of digits without zeros at the beginning and at the end.
+    fileprivate var numberOfDigits: Int {
+        let digits = significand.description.filter(\.isNumber)
+        return digits.reversed().drop { $0 == "0" }.count
     }
 }
 
