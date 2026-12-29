@@ -410,20 +410,16 @@ extension MovingTasks {
     private func timesWithoutOutcome(of id: String, movingTo newID: String) throws -> [UncertainTime] {
         /// If the task follows itself, the number of days.
         let ownDays = triggers[newID]?[newID]
-        // Since the task has moved, the user doesn't see new versions any more. If it was only registered after that, they have never seen it.
-        let move = scheduler.movedTasks.moves[id]
-        let movedAt = move?.date ?? (move == nil ? .distantFuture : .distantPast)
+        // Since the task has moved, the user doesn't see new versions any more.
+        let hiddenSince = scheduler.movedTasks.moves[id]?.hiddenSince ?? .distantFuture
         let latest = try scheduler.context.fetch(FetchDescriptor<EarlierTask>(predicate: #Predicate { $0.id == id && $0.nextVersion == nil })).first
         return (latest.map { Array($0.allVersions) } ?? []).compactMap { version -> UncertainTime? in
-            guard let next = version.nextVersion, version.effectiveFrom < movedAt else {
+            guard let next = version.nextVersion, version.effectiveFrom < hiddenSince else {
                 return nil
             }
             let schedule = version.schedule
             let change = next.effectiveFrom
             guard schedule.recurrence == nil else {
-                guard ownDays == nil else {
-                    return nil
-                }
                 // The user does the events of the current day, and not those of all days that are still to come. One that takes the whole day has started already.
                 let eventTimes = EventTimes(schedule)
                 let day = LocalDate(change, in: eventTimes.timeZone)

@@ -139,7 +139,8 @@ struct MovedTasksTests {
         try scheduler.updateMovedTasks { $0.insert("deleted", MovedTasks.Move(newID: "new-deleted", set: "set", date: nil)) }
         #expect(scheduler.movedTasks == movedTasks)
         try scheduler.updateMovedTasks { $0.insert("moved", MovedTasks.Move(newID: "newer-moved", set: "set", date: nil)) }
-        #expect(scheduler.movedTasks.moves["moved"] == MovedTasks.Move(newID: "newer-moved", set: "set", date: nil))
+        let hiddenSince = try #require(movedTasks.moves["moved"]?.hiddenSince)
+        #expect(scheduler.movedTasks.moves["moved"] == MovedTasks.Move(newID: "newer-moved", set: "set", date: nil, hiddenSince: hiddenSince))
         // The app can register a task here only after it has moved.
         try scheduler.updateMovedTasks { $0.insert("moved", MovedTasks.Move(newID: "newer-moved", set: "set", date: .distantPast)) }
         #expect(scheduler.movedTasks.moves["moved"]?.date == .distantPast)
@@ -149,7 +150,14 @@ struct MovedTasksTests {
         #expect(scheduler.movedTasks.moves["moved"]?.restoredEvents.isEmpty == true)
         try scheduler.updateMovedTasks { $0.restore(.distantPast, of: "moved", MovedTasks.RestoredEvent(doneAt: .now)) }
         #expect(scheduler.movedTasks.moves["moved"]?.restoredEvents.keys.contains(.distantPast) == true)
-        let moveAfterStartingOver = MovedTasks.Move(newID: "newer-moved", set: "set", enrollment: 2, date: nil, restoredEvents: [.now: MovedTasks.RestoredEvent(doneAt: .now)])
+        let moveAfterStartingOver = MovedTasks.Move(
+            newID: "newer-moved",
+            set: "set",
+            enrollment: 2,
+            date: nil,
+            hiddenSince: hiddenSince,
+            restoredEvents: [.now: MovedTasks.RestoredEvent(doneAt: .now)]
+        )
         try scheduler.updateMovedTasks { $0.insert("moved", moveAfterStartingOver) }
         #expect(scheduler.movedTasks.moves["moved"] == moveAfterStartingOver)
         // Neither another id nor a refusal brings back what was deleted.

@@ -39,17 +39,27 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         package let enrollment: Int
         /// When the task moved, or `nil` if this scheduler didn't have it. It has to be hidden anyway, because the app can still register it here.
         package fileprivate(set) var date: Date?
+        /// Since when this scheduler has hidden the task. The user has never seen a version that was created later.
+        package fileprivate(set) var hiddenSince: Date
         /// What the user did although this scheduler has deleted its outcomes, by the dates from which the first versions of the events were effective.
         ///
         /// This is only decided once, when the task moves. Later, a study can have changed, and what explains the old versions can be deleted. What the user
         /// does on a screen that is still open is added, because it is certain.
         package fileprivate(set) var restoredEvents: [Date: RestoredEvent]
 
-        package init(newID: String, set: String, enrollment: Int = 1, date: Date?, restoredEvents: [Date: RestoredEvent] = [:]) {
+        package init(
+            newID: String,
+            set: String,
+            enrollment: Int = 1,
+            date: Date?,
+            hiddenSince: Date? = nil,
+            restoredEvents: [Date: RestoredEvent] = [:]
+        ) {
             self.newID = newID
             self.set = set
             self.enrollment = enrollment
             self.date = date
+            self.hiddenSince = hiddenSince ?? date ?? .now
             self.restoredEvents = restoredEvents
         }
     }
@@ -103,7 +113,9 @@ package struct MovedTasks: Codable, Hashable, Sendable {
     ///   - move: Where the task has moved. It is another place if the user has started a study over since.
     package mutating func insert(_ id: String, _ move: Move) {
         guard var known = moves[id], (known.newID, known.set, known.enrollment) == (move.newID, move.set, move.enrollment) else {
+            let hiddenSince = moves[id]?.hiddenSince
             moves[id] = move
+            moves[id]?.hiddenSince = hiddenSince ?? move.hiddenSince
             return
         }
         known.date = known.date ?? move.date
@@ -126,7 +138,9 @@ package struct MovedTasks: Codable, Hashable, Sendable {
 
     /// Forgets everything about what the user has done, because it was deleted on purpose. The tasks stay hidden.
     mutating func removeOutcomes() {
-        moves = moves.mapValues { Move(newID: $0.newID, set: $0.set, enrollment: $0.enrollment, date: $0.date) }
+        moves = moves.mapValues { move in
+            Move(newID: move.newID, set: move.set, enrollment: move.enrollment, date: move.date, hiddenSince: move.hiddenSince)
+        }
         lastDeletedOutcomes = [:]
     }
 

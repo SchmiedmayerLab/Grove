@@ -151,7 +151,7 @@ The completion of another trigger can be gone too. The old scheduler deletes the
 - If it repeats, it is only the day of the change, in the time zone of its rule. It is no time at all if it takes the whole day, because its event has started already.
 - If it follows itself, it usually gets another event as soon as the user has done it, which tells it. The next event is only the same as the last one on one day: the number of days before the event. So only this day counts.
 
-Random users whose every action is known were tested with these rules. If nothing else happens within the same minute, no completion is made up.
+These rules were tested with random users whose every action is known.
 
 A restored completion is marked with `restored`, because the old scheduler doesn't say whether the user did or skipped the event. It is imported as done ([D37](decisions.md#d37-a-completion-that-the-old-scheduler-has-deleted-is-imported-as-done)).
 Nothing is restored for an event for which something was imported before, also if the user has undone it since. The imported `Task` names the old version for this.
@@ -160,6 +160,8 @@ Nothing is restored for an event for which something was imported before, also i
 
 - Completions of other tasks aren't restored, because it wouldn't be certain. If the user did the first ECG before its day, and its text has changed before that day, its completion is gone. The ECG is then open again in both schedulers, and the next one comes when the user has done it again.
 - A task that follows itself is assumed to have done so in all old versions that are due once. If a study first had a fixed date for it and moved this date, the old date looks as if it was done.
+- If the user does two things within the same minute, the wrong one can be restored, because both count as the same moment.
+- The import knows what it has imported before by the id of the completion and by the old version. A version that began at a date that FHIR can't express, such as `Date.distantPast`, is only known by the id of its task, and one of a task with an empty id isn't known at all. If two devices have different events in such a version, only the completion of one of them is imported. If an app goes back to the old scheduler and migrates again, an undone completion of a task with an empty id can come back.
 
 **The first day** is the local date on which the first of these versions was created. No trigger before that day led to a follow-up. It isn't moved to the last time that the user has joined, because the task would then not know the last trigger from before.
 

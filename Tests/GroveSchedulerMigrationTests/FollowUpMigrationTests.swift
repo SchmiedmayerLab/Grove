@@ -32,6 +32,8 @@ struct FollowUpMigrationTests {
         case text
         /// It is due every day, and the study changes its text.
         case textOfDailyWalk
+        /// It is due every day, and the study changes its text. In the new scheduler, it follows itself.
+        case textOfDailyWalkThatFollowsItselfNow
         /// It is due every day, and the study changes its text half a minute later.
         case textOfDailyWalkRightAfterwards
     }
@@ -472,7 +474,7 @@ struct FollowUpMigrationTests {
         // The old scheduler can still use it after this test.
         let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
-        let isDaily = change == .textOfDailyWalk || change == .textOfDailyWalkRightAfterwards
+        let isDaily = [.textOfDailyWalk, .textOfDailyWalkThatFollowsItselfNow, .textOfDailyWalkRightAfterwards].contains(change)
         let hasOtherDate = change == .otherDate || change == .otherDateRightAfterwards
         let isRightAfterwards = change == .otherDateRightAfterwards || change == .textOfDailyWalkRightAfterwards
         do {
@@ -489,6 +491,7 @@ struct FollowUpMigrationTests {
         case .otherDate, .otherDateRightAfterwards: .once(at: "12:00", starting: .after("check-in", days: 1))
         case .text: .once(on: LocalDate(.now).adding(days: -6), at: "12:00")
         case .textOfDailyWalk, .textOfDailyWalkRightAfterwards: .daily(at: "12:00")
+        case .textOfDailyWalkThatFollowsItselfNow: .once(at: "12:00", starting: .after(["check-in", "walk"].map { .init(task: $0, days: 3) }))
         }
         let tasks = [TaskDefinition("check-in", .daily(at: "10:00")), TaskDefinition("walk", walkSchedule)]
         if movesLater {
@@ -671,9 +674,11 @@ struct FollowUpMigrationTests {
     }
 
     /// The walk was deleted, and the app still registers it in both schedulers. Only what was deleted counts, and not when the last deletion was.
+    ///
+    /// - Parameter hasMoveDate: Whether the old scheduler had the walk when it moved. Otherwise, it was only hidden.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func deletingAnEmptyTaskChangesNothing() async throws {
+    @Test(arguments: [false, true])
+    func deletingAnEmptyTaskChangesNothing(hasMoveDate: Bool) async throws {
         // The old scheduler can still use it after this test.
         let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
@@ -681,7 +686,8 @@ struct FollowUpMigrationTests {
         do {
             let device = Device(backend, persistence: .onDisk(directory: directory))
             try device.old.updateMovedTasks { movedTasks in
-                movedTasks.insert("walk", MovedTasks.Move(newID: "walk", set: Device.set, date: Device.date(-20)))
+                let date = Device.date(-20)
+                movedTasks.insert("walk", MovedTasks.Move(newID: "walk", set: Device.set, date: hasMoveDate ? date : nil, hiddenSince: date))
                 movedTasks.delete("walk", lastDoneAt: Device.date(-15))
             }
             // The user has done the first ECG early.
