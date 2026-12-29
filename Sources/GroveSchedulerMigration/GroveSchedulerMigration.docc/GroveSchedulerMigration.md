@@ -58,6 +58,8 @@ The completion policy `.sameDay` is stricter in the new scheduler. It only allow
 
 The old titles and instructions, and values that your app has attached to tasks or outcomes, don't move.
 
+- Important: These values are deleted together with the old tasks, see <doc:#The-old-data>. If your app needs them, for example a measurement that it has stored with an outcome, read them before you call `register` for the first time.
+
 ### Skipped tasks
 
 The old scheduler only knows that a task was done. If your app lets the user skip a task, and stores this with the outcome, tell the migration how to recognize it:
@@ -82,7 +84,7 @@ The next time that your app starts, the migration deletes the tasks that have mo
 
 Tasks that you haven't moved yet stay in the old scheduler. So do outcomes that couldn't be imported, for example because your app doesn't have their task any more. ``SchedulerMigration/unimportedOutcomes()`` returns them. When you don't need the old scheduler any more, delete the rest with ``SchedulerMigration/deleteEarlierData()``.
 
-The old scheduler doesn't know whose data it contains. Everything moves to the user who is signed in when you call `register`. If different people can sign in on a device, delete the old data when someone signs out, before you disconnect the scheduler. Otherwise, the next user gets what hasn't moved yet:
+The old scheduler doesn't know whose data it contains. Everything moves to the user who is signed in when you call `register`. If different people can sign in on a device, delete the old data when someone signs out, before you disconnect the scheduler. Otherwise, the next user gets everything that hasn't been deleted yet:
 
 ```swift
 let isEverythingStored = try migration.unimportedOutcomes().isEmpty && scheduler.pendingChanges.isEmpty

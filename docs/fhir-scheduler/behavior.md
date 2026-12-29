@@ -169,9 +169,14 @@ A new task therefore has no occurrences in the past, even if its start date is.
 An app that restores a schedule that the user already had, such as during the [migration](migration.md#the-first-day), can pass an earlier first day.
 The active period then begins on that day, or on the start date if that is later. The first day is only used if no version of the task is stored yet, also none that is `entered-in-error`, and is never compared.
 
-**The tasks of a study** apply from the day on which the user has joined, or joined again after a break, also if a device registers them later ([D38](decisions.md#d38-the-tasks-of-a-study-count-from-the-day-on-which-the-user-has-joined)).
-This only counts for the first revision of a [run](#ending-and-resuming-a-task-set), and not if a version of any task of the set was written or ended by an earlier revision of the same run. What a later revision adds or changes applies from today.
-In a later run, the tasks can already have versions. The rule then only counts for a task without a version that is still `active`, and the new version never begins before the day after the last day of the old ones.
+**The tasks of a study** apply from the day on which the user has joined, or joined again after a break, also if a device registers them later ([D38](decisions.md#d38-the-tasks-of-a-study-count-from-the-day-on-which-the-user-has-joined)). If the start date of a task is later, it applies from there.
+This only counts as long as no version of any task of the set was written or ended by another revision of the same [run](#ending-and-resuming-a-task-set), whether that revision is older or newer. Otherwise, the task applies from today, like all others. So what a later revision adds isn't missed on days before it existed, and an app that is out of date doesn't add a removed task to the past.
+In a later run, the tasks can already have versions. The rule then only counts for a task without a version that is still `active`.
+
+**Accepted:**
+
+- A revision that stores nothing, for example because the study has no tasks yet, leaves no trace. The next one then counts as the first.
+- If the app is closed after it has stored only some of the tasks, and the study has a new revision when it starts again, the others apply from today.
 
 A task that is over is then written too, if it was due on or after its first day. Without the first day, it would be left out, see [Versions that would never have an occurrence](#versions-that-would-never-have-an-occurrence).
 
@@ -188,7 +193,7 @@ Replacing and removing a task both end versions, in the same way:
 ### Replacing a version
 
 1. All versions of the task that have the status `active` end.
-2. The new version applies from today, or from the day on which the user has joined again if it is the [first one of a run](#writing-a-first-version). If a `revoked` version of the task still has a last day of today or later after step 1, the new version applies from the day after the latest such day instead. Versions that are `entered-in-error` don't count here.
+2. The new version applies from today, or from the day on which the user has joined again if it is the [first one of a run](#writing-a-first-version). If a `revoked` version of the task still has a last day on or after that day after step 1, the new version applies from the day after the latest such day instead. Versions that are `entered-in-error` don't count here.
 3. `replaces` names the latest version that isn't `entered-in-error` after step 1. Late versions don't count.
 
 The ends of the old versions and the new version are passed to the backend in one call to `save`: either all of them are stored or none ([B9](backends.md#what-every-backend-guarantees)).
@@ -235,7 +240,7 @@ Like registering, ending first catches up with the server. If one of its changes
 A registration of this run that is still waiting for the server on this device is cancelled, and nothing more is [imported](migration.md) for it. If another end of this run is waiting, the earlier date counts, because an ended version can't be changed again.
 
 **Resuming a set** means registering it with the next run. All of its tasks get new versions that apply from today, also if their content hasn't changed. Those of a study apply from the day on which the user has [joined again](#writing-a-first-version).
-They keep their start dates, so "every 2 weeks" keeps its rhythm. One-time tasks whose day is over aren't written again. Tasks that follow others are, and what was due during the break then comes on the first day after it.
+They keep their start dates, so "every 2 weeks" keeps its rhythm. One-time tasks whose day is before the first day of the new version aren't written again. Tasks that follow others are, and what was due during the break then comes on the first day after it.
 
 The app has to make sure of three things, because only it knows whether the user is taking part:
 
@@ -400,8 +405,22 @@ The same applies to an occurrence that is still on the screen. Two users can hav
 
 - **Signing in** connects the scheduler to that user's data. This is finished when their tasks are there, so an app can show them right after it. It doesn't wait for the server if there is data on the device. It also ends if the data can't be read ([L65](decision-log.md)). If the user signs out in the meantime, it fails, so that the app doesn't go on and register their tasks for the next user. The data of the user before is gone as soon as it starts.
 - **Signing out** disconnects it, removes all reminders and clears the data from memory. It deletes nothing on the server. The scheduler also forgets which task sets were registered, because they can belong to the user, such as the tasks of their study. The app registers them again for the next user (**assumption A22**).
-- **An empty list** can mean that there is nothing to do, or that the tasks couldn't be loaded. The scheduler tells the app which of the two it is ([D40](decisions.md#d40-each-backend-decides-what-works-offline)), so that it doesn't tell the user that everything is done.
 - An app that deletes its local data when the user signs out should first give the backend time to send its changes, see [Signing out](backends.md#signing-out).
 - If a user deletes the app, changes that haven't been sent are lost. This is accepted.
 
 What happens to tasks and completions from before the user signed in is an open question ([Q12](decisions.md#open-questions)).
+
+### An empty list
+
+A list can be empty because there is nothing to do, or because the tasks couldn't be loaded. The scheduler tells the app which of the two it is ([D40](decisions.md#d40-each-backend-decides-what-works-offline)), so that the app doesn't say that everything is done. The first row that applies counts:
+
+| `loadingState` | When |
+|---|---|
+| `signedOut` | The scheduler isn't connected to a user. |
+| `loaded` | The scheduler has caught up with the server since it was connected (`isCaughtUp`). |
+| `notUpdated` | The device has versions of tasks, also if they are over. These are the ones that it already had. |
+| `failed` | The backend has said that the connection was lost (`disconnected`), for example because the server doesn't let the user read the data, and nothing has come since. |
+| `notLoaded` | The backend has delivered an empty snapshot, but nothing from the server. The device is offline and has never had the tasks. |
+| `loading` | The backend hasn't delivered anything yet. |
+
+Tasks that the app still has to register aren't included. If they have to wait for the server, registering them returns `waiting`.

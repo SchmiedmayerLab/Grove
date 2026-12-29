@@ -306,14 +306,14 @@ A task that is due at 9:00 is there on this day, also if the user joined at 23:0
 A task that a later revision of the study adds applies from the day on which it is added. The user would otherwise see it as missed for months in which it didn't exist.
 In an app without a study, a task applies from the day on which it is registered, unless the app says otherwise ([D24](#d24-a-new-task-has-no-occurrences-in-the-past)).
 
-**Accepted:** if someone joined long ago, and nothing about their tasks is known on any device or server, everything since then shows up as missed.
+**Accepted:** if someone joined long ago, and nothing about their tasks is known on any device or server, everything since then shows up as missed. [Writing a first version](behavior.md#writing-a-first-version) lists two rarer cases.
 
 *Rejected:* counting from this day only if a device registers the tasks within 7 days. It was meant for devices that are offline, but users need a connection to join.
 
 ### D39: The old scheduler deletes what has moved
 
 The migration happens once: it reads the old data, creates the same in the new scheduler, checks that everything has arrived, and then [deletes](migration.md#deleting-the-old-data) it. The old scheduler will be removed at some point, and personal data shouldn't stay on the device without a purpose.
-This also means that a release can't go back to the old scheduler without losing what the user has done.
+This also means that a release can't go back to the old scheduler without losing what the user has done, and that values that an app has attached to old tasks and outcomes are gone.
 
 Several people who share a device aren't supported, so nothing records whose data it is.
 
@@ -326,7 +326,7 @@ Several people who share a device aren't supported, so nothing records whose dat
 
 The scheduler does nothing special for devices that are offline for a long time. Data on the device is always there, Firestore has its own cache and its own queue, and other backends decide for themselves.
 
-A backend has to be able to say that it couldn't load the tasks (B3), and the scheduler passes this on: `loadingState` tells an app whether an empty list means that there is nothing to do.
+A backend has to be able to say that it couldn't load the tasks, and the scheduler passes this on: `loadingState` tells an app whether [an empty list](behavior.md#an-empty-list) means that there is nothing to do.
 
 ## Possible later changes
 
@@ -369,7 +369,7 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 
 ## Open questions
 
-Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 became D28, Q10 became part of D14, Q15 became part of D19, Q16 became D26, and Q17 became part of [D23](#d23-a-server-can-close-an-occurrence) and D36.
+Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 became D28, Q10 became part of D14, Q15 became part of D19, Q16 became D26, Q17 became part of [D23](#d23-a-server-can-close-an-occurrence) and D36, Q18 was decided in [L88](decision-log.md) and D40, and Q19 became part of D35.
 
 ### Affect the data format
 

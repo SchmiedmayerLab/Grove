@@ -85,7 +85,7 @@ Reading the study takes time. If the user signs out while a device does this, or
 
 **The tasks count from the day on which the user has joined**, and not from the one on which a device registers them ([D38](decisions.md#d38-the-tasks-of-a-study-count-from-the-day-on-which-the-user-has-joined)). This is the `start` of the last period.
 A user can join at 23:59, and the tasks are only registered after midnight. They still see what was due on the day on which they joined, also if it was due before they joined on that day.
-If the study gets another task later, this one applies from the day on which it is added. The user couldn't know about it before. [Writing a first version](behavior.md#writing-a-first-version) has the exact rule.
+If the study gets another task later, this one applies from the day on which it is added, because the user couldn't know about it before. [Writing a first version](behavior.md#writing-a-first-version) has the exact rule.
 
 ## Names and numbers
 
@@ -186,8 +186,8 @@ The first day of the enrollment is the `start` of the first period that has its 
 - The old id of a task is `studyComponentTask.<study id>.<component id>.<schedule id>`, with the UUIDs in uppercase. It becomes the new identifier of the current enrollment.
 - **One-time tasks** that counted from the activation have another date now. If they were done, they stay done, unless the user did them ahead of time and the new date is still to come. If they weren't, they stay open ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)), also if the user has had a break since.
 - **After a break**, repeating tasks aren't missed on days before the user joined again.
-- **A task that is new in the study** applies from the day of the migration, if the old scheduler has other tasks of the study. The user has never seen it there. Without any old data, nobody knows this, so all tasks count from the day on which the user joined.
-- **After starting over**, only what the user has done since the first day of the current enrollment is imported. The rest stays in the old scheduler until the app [deletes it](migration.md#deleting-the-old-data), unless it has moved before. One-time tasks on a date before that day don't come back, and the old scheduler doesn't show them any more either.
+- **A task that is new in the study** applies from the day of the migration. A task is new if the old scheduler has, or had, other tasks of the current enrollment, but not this one. It is also new if the old scheduler only has it since today, without a completion, although others are older. Without any old data on the device, nobody knows this, so all tasks count from the day on which the user joined.
+- **After starting over**, only what the user has done since the first day of the current enrollment is imported. Old versions of tasks from before that day don't count for the first day of the new ones either. The rest stays in the old scheduler until the app [deletes it](migration.md#deleting-the-old-data), unless it has moved before. One-time tasks on a date before that day don't come back, and the old scheduler doesn't show them any more either.
 - **If the user has left**, no import begins any more. If they completed something in the old scheduler right before that, although its task had moved already, it can still be imported. Everything that isn't imported stays in the old scheduler, and `SchedulerMigration.unimportedOutcomes()` returns it.
 - **Tasks that follow others** move together with [everything that the user has done](migration.md#tasks-that-follow-others). From then on, only the new scheduler creates the next one.
 - `StudyManager` can keep registering the study. The old scheduler [doesn't show the moved tasks](migration.md#stopping-the-old-scheduler).
