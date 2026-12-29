@@ -184,6 +184,7 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L83** | Are tasks that follow another task built now? | Now (recommended) · Later | Now. L41 had left them for later. | [Relative schedules](occurrences.md#relative-schedules) |
 | **L84** | A user skips a task that others follow. Do the others still come? | Skipping counts like completing (recommended) · Each task says so itself · Only completed tasks count | Skipping counts. The app gets a way to skip a task. | [D36](decisions.md#d36-every-trigger-leads-to-a-follow-up) |
 | **L85** | A task follows another one that the user does several times. How often does it come? | Every time, and unanswered ones stay as missed (recommended) · Every time, but a new one replaces an unanswered one · Each task says whether it is every time or only the first time | Every time. | [D36](decisions.md#d36-every-trigger-leads-to-a-follow-up) |
+| **L86** | The old scheduler has deleted some completions, and it isn't known whether the user did or skipped these tasks. How are they imported? | As done, and marked (recommended) · As skipped | Left open by the decision, as long as it makes sense. Done and marked was chosen, because skipping is the exception. | [D37](decisions.md#d37-a-completion-that-the-old-scheduler-has-deleted-is-imported-as-done) |
 
 ## Left open on purpose
 

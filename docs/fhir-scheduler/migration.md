@@ -137,7 +137,7 @@ So a completion is restored if there is none, and if the next event was created 
 
 If several tasks have got an event at the same time, the user did the one that has a completion, or else the one that was due first. "At the same time" means within a minute, because `StudyManager` creates the events a moment after the completion.
 
-A restored completion is marked with `restored`, because the old scheduler doesn't say whether the user did or skipped the event. It is imported as done (**assumption A29**).
+A restored completion is marked with `restored`, because the old scheduler doesn't say whether the user did or skipped the event. It is imported as done ([D37](decisions.md#d37-a-completion-that-the-old-scheduler-has-deleted-is-imported-as-done)).
 Nothing is restored for an event for which something was imported before, also if the user has undone it since. The imported `Task` names the old version for this.
 
 **Accepted:**

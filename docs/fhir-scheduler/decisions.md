@@ -283,6 +283,15 @@ Skipping a task counts like completing it, and an app can skip tasks. In `GroveS
 - Only the newest follow-up stays open. It could disappear just when the user wants to do it, and nobody could see that one is missing.
 - Each task says whether it follows every time or only the first time. No study needs this yet, and it can be added later.
 
+### D37: A completion that the old scheduler has deleted is imported as done
+
+`StudyManager` deletes the completion of an ECG or a walk test that the user did before its time. The migration can prove that the user completed or skipped it, but not which of the two.
+It is imported as done, because skipping is the exception, and marked with `restored`, so that a study can leave it out.
+
+*Rejected:* importing it as skipped. This would never claim something that nobody has recorded, but it would be wrong for most of them.
+
+This only happens during the migration. In the new scheduler, a completion is a resource of its own, which is never deleted (R4).
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -304,7 +313,7 @@ These were decided one way, but may be changed later. Don't build anything that 
 
 These details were filled in while writing these documents.
 Confirm or change them, and then move them to the decisions. Until the first app ships with the scheduler, all of them can still be changed.
-Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A16 became D27, A17 became part of D3, A18 part of D8, A20 became D25, A10 became D31, and A23 became D33.
+Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A16 became D27, A17 became part of D3, A18 part of D8, A20 became D25, A10 became D31, A23 became D33, and A29 became D37.
 
 | | Assumption | Where |
 |---|---|---|
@@ -322,7 +331,6 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | **A26** | The data of the old scheduler belongs to the first user who signs in, and what it records later to whoever is signed in then. | [Whose data it is](migration.md#whose-data-it-is) |
 | **A27** | During the first 7 days of an enrollment without a break, tasks also apply on the days before they were registered. | [Registering](studies.md#registering) |
 | **A28** | The names, the numbers and the rules by which a study becomes tasks. | [Studies](studies.md) |
-| **A29** | Completions that the old scheduler has deleted are imported as done, and marked. The user can also have skipped them. | [Tasks that follow others](migration.md#tasks-that-follow-others) |
 
 ## Open questions
 
