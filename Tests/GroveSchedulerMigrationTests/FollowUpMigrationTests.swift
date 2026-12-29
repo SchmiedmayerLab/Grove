@@ -521,7 +521,7 @@ struct FollowUpMigrationTests {
         try participant.device.old.showMovedTasksAgain()
         try participant.complete(on: 4, hour: 9)
         try await participant.migrate()
-        let next = isUndone ? ["ecg 3 done", "ecg 9 open"] : ["ecg 3 skipped", "ecg 8 done", "ecg 9 open"]
+        let next = isUndone ? ["ecg 3 open", "ecg 4 done", "ecg 9 open"] : ["ecg 3 skipped", "ecg 8 done", "ecg 9 open"]
         #expect(participant.occurrences == ["first -2 done"] + next)
     }
 

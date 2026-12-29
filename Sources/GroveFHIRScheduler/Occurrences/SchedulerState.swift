@@ -27,7 +27,7 @@ struct TaskHistory: Sendable {
     /// What happened to the occurrences of the task, without records that are `entered-in-error`.
     fileprivate(set) var records: [LocalDate: [OccurrenceRecord]] = [:]
     /// The dates on which the task is due because it follows others.
-    private(set) var followUps: [LocalDate: FollowUp] = [:]
+    private(set) var followUps = FollowUps()
     fileprivate var catalogTexts: CatalogTexts?
 
     /// The version that applies on a date, out of some versions of a task.
@@ -242,7 +242,8 @@ extension SchedulerState {
 extension TaskHistory {
     /// The occurrences that the schedule of the task has on a date, without completions that don't fit it.
     func scheduledOccurrences(of task: TaskIdentifier, on date: LocalDate) -> [TaskOccurrence.ID] {
-        guard let schedule = version(on: date)?.supported?.storedSchedule, schedule.dueDates?.contains(date) ?? (followUps[date] != nil) else {
+        guard let schedule = version(on: date)?.supported?.storedSchedule,
+              schedule.dueDates?.contains(date) ?? (followUps.versionIDs[date] != nil) else {
             return []
         }
         return schedule.occurrenceTimes.map { TaskOccurrence.ID(task: task, date: date, time: $0) }
@@ -259,7 +260,7 @@ extension TaskHistory {
                 continue
             }
             let dates = version.storedSchedule.dueDates?.dates(in: range).filter { self.version(on: $0)?.id == version.id }
-                ?? followUps.filter { $0.value.versionID == version.id && range.contains($0.key) }.map(\.key)
+                ?? followUps.versionIDs.filter { $0.value == version.id && range.contains($0.key) }.map(\.key)
             for date in dates {
                 for time in version.storedSchedule.occurrenceTimes {
                     let id = TaskOccurrence.ID(task: task, date: date, time: time)

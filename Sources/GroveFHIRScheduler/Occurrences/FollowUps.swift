@@ -7,16 +7,6 @@
 //
 
 
-/// Why a task is due on a date that follows others.
-@available(iOS 18, macOS 15, watchOS 11, *)
-struct FollowUp: Sendable {
-    /// The version that applies on the date.
-    let versionID: String
-    /// The days on which the user did or skipped what the task follows. There can be several that lead to the same date.
-    fileprivate(set) var triggerDays: [LocalDate]
-}
-
-
 /// An occurrence that was done or skipped, and that makes other tasks due.
 ///
 /// This implements "When a trigger happens" in `docs/fhir-scheduler/occurrences.md`.
@@ -41,6 +31,16 @@ struct TriggerEvent: Sendable {
         // Otherwise, a task that follows itself would lead to itself if the user does it early, and would never come again.
         return occurrence.task == task && dueDay <= occurrence.date ? occurrence.date.adding(days: days) : dueDay
     }
+}
+
+
+/// When a task is due that follows others.
+@available(iOS 18, macOS 15, watchOS 11, *)
+struct FollowUps: Sendable {
+    /// The dates on which the task is due, each with the id of the version that applies then.
+    fileprivate(set) var versionIDs: [LocalDate: String] = [:]
+    /// The date to which each trigger leads. The task isn't due on it any more if its version has changed after the user did it.
+    fileprivate(set) var dates: [TaskOccurrence.ID: LocalDate] = [:]
 }
 
 
@@ -71,13 +71,13 @@ extension TaskHistory {
     /// - Parameters:
     ///   - task: The task.
     ///   - events: What happened to a task that this one follows.
-    func followUps(of task: TaskIdentifier, after events: (TaskIdentifier) -> [TriggerEvent]) -> [LocalDate: FollowUp] {
+    func followUps(of task: TaskIdentifier, after events: (TaskIdentifier) -> [TriggerEvent]) -> FollowUps {
         let versions = versions
             // Without an active period, a version can't be compared with others.
             .filter { $0.supported != nil }
             .sorted { $1.hasPriority(over: $0) }
             .compactMap(\.supported)
-        var followUps: [LocalDate: FollowUp] = [:]
+        var followUps = FollowUps()
         for trigger in triggers {
             let versions = versions.compactMap { version in
                 let schedule = version.storedSchedule
@@ -93,12 +93,14 @@ extension TaskHistory {
                     let date = max(dueDay, version.period.firstDay)
                     // Looking for the version that applies is slow, and there can be thousands of events.
                     if version.period.contains(date), self.version(on: date)?.id == version.id {
-                        followUps[date, default: FollowUp(versionID: version.id, triggerDays: [])].triggerDays.append(event.day)
+                        followUps.versionIDs[date] = version.id
+                        followUps.dates[event.occurrence] = date
                         break
                     }
                     // The user has done it before the version changed. Otherwise, it would come again on another day. If they have done it in another version,
                     // it was the follow-up of another trigger.
                     if records[date]?.contains(where: { $0.versionID == version.id && $0.trigger != nil }) == true {
+                        followUps.dates[event.occurrence] = date
                         break
                     }
                 }

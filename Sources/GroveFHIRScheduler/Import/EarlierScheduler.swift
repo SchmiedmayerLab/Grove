@@ -23,23 +23,10 @@ package protocol EarlierScheduler: Sendable {
     /// All completions of the tasks that move, also those that were imported before.
     func completions(of user: String) throws -> [EarlierCompletion]
 
-    /// All versions that this device has of the tasks that follow others.
-    ///
-    /// The other scheduler can delete a completion after it was imported. The versions still show that it was imported from this device.
-    func versionsOfFollowUps() throws -> Set<EarlierVersion>
-
     /// Is called when all completions are stored. The user can complete something in the other scheduler until then, but not afterwards.
     ///
     /// It is called again if the stored tasks have changed since, for example because the server has refused one of them.
     ///
     /// - Parameter tasks: The ids of all tasks that have a version in this scheduler. The completions of others can't be imported yet.
     func didImportCompletions(of tasks: Set<String>) throws
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension EarlierScheduler {
-    package func versionsOfFollowUps() throws -> Set<EarlierVersion> {
-        []
-    }
 }

@@ -68,8 +68,6 @@ struct FollowUpImportTests {
             func time(on day: Int, hour: Int) throws -> Date {
                 TimeZone.gmt.date(of: try #require(LocalDate(year: 2027, month: 1, day: day)), at: try #require(LocalTime(hour: hour, minute: 0, second: 0)))
             }
-            // On a real device, each event has versions of its own.
-            let version = try time(on: 1, hour: 0).addingTimeInterval(TimeInterval(id.utf8.first ?? 0))
             return EarlierCompletion(
                 id: id,
                 task: task,
@@ -77,23 +75,20 @@ struct FollowUpImportTests {
                 time: "12:00",
                 completedAt: try time(on: day, hour: 18),
                 timeZone: timeZone,
-                origin: EarlierCompletion.Origin(task: "old", effectiveFrom: version, start: try time(on: date, hour: 12)),
+                origin: EarlierCompletion.Origin(task: "old", effectiveFrom: try time(on: 1, hour: 0), start: try time(on: date, hour: 12)),
                 skipReason: reason.map { CodeableConcept(text: FHIRPrimitive(FHIRString($0))) },
                 triggeredAt: try trigger.map { try time(on: $0, hour: 18) }
             )
         }
 
-        /// - Parameter deleted: Completions that the device had before, and that the other scheduler has deleted.
-        mutating func load(_ completions: [EarlierCompletion], first count: Int = .max, afterDeleting deleted: [EarlierCompletion] = []) throws {
+        mutating func load(_ completions: [EarlierCompletion], first count: Int = .max) throws {
             let planner = CompletionImport(
                 subject: "Patient/x",
                 identifierSystem: Self.system,
                 today: Self.today,
                 now: try ExchangeInstant.fhirDateTime(TimeZone.gmt.date(of: Self.today, at: "12:00"))
             )
-            let versions = Set((completions + deleted).compactMap { EarlierVersion(of: $0.origin.task, from: $0.origin.effectiveFrom) })
-            let resources = planner.resources(for: completions, versions: versions, in: state)
-            try store.apply(resources.prefix(count).map(FHIRScheduler.Change.init(storing:)))
+            try store.apply(planner.resources(for: completions, in: state).prefix(count).map(FHIRScheduler.Change.init(storing:)))
         }
     }
 
@@ -219,14 +214,34 @@ struct FollowUpImportTests {
     func completionThatWasDeletedAfterItsImport() throws {
         let triggers = TaskSchedule.Start.after([.init(task: "first", days: 5), .init(task: "other", days: 7)])
         var device = try Self.device([("2027-01-01", .once(at: "12:00", starting: triggers))])
-        let first = try Device.completion("a", of: "first", due: 9, on: 9)
-        let skipped = try Device.completion("b", due: 14, on: 9, after: 9, reason: "No watch")
-        try device.load([first, skipped])
-        let other = TaskOccurrence.ID(task: TaskIdentifier(system: Device.system, value: "other"), date: "2027-01-09", time: nil)
-        let task = ModelsR4.Task(status: .completed, of: other, id: "other", versionID: "x", subject: "Patient/x", at: "2027-01-09T19:00:00Z")
+        let first = try Device.completion("a", of: "first", due: 9, on: 8)
+        try device.load([first, try Device.completion("b", due: 13, on: 8, after: 8, reason: "No watch")])
+        let other = try Device.completion("other", of: "other", due: 9, on: 9)
+        let task = ModelsR4.Task(
+            status: .completed,
+            of: TaskOccurrence.ID(task: TaskIdentifier(system: Device.system, value: "other"), date: "2027-01-09", time: "12:00"),
+            id: "other",
+            versionID: "x",
+            subject: "Patient/x",
+            at: "2027-01-09T18:00:00Z"
+        )
         try device.store.apply([.complete(task)])
-        try device.load([first, try Device.completion("c", due: 16, on: 16, after: 9)], afterDeleting: [skipped])
-        #expect(device.occurrences == ["other 9 done", "first 9 done", "ecg 14 skipped", "ecg 16 done"])
+        try device.load([first, other, try Device.completion("c", due: 16, on: 16, after: 9)])
+        #expect(device.occurrences == ["first 9 done", "other 9 done", "ecg 13 skipped", "ecg 16 done"])
+    }
+
+    /// The task repeated when the user skipped it for the first time. Two follow-ups with the same day as their trigger must not be mixed up.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatRepeatedOnTheFirstDay() throws {
+        let triggers = TaskSchedule.Start.after([.init(task: "first", days: 1), .init(task: "ecg", days: 1)])
+        var device = try Self.device([("2027-01-09", .once(at: "12:00", starting: triggers))])
+        try device.load([
+            try Device.completion("a", due: 9, on: 9, reason: "No watch"),
+            try Device.completion("b", of: "first", due: 9, on: 9),
+            try Device.completion("c", due: 10, on: 10, after: 9)
+        ])
+        #expect(device.occurrences == ["ecg 9 skipped", "first 9 done", "ecg 10 done", "ecg 11 open"])
     }
 
     /// If only the first completion was stored before the import was interrupted, the second one still gets the same occurrence.
@@ -250,23 +265,9 @@ struct FollowUpImportTests {
     func otherTimeZone() throws {
         let auckland = try #require(TimeZone(identifier: "Pacific/Auckland"))
         var device = try Device()
-        try device.load([try Device.completion("a", of: "first", due: 2, on: 2)])
-        try device.load([try Device.completion("b", due: 7, on: 7, after: 2, timeZone: auckland)])
+        let first = try Device.completion("a", of: "first", due: 2, on: 2)
+        try device.load([first])
+        try device.load([first, try Device.completion("b", due: 7, on: 7, after: 2, timeZone: auckland)])
         #expect(device.occurrences == ["first 2 done", "ecg 7 done", "ecg 13 open"])
-    }
-
-    /// The second one is a day away in this time zone, but its nearest occurrence belongs to the first one.
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func occurrenceIsNotUsedTwice() throws {
-        let auckland = try #require(TimeZone(identifier: "Pacific/Auckland"))
-        var device = try Device()
-        try device.load([try Device.completion("a", of: "first", due: 2, on: 2)])
-        try device.load([
-            try Device.completion("b", due: 7, on: 3, after: 1, timeZone: auckland),
-            try Device.completion("c", due: 7, on: 5, after: 2, timeZone: auckland)
-        ])
-        // The first one was done early, so another one is due on 9 January.
-        #expect(device.occurrences == ["first 2 done", "ecg 7 done", "ecg 9 done", "ecg 11 open"])
     }
 }

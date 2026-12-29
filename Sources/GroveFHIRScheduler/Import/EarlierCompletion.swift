@@ -14,7 +14,7 @@ package import ModelsR4
 
 /// A version of a task in another scheduler, as it is noted in a completion that was imported.
 @available(iOS 18, macOS 15, watchOS 11, *)
-package struct EarlierVersion: Hashable, Sendable {
+struct EarlierVersion: Hashable, Sendable {
     /// The id of the task in the other scheduler.
     private let task: String
     /// When the version began, in milliseconds.
@@ -23,7 +23,7 @@ package struct EarlierVersion: Hashable, Sendable {
     /// - Parameters:
     ///   - task: The id of the task in the other scheduler.
     ///   - date: When the version began. If FHIR can't express it, the result is `nil`.
-    package init?(of task: String, from date: Date) {
+    init?(of task: String, from date: Date) {
         guard let effectiveFrom = try? ExchangeInstant.fhirDateTime(date).pointInTime else {
             return nil
         }
@@ -58,6 +58,11 @@ package struct EarlierCompletion: Hashable, Sendable {
         let start: Date
         /// When all versions of the task with this event began, if the other scheduler has deleted the completion. It was found by what happened afterwards.
         let restoredFrom: [Date]
+
+        /// The versions with this event, if the completion was restored.
+        var restoredVersions: Set<EarlierVersion> {
+            Set(restoredFrom.compactMap { EarlierVersion(of: task, from: $0) })
+        }
 
         package init(task: String, effectiveFrom: Date, start: Date, restoredFrom: [Date] = []) {
             self.task = task

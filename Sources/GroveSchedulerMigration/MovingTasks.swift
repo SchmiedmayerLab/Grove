@@ -107,11 +107,6 @@ struct MovingTasks: EarlierScheduler {
         }
     }
 
-    func versionsOfFollowUps() throws -> Set<EarlierVersion> {
-        let versions = try newIDs.filter { triggers[$0.value] != nil }.flatMap { try followUp($0.key, movingTo: $0.value).events.flatMap(\.versions) }
-        return Set(versions.compactMap { EarlierVersion(of: $0.id, from: $0.effectiveFrom) })
-    }
-
     func didImportCompletions(of tasks: Set<String>) throws {
         try scheduler.updateMovedTasks { movedTasks in
             for (id, newID) in newIDs {

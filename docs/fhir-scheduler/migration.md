@@ -147,10 +147,18 @@ Nothing is restored for an event for which something was imported before, also i
 
 **The first day** is the local date on which the first of these versions was created. No trigger before that day led to a follow-up. It isn't moved to the last time that the user has joined, because the task would then not know the last trigger from before.
 
-**The occurrence** of a completion is found with the day on which the user did the trigger, and not with the old date. The study can have changed the number of days since, and `StudyManager` keeps the date of an event that is still to come.
-The completions of all these tasks are assigned in the order in which the user made them, because each one can lead to the next. Each one gets the follow-up whose trigger was on the same day, unless it has a completion from this device already, also if the old scheduler has deleted that one since. The old version that an imported `Task` names tells whether it comes from this device. Without one, it can be a follow-up whose trigger was one day away, because the user can have been in another time zone. It must not have an imported completion from any device then, because it would be another event. If there are several, it is the earliest one. If there is none, the completion gets the day of the trigger plus the number of days.
+**The occurrence** of a completion is found through its trigger, and not with the old date. The study can have changed the number of days since, and `StudyManager` keeps the date of an event that is still to come:
+
+1. The trigger is the completion of this device that is at most a minute away from the creation of the event. If there are several, it is the nearest one.
+2. The trigger was imported for an occurrence. The completion gets the [follow-up of this occurrence](occurrences.md#which-day-a-follow-up-is-due), also if another device has completed it as well.
+3. If there is no such trigger, for example because the old scheduler has deleted its completion, the completion gets the day on which the event was created plus the smallest number of days, and leads to the next one from there.
+
+The completions of all these tasks are assigned in the order in which the user made them, because each one can lead to the next.
+If the task doesn't follow others on the old date in the new scheduler, the completion is converted [like all others](#converting-a-completion).
 
 If the user did two ECGs on the same day, the old scheduler has never shown another one, because the next event would have been the same. In the new scheduler, they go on.
+
+**Accepted:** if a user has done the same events on two devices, but on different days, each device had its own series in the old scheduler. No completion is lost, but for which day the later ones count depends on which device imports first. There can be two open events then, see [Which day a follow-up is due](occurrences.md#which-day-a-follow-up-is-due).
 
 **Accepted:** if a device without the old data registers the tasks first, they only apply from that day on. A follow-up that was due before then, and all that would come after it, are lost on both devices. The same happens if a user has no old data at all, see [Before My Heart Counts can switch](#before-my-heart-counts-can-switch).
 
