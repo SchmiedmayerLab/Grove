@@ -242,8 +242,8 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition {
     /// The ids of the tasks that this one follows.
-    fileprivate var triggers: Set<String> {
-        if case .after(let triggers) = schedule.start { Set(triggers.map(\.task)) } else { [] }
+    fileprivate var triggers: [String: Int] {
+        if case .after(let triggers) = schedule.start { Dictionary(triggers.map { ($0.task, $0.days) }) { min($0, $1) } } else { [:] }
     }
 
     /// Whether the task was due once, before the first date that the tasks of its set are about.

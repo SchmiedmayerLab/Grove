@@ -26,6 +26,8 @@ struct FollowUpMigrationTests {
     enum WalkChange: CaseIterable {
         /// It follows a check-in, and the user does another one. So the walk gets another date.
         case otherDate
+        /// The user does the next check-in half a minute after the walk.
+        case otherDateRightAfterwards
         /// It is due once, and the study changes its text.
         case text
         /// It is due every day, and the study changes its text.
@@ -471,18 +473,20 @@ struct FollowUpMigrationTests {
         let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let isDaily = change == .textOfDailyWalk || change == .textOfDailyWalkRightAfterwards
+        let hasOtherDate = change == .otherDate || change == .otherDateRightAfterwards
+        let isRightAfterwards = change == .otherDateRightAfterwards || change == .textOfDailyWalkRightAfterwards
         do {
             let device = Device(backend, persistence: .onDisk(directory: directory))
             try device.createWalks(isDaily: isDaily)
             let schedule: GroveScheduler::Schedule = isDaily
                 ? .daily(hour: 12, minute: 0, startingAt: Device.date(-8))
-                : .once(at: Device.date(change == .otherDate ? -5 : -6, hour: 12))
-            let date = change == .textOfDailyWalkRightAfterwards ? Device.date(-6, hour: 9).addingTimeInterval(30) : Device.date(-6, hour: 10)
-            try device.update("walk", title: change == .otherDate ? "Title" : "Walk", schedule, at: date)
+                : .once(at: Device.date(hasOtherDate ? -5 : -6, hour: 12))
+            let date = isRightAfterwards ? Device.date(-6, hour: 9).addingTimeInterval(30) : Device.date(-6, hour: 10)
+            try device.update("walk", title: hasOtherDate ? "Title" : "Walk", schedule, at: date)
             #expect(try device.old.queryAllOutcomes().count == 1)
         }
         let walkSchedule: TaskSchedule = switch change {
-        case .otherDate: .once(at: "12:00", starting: .after("check-in", days: 1))
+        case .otherDate, .otherDateRightAfterwards: .once(at: "12:00", starting: .after("check-in", days: 1))
         case .text: .once(on: LocalDate(.now).adding(days: -6), at: "12:00")
         case .textOfDailyWalk, .textOfDailyWalkRightAfterwards: .daily(at: "12:00")
         }
@@ -527,7 +531,7 @@ struct FollowUpMigrationTests {
             calendar.timeZone = timeZone
         }
         let schedule = GroveScheduler::Schedule(
-            startingAt: Device.date(-8, hour: isWholeDay ? 0 : 13),
+            startingAt: Device.date(-9),
             duration: isWholeDay ? .allDay : .hours(1),
             recurrence: .daily(calendar: calendar, hours: [isWholeDay ? 12 : 1], minutes: [0])
         )
@@ -614,12 +618,14 @@ struct FollowUpMigrationTests {
     }
 
     /// A survey is skipped on an open screen, and that is imported. Then the old scheduler deletes the outcome, and the survey must not count as done.
+    ///
+    /// - Parameter oldID: The old id of the survey. If it is empty, FHIR can't express it, so the import can't recognize the version.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func skippedSurveyIsNotRestoredAfterItWasImported() async throws {
+    @Test(arguments: ["survey", ""])
+    func skippedSurveyIsNotRestoredAfterItWasImported(oldID: String) async throws {
         let device = Device { $0.reason.map { CodeableConcept(text: FHIRPrimitive(FHIRString($0))) } }
         try device.old.createOrUpdateTask(
-            id: "survey",
+            id: oldID,
             title: "Title",
             instructions: "Instructions",
             schedule: .once(at: Device.date(0, hour: 12)),
@@ -627,7 +633,7 @@ struct FollowUpMigrationTests {
         )
         let event = try #require(try device.old.queryEvents(for: Device.date(0)..<Device.date(1)).first)
         let survey = TaskDefinition("survey", .once(on: device.today, at: "12:00"))
-        try await device.migrate(survey)
+        try await device.migrate(survey, renamed: [oldID: "survey"])
         try event.complete(ignoreCompletionPolicy: true) { $0.reason = "noTime" }
         for _ in 0..<1000 where device.new.occurrences(on: device.today).first?.state != .skipped {
             try await Swift::Task.sleep(for: .milliseconds(5))
@@ -635,7 +641,7 @@ struct FollowUpMigrationTests {
         let context = try device.old.context
         try device.old.queryAllOutcomes().forEach(context.delete)
         try context.save()
-        try await device.migrate(survey)
+        try await device.migrate(survey, renamed: [oldID: "survey"])
         #expect(device.new.occurrences(on: device.today).map(\.state) == [.skipped])
     }
 

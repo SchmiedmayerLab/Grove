@@ -139,9 +139,19 @@ What the user has done is therefore read from the old versions:
 If the task follows itself, the user has done an event as soon as the task got another one. The old scheduler only deletes the completion if this happened before the time of the event.
 So a completion is restored if there is none, and if the next event was created before the time of this one. If the next event was created later, there would still be a completion. The user did something else then that the task follows.
 
-If several tasks have got an event at the same time, the user did the one that has a completion, or else the one that was due first. "At the same time" means within a minute, because `StudyManager` creates the events a moment after the completion.
+If several tasks have got another event at the same time, this tells what the user did. "At the same time" means within a minute, because `StudyManager` creates the events a moment after the completion:
 
-The completion of another trigger can be gone too. The old scheduler deletes the completions of all events that are still to come whenever a task changes, for example its text. If the user did a walk at 9:00 that was due at noon, and the walk changed at 10:00, nothing tells any more whether the walk or an early ECG led to the next ECG. So nothing is restored for an ECG if another trigger that doesn't follow itself changed later, while the event that the user can have done was still to come. For a trigger that repeats, only the events of the day of the change count, in the time zone of its rule, and none if it takes the whole day. The ECG is open again then.
+- If one of them has a completion, the user did that one.
+- If the ECG and a walk have both got another event, and the walk doesn't follow the ECG, the user did the walk. An ECG wouldn't have changed it.
+- If they follow each other, the user did the one that was due first.
+
+The completion of another trigger can be gone too. The old scheduler deletes the completions of all events that are still to come whenever a task changes, for example its text. If the user did a walk at 9:00 that was due at noon, and the walk changed at 10:00, nothing tells any more whether the walk or an early ECG led to the next ECG. So nothing is restored for an ECG if the user can have done another trigger at that moment without a trace. The ECG is open again then. This is the case if the trigger changed later, while its event was still to come:
+
+- If the trigger is due once, this is the time from the version with this event until the change.
+- If it repeats, it is only the day of the change, in the time zone of its rule. It is no time at all if it takes the whole day, because its event has started already.
+- If it follows itself, it usually gets another event as soon as the user has done it, which tells it. The next event is only the same as the last one on one day: the number of days before the event. So only this day counts.
+
+Random users whose every action is known were tested with these rules. If nothing else happens within the same minute, no completion is made up.
 
 A restored completion is marked with `restored`, because the old scheduler doesn't say whether the user did or skipped the event. It is imported as done ([D37](decisions.md#d37-a-completion-that-the-old-scheduler-has-deleted-is-imported-as-done)).
 Nothing is restored for an event for which something was imported before, also if the user has undone it since. The imported `Task` names the old version for this.

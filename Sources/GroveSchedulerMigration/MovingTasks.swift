@@ -31,8 +31,8 @@ struct MovingTasks: EarlierScheduler {
     let newIDs: [String: String]
     /// The enrollment that the tasks belong to, if they are the ones of a study.
     let enrollment: MovingEnrollment?
-    /// The new ids of the tasks that follow others, each with the ids of those.
-    let triggers: [String: Set<String>]
+    /// The new ids of the tasks that follow others, each with the ids of those and the numbers of days.
+    let triggers: [String: [String: Int]]
     /// The new ids of tasks that were due once before that date. They aren't stored, but the old scheduler doesn't show them any more.
     let tasksOfThePast: [String]
     /// Why the user skipped a task, or `nil` if they did it.
@@ -127,14 +127,14 @@ struct MovingTasks: EarlierScheduler {
         let outcomes = try scheduler.context.fetch(FetchDescriptor<Outcome>())
         let deletedEvents = try deletedEvents(outcomes: outcomes)
         /// When the user did each task for the last time, or can have done it.
-        var lastDates = deletedEvents.compactMapValues { $0.map(\.doneAt).max() }
+        var lastDates = deletedEvents.compactMapValues { $0.map(\.restoredEvent.doneAt).max() }
         for outcome in outcomes {
             lastDates[outcome.task.id] = max(outcome.completionDate, lastDates[outcome.task.id] ?? .distantPast)
         }
         // A task that has only just moved can still be on a screen.
         let unusedTasks = scheduler.tasksMovedBeforeStart
         for (id, newID) in newIDs where unusedTasks.contains(id) {
-            if let date = try timesWithoutOutcome(of: id, movingTo: newID).last?.upperBound {
+            if let date = try timesWithoutOutcome(of: id, movingTo: newID).last?.range.upperBound {
                 lastDates[id] = max(date, lastDates[id] ?? date)
             }
         }
@@ -151,7 +151,7 @@ struct MovingTasks: EarlierScheduler {
                     set: set,
                     enrollment: enrollment?.number ?? 1,
                     date: existingIDs.contains(id) ? .now : nil,
-                    restoredEvents: Dictionary(deletedEvents[id]?.map { ($0.event.id, $0.doneAt) } ?? []) { first, _ in first }
+                    restoredEvents: Dictionary(deletedEvents[id]?.map { ($0.event.id, $0.restoredEvent) } ?? []) { first, _ in first }
                 ))
                 if isConfirmed, unusedTasks.contains(id) {
                     if let date = lastDates[id] {
@@ -276,7 +276,34 @@ extension MovingTasks {
     /// An event that the user has done, although the old scheduler has deleted its outcome.
     fileprivate struct DeletedEvent {
         let event: DueEvent
-        let doneAt: Date
+        let restoredEvent: MovedTasks.RestoredEvent
+    }
+
+    /// A time at which the user can have done a task, although it has no outcome.
+    private struct UncertainTime {
+        /// The new id of the task.
+        let task: String
+        let range: Swift::Range<Date>
+        /// The start of the event that was still to come, if the task has got another one at the end of this time.
+        var replacedEvent: Date?
+
+        /// Whether the user can have done this task when one that follows it got its next event.
+        ///
+        /// - Parameters:
+        ///   - date: When the other one got it.
+        ///   - event: The start of the event of the other one that was still to come.
+        ///   - isFollowUp: Whether this task follows the other one too.
+        func contains(_ date: Date, replacing event: Date, isFollowUp: Bool) -> Bool {
+            // Both can have changed because of what the user did, one a moment after the other.
+            guard range.lowerBound <= date, date.timeIntervalSince(range.upperBound) < MovingTasks.tolerance else {
+                return false
+            }
+            if isFollowUp, let replacedEvent, range.upperBound.timeIntervalSince(date) < MovingTasks.tolerance {
+                // Both have got another event at the same time, so the user did the one that was due first.
+                return replacedEvent <= event
+            }
+            return true
+        }
     }
 
     /// A task that follows others.
@@ -288,7 +315,7 @@ extension MovingTasks {
     }
 
     /// `StudyManager` creates the next events a moment after the user has done something. Within this time, both count as the same moment.
-    private static var tolerance: TimeInterval {
+    nonisolated fileprivate static var tolerance: TimeInterval {
         60
     }
 
@@ -330,7 +357,7 @@ extension MovingTasks {
                 return [EarlierCompletion]()
             }
             return events
-                .filter { belongsToCurrentTasks($0.doneAt) }
+                .filter { belongsToCurrentTasks($0.restoredEvent.doneAt) }
                 .map { EarlierCompletion(restoring: $0, as: newID, for: user) }
         }
     }
@@ -344,11 +371,11 @@ extension MovingTasks {
         var deletedEvents: [String: [DeletedEvent]] = [:]
         for (id, move) in movedTasks.moves where move.set == set && !move.restoredEvents.isEmpty {
             deletedEvents[id] = try followUp(id, movingTo: move.newID).events.compactMap { event in
-                guard let doneAt = move.restoredEvents[event.id],
+                guard let restoredEvent = move.restoredEvents[event.id],
                       versionsWithOutcome.isDisjoint(with: event.versions.map(\.persistentModelID)) else {
                     return nil
                 }
-                return DeletedEvent(event: event, doneAt: doneAt)
+                return DeletedEvent(event: event, restoredEvent: restoredEvent)
             }
         }
         guard !movedTasks.isIncomplete else {
@@ -358,14 +385,14 @@ extension MovingTasks {
         let followUps = try self.newIDs
             .filter { movedTasks.moves[$0.key] == nil && triggers[$0.value] != nil }
             .map { try followUp($0.key, movingTo: $0.value) }
-        let restored = deletedEvents.flatMap { id, events in events.map { (task: newIDs[id] ?? "", date: $0.doneAt) } }
+        let restored = deletedEvents.flatMap { id, events in events.map { (task: newIDs[id] ?? "", date: $0.restoredEvent.doneAt) } }
         let done = outcomes.compactMap { outcome in newIDs[outcome.task.id].map { (task: $0, date: outcome.completionDate) } }
         let deletedTasks = movedTasks.lastDeletedOutcomes.compactMap { id, date in
-            newIDs[id].map { (task: $0, range: .distantPast..<date.addingTimeInterval(Self.tolerance)) }
+            newIDs[id].map { UncertainTime(task: $0, range: .distantPast..<date) }
         }
-        let otherTasks = Set(followUps.flatMap { triggers[$0.newID] ?? [] })
+        let otherTasks = Set(followUps.flatMap { triggers[$0.newID, default: [:]].keys })
         let changedTasks = try newIDs.filter { otherTasks.contains($0.value) }.flatMap { id, newID in
-            try timesWithoutOutcome(of: id, movingTo: newID).map { (task: newID, range: $0) }
+            try timesWithoutOutcome(of: id, movingTo: newID)
         }
         let others = self.deletedEvents(
             of: followUps,
@@ -376,36 +403,45 @@ extension MovingTasks {
         return deletedEvents.merging(others) { $1 }
     }
 
-    /// The times at which the user can have done a task that doesn't follow itself, although it has no outcome.
+    /// The times at which the user can have done a task, although it has no outcome and nothing else tells it.
     ///
     /// Whenever a task gets a new version, the old scheduler deletes the outcomes of all events that are still to come. So if the user did one of them before,
     /// nothing tells that any more.
-    private func timesWithoutOutcome(of id: String, movingTo newID: String) throws -> [Swift::Range<Date>] {
-        guard triggers[newID]?.contains(newID) != true else {
-            // It gets its next event as soon as the user has done it, and that tells it.
-            return []
-        }
-        // Since the task has moved, the user doesn't see new versions any more.
-        let movedAt = scheduler.movedTasks.moves[id]?.date ?? .distantFuture
+    private func timesWithoutOutcome(of id: String, movingTo newID: String) throws -> [UncertainTime] {
+        /// If the task follows itself, the number of days.
+        let ownDays = triggers[newID]?[newID]
+        // Since the task has moved, the user doesn't see new versions any more. If it was only registered after that, they have never seen it.
+        let move = scheduler.movedTasks.moves[id]
+        let movedAt = move?.date ?? (move == nil ? .distantFuture : .distantPast)
         let latest = try scheduler.context.fetch(FetchDescriptor<EarlierTask>(predicate: #Predicate { $0.id == id && $0.nextVersion == nil })).first
-        return (latest.map { Array($0.allVersions) } ?? []).compactMap { version in
+        return (latest.map { Array($0.allVersions) } ?? []).compactMap { version -> UncertainTime? in
             guard let next = version.nextVersion, version.effectiveFrom < movedAt else {
                 return nil
             }
             let schedule = version.schedule
             let change = next.effectiveFrom
             guard schedule.recurrence == nil else {
+                guard ownDays == nil else {
+                    return nil
+                }
                 // The user does the events of the current day, and not those of all days that are still to come. One that takes the whole day has started already.
                 let eventTimes = EventTimes(schedule)
                 let day = LocalDate(change, in: eventTimes.timeZone)
                 let start = max(version.effectiveFrom, eventTimes.timeZone.start(of: day))
                 let otherEvents = schedule.duration.isAllDay ? [] : eventTimes.dates(in: change..<eventTimes.timeZone.start(of: day.adding(days: 1)))
-                return !otherEvents.isEmpty && start < change ? start..<change : nil
+                return !otherEvents.isEmpty && start < change ? UncertainTime(task: newID, range: start..<change) : nil
             }
-            // If the task has got another event, that is because the user did another task at that moment, and not this one.
-            let isNextEvent = next.schedule.recurrence == nil && next.schedule.startDate != schedule.startDate
-            let end = isNextEvent ? change.addingTimeInterval(-Self.tolerance) : change
-            return change <= schedule.startDate && version.effectiveFrom < end ? version.effectiveFrom..<end : nil
+            guard version.effectiveFrom < change, change <= schedule.startDate else {
+                return nil
+            }
+            var range = version.effectiveFrom..<change
+            if let ownDays {
+                // It gets its next event as soon as the user has done it, and that tells it. Only on one day, the next event would have been the same one.
+                let day = LocalDate(schedule.startDate).adding(days: -ownDays)
+                range = range.clamped(to: TimeZone.current.start(of: day)..<TimeZone.current.start(of: day.adding(days: 1)))
+            }
+            let hasNextEvent = range.upperBound == change && next.schedule.recurrence == nil && next.schedule.startDate != schedule.startDate
+            return range.isEmpty ? nil : UncertainTime(task: newID, range: range, replacedEvent: hasNextEvent ? schedule.startDate : nil)
         }
     }
 
@@ -419,37 +455,45 @@ extension MovingTasks {
     /// - Parameters:
     ///   - followUps: The tasks.
     ///   - done: What the user has done for certain, as the new ids of the tasks and the dates.
-    ///   - uncertain: When the user can have done tasks without any trace of it, as the new ids of the tasks and the times.
+    ///   - uncertain: When the user can have done tasks without any trace of it.
     ///   - versionsWithOutcome: All versions with an outcome.
     private func deletedEvents(
         of followUps: [FollowUp],
         done: [(task: String, date: Date)],
-        uncertain: [(task: String, range: Swift::Range<Date>)],
+        uncertain: [UncertainTime],
         versionsWithOutcome: Set<PersistentIdentifier>
     ) -> [String: [DeletedEvent]] {
         var done = done
         var deletedEvents: [String: [DeletedEvent]] = [:]
         let replacedEvents = followUps
-            .filter { triggers[$0.newID]?.contains($0.newID) == true }
+            .filter { triggers[$0.newID]?[$0.newID] != nil }
             .flatMap { task in task.events.compactMap { event in event.successor.map { (task: task, event: event, successor: $0) } } }
             .filter { $0.successor.effectiveFrom <= $0.event.start }
             // Two devices with the same old data have to restore the same.
             .sorted { ($0.event.start, $0.task.id) < ($1.event.start, $1.task.id) }
         for (task, event, successor) in replacedEvents where versionsWithOutcome.isDisjoint(with: event.versions.map(\.persistentModelID)) {
             let doneAt = successor.effectiveFrom
-            let otherTriggers = triggers[task.newID, default: []].subtracting([task.newID])
+            let otherTriggers = Set(triggers[task.newID, default: [:]].keys).subtracting([task.newID])
             // If several tasks have got a new event at the same time, the user did the one that has an outcome, or else the one that was due first.
             let isExplained = done.contains { other in
                 otherTriggers.contains(other.task) && abs(doneAt.timeIntervalSince(other.date)) < Self.tolerance
             }
+            // This task doesn't lead to another event of a trigger that doesn't follow it. So if both have got one, the user did the trigger.
+            let isTriggerDone = replacedEvents.contains { other in
+                otherTriggers.contains(other.task.newID) && triggers[other.task.newID]?[task.newID] == nil
+                    && abs(doneAt.timeIntervalSince(other.successor.effectiveFrom)) < Self.tolerance
+            }
             // If the outcome of a trigger can have been deleted, nothing tells whether the user has done that one or the task itself.
-            let isUncertain = uncertain.contains { otherTriggers.contains($0.task) && $0.range.contains(doneAt) }
-            guard !isExplained, !isUncertain else {
+            let isUncertain = uncertain.contains { other in
+                otherTriggers.contains(other.task)
+                    && other.contains(doneAt, replacing: event.start, isFollowUp: triggers[other.task]?[task.newID] != nil)
+            }
+            guard !isExplained, !isTriggerDone, !isUncertain else {
                 continue
             }
             done.append((task.newID, doneAt))
             if belongsToCurrentTasks(doneAt) {
-                deletedEvents[task.id, default: []].append(DeletedEvent(event: event, doneAt: doneAt))
+                deletedEvents[task.id, default: []].append(DeletedEvent(event: event, restoredEvent: MovedTasks.RestoredEvent(doneAt: doneAt)))
             }
         }
         return deletedEvents
@@ -464,9 +508,10 @@ extension MovingTasks {
     /// If the task follows itself, `StudyManager` creates the next event right away, and that can delete the outcome before it is imported.
     static func recordCompletion(_ outcome: Outcome, in scheduler: Scheduler) throws {
         let event = firstVersionWithSameEvent(as: outcome.task).effectiveFrom
+        let restoredEvent = MovedTasks.RestoredEvent(doneAt: outcome.completionDate, outcome: outcome.id)
         try scheduler.updateMovedTasks { movedTasks in
             if outcome.task.schedule.recurrence == nil {
-                movedTasks.restore(event, of: outcome.task.id, doneAt: outcome.completionDate)
+                movedTasks.restore(event, of: outcome.task.id, restoredEvent)
             }
         }
     }
@@ -496,13 +541,15 @@ extension EarlierCompletion {
         let task = versions[versions.count - 1]
         let times = EventTimes(task.schedule)
         let start = task.schedule.startDate
+        // Two devices with the same old data have to write the same.
+        let id = DerivedID.make(from: [user, task.id, String(Int64(versions[0].effectiveFrom.timeIntervalSince1970 * 1000))])
         self.init(
-            // Two devices with the same old data have to write the same.
-            id: DerivedID.make(from: [user, task.id, String(Int64(versions[0].effectiveFrom.timeIntervalSince1970 * 1000))]),
+            // If the outcome was known, it can have been imported before it was deleted.
+            id: deleted.restoredEvent.outcome.map { $0.uuidString.lowercased() } ?? id,
             task: newID,
             date: times.date(of: start),
             time: times.time(of: start),
-            completedAt: deleted.doneAt,
+            completedAt: deleted.restoredEvent.doneAt,
             timeZone: times.timeZone,
             origin: Origin(task: task.id, effectiveFrom: task.effectiveFrom, start: start, restoredFrom: versions.map(\.effectiveFrom)),
             createdAt: deleted.event.triggeredAt

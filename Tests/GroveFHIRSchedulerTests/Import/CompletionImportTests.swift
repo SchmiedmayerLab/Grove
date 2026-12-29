@@ -238,7 +238,7 @@ struct CompletionImportTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [false, true])
     func eventOfAVersionThatFHIRCannotExpressIsNotRestored(isUndone: Bool) throws {
-        func completion(_ id: String, restoredFrom: [Date]) -> EarlierCompletion {
+        func completion(_ id: String, start: Date = Device.today.noon, restoredFrom: [Date]) -> EarlierCompletion {
             EarlierCompletion(
                 id: id,
                 task: "bp",
@@ -246,7 +246,7 @@ struct CompletionImportTests {
                 time: "09:00",
                 completedAt: Device.today.noon,
                 timeZone: .gmt,
-                origin: EarlierCompletion.Origin(task: "old", effectiveFrom: .distantPast, start: Device.today.noon, restoredFrom: restoredFrom)
+                origin: EarlierCompletion.Origin(task: "old", effectiveFrom: .distantPast, start: start, restoredFrom: restoredFrom)
             )
         }
         var device = try Device(.once(on: "2027-01-05", at: "09:00"))
@@ -256,6 +256,8 @@ struct CompletionImportTests {
         }
         #expect(try device.resources([completion("b", restoredFrom: [.distantPast])]).isEmpty)
         #expect(try device.resources([completion("b", restoredFrom: [Device.today.noon])]).count == 1)
+        // On another device, a version with the same id can be about another event.
+        #expect(try device.resources([completion("b", start: Device.today.noon.addingTimeInterval(86_400), restoredFrom: [.distantPast])]).count == 1)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
