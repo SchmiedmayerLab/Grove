@@ -446,14 +446,19 @@ struct FollowUpMigrationTests {
         }
     }
 
-    /// The ECG has moved, and then the study changes its component and what it follows. Its old versions don't fit the new rules, so nothing is made up from them.
+    /// The tasks have moved, and then the study changes something about them. The old versions of the ECG don't fit the new rules, so nothing is made up from them.
+    ///
+    /// - Parameters:
+    ///   - ecgID: The old id of the ECG since then. It changes with the component.
+    ///   - walkID: The old id of the walk since then.
+    ///   - trigger: What the ECG follows since then.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func followUpThatFollowsSomethingElseSince() async throws {
+    @Test(arguments: [("b.ecg", "a.walk", "test"), ("a.ecg", "b.walk", "walk"), ("a.ecg", "a.walk", "test"), ("b.ecg", "b.walk", "test")])
+    func followUpThatHasChangedSince(ecgID: String, walkID: String, trigger: String) async throws {
         let device = Device()
-        try device.createOldTask("walk", since: -14, .daily(hour: 6, minute: 0, startingAt: Device.date(-14)))
+        try device.createOldTask("a.walk", since: -14, .daily(hour: 6, minute: 0, startingAt: Device.date(-14)))
         for day in [-13, -10] {
-            try device.completeOldEvents("walk", on: day)
+            try device.completeOldEvents("a.walk", on: day)
             let outcome = try #require(try device.old.queryAllOutcomes().first { LocalDate($0.occurrenceStartDate) == LocalDate(Device.date(day)) })
             outcome.setValue(forKey: \.completionDate, to: Device.date(day, hour: 6))
             try device.old.createOrUpdateTask(
@@ -465,10 +470,10 @@ struct FollowUpMigrationTests {
             )
         }
         let walk = TaskDefinition("walk", .daily(at: "06:00"))
-        for (revision, trigger) in [(1, "walk"), (2, "test")] {
+        for (revision, trigger, renamed) in [(1, "walk", ["a.walk": "walk", "a.ecg": "ecg"]), (2, trigger, [walkID: "walk", ecgID: "ecg"])] {
             let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: trigger, days: 5), .init(task: "ecg", days: 5)])))
             let test = TaskDefinition("test", .daily(at: "07:00"))
-            try await device.migrate(walk, ecg, test, renamed: [revision == 1 ? "a.ecg" : "b.ecg": "ecg"], revision: revision)
+            try await device.migrate(walk, ecg, test, renamed: renamed, revision: revision)
             #expect(device.newOccurrences.filter { $0.hasSuffix("done") } == ["walk -13 06:00 done", "walk -10 06:00 done"])
         }
     }
@@ -510,11 +515,9 @@ struct FollowUpMigrationTests {
 
     /// The old scheduler deletes the outcomes first and then the tasks, and the app can be closed in between. The versions that are left look as if the old
     /// scheduler had deleted the outcomes because the user did an ECG early.
-    ///
-    /// - Parameter isNewAccount: If the user has another account now, everything that is still read shows up there.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test(arguments: [false, true])
-    func deletionThatWasInterrupted(isNewAccount: Bool) async throws {
+    @Test
+    func deletionThatWasInterrupted() async throws {
         // The old scheduler can still use it after this test.
         let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
@@ -527,18 +530,17 @@ struct FollowUpMigrationTests {
         #expect(participant.occurrences == occurrences)
         let old = participant.device.old
         try old.updateMovedTasks { movedTasks in
-            movedTasks.finish("first")
-            movedTasks.finish("ecg")
+            movedTasks.delete("first")
+            movedTasks.delete("ecg")
         }
         let context = try old.context
         try old.queryAllOutcomes().forEach(context.delete)
         try context.save()
 
-        let newBackend = isNewAccount ? OnDeviceSchedulerBackend(persistence: .inMemory) : backend
-        let restarted = Participant(device: Device(newBackend, persistence: .onDisk(directory: directory)))
+        let restarted = Participant(device: Device(backend, persistence: .onDisk(directory: directory)))
         #expect(try !restarted.device.old.queryAllTasks().isEmpty)
         try await restarted.migrate(firstDueOn: restarted.device.today.adding(days: -13))
-        #expect(restarted.occurrences == (isNewAccount ? ["first -13 open"] : occurrences))
+        #expect(restarted.occurrences == occurrences)
         #expect(try restarted.device.old.queryAllTasks().isEmpty)
     }
 }

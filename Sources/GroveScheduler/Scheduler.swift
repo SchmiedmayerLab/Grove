@@ -992,7 +992,7 @@ extension Scheduler {
     /// - Important: Moved tasks are deleted the next time that the app starts, together with what the user has done. This only shows what is still there. An app
     ///     can still get them with ``queryTasks(for:predicate:sortBy:fetchLimit:prefetchOutcomes:)-(ClosedRange<Date>,_,_,_,_)`` until then, and must not keep them.
     public func showMovedTasksAgain() throws {
-        try updateMovedTasks { $0 = MovedTasks() }
+        try updateMovedTasks { $0.removeAll() }
     }
 
     /// Changes which tasks another scheduler shows, and updates the events and the notifications of this one.

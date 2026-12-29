@@ -19,15 +19,26 @@ package struct MovedTasks: Codable, Hashable, Sendable {
     /// A task that another scheduler shows now.
     package struct Move: Codable, Hashable, Sendable {
         /// The id of the task in the other scheduler.
-        package fileprivate(set) var newID: String
+        package let newID: String
         /// The task set of the other scheduler that the task belongs to.
-        package fileprivate(set) var set: String
+        package let set: String
+        /// The first date that the tasks of the set are about, or `nil` if they are about everything. If a user starts a study over, this tells the enrollments
+        /// apart.
+        package let start: String?
         /// When the task moved, or `nil` if this scheduler didn't have it. It has to be hidden anyway, because the app can still register it here.
         package fileprivate(set) var date: Date?
-        /// Whether the other scheduler has stored everything safely, so that the task is deleted.
+        /// The events whose outcomes this scheduler has deleted although the user did them, each as the date from which its first version was effective.
         ///
-        /// This can be interrupted. What is left then doesn't tell any more what the user has done.
-        package fileprivate(set) var isFinished = false
+        /// This is only decided once. Later, a study can have changed, and what explains the old versions can be deleted.
+        package let restoredEvents: Set<Date>
+
+        package init(newID: String, set: String, start: String? = nil, date: Date?, restoredEvents: Set<Date> = []) {
+            self.newID = newID
+            self.set = set
+            self.start = start
+            self.date = date
+            self.restoredEvents = restoredEvents
+        }
     }
 
     /// The name of the file next to the scheduler's database.
@@ -35,17 +46,14 @@ package struct MovedTasks: Codable, Hashable, Sendable {
 
     /// The moved tasks, by their ids in this scheduler.
     package private(set) var moves: [String: Move] = [:]
+    /// The ids of all tasks that were ever deleted after they had moved. What is left can't explain the versions of other tasks any more.
+    package private(set) var deleted: Set<String> = []
     /// Whether an earlier record was damaged. It isn't known then which tasks were deleted.
     package private(set) var isIncomplete = false
 
     /// The ids of the moved tasks.
     package var ids: Set<String> {
         Set(moves.keys)
-    }
-
-    /// The ids of the moved tasks that are deleted.
-    package var finished: Set<String> {
-        Set(moves.filter(\.value.isFinished).keys)
     }
 
     package init() {}
@@ -73,31 +81,33 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         try JSONEncoder().encode(self).write(to: directory.appending(component: Self.filename), options: options)
     }
 
-    /// Records that a task has moved. If it is known already, the first date stays.
+    /// Records that a task has moved. If it is known already, the first date stays, and so do the events that were restored then.
     ///
     /// - Parameters:
     ///   - id: The id of the task in this scheduler.
-    ///   - newID: Its id in the other scheduler. It is another one if the user has started a study over since. The date is a new one then.
-    ///   - set: The task set of the other scheduler that the task belongs to.
-    ///   - date: When the task moved, or `nil` if this scheduler doesn't have it.
-    package mutating func insert(_ id: String, as newID: String, in set: String, at date: Date?) {
-        // What was deleted already stays deleted, also if the task has another id now.
-        var move = moves[id] ?? Move(newID: newID, set: set, date: date)
-        move.date = move.newID == newID ? move.date ?? date : date
-        move.newID = newID
-        move.set = set
-        moves[id] = move
-    }
-
-    package mutating func finish(_ id: String) {
-        moves[id]?.isFinished = true
-    }
-
-    /// Shows a task here again, unless it is deleted already.
-    package mutating func remove(_ id: String) {
-        if moves[id]?.isFinished == false {
-            moves[id] = nil
+    ///   - move: Where the task has moved. It is another place if the user has started a study over since.
+    package mutating func insert(_ id: String, _ move: Move) {
+        guard var known = moves[id], (known.newID, known.set, known.start) == (move.newID, move.set, move.start) else {
+            moves[id] = move
+            return
         }
+        known.date = known.date ?? move.date
+        moves[id] = known
+    }
+
+    /// Records that a moved task is about to be deleted.
+    package mutating func delete(_ id: String) {
+        deleted.insert(id)
+    }
+
+    /// Shows a task here again.
+    package mutating func remove(_ id: String) {
+        moves[id] = nil
+    }
+
+    /// Shows all tasks here again.
+    mutating func removeAll() {
+        moves = [:]
     }
 }
 #endif

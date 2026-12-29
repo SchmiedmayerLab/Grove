@@ -447,7 +447,7 @@ struct SchedulerMigrationTests {
             #expect(device.newOccurrences == occurrences)
             // The server can still refuse the completion, which has to be read once more then.
             #expect(device.new.pendingChanges.count == 1)
-            #expect(device.old.movedTasks.finished.isEmpty)
+            #expect(device.old.movedTasks.deleted.isEmpty)
             #expect(try device.old.queryAllOutcomes().count == 3)
             await backend.send()
             device.new.disconnect()
@@ -539,7 +539,7 @@ struct SchedulerMigrationTests {
     @Test(arguments: [-1, -3])
     func surveyThatWasNewWhenTheOthersMoved(createdOn day: Int) async throws {
         let device = Device()
-        try device.old.updateMovedTasks { $0.insert("bp", as: "bp", in: Device.set, at: Device.date(-1, hour: 13)) }
+        try device.old.updateMovedTasks { $0.insert("bp", MovedTasks.Move(newID: "bp", set: Device.set, date: Device.date(-1, hour: 13))) }
         try device.createOldTask("survey", since: day, .once(at: Device.date(-5, hour: 9)))
         var tasks = [TaskDefinition("bp", .daily(at: "09:00")), TaskDefinition("survey", .once(on: device.today.adding(days: -5), at: "09:00"))]
         for index in tasks.indices {
@@ -603,8 +603,8 @@ struct SchedulerMigrationTests {
         let device = try makeDeviceWithTwoTasks(OnDeviceSchedulerBackend(persistence: .inMemory))
         try device.old.updateMovedTasks { movedTasks in
             for id in ["bp", "walk"] {
-                movedTasks.insert(id, as: id, in: Device.set, at: .now)
-                movedTasks.finish(id)
+                movedTasks.insert(id, MovedTasks.Move(newID: id, set: Device.set, date: .now))
+                movedTasks.delete(id)
             }
         }
         #expect(try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1) == .done)
@@ -648,16 +648,66 @@ struct SchedulerMigrationTests {
 
     /// The study has replaced a task that had moved. The old scheduler learns this first, and creates the new one with a past.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func taskThatReplacesAMovedOne() async throws {
+    @Test(arguments: [false, true])
+    func taskThatReplacesAMovedOne(hasStartedOver: Bool) async throws {
         let device = Device()
-        try device.old.updateMovedTasks { $0.insert("removed", as: "removed", in: Device.set, at: Device.date(-3)) }
+        let start = hasStartedOver ? device.today.adding(days: -9) : nil
+        // It can have moved on the day on which the user has started over.
+        let move = MovedTasks.Move(newID: "removed", set: Device.set, start: start?.description, date: Device.date(-9, hour: 8))
+        try device.old.updateMovedTasks { $0.insert("removed", move) }
         try device.createOldTask("walk", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(-9)))
         var task = TaskDefinition("walk", .daily(at: "09:00", starting: .on(device.today.adding(days: -9))))
         task.earliestDay = device.today.adding(days: -9)
         task.appliesFromEarliestDay = true
-        #expect(try await device.migrate(task) == .done)
+        #expect(try await device.migration.register(
+            [task],
+            as: Device.set,
+            revision: 1,
+            run: 1,
+            renamed: [:],
+            studyPrefix: "",
+            afterEnding: [],
+            preparation: nil,
+            since: start
+        ) == .done)
         #expect(device.newOccurrences == ["walk 0 09:00"])
+    }
+
+    /// The user has started over, and the server refuses the new task. The one from before was deleted long ago, but the old scheduler has a new one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refusedTaskIsNotDeletedAfterStartingOver() async throws {
+        let directory = makeDirectory()
+        let server = SimulatedServer()
+        await server.refuse { if case .create = $0 { true } else { false } }
+        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        do {
+            let device = Device(backend, persistence: .onDisk(directory: directory))
+            try device.old.updateMovedTasks { movedTasks in
+                movedTasks.insert("bp", MovedTasks.Move(newID: "bp-1", set: Device.set, date: Device.date(-9)))
+                movedTasks.delete("bp")
+            }
+            device.new.disconnect()
+        }
+        let device = Device(backend, persistence: .onDisk(directory: directory))
+        #expect(device.old.tasksMovedBeforeStart == ["bp"])
+        try device.createOldTask(since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
+        _ = try await device.migration.register(
+            [TaskDefinition("bp-2", .daily(at: "09:00"))],
+            as: Device.set,
+            revision: 1,
+            run: 2,
+            renamed: ["bp": "bp-2"],
+            studyPrefix: "",
+            afterEnding: [],
+            preparation: nil,
+            since: device.today
+        )
+        try await eventually {
+            await backend.send()
+            return try device.oldEvents == ["bp 0 09:00"]
+        }
+        #expect(try device.old.queryAllTasks().count == 1)
     }
 
     /// What the old scheduler has belongs to the enrollment before, so it says nothing about the new one.
@@ -670,8 +720,8 @@ struct SchedulerMigrationTests {
             #expect(try await device.migrate(TaskDefinition("bp-1", .daily(every: 14, at: "09:00")), renamed: ["bp": "bp-1"]) == .done)
         }
         let start = device.today.adding(days: -10)
-        // On the day on which the user has started over, a task of the last enrollment had moved, which the study doesn't have any more.
-        try device.old.updateMovedTasks { $0.insert("removed", as: "removed-1", in: Device.set, at: Device.date(-10, hour: 8)) }
+        // This device has only just learned that the user has started over. A task of the last enrollment has moved since, which the study doesn't have any more.
+        try device.old.updateMovedTasks { $0.insert("removed", MovedTasks.Move(newID: "removed-1", set: Device.set, date: Device.date(-1))) }
         var tasks = [TaskDefinition("bp-2", .daily(every: 7, at: "09:00", starting: .on(start))), TaskDefinition("survey", .once(on: start, at: "09:00"))]
         for index in tasks.indices {
             tasks[index].earliestDay = start
