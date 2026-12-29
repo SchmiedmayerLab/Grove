@@ -274,7 +274,7 @@ A server without Firebase has to answer two requests, for one user each. It does
 
 The server handles one such request after another for each user, each in one transaction:
 
-1. If all resources are stored already, exactly like this, it answers `200` and does nothing. The device repeats a request if the answer got lost.
+1. If all resources are stored already, exactly like this, it answers `200` and does nothing. Only the status of this answer counts, not its content. The device repeats a request if the answer got lost.
 2. If `expectedStatuses` is empty, there must not be a resource with this type and id yet (B4). Otherwise, the stored one must have one of these statuses (B5).
 3. If this isn't true for one of the resources, it stores none of them (B9), and answers `409` with a `reason`.
 4. Otherwise, it stores all of them as they are, including everything that it doesn't know (B6), and gives each one a new number that is higher than all earlier ones of this user.

@@ -74,7 +74,7 @@ package struct HTTPServerClient: CustomServerBackend.Server {
 
     package func changes(after cursor: String?) async throws -> CustomServerBackend.Page {
         let query = cursor.map { "?after=" + ($0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "") } ?? ""
-        let answer = try await answer(to: Request(method: "GET", path: path + query, token: token()))
+        let answer = try LosslessJSONValue(parsing: await answer(to: Request(method: "GET", path: path + query, token: token())))
         guard case .array(let resources) = answer["resources"], case .string(let cursor) = answer["cursor"],
               case .boolean(let hasMore) = answer["hasMore"] else {
             throw CocoaError(.coderInvalidValue)
@@ -82,7 +82,10 @@ package struct HTTPServerClient: CustomServerBackend.Server {
         return CustomServerBackend.Page(resources: resources, cursor: cursor, hasMore: hasMore)
     }
 
-    private func answer(to request: Request) async throws -> LosslessJSONValue {
+    /// Sends a request.
+    ///
+    /// - Returns: The content of the answer, if the server has done what it was asked to do.
+    private func answer(to request: Request) async throws -> Data {
         let response = try await send(request)
         func reason() -> String {
             guard let answer = try? LosslessJSONValue(parsing: response.body), case .string(let reason) = answer["reason"] else {
@@ -91,7 +94,7 @@ package struct HTTPServerClient: CustomServerBackend.Server {
             return reason
         }
         switch response.status {
-        case 200: return try LosslessJSONValue(parsing: response.body)
+        case 200: return response.body
         case 400, 409, 413, 422: throw CustomServerBackend.Failure.refused(reason: reason())
         case 401, 403: throw CustomServerBackend.Failure.notAllowed(reason: reason())
         case 410: throw CustomServerBackend.Failure.unknownCursor

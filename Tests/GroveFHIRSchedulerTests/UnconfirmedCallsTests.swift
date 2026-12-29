@@ -97,6 +97,22 @@ struct UnconfirmedCallsTests {
         try FileManager.default.removeItem(at: directory)
     }
 
+    /// If the list can't be read, nobody knows which number is the next one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func addingNeedsTheOtherCalls() throws {
+        let list = try UnconfirmedCalls(user: "x", directory: directory)
+        let call = try list.add([])
+        let folder = try #require(FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL }.last).deletingLastPathComponent()
+        try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: folder.path)
+        #expect(throws: (any Error).self) {
+            try list.add([])
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        #expect(list.all().map(\.id) == [call.id])
+        try FileManager.default.removeItem(at: directory)
+    }
+
     /// A file that something else has written there isn't touched.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

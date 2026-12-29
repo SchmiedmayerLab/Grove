@@ -11,6 +11,7 @@ package import Foundation
 import GroveFHIRContract
 package import GroveFHIRScheduler
 import GroveFoundation
+import Synchronization
 
 
 /// Stores the scheduler's resources on a custom server, and works offline.
@@ -39,6 +40,13 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
         var cursor: String?
     }
 
+    /// The streams that somebody reads. A connection lasts as long as there is at least one.
+    private struct Streams {
+        var number = 0
+        /// The number of the current or last connection.
+        var connection = 0
+    }
+
     /// The server has refused a call, but nobody would hear about it.
     private struct NobodyListens: Error {}
 
@@ -49,6 +57,8 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
     private let isAutomatic: Bool
     private let retryDelay: @Sendable (_ numberOfFailures: Int) -> Duration
     private let subscribers = BackendSubscribers()
+    /// This isn't a part of the actor's state, because a stream can be closed and another one opened before the actor hears about it.
+    nonisolated private let streams = Mutex(Streams())
     /// Held during a request, so that nothing else changes the copy meanwhile.
     private let requestLock = AsyncSemaphore()
 
@@ -56,16 +66,13 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
     private var unconfirmedCalls: UnconfirmedCalls?
     private var unsent: [UnsentCall] = []
     private var isLoaded = false
-    /// Whether there is something to show: the copy from an earlier start, or the first answer or failure of the server.
+    /// Whether there is something to show: the data from an earlier start, a saved change, or the first answer or failure of the server.
     private var hasData = false
-    private var isCaughtUp = false
     /// Whether the last request has failed. The scheduler gets a snapshot when the connection is back, also if nothing has changed.
     private var hasLostConnection = false
     private var generation = 0
-    /// Whether somebody reads the updates.
-    package private(set) var isOpen = false
-    /// Increases whenever the backend is opened.
-    private var session = 0
+    /// The connection in which the device has got everything that the server had.
+    private var caughtUpConnection: Int?
     private var isStopped = false
     private var synchronization: (id: UUID, task: Task<Void, Never>)?
 
@@ -79,12 +86,29 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
         unsent.reduce(into: copy.resources) { $0.load($1.call) }
     }
 
+    private var isOpen: Bool {
+        streams.withLock { $0.number > 0 }
+    }
+
+    /// Whether the device has got everything that the server had when the current connection began.
+    private var isCaughtUp: Bool {
+        caughtUpConnection == streams.withLock { $0.connection }
+    }
+
     nonisolated package var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
-        subscribers.makeStream {
+        streams.withLock { streams in
+            streams.connection += streams.number == 0 ? 1 : 0
+            streams.number += 1
+        }
+        return subscribers.makeStream {
             await self.open()
         } onClose: { [weak self] in
+            guard let self else {
+                return
+            }
+            streams.withLock { $0.number -= 1 }
             Task {
-                await self?.closeIfUnused()
+                await self.closeIfUnused()
             }
         }
     }
@@ -167,7 +191,6 @@ extension CustomServerBackend {
             hasLostConnection = true
             if !hasData {
                 // The scheduler has to know that there is nothing to show yet.
-                hasData = true
                 publish()
             }
             throw error
@@ -176,7 +199,7 @@ extension CustomServerBackend {
 
     /// Gets everything that is new on the server.
     private func fetch() async throws {
-        let session = session
+        let connection = streams.withLock { $0.connection }
         var new = copy
         var hasMore = true
         while hasMore {
@@ -193,8 +216,8 @@ extension CustomServerBackend {
         }
         // The scheduler only sees the pages together. Otherwise, a task could be missing whose old version is on one page and the new one on the next.
         try store(new)
-        // If the backend was closed and opened again in the meantime, this answer can be too old.
-        isCaughtUp = isCaughtUp || session == self.session
+        // If a new connection has begun in the meantime, this answer can be too old for it.
+        caughtUpConnection = connection
     }
 
     /// Sends the oldest call.
@@ -208,10 +231,9 @@ extension CustomServerBackend {
             // The scheduler has to know what is stored instead when it learns about the refusal. It also finds out then if an earlier try has worked, whose
             // answer got lost, and someone has changed the resource since.
             try await fetch()
-            guard !subscribers.isEmpty else {
+            guard subscribers.send(.refused(next.changes, reason: reason)) else {
                 throw NobodyListens()
             }
-            subscribers.send(.refused(next.changes, reason: reason))
         }
         // From here on, the call isn't sent again after a restart. If the app ends before, the server recognizes that it has the resources already.
         unconfirmedCalls?.remove(next.call.id)
@@ -267,15 +289,6 @@ extension CustomServerBackend {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension CustomServerBackend {
     private func open() -> FHIRScheduler.Snapshot? {
-        guard !subscribers.isEmpty else {
-            // The stream was closed again right away.
-            return nil
-        }
-        if !isOpen {
-            isOpen = true
-            isCaughtUp = false
-            session += 1
-        }
         do {
             try load()
         } catch {
@@ -287,9 +300,7 @@ extension CustomServerBackend {
     }
 
     private func closeIfUnused() {
-        if subscribers.isEmpty {
-            isOpen = false
-            isCaughtUp = false
+        if !isOpen {
             synchronization?.task.cancel()
             synchronization = nil
         }
@@ -339,7 +350,6 @@ extension CustomServerBackend {
             try json.canonicalBytes().write(to: file, options: .atomic)
         }
         copy = new
-        hasData = true
     }
 
     private func snapshot() -> FHIRScheduler.Snapshot {
@@ -349,6 +359,7 @@ extension CustomServerBackend {
     @discardableResult
     private func publish() -> FHIRScheduler.Snapshot {
         generation += 1
+        hasData = true
         let snapshot = snapshot()
         subscribers.send(.snapshot(snapshot))
         return snapshot

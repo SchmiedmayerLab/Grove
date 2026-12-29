@@ -79,7 +79,7 @@ package struct UnconfirmedCalls: Sendable {
 
     /// Reads all calls, the oldest first. A file that can't be read is left out and stays.
     package func all() -> [Call] {
-        files().compactMap { file in
+        ((try? files()) ?? []).compactMap { file in
             guard let data = try? Data(contentsOf: file.url), let resources = try? ResourceBundle.decode(data) else {
                 return nil
             }
@@ -91,24 +91,25 @@ package struct UnconfirmedCalls: Sendable {
     package func add(_ resources: [ResourceStore.Entry]) throws -> Call {
         let call = Call(id: UUID(), resources: resources)
         // The time isn't enough for the order, because the clock of a device can be set back.
-        let number = (files().last?.number ?? 0) + 1
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let number = (try files().last?.number ?? 0) + 1
         let file = File(number: number, id: call.id, in: directory)
-        try FileManager.default.prepareForWriting(to: file.url)
         try ResourceBundle.encode(resources.map(\.json)).write(to: file.url, options: .atomic)
         return call
     }
 
     /// Removes a call that the server has confirmed or refused.
     package func remove(_ id: Call.ID) {
-        for file in files() where file.id == id {
+        for file in (try? files()) ?? [] where file.id == id {
             try? FileManager.default.removeItem(at: file.url)
         }
     }
 
     /// The files of all calls, the oldest first.
-    private func files() -> [File] {
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        return files.compactMap(File.init).sorted { $0.number < $1.number }
+    private func files() throws -> [File] {
+        try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .compactMap(File.init)
+            .sorted { $0.number < $1.number }
     }
 }
 

@@ -47,9 +47,16 @@ package final class BackendSubscribers: Sendable {
     }
 
     /// Sends an update to all open streams.
-    package func send(_ update: FHIRScheduler.BackendUpdate) {
+    ///
+    /// - Returns: Whether at least one of them was still open.
+    @discardableResult
+    package func send(_ update: FHIRScheduler.BackendUpdate) -> Bool {
+        var isSent = false
         for continuation in continuations.withLock({ Array($0.values) }) {
-            continuation.yield(update)
+            if case .enqueued = continuation.yield(update) {
+                isSent = true
+            }
         }
+        return isSent
     }
 }

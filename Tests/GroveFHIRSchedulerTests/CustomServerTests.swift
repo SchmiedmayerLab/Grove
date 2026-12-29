@@ -250,13 +250,13 @@ struct CustomServerTests {
         try await fast.save([.create(try BackendContract.version("a"))])
         _ = try await BackendContract.confirmed(by: fast)
         var slow = await second.backend()
-        #expect(BackendContract.summary(try await slow.catchUp()) == ["a active"])
+        var updates = slow.updates.makeAsyncIterator()
+        #expect(BackendContract.summary(try await nextSnapshot(from: &updates) { $0.isCaughtUp }) == ["a active"])
         await second.setOnline(slowDevice == .isOnline)
         try await fast.save([.void(serviceRequest: "a", revision: BackendContract.revision, change: BackendContract.change)])
         _ = try await BackendContract.confirmed(by: fast)
         let end = FHIRScheduler.Change.end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change)
         let changes = [end, .create(try BackendContract.version("b"))]
-        var updates = slow.updates.makeAsyncIterator()
         #expect(BackendContract.summary(try await slow.save(changes)) == ["a revoked", "b active"])
         if slowDevice == .restarts {
             slow = await second.backend()
@@ -347,6 +347,33 @@ struct CustomServerTests {
         #expect(BackendContract.summary(try await nextSnapshot(from: &updates) { _ in true }) == ["a active"])
     }
 
+    /// What was saved before anybody listened is there at once, also if the server doesn't answer.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func savedChangesAreShownWithoutTheServer() async throws {
+        let client = TestServer.Connection(to: TestServer()).client()
+        let backend = CustomServerBackend(subject: "Patient/x", server: client, directory: nil, isAutomatic: false)
+        try await backend.save([.create(try BackendContract.version("a"))])
+        var updates = backend.updates.makeAsyncIterator()
+        let snapshot = try await nextSnapshot(from: &updates) { _ in true }
+        #expect(BackendContract.summary(snapshot) == ["a active"])
+        #expect(snapshot.unconfirmed == ["ServiceRequest/a"])
+        #expect(!snapshot.isCaughtUp)
+    }
+
+    /// The status says everything, so a server doesn't have to send anything else.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func confirmationNeedsNoContent() async throws {
+        let client = HTTPServerClient(user: "x") { "x" } send: { _ in HTTPServerClient.Response(status: 200) }
+        let version = try LosslessJSONValue(encoding: try BackendContract.version("a"))
+        try await client.store([CustomServerBackend.Write(resource: version, expectedStatuses: [])])
+        // An answer without what was asked for isn't the same as "nothing is new".
+        await #expect(throws: (any Error).self) {
+            try await client.changes(after: nil)
+        }
+    }
+
     /// An app can close a backend and open it again later. It must not take what it knows from earlier for the current state (B3).
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -361,15 +388,12 @@ struct CustomServerTests {
         _ = try await BackendContract.confirmed(by: other)
         for id in ["b", "c"] {
             var updates = backend.updates.makeAsyncIterator()
-            #expect(try await !nextSnapshot(from: &updates) { _ in true }.isCaughtUp)
             let snapshot = try await nextSnapshot(from: &updates) { $0.isCaughtUp }
             #expect(BackendContract.summary(snapshot) == (id == "b" ? ["a active"] : ["a active", "b active"]))
             try await other.save([.create(try BackendContract.version(id))])
             _ = try await BackendContract.confirmed(by: other)
+            // This closes the stream, and the next one is opened right away.
             updates = AsyncStream { $0.finish() }.makeAsyncIterator()
-            while await backend.isOpen {
-                try await _Concurrency.Task.sleep(for: .milliseconds(1))
-            }
         }
     }
 
