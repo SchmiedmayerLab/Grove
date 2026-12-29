@@ -60,7 +60,7 @@ struct MovedTasksTests {
         defer {
             subscription.cancel()
         }
-        try scheduler.updateMovedTasks { $0.insert("moved", as: "new-moved", at: .now) }
+        try scheduler.updateMovedTasks { $0.insert("moved", as: "new-moved", in: "set", at: .now) }
         #expect(numberOfChanges == 1)
         #expect(try scheduler.queryEvents(for: range).map(\.task.id) == ["other", "other"])
         #expect(try scheduler.queryEvents(for: range, predicate: #Predicate { $0.id == "moved" }).isEmpty)
@@ -105,7 +105,7 @@ struct MovedTasksTests {
             )
         }
         try tasks.forEach(scheduler.context.insert)
-        try scheduler.updateMovedTasks { $0.insert("moved", as: "new-moved", at: .now) }
+        try scheduler.updateMovedTasks { $0.insert("moved", as: "new-moved", in: "set", at: .now) }
         #expect(try scheduler.hasTasksWithNotifications(for: .now...))
         var requests: [UNNotificationRequest] = []
         let now = Date.now
@@ -113,7 +113,7 @@ struct MovedTasksTests {
             requests.append($0)
         }
         #expect(requests.map { SchedulerNotifications.taskId(fromUserInfo: $0.content.userInfo) } == ["other"])
-        try scheduler.updateMovedTasks { $0.insert("other", as: "new-other", at: .now) }
+        try scheduler.updateMovedTasks { $0.insert("other", as: "new-other", in: "set", at: .now) }
         #expect(try !scheduler.hasTasksWithNotifications(for: .now...))
     }
 
@@ -126,8 +126,8 @@ struct MovedTasksTests {
         try scheduler.updateMovedTasks()
         #expect(!FileManager.default.fileExists(atPath: file.path))
         try scheduler.updateMovedTasks { movedTasks in
-            movedTasks.insert("moved", as: "new-moved", at: .now)
-            movedTasks.insert("deleted", as: "new-deleted", at: .now)
+            movedTasks.insert("moved", as: "new-moved", in: "set", at: .now)
+            movedTasks.insert("deleted", as: "new-deleted", in: "set", at: .now)
             movedTasks.finish("deleted")
         }
         #expect(try MovedTasks(in: directory) == scheduler.movedTasks)
@@ -136,17 +136,23 @@ struct MovedTasksTests {
         #expect(scheduler.tasksMovedBeforeStart.isEmpty)
         // Moving it again changes nothing, unless it has another id in the other scheduler now.
         let movedTasks = scheduler.movedTasks
-        try scheduler.updateMovedTasks { $0.insert("deleted", as: "new-deleted", at: nil) }
+        try scheduler.updateMovedTasks { $0.insert("deleted", as: "new-deleted", in: "set", at: nil) }
         #expect(scheduler.movedTasks == movedTasks)
-        try scheduler.updateMovedTasks { $0.insert("moved", as: "newer-moved", at: nil) }
-        #expect(scheduler.movedTasks.moves["moved"] == MovedTasks.Move(newID: "newer-moved", date: nil))
+        try scheduler.updateMovedTasks { $0.insert("moved", as: "newer-moved", in: "set", at: nil) }
+        #expect(scheduler.movedTasks.moves["moved"] == MovedTasks.Move(newID: "newer-moved", set: "set", date: nil))
+        // The app can register a task here only after it has moved.
+        try scheduler.updateMovedTasks { $0.insert("moved", as: "newer-moved", in: "set", at: .distantPast) }
+        #expect(scheduler.movedTasks.moves["moved"]?.date == .distantPast)
+        // Another id doesn't bring back what was deleted.
+        try scheduler.updateMovedTasks { $0.insert("deleted", as: "newer-deleted", in: "set", at: nil) }
+        #expect(scheduler.movedTasks.finished == ["deleted"])
 
         let restarted = try makeScheduler(.onDisk(directory: directory))
         #expect(restarted.movedTasks == scheduler.movedTasks)
         #expect(restarted.tasksMovedBeforeStart == ["moved", "deleted"])
         // The scheduler shows the task again in between, so a screen can use it.
         try restarted.updateMovedTasks { $0.remove("moved") }
-        try restarted.updateMovedTasks { $0.insert("moved", as: "new-moved", at: .now) }
+        try restarted.updateMovedTasks { $0.insert("moved", as: "new-moved", in: "set", at: .now) }
         #expect(restarted.tasksMovedBeforeStart == ["deleted"])
         try scheduler.showMovedTasksAgain()
         #expect(try MovedTasks(in: directory) == MovedTasks())
@@ -163,7 +169,7 @@ struct MovedTasksTests {
         }
         // Another version, which has to go too.
         _ = try scheduler.createOrUpdateTask(id: "moved", title: "New", instructions: "Instructions", schedule: .daily(hour: 1, minute: 0, startingAt: .today))
-        try scheduler.updateMovedTasks { $0.insert("moved", as: "new-moved", at: .now) }
+        try scheduler.updateMovedTasks { $0.insert("moved", as: "new-moved", in: "set", at: .now) }
         #expect(try scheduler.queryAllTasks().count == 3)
         try scheduler.deleteAllData()
         #expect(try scheduler.queryAllTasks().isEmpty)
@@ -179,11 +185,11 @@ struct MovedTasksTests {
         let directory = try makeDirectory()
         let file = directory.appending(component: "moved-tasks.json")
         let record = try makeScheduler(.onDisk(directory: directory))
-        try record.updateMovedTasks { $0.insert("moved", as: "new-moved", at: .now) }
+        try record.updateMovedTasks { $0.insert("moved", as: "new-moved", in: "set", at: .now) }
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
         let scheduler = try makeScheduler(.onDisk(directory: directory))
         #expect(throws: (any Error).self) {
-            try scheduler.updateMovedTasks { $0.insert("other", as: "new-other", at: .now) }
+            try scheduler.updateMovedTasks { $0.insert("other", as: "new-other", in: "set", at: .now) }
         }
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         #expect(scheduler.movedTasks.ids.isEmpty)
@@ -199,7 +205,7 @@ struct MovedTasksTests {
         let scheduler = try makeScheduler(.onDisk(directory: directory))
         #expect(scheduler.movedTasks.ids.isEmpty)
         #expect(scheduler.movedTasks.isIncomplete)
-        try scheduler.updateMovedTasks { $0.insert("moved", as: "new-moved", at: .now) }
+        try scheduler.updateMovedTasks { $0.insert("moved", as: "new-moved", in: "set", at: .now) }
         #expect(try MovedTasks(in: directory) == scheduler.movedTasks)
         #expect(scheduler.movedTasks.ids == ["moved"])
     }
@@ -212,7 +218,7 @@ struct MovedTasksTests {
         let file = directory.appending(component: "moved-tasks.json")
         try FileManager.default.createDirectory(at: file.appending(component: "folder"), withIntermediateDirectories: true)
         #expect(throws: (any Error).self) {
-            try scheduler.updateMovedTasks { $0.insert("moved", as: "new-moved", at: .now) }
+            try scheduler.updateMovedTasks { $0.insert("moved", as: "new-moved", in: "set", at: .now) }
         }
         #expect(scheduler.movedTasks == MovedTasks())
     }

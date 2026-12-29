@@ -178,6 +178,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         let tasksOfThePast = tasks.filter { $0.isOver(before: earliestDate) }.map(\.id)
         let movingTasks = MovingTasks(
             scheduler: earlierScheduler,
+            set: set,
             newIDs: newIDs,
             studyPrefix: studyPrefix,
             triggers: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.triggers) }).filter { !$0.value.isEmpty },

@@ -217,7 +217,7 @@ The migration moves the data once and then deletes it ([D39](decisions.md#d39-th
 Before a task is deleted, the device records that it is finished. Nothing is restored from its old versions any more then. The old scheduler deletes the completions first, and the app can be closed before the versions are deleted too. The versions that are left would look as if the user had done [other tasks](#tasks-that-follow-others).
 For the same reason, no completion is restored for a task that follows a finished one, for example because it only moves in a later release.
 
-Everything else stays in the old scheduler: tasks that haven't moved, because an app can still use them there, and completions that weren't imported. The app can ask for these completions, and deletes the rest when it doesn't need the old scheduler any more. The migration has a function for both.
+Everything else stays in the old scheduler: tasks that haven't moved, because an app can still use them there, and completions that weren't imported. A moved task also stays if the task set doesn't have it any more before it could be deleted, for example because a study has removed it. What the user did there last is still imported. The app can ask for these completions, and deletes the rest when it doesn't need the old scheduler any more. The migration has a function for both.
 
 If a study task is registered in the old scheduler again after that, for example by `StudyManager`, it stays hidden and is deleted again the next time.
 

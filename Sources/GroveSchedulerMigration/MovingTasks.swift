@@ -23,6 +23,8 @@ struct MovingTasks: EarlierScheduler {
     private typealias EarlierTask = GroveScheduler::Task
 
     let scheduler: Scheduler
+    /// The URI of the task set.
+    let set: String
     /// The new ids of the tasks, by the ids that they have in the old scheduler.
     let newIDs: [String: String]
     /// The beginning of the ids that all tasks of the study have in the old scheduler, also those that the study doesn't have any more.
@@ -46,8 +48,11 @@ struct MovingTasks: EarlierScheduler {
         let versions = allVersions.filter(belongsToCurrentTasks)
         if definition.appliesFromEarliestDay {
             // The old scheduler doesn't have the other tasks any more after they were deleted.
-            let otherMoves = try scheduler.updateMovedTasks().moves.filter { newIDs[$0.key] == $0.value.newID && $0.value.newID != definition.id }
-            let moveDate = otherMoves.values.compactMap(\.date).min().map { LocalDate($0) }
+            let otherMoves = try scheduler.updateMovedTasks().moves.filter { id, move in
+                // The study can have removed some of them since.
+                move.set == set && move.newID != definition.id && newIDs[id] ?? move.newID == move.newID
+            }
+            let moveDate = otherMoves.values.compactMap(\.date).map { LocalDate($0) }.filter { $0 >= earliestDate ?? $0 }.min()
             definition.appliesFromEarliestDay = try moveDate == nil && !hasStudyTask()
             // The study has got this task only since the others have moved, or on the same day. The user would see it as missed since they joined.
             if let date = try moveDate ?? (hasStudyTask(exceptFor: ids, createdBefore: today) ? today : nil),
@@ -77,11 +82,13 @@ struct MovingTasks: EarlierScheduler {
 
     func completions(for user: String) throws -> [EarlierCompletion] {
         let movedTasks = try scheduler.updateMovedTasks()
+        // The study can have removed a task, or changed its component, since it has moved.
+        let newIDs = newIDs.merging(movedTasks.moves.filter { $0.value.set == set }.mapValues(\.newID)) { current, _ in current }
         var descriptor = FetchDescriptor<Outcome>()
         descriptor.relationshipKeyPathsForPrefetching = [\.task]
         let outcomes = try scheduler.context.fetch(descriptor)
         var times: [PersistentIdentifier: EventTimes] = [:]
-        return try deletedCompletions(for: user, without: movedTasks, outcomes: outcomes) + outcomes.compactMap { outcome in
+        return try deletedCompletions(for: user, without: movedTasks, newIDs: newIDs, outcomes: outcomes) + outcomes.compactMap { outcome in
             let task = outcome.task
             guard let newID = newIDs[task.id] else {
                 return nil
@@ -111,7 +118,7 @@ struct MovingTasks: EarlierScheduler {
         let unusedTasks = scheduler.tasksMovedBeforeStart
         let ids = Array(newIDs.keys)
         let latestVersions = FetchDescriptor<EarlierTask>(predicate: #Predicate { ids.contains($0.id) && $0.nextVersion == nil })
-        let existingIDs = Set(try scheduler.context.fetch(latestVersions).map(\.id))
+        let existingIDs = Set(try scheduler.context.fetch(latestVersions).filter(belongsToCurrentTasks).map(\.id))
         let movedTasks = try scheduler.updateMovedTasks { movedTasks in
             for (id, newID) in newIDs {
                 guard tasks.contains(newID) || tasksOfThePast.contains(newID) else {
@@ -119,14 +126,14 @@ struct MovingTasks: EarlierScheduler {
                     movedTasks.remove(id)
                     continue
                 }
-                movedTasks.insert(id, as: newID, at: existingIDs.contains(id) ? .now : nil)
+                movedTasks.insert(id, as: newID, in: set, at: existingIDs.contains(id) ? .now : nil)
                 if isConfirmed, unusedTasks.contains(id) {
                     movedTasks.finish(id)
                 }
             }
         }
         if isConfirmed {
-            try deleteTasks(movedTasks.finished.intersection(newIDs.keys), importedAs: completions)
+            try deleteTasks(movedTasks.finished.intersection(newIDs.keys).intersection(unusedTasks), importedAs: completions)
         }
     }
 
@@ -278,7 +285,12 @@ extension MovingTasks {
     ///
     /// Nothing else is restored, because it wouldn't be certain. If the next event was created after the time of this one, there would still be an outcome. For the
     /// same reason, nothing is restored any more once the migration has deleted something itself.
-    private func deletedCompletions(for user: String, without movedTasks: MovedTasks, outcomes: [Outcome]) throws -> [EarlierCompletion] {
+    private func deletedCompletions(
+        for user: String,
+        without movedTasks: MovedTasks,
+        newIDs: [String: String],
+        outcomes: [Outcome]
+    ) throws -> [EarlierCompletion] {
         guard !movedTasks.isIncomplete else {
             return []
         }
