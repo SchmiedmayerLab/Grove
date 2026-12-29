@@ -43,8 +43,12 @@ package struct HTTPServerClient: CustomServerBackend.Server {
     }
 
     /// The server is there, but can't answer now.
-    package struct Unavailable: Error {
+    package struct Unavailable: Error, CustomStringConvertible {
         let status: Int
+
+        package var description: String {
+            "The server can't answer now. The status is \(status)."
+        }
     }
 
     private let path: String

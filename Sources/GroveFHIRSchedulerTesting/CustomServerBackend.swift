@@ -138,6 +138,7 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
         .seconds(min(1 << min(numberOfFailures, 9), 300))
     }
 
+    @discardableResult
     package func save(_ changes: [FHIRScheduler.Change]) throws -> FHIRScheduler.Snapshot {
         try load()
         let new: [ResourceStore.Entry]
@@ -296,6 +297,8 @@ extension CustomServerBackend {
             return nil
         }
         synchronize()
+        // A snapshot of the last connection can still reach this stream. This one has to replace it.
+        generation += 1
         return hasData ? snapshot() : nil
     }
 

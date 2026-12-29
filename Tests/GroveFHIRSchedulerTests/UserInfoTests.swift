@@ -38,7 +38,7 @@ struct UserInfoTests {
             subject: "Patient/x",
             identifierSystem: "https://example.org/my-app/tasks",
             today: "2027-01-05",
-            now: try DateTime("2027-01-05T08:00:00Z")
+            now: DateTime("2027-01-05T08:00:00Z")
         )
         let revision = FHIRScheduler.TaskSetRevision(set: set, run: 1, revision: revision)
         return planner.plan(registering: [definition], as: revision, in: SchedulerState(store.snapshot(generation: 0))).units.flatMap(\.self)

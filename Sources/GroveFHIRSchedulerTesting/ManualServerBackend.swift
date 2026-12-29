@@ -45,6 +45,7 @@ package actor ManualServerBackend: FHIRScheduler.Backend {
         await server.add(self)
     }
 
+    @discardableResult
     package func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
         numberOfCalls += 1
         return try await backend.save(changes)

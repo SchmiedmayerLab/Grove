@@ -63,7 +63,7 @@ struct DataFormatTests {
             subject: "Patient/example",
             identifierSystem: task.system,
             today: "2026-01-05",
-            now: try DateTime("2026-01-05T08:12:40+01:00")
+            now: DateTime("2026-01-05T08:12:40+01:00")
         )
         try definition.validate()
         let plan = planner.plan(registering: [definition], as: FHIRScheduler.TaskSetRevision(set: set, run: 1, revision: 1), in: SchedulerState())

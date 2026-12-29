@@ -374,6 +374,25 @@ struct CustomServerTests {
         }
     }
 
+    /// A snapshot of the last connection can still reach a stream that is opened in the same moment. The first one of the new connection has to replace it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func newConnectionBeginsWithANewerSnapshot() async throws {
+        let client = TestServer.Connection(to: TestServer()).client()
+        let backend = CustomServerBackend(subject: "Patient/x", server: client, directory: nil, isAutomatic: false)
+        var updates = backend.updates.makeAsyncIterator()
+        let last = try await backend.catchUp()
+        #expect(last.isCaughtUp)
+        updates = backend.updates.makeAsyncIterator()
+        // Both streams were open for a moment, so this is still the same connection.
+        #expect(try await nextSnapshot(from: &updates) { _ in true }.isCaughtUp)
+        updates = AsyncStream { $0.finish() }.makeAsyncIterator()
+        updates = backend.updates.makeAsyncIterator()
+        let first = try await nextSnapshot(from: &updates) { _ in true }
+        #expect(!first.isCaughtUp)
+        #expect(first.generation > last.generation)
+    }
+
     /// An app can close a backend and open it again later. It must not take what it knows from earlier for the current state (B3).
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
