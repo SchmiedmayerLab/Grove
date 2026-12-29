@@ -21,8 +21,8 @@ extension TestServer {
             var isOnline: Bool
             var token = "x"
             var random = SeededGenerator(seed: 0)
-            /// How many of 100 requests get lost, how many of the answers, and how many of the answers about something that was stored.
-            var losses = (requests: 0, answers: 0, confirmations: 0)
+            /// How many of 100 requests and answers get lost, and whether this is only for requests with this method.
+            var losses = (requests: 0, answers: 0, method: String?.none)
         }
 
         private let state: Mutex<State>
@@ -43,10 +43,16 @@ extension TestServer {
             self.state = Mutex(State(isOnline: isOnline))
         }
 
-        /// Loses some of the requests and answers from now on.
-        package func lose(requests: Int = 0, answers: Int = 0, confirmations: Int = 0, seed: UInt64 = 0) {
+        /// Loses some of 100 requests and answers from now on, or none any more.
+        ///
+        /// - Parameters:
+        ///   - requests: How many requests don't reach the server.
+        ///   - answers: How many answers don't reach the device, although the server has done what it was asked to do.
+        ///   - method: `POST` for the requests that store something, `GET` for the others, or `nil` for both.
+        ///   - seed: Decides which ones get lost.
+        package func lose(requests: Int = 0, answers: Int = 0, of method: String? = nil, seed: UInt64 = 0) {
             state.withLock { state in
-                state.losses = (requests, answers, confirmations)
+                state.losses = (requests, answers, method)
                 state.random = SeededGenerator(seed: seed)
             }
         }
@@ -57,10 +63,10 @@ extension TestServer {
                 self.token
             } send: { request in
                 let (losesRequest, losesAnswer) = self.state.withLock { state in
-                    let losses = max(state.losses.answers, request.method == "POST" ? state.losses.confirmations : 0)
+                    let isMeant = state.losses.method == nil || state.losses.method == request.method
                     return (
-                        !state.isOnline || Int.random(in: 0..<100, using: &state.random) < state.losses.requests,
-                        Int.random(in: 0..<100, using: &state.random) < losses
+                        !state.isOnline || Int.random(in: 0..<100, using: &state.random) < (isMeant ? state.losses.requests : 0),
+                        Int.random(in: 0..<100, using: &state.random) < (isMeant ? state.losses.answers : 0)
                     )
                 }
                 guard !losesRequest else {

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveFHIRContract
 @testable import GroveFHIRScheduler
 import GroveFHIRSchedulerTesting
 import ModelsR4
@@ -72,6 +73,30 @@ struct UnconfirmedCallsTests {
         try FileManager.default.removeItem(at: directory)
     }
 
+    /// A backend can send the calls in this order, so it must not depend on the clock, which the user can set back.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func orderDoesNotDependOnTheClock() throws {
+        let list = try UnconfirmedCalls(user: "x", directory: directory)
+        var ids: [UUID] = []
+        for index in 0..<12 {
+            let resource = try #require(ResourceStore.Entry(try LosslessJSONValue(encoding: try BackendContract.completion("c\(index)"))))
+            let call = try list.add([resource])
+            let files = try #require(FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL })
+            let file = try #require(files.first { $0.lastPathComponent.contains(call.id.uuidString) })
+            try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSince1970: 1_000_000 - Double(index) * 60)], ofItemAtPath: file.path)
+            ids.append(call.id)
+        }
+        #expect(try UnconfirmedCalls(user: "x", directory: directory).all().map(\.id) == ids)
+        // The next one comes last, although the first ones are gone.
+        for id in ids.prefix(5) {
+            list.remove(id)
+        }
+        let last = try list.add([])
+        #expect(list.all().map(\.id) == ids.dropFirst(5) + [last.id])
+        try FileManager.default.removeItem(at: directory)
+    }
+
     /// A file that something else has written there isn't touched.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -80,7 +105,8 @@ struct UnconfirmedCallsTests {
         var store = ResourceStore()
         let call = try list.add(try store.apply([.create(try BackendContract.version("a"))]))
         let file = try #require(FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL }.first { $0.pathExtension == "json" })
-        try Data("{}".utf8).write(to: file.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".json"))
+        try Data("{}".utf8).write(to: file.deletingLastPathComponent().appendingPathComponent("2_\(UUID().uuidString).json"))
+        try Data("{}".utf8).write(to: file.deletingLastPathComponent().appendingPathComponent("other.json"))
         try Data().write(to: file.deletingLastPathComponent().appendingPathComponent("notes.txt"))
         #expect(list.all().map(\.id) == [call.id])
         try FileManager.default.removeItem(at: directory)

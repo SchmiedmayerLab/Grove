@@ -16,11 +16,13 @@ import GroveFoundation
 /// Stores the scheduler's resources on a custom server, and works offline.
 ///
 /// This is a proof of concept, and only used by tests. It shows that the scheduler works with any server that can answer the two requests of
-/// ``CustomServerBackend/Server``, and can become a real module when an app needs it. Before that, the copy on the device should move into a database,
-/// because the whole file is written after every change.
+/// ``CustomServerBackend/Server``, and can become a real module when an app needs it. Before that, everything that it keeps on the device should move
+/// into a database: the whole copy is written after every change, and a call whose file is damaged is skipped without a report.
 ///
 /// The backend keeps a copy of what the server has, and a list of the calls that the server hasn't confirmed yet. What the scheduler sees is the copy with
 /// these calls on top. There is never more than one request at a time.
+///
+/// It sends requests by itself as long as somebody reads the ``updates``.
 @available(iOS 18, macOS 15, watchOS 11, *)
 package actor CustomServerBackend: FHIRScheduler.Backend {
     /// A call that the server hasn't confirmed yet.
@@ -28,8 +30,6 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
         let call: UnconfirmedCalls.Call
         /// What the scheduler has passed. After a restart, it is found out from the resources.
         let changes: [FHIRScheduler.Change]
-        /// Whether the server can have stored the call already, because the answer to an earlier try got lost.
-        var mayBeStored: Bool
     }
 
     /// What the device has got from the server.
@@ -38,6 +38,9 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
         /// Marks how much the device has got, or `nil` if it has nothing.
         var cursor: String?
     }
+
+    /// The server has refused a call, but nobody would hear about it.
+    private struct NobodyListens: Error {}
 
     nonisolated package let subject: String
 
@@ -59,6 +62,11 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
     /// Whether the last request has failed. The scheduler gets a snapshot when the connection is back, also if nothing has changed.
     private var hasLostConnection = false
     private var generation = 0
+    /// Whether somebody reads the updates.
+    package private(set) var isOpen = false
+    /// Increases whenever the backend is opened.
+    private var session = 0
+    private var isStopped = false
     private var synchronization: (id: UUID, task: Task<Void, Never>)?
 
     /// The file with the copy.
@@ -92,13 +100,18 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
         server: any Server,
         directory: URL?,
         isAutomatic: Bool = true,
-        retryDelay: @escaping @Sendable (_ numberOfFailures: Int) -> Duration = { .seconds(min(1 << $0, 300)) }
+        retryDelay: @escaping @Sendable (_ numberOfFailures: Int) -> Duration = CustomServerBackend.delay
     ) {
         self.subject = subject
         self.server = server
         self.directory = directory
         self.isAutomatic = isAutomatic
         self.retryDelay = retryDelay
+    }
+
+    /// Twice as long after every failure, but not longer than five minutes.
+    package static func delay(after numberOfFailures: Int) -> Duration {
+        .seconds(min(1 << min(numberOfFailures, 9), 300))
     }
 
     package func save(_ changes: [FHIRScheduler.Change]) throws -> FHIRScheduler.Snapshot {
@@ -111,7 +124,7 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
             return publish()
         }
         let call = try unconfirmedCalls?.add(new) ?? UnconfirmedCalls.Call(resources: new)
-        unsent.append(UnsentCall(call: call, changes: changes, mayBeStored: false))
+        unsent.append(UnsentCall(call: call, changes: changes))
         let snapshot = publish()
         synchronize()
         return snapshot
@@ -142,7 +155,10 @@ extension CustomServerBackend {
         defer {
             requestLock.signal()
         }
-        try load()
+        if try load() {
+            // The server may not be there, but the copy is.
+            publish()
+        }
         do {
             let result = try await requests(self)
             hasLostConnection = false
@@ -160,6 +176,7 @@ extension CustomServerBackend {
 
     /// Gets everything that is new on the server.
     private func fetch() async throws {
+        let session = session
         var new = copy
         var hasMore = true
         while hasMore {
@@ -176,7 +193,8 @@ extension CustomServerBackend {
         }
         // The scheduler only sees the pages together. Otherwise, a task could be missing whose old version is on one page and the new one on the next.
         try store(new)
-        isCaughtUp = true
+        // If the backend was closed and opened again in the meantime, this answer can be too old.
+        isCaughtUp = isCaughtUp || session == self.session
     }
 
     /// Sends the oldest call.
@@ -187,17 +205,13 @@ extension CustomServerBackend {
             new.resources.load(next.call)
             try store(new)
         } catch Failure.refused(let reason) {
-            // The scheduler has to know what is stored instead when it learns about the refusal.
+            // The scheduler has to know what is stored instead when it learns about the refusal. It also finds out then if an earlier try has worked, whose
+            // answer got lost, and someone has changed the resource since.
             try await fetch()
-            // If the call is there, an earlier try has worked, and someone has changed a resource since then.
-            if !next.mayBeStored || !copy.resources.contains(next.call) {
-                subscribers.send(.refused(next.changes, reason: reason))
+            guard !subscribers.isEmpty else {
+                throw NobodyListens()
             }
-        } catch {
-            if let index = unsent.firstIndex(where: { $0.call.id == next.call.id }) {
-                unsent[index].mayBeStored = true
-            }
-            throw error
+            subscribers.send(.refused(next.changes, reason: reason))
         }
         // From here on, the call isn't sent again after a restart. If the app ends before, the server recognizes that it has the resources already.
         unconfirmedCalls?.remove(next.call.id)
@@ -213,6 +227,7 @@ extension CustomServerBackend {
                 backend.publish()
             }
             while let next = backend.unsent.first {
+                try Task.checkCancellation()
                 try await backend.send(next)
             }
         }
@@ -220,7 +235,7 @@ extension CustomServerBackend {
 
     /// Exchanges everything with the server in the background, and tries again until that has worked.
     private func synchronize() {
-        guard isAutomatic, synchronization == nil else {
+        guard isAutomatic, isOpen, !isStopped, synchronization == nil else {
             return
         }
         let id = UUID()
@@ -252,6 +267,15 @@ extension CustomServerBackend {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension CustomServerBackend {
     private func open() -> FHIRScheduler.Snapshot? {
+        guard !subscribers.isEmpty else {
+            // The stream was closed again right away.
+            return nil
+        }
+        if !isOpen {
+            isOpen = true
+            isCaughtUp = false
+            session += 1
+        }
         do {
             try load()
         } catch {
@@ -264,16 +288,27 @@ extension CustomServerBackend {
 
     private func closeIfUnused() {
         if subscribers.isEmpty {
+            isOpen = false
+            isCaughtUp = false
             synchronization?.task.cancel()
             synchronization = nil
-            isCaughtUp = false
         }
     }
 
+    /// Stops the backend as if the app was killed. It doesn't change anything on the device any more, so that a test can create the next one.
+    package func stop() {
+        isStopped = true
+        synchronization?.task.cancel()
+        synchronization = nil
+    }
+
     /// Reads what is there from an earlier start of the app.
-    private func load() throws {
+    ///
+    /// - Returns: Whether there is something to show that nobody has seen yet.
+    @discardableResult
+    private func load() throws -> Bool {
         guard !isLoaded else {
-            return
+            return false
         }
         if let file, FileManager.default.fileExists(atPath: file.path) {
             let json = try LosslessJSONValue(parsing: Data(contentsOf: file))
@@ -284,13 +319,17 @@ extension CustomServerBackend {
             hasData = true
         }
         unconfirmedCalls = try directory.map { try UnconfirmedCalls(user: subject, directory: $0) }
-        unsent = (unconfirmedCalls?.all() ?? []).map { UnsentCall(call: $0, changes: $0.changes, mayBeStored: true) }
+        unsent = (unconfirmedCalls?.all() ?? []).map { UnsentCall(call: $0, changes: $0.changes) }
         hasData = hasData || !unsent.isEmpty
         isLoaded = true
+        return hasData
     }
 
     /// Replaces the copy, on the device first.
     private func store(_ new: Copy) throws {
+        guard !isStopped else {
+            throw CancellationError()
+        }
         if let file {
             let json: LosslessJSONValue = .object([
                 "cursor": new.cursor.map { .string($0) } ?? .null,

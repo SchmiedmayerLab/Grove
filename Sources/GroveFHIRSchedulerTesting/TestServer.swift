@@ -166,7 +166,7 @@ extension TestServer {
         resources[user, default: [:]][reference] = Resource(number: lastNumber, json: json)
     }
 
-    /// Goes back to the state of a backup, so all cursors are invalid.
+    /// Goes back to the state of a backup, or deletes everything if it is empty. All cursors are invalid afterwards.
     package func restore(_ backup: [String: LosslessJSONValue], for user: String) {
         epoch = UUID()
         resources[user] = [:]

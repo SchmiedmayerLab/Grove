@@ -285,15 +285,22 @@ The server handles one such request after another for each user, each in one tra
 { "resources": [ … ], "cursor": "…", "hasMore": false }
 ```
 
-The answer contains the newest form of every resource whose number is higher than the one in the cursor, in the order of the numbers. Without a cursor, it contains everything. Only the server knows what a cursor means. If it can't use one any more, for example because it was restored from a backup, it answers `410`, and the device gets everything again.
-A device must never see a number before a lower one is stored, or it would miss the lower one. This is why the server handles the requests of a user one after another.
+The answer contains the newest form of every resource whose number is higher than the one in the cursor, in the order of the numbers. Without a cursor, it begins with the lowest number.
+
+- **Pages.** The server may return only the first of these resources. `hasMore` is `true` then, and the device asks again with the new cursor. It stores and shows all pages together. Otherwise, it could see that a version has ended, but not the one that replaces it, and the task would be gone (B9).
+- **Order.** A device must never see a number before a lower one is stored, or it would miss the lower one. This is why the server handles the requests of a user one after another.
+- **Cursors that aren't valid any more.** Only the server knows what a cursor means. It answers `410` if the numbers behind it don't count any more, and the device replaces its copy with everything that the server has. This is necessary after the server was restored from a backup, and after the data of the user was deleted: the answer can't say that a resource is gone, so the device would show it for ever. The number alone isn't enough to notice this, because it grows again. `TestServer` puts a random id into every cursor, and chooses a new one in these cases.
 
 | Answer | What the device does |
 |---|---|
-| `200` | Removes the call from its list. |
-| `400`, `409`, `413`, `422` | Gets what is new first, and then reports the call as refused. If an earlier try got no answer, it checks before whether the call is stored anyway: another device can have changed one of the resources since then. |
+| `200` | Adds the resources to its copy, and removes the call from its list. |
+| `400`, `409`, `413`, `422` | Gets what is new first, then reports the call as refused, and removes it from its list. As long as nobody listens, the call stays there. |
 | `401`, `403` | Keeps the list, and reports that it is disconnected. It tries again with the next call from the scheduler. |
-| Everything else, or none | Tries again, and waits longer each time. |
+| Everything else, or none | Tries again, and waits longer each time. When the server answers again, the device gets what is new first. |
+
+A refusal can also mean that an earlier try has worked, but its answer got lost, and another device has changed one of the resources since then. The device can't always tell the two apart, so it reports every refusal. The scheduler [handles both](#what-every-backend-guarantees): it ignores the report if the completion is there, and otherwise plans again with what is stored.
+
+The device sends the calls in the order in which they were made. The order must not depend on the clock, which can be set back.
 
 Everything on the device is the same for all such servers: a copy of what the server has, together with the last cursor, a list of unsent calls in files, and trying again.
 Grove should offer this as a shared helper, so that a new backend only has to send the two requests. The list of unsent calls is the one of the Firebase backend already. The copy in the tests is a single file, which is written completely after every change. The real one should be a database, as [on the device](#on-the-device).
@@ -302,7 +309,7 @@ A server doesn't have to send a push when something changes, but it should. With
 
 The path contains the user, and the server compares it with the token. So the unsent calls of one user can't end up with another one (B8), even if the app sends the wrong token.
 
-A server that allows only the changes in the [security rules](#security-rules) is better protected against a broken app. It has to compare the stored resource with the sent one for that.
+Better than comparing only the status is a server that allows only the changes in the [security rules](#security-rules), for which it has to compare the stored resource with the sent one. This protects it from a broken app. It also covers a rare case: two devices import the same completion from the old scheduler, and the slower one has already undone its own. Otherwise, its form of the completion would replace the stored one.
 
 A FHIR server is one possible custom server. FHIR R4 doesn't require servers to offer everything this needs, in particular creating a resource with a client-defined id only if it doesn't exist, and a complete list of changes in a reliable order. This has to be checked for each server.
 

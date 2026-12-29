@@ -398,6 +398,8 @@ struct FHIRSchedulerTests {
         let devices = [await Device(server, clock), await Device(server, clock)]
         for device in devices {
             #expect(try await device.scheduler.register([Self.task()], as: Self.set, revision: 1) == .done)
+            // Otherwise, both would write exactly the same, and the server wouldn't have to refuse anything.
+            clock.now += 1
         }
         for device in devices {
             await device.backend.send()
@@ -497,6 +499,8 @@ struct FHIRSchedulerTests {
         await eventually { second.states == [.done] }
         for device in [first, second] {
             try await device.scheduler.undoCompletion(of: try device.occurrence)
+            // Otherwise, both would write exactly the same, and the server wouldn't have to refuse anything.
+            clock.now += 1
         }
         await first.backend.send()
         await second.backend.send()

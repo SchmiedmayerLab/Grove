@@ -38,7 +38,31 @@ package struct UnconfirmedCalls: Sendable {
         }
     }
 
-    private static let fileExtension = "json"
+    /// The file of a call. Its name contains a number that increases with every call.
+    private struct File {
+        private static let pathExtension = "json"
+
+        let number: Int
+        let id: Call.ID
+        let url: URL
+
+        init(number: Int, id: Call.ID, in directory: URL) {
+            self.number = number
+            self.id = id
+            self.url = directory.appendingPathComponent("\(number)_\(id.uuidString)", isDirectory: false).appendingPathExtension(Self.pathExtension)
+        }
+
+        /// Returns `nil` for a file that doesn't belong to the list.
+        init?(_ url: URL) {
+            let parts = url.deletingPathExtension().lastPathComponent.split(separator: "_").map(String.init)
+            guard url.pathExtension == Self.pathExtension, parts.count == 2, let number = Int(parts[0]), let id = UUID(uuidString: parts[1]) else {
+                return nil
+            }
+            self.number = number
+            self.id = id
+            self.url = url
+        }
+    }
 
     private let directory: URL
 
@@ -55,34 +79,36 @@ package struct UnconfirmedCalls: Sendable {
 
     /// Reads all calls, the oldest first. A file that can't be read is left out and stays.
     package func all() -> [Call] {
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey])) ?? []
-        let calls = files.compactMap { file -> (date: Date, call: Call)? in
-            guard file.pathExtension == Self.fileExtension, let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
-                  let data = try? Data(contentsOf: file), let resources = try? ResourceBundle.decode(data) else {
+        files().compactMap { file in
+            guard let data = try? Data(contentsOf: file.url), let resources = try? ResourceBundle.decode(data) else {
                 return nil
             }
-            let date = try? file.resourceValues(forKeys: [.creationDateKey]).creationDate
-            return (date ?? .distantPast, Call(id: id, resources: resources))
+            return Call(id: file.id, resources: resources)
         }
-        return calls.sorted { $0.date < $1.date }.map(\.call)
     }
 
     /// Adds a call. When this returns, it survives a restart of the app.
     package func add(_ resources: [ResourceStore.Entry]) throws -> Call {
         let call = Call(id: UUID(), resources: resources)
-        let file = file(of: call.id)
-        try FileManager.default.prepareForWriting(to: file)
-        try ResourceBundle.encode(resources.map(\.json)).write(to: file, options: .atomic)
+        // The time isn't enough for the order, because the clock of a device can be set back.
+        let number = (files().last?.number ?? 0) + 1
+        let file = File(number: number, id: call.id, in: directory)
+        try FileManager.default.prepareForWriting(to: file.url)
+        try ResourceBundle.encode(resources.map(\.json)).write(to: file.url, options: .atomic)
         return call
     }
 
     /// Removes a call that the server has confirmed or refused.
     package func remove(_ id: Call.ID) {
-        try? FileManager.default.removeItem(at: file(of: id))
+        for file in files() where file.id == id {
+            try? FileManager.default.removeItem(at: file.url)
+        }
     }
 
-    private func file(of id: Call.ID) -> URL {
-        directory.appendingPathComponent(id.uuidString, isDirectory: false).appendingPathExtension(Self.fileExtension)
+    /// The files of all calls, the oldest first.
+    private func files() -> [File] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        return files.compactMap(File.init).sorted { $0.number < $1.number }
     }
 }
 
