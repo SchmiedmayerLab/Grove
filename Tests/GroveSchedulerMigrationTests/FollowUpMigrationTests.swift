@@ -240,10 +240,9 @@ struct FollowUpMigrationTests {
             revision: 1,
             run: 1,
             renamed: [:],
-            studyPrefix: "",
+            of: MovingEnrollment(idPrefix: "", number: 2, start: today.adding(days: -5)),
             afterEnding: [],
-            preparation: nil,
-            since: today.adding(days: -5)
+            preparation: nil
         )
         #expect(status == .done)
         // Only the ECG of day -2 belongs to the new enrollment. It doesn't matter whether the old scheduler has deleted its outcome.
@@ -476,6 +475,49 @@ struct FollowUpMigrationTests {
             try await device.migrate(walk, ecg, test, renamed: renamed, revision: revision)
             #expect(device.newOccurrences.filter { $0.hasSuffix("done") } == ["walk -13 06:00 done", "walk -10 06:00 done"])
         }
+    }
+
+    /// The next ECG is still on the screen when it moves, and the user does it before its time. The old scheduler deletes the outcome before it is imported.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func ecgThatIsDoneEarlyOnAnOpenScreen() async throws {
+        let participant = try Participant(joinedOn: -5)
+        try participant.complete("first", on: -4, hour: 9)
+        let old = participant.device.old
+        let event = try #require(try old.queryEvents(for: Device.date(1)..<Device.date(2)).first { $0.task.id == "ecg" })
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first -4 done", "ecg 1 open"])
+        try event.complete(ignoreCompletionPolicy: true)
+        try old.createOrUpdateTask(
+            id: "ecg",
+            title: "Title",
+            instructions: "Instructions",
+            schedule: .once(at: Device.date(5, hour: 12)),
+            shadowedOutcomesHandling: .delete
+        )
+        #expect(try old.queryAllOutcomes().count == 1)
+        for _ in 0..<1000 where participant.occurrences.count < 3 {
+            try await Swift::Task.sleep(for: .milliseconds(5))
+        }
+        #expect(participant.occurrences == ["first -4 done", "ecg 1 done", "ecg 5 open"])
+    }
+
+    /// A release has gone back to the old scheduler after the first ECG was deleted there. What the user has done since then moves like everything else.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func ecgsAfterGoingBackToTheOldScheduler() async throws {
+        let participant = try Participant(joinedOn: -14)
+        let old = participant.device.old
+        try old.updateMovedTasks { movedTasks in
+            movedTasks.insert("first", MovedTasks.Move(newID: "first", set: Device.set, date: Device.date(-30)))
+            movedTasks.delete("first", at: Device.date(-20))
+        }
+        try old.showMovedTasksAgain()
+        try participant.complete("first", on: -13, hour: 18)
+        try participant.complete(on: -8, hour: 9)
+        try participant.complete(on: -3, hour: 9)
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first -13 done", "ecg -8 done", "ecg -3 done", "ecg 2 open"])
     }
 
     /// The server refuses the ECG that the old scheduler has deleted. Only the old versions still tell that the user has done it, so they have to stay.

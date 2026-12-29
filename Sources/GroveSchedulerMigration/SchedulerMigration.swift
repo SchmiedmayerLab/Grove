@@ -15,6 +15,25 @@ import OSLog
 import SwiftData
 
 
+/// The enrollment in a study whose tasks move.
+@available(iOS 18, macOS 15, watchOS 11, *)
+package struct MovingEnrollment: Hashable, Sendable {
+    /// The beginning of the ids that all tasks of the study have in the old scheduler, also those that the study doesn't have any more.
+    let idPrefix: String
+    /// The number of the enrollment.
+    let number: Int
+    /// The first date that the tasks are about, or `nil` for the first enrollment. What the user did before that stays in the old scheduler, and tasks that were
+    /// due once before that don't come back.
+    let start: LocalDate?
+
+    package init(idPrefix: String, number: Int, start: LocalDate?) {
+        self.idPrefix = idPrefix
+        self.number = number
+        self.start = start
+    }
+}
+
+
 /// Moves the tasks of an app from `GroveScheduler` to `GroveFHIRScheduler`, together with what the user has already done.
 ///
 /// ```swift
@@ -75,6 +94,11 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         outcomeSubscription = earlierScheduler.observeNewOutcomes { [weak self] outcome in
             guard let self, let set = earlierScheduler.movedTasks.moves[outcome.task.id]?.set else {
                 return
+            }
+            do {
+                try MovingTasks.recordCompletion(of: outcome.task, in: earlierScheduler)
+            } catch {
+                logger.error("The completion of '\(outcome.task.id)' couldn't be recorded: \(error)")
             }
             Swift::Task { [weak self] in
                 await self?.importCompletions(for: set)
@@ -140,31 +164,27 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
             revision: revision,
             run: run,
             renamed: renamed,
-            studyPrefix: "",
+            of: nil,
             afterEnding: [],
-            preparation: nil,
-            since: nil
+            preparation: nil
         )
     }
 
     /// Registers all tasks of a task set, and moves those that the old scheduler has, but not everything that is in there.
     ///
     /// - Parameters:
-    ///   - studyPrefix: The beginning of the ids that all tasks of the study have in the old scheduler. It only matters for the tasks of a study.
+    ///   - enrollment: The enrollment that the tasks belong to, if they are the ones of a study.
     ///   - endedRuns: Earlier runs of the set that end before that, the first one first.
     ///   - preparation: The number from `FHIRScheduler.beginPreparing()`, if the tasks were prepared.
-    ///   - earliestDate: The first date that the tasks are about. What the user did before stays in the old scheduler, and tasks that were due once before that
-    ///       don't come back.
     package func register( // swiftlint:disable:this function_parameter_count
         _ tasks: [TaskDefinition],
         as set: String,
         revision: Int,
         run: Int,
         renamed: [String: String],
-        studyPrefix: String,
+        of enrollment: MovingEnrollment?,
         afterEnding endedRuns: [FHIRScheduler.EndedRun],
-        preparation: Int?,
-        since earliestDate: LocalDate?
+        preparation: Int?
     ) async throws -> FHIRScheduler.TaskSetStatus {
         let ids = Set(tasks.map(\.id))
         if let missing = renamed.values.sorted().first(where: { !ids.contains($0) }) {
@@ -173,14 +193,13 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         // An old id that is listed belongs to the task it was renamed to, also if a new task uses the same id.
         let newIDs = Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }).merging(renamed) { $1 }
         try FHIRScheduler.TaskSetRevision(set: set, run: run, revision: revision).validate(tasks)
-        let tasksOfThePast = tasks.filter { $0.isOver(before: earliestDate) }.map(\.id)
+        let tasksOfThePast = tasks.filter { $0.isOver(before: enrollment?.start) }.map(\.id)
         let movingTasks = MovingTasks(
             scheduler: earlierScheduler,
             set: set,
             newIDs: newIDs,
-            studyPrefix: studyPrefix,
+            enrollment: enrollment,
             triggers: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.triggers) }).filter { !$0.value.isEmpty },
-            earliestDate: earliestDate,
             tasksOfThePast: tasksOfThePast,
             skipReason: skipReason
         )

@@ -132,7 +132,7 @@ struct MovedTasksTests {
         }
         #expect(try MovedTasks(in: directory) == scheduler.movedTasks)
         #expect(scheduler.movedTasks.ids == ["moved", "deleted"])
-        #expect(scheduler.movedTasks.deleted == ["deleted"])
+        #expect(Set(scheduler.movedTasks.deletionDates.keys) == ["deleted"])
         #expect(scheduler.tasksMovedBeforeStart.isEmpty)
         // Moving it again changes nothing, unless it has another id in the other scheduler now.
         let movedTasks = scheduler.movedTasks
@@ -143,17 +143,19 @@ struct MovedTasksTests {
         // The app can register a task here only after it has moved.
         try scheduler.updateMovedTasks { $0.insert("moved", MovedTasks.Move(newID: "newer-moved", set: "set", date: .distantPast)) }
         #expect(scheduler.movedTasks.moves["moved"]?.date == .distantPast)
-        // What to restore is only decided once, and enrollments are told apart by their start.
+        // What to restore is only decided once, and enrollments are told apart by their numbers.
         let move = MovedTasks.Move(newID: "newer-moved", set: "set", date: nil, restoredEvents: [.now])
         try scheduler.updateMovedTasks { $0.insert("moved", move) }
         #expect(scheduler.movedTasks.moves["moved"]?.restoredEvents.isEmpty == true)
-        let moveAfterStartingOver = MovedTasks.Move(newID: "newer-moved", set: "set", start: "2027-01-05", date: nil, restoredEvents: [.now])
+        try scheduler.updateMovedTasks { $0.restore(.distantPast, of: "moved") }
+        #expect(scheduler.movedTasks.moves["moved"]?.restoredEvents == [.distantPast])
+        let moveAfterStartingOver = MovedTasks.Move(newID: "newer-moved", set: "set", enrollment: 2, date: nil, restoredEvents: [.now])
         try scheduler.updateMovedTasks { $0.insert("moved", moveAfterStartingOver) }
         #expect(scheduler.movedTasks.moves["moved"] == moveAfterStartingOver)
         // Neither another id nor a refusal brings back what was deleted.
         try scheduler.updateMovedTasks { $0.remove("deleted") }
         try scheduler.updateMovedTasks { $0.insert("deleted", MovedTasks.Move(newID: "newer-deleted", set: "set", date: nil)) }
-        #expect(scheduler.movedTasks.deleted == ["deleted"])
+        #expect(Set(scheduler.movedTasks.deletionDates.keys) == ["deleted"])
 
         let restarted = try makeScheduler(.onDisk(directory: directory))
         #expect(restarted.movedTasks == scheduler.movedTasks)
@@ -165,7 +167,7 @@ struct MovedTasksTests {
         try scheduler.showMovedTasksAgain()
         #expect(try MovedTasks(in: directory) == scheduler.movedTasks)
         #expect(scheduler.movedTasks.ids.isEmpty)
-        #expect(scheduler.movedTasks.deleted == ["deleted"])
+        #expect(Set(scheduler.movedTasks.deletionDates.keys) == ["deleted"])
     }
 
     @Test

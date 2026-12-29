@@ -223,7 +223,7 @@ struct RandomHistoryTests {
                 await backend.send()
                 await device.new.refresh()
                 let movedTasks = device.old.movedTasks
-                if status == .done, movedTasks.ids.count == tasks.count, movedTasks.deleted.isEmpty, device.new.pendingChanges.isEmpty, Bool.random(using: &generator) {
+                if status == .done, movedTasks.ids.count == tasks.count, movedTasks.deletionDates.isEmpty, device.new.pendingChanges.isEmpty, Bool.random(using: &generator) {
                     // The next start gets this far, and is interrupted before the versions are deleted too.
                     try device.old.updateMovedTasks { movedTasks in
                         for id in movedTasks.ids {

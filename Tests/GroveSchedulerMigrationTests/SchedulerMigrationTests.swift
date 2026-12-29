@@ -447,7 +447,7 @@ struct SchedulerMigrationTests {
             #expect(device.newOccurrences == occurrences)
             // The server can still refuse the completion, which has to be read once more then.
             #expect(device.new.pendingChanges.count == 1)
-            #expect(device.old.movedTasks.deleted.isEmpty)
+            #expect(device.old.movedTasks.deletionDates.isEmpty)
             #expect(try device.old.queryAllOutcomes().count == 3)
             await backend.send()
             device.new.disconnect()
@@ -485,10 +485,9 @@ struct SchedulerMigrationTests {
                 revision: 1,
                 run: 1,
                 renamed: [:],
-                studyPrefix: "",
+                of: MovingEnrollment(idPrefix: "", number: 2, start: device.today.adding(days: -5)),
                 afterEnding: [],
-                preparation: nil,
-                since: device.today.adding(days: -5)
+                preparation: nil
             ) == .done)
             #expect(device.newOccurrences.filter { $0.hasSuffix("done") } == ["bp -1 09:00 done", "walk -1 09:00 done"])
             #expect(try Set(device.old.queryAllTasks().map(\.id)) == (start == 0 ? ["bp", "walk"] : ["bp"]))
@@ -581,10 +580,9 @@ struct SchedulerMigrationTests {
             revision: 1,
             run: 1,
             renamed: [:],
-            studyPrefix: "",
+            of: hasStartedOver ? MovingEnrollment(idPrefix: "", number: 2, start: start) : nil,
             afterEnding: [],
-            preparation: nil,
-            since: hasStartedOver ? start : nil
+            preparation: nil
         )
         #expect(device.newOccurrences.count == 5)
         await backend.send()
@@ -653,7 +651,7 @@ struct SchedulerMigrationTests {
         let device = Device()
         let start = hasStartedOver ? device.today.adding(days: -9) : nil
         // It can have moved on the day on which the user has started over.
-        let move = MovedTasks.Move(newID: "removed", set: Device.set, start: start?.description, date: Device.date(-9, hour: 8))
+        let move = MovedTasks.Move(newID: "removed", set: Device.set, enrollment: hasStartedOver ? 2 : 1, date: Device.date(-9, hour: 8))
         try device.old.updateMovedTasks { $0.insert("removed", move) }
         try device.createOldTask("walk", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(-9)))
         var task = TaskDefinition("walk", .daily(at: "09:00", starting: .on(device.today.adding(days: -9))))
@@ -665,10 +663,9 @@ struct SchedulerMigrationTests {
             revision: 1,
             run: 1,
             renamed: [:],
-            studyPrefix: "",
+            of: MovingEnrollment(idPrefix: "", number: hasStartedOver ? 2 : 1, start: start),
             afterEnding: [],
-            preparation: nil,
-            since: start
+            preparation: nil
         ) == .done)
         #expect(device.newOccurrences == ["walk 0 09:00"])
     }
@@ -698,10 +695,9 @@ struct SchedulerMigrationTests {
             revision: 1,
             run: 2,
             renamed: ["bp": "bp-2"],
-            studyPrefix: "",
+            of: MovingEnrollment(idPrefix: "", number: 2, start: device.today),
             afterEnding: [],
-            preparation: nil,
-            since: device.today
+            preparation: nil
         )
         try await eventually {
             await backend.send()
@@ -721,7 +717,11 @@ struct SchedulerMigrationTests {
         }
         let start = device.today.adding(days: -10)
         // This device has only just learned that the user has started over. A task of the last enrollment has moved since, which the study doesn't have any more.
-        try device.old.updateMovedTasks { $0.insert("removed", MovedTasks.Move(newID: "removed-1", set: Device.set, date: Device.date(-1))) }
+        // The user has even started over twice on that day.
+        try device.old.updateMovedTasks { movedTasks in
+            movedTasks.insert("removed", MovedTasks.Move(newID: "removed-1", set: Device.set, date: Device.date(-1)))
+            movedTasks.insert("other", MovedTasks.Move(newID: "other-2", set: Device.set, enrollment: 2, date: Device.date(-10, hour: 8)))
+        }
         var tasks = [TaskDefinition("bp-2", .daily(every: 7, at: "09:00", starting: .on(start))), TaskDefinition("survey", .once(on: start, at: "09:00"))]
         for index in tasks.indices {
             tasks[index].earliestDay = start
@@ -733,10 +733,9 @@ struct SchedulerMigrationTests {
             revision: 1,
             run: 2,
             renamed: ["bp": "bp-2"],
-            studyPrefix: "bp",
+            of: MovingEnrollment(idPrefix: "bp", number: 3, start: start),
             afterEnding: [],
-            preparation: nil,
-            since: start
+            preparation: nil
         ) == .done)
         #expect(device.newOccurrences.filter { !$0.hasPrefix("bp-1") } == ["bp-2 -10 09:00", "survey -10 09:00", "bp-2 -3 09:00"])
         #expect(try device.oldEvents.isEmpty)

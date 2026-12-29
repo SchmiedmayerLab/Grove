@@ -39,10 +39,13 @@ extension SchedulerMigration {
                 revision: tasks.revision,
                 run: run.number,
                 renamed: tasks.newIDs,
-                studyPrefix: StudyDefinition.schedulerTaskIDPrefix + study.id.uuidString,
+                of: MovingEnrollment(
+                    idPrefix: StudyDefinition.schedulerTaskIDPrefix + study.id.uuidString,
+                    number: enrollment.number,
+                    start: enrollment.number > 1 ? enrollment.start : nil
+                ),
                 afterEnding: run.endedRuns,
-                preparation: run.preparation,
-                since: enrollment.number > 1 ? enrollment.start : nil
+                preparation: run.preparation
             )
         }
     }
