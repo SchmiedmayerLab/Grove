@@ -195,10 +195,10 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
     private var outcomeObservers: [UUID: @MainActor (Outcome) -> Void] = [:]
     /// The tasks that another scheduler shows now.
     package private(set) var movedTasks = MovedTasks()
+    /// The ids of the tasks that this scheduler hasn't shown since the app was started, because they had moved before. Nothing in the app can still use them.
+    package private(set) var tasksMovedBeforeStart: Set<String> = []
     /// Whether there is a record of moved tasks that couldn't be read when the app started.
     private var hasUnreadableMovedTasks = false
-    /// The users who have signed in since the record could be changed for the last time. The date is `nil` for someone who signs in right now.
-    private var unrecordedSignIns: [(user: String, date: Date?)] = []
     private let movedTasksSubject = PassthroughSubject<Void, Never>()
     /// Sends a value when ``movedTasks`` changes, which changes nothing in the database.
     var movedTasksDidChange: some Publisher<Void, Never> {
@@ -226,6 +226,7 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
             }
             do {
                 movedTasks = try MovedTasks(in: directory)
+                tasksMovedBeforeStart = movedTasks.ids
             } catch {
                 hasUnreadableMovedTasks = true
             }
@@ -734,7 +735,7 @@ extension Scheduler {
     /// Query all upcoming events for a specific task version, in a specific time period.
     public func queryEvents(for task: Task, in range: Range<Date>) throws -> [Event] {
         let taskId = task.id
-        guard !movedTasks.contains(taskId) else {
+        guard !movedTasks.ids.contains(taskId) else {
             return []
         }
         let outcomes = try queryOutcomes(for: range, predicate: #Predicate { $0.id == taskId })
@@ -986,117 +987,49 @@ extension Scheduler {
     /// Shows all tasks again that have moved to another scheduler.
     ///
     /// This scheduler leaves out tasks that were moved with `GroveSchedulerMigration`, in all later versions of the app. If a release has to go back to this
-    /// scheduler, call this when the app starts, and don't move the tasks again. What the user has done in the other scheduler in the meantime stays there.
+    /// scheduler, call this when the app starts, register the tasks here again, and don't move them.
+    ///
+    /// - Important: Moved tasks are deleted the next time that the app starts, together with what the user has done. This only shows what is still there.
     public func showMovedTasksAgain() throws {
-        try updateMovedTasks { $0.removeAll() }
+        try updateMovedTasks { $0 = MovedTasks() }
     }
 
     /// Changes which tasks another scheduler shows, and updates the events and the notifications of this one.
     ///
+    /// - Returns: The new record.
     /// - Throws: An error if this can't be stored, or if the existing record can't be read. Nothing changes then.
-    package func updateMovedTasks(_ update: (inout MovedTasks) -> Void) throws {
+    @discardableResult
+    package func updateMovedTasks(_ update: (inout MovedTasks) -> Void = { _ in }) throws -> MovedTasks {
         var updated = movedTasks
         if hasUnreadableMovedTasks, case .onDisk(let directory) = persistence {
             updated = try MovedTasks(in: directory)
-        }
-        for signIn in unrecordedSignIns {
-            if let last = updated.users.last, !last.hasID(signIn.user) {
-                try assignOutcomes(to: last, before: signIn.date)
-            }
-            try updated.userDidSignIn(signIn.user, at: signIn.date ?? .now, earlierVersions: versions(before: signIn.date))
         }
         update(&updated)
         if updated != movedTasks, case .onDisk(let directory) = persistence {
             try updated.write(to: directory)
         }
         hasUnreadableMovedTasks = false
-        unrecordedSignIns = []
         let hasSameTasks = updated.ids == movedTasks.ids
         movedTasks = updated
+        tasksMovedBeforeStart.formIntersection(updated.ids)
         if !hasSameTasks {
             movedTasksSubject.send()
             manuallyScheduleNotificationRefresh()
         }
+        return updated
     }
 
-    /// Records that a user is signed in now. What this scheduler records from now on belongs to them, and everything else to the users before them.
-    ///
-    /// - Throws: An error if this can't be stored now. The next change to the record includes it.
-    package func userDidSignIn(_ user: String) throws {
-        if unrecordedSignIns.last?.user.isIdentical(to: user) != true {
-            unrecordedSignIns.append((user, nil))
-        }
-        do {
-            try updateMovedTasks { _ in }
-        } catch {
-            // When this works again, more outcomes can have been added, so only the time tells them apart.
-            unrecordedSignIns = unrecordedSignIns.map { ($0.user, $0.date ?? .now) }
-            throw error
-        }
+    /// Deletes everything that this scheduler has recorded. Moved tasks stay hidden, also if the app registers them again.
+    package func deleteAllData() throws {
+        try deleteAllVersions(of: context.fetch(FetchDescriptor<Task>(predicate: #Predicate { $0.previousVersion == nil })))
     }
 
-    /// Whether an outcome belongs to a user, once ``userDidSignIn(_:)`` has worked for the current one.
-    package func isOutcome(_ outcome: Outcome, of user: String) -> Bool {
-        if let owner = outcome[OutcomeOwner.self] {
-            owner.isIdentical(to: user)
-        } else {
-            movedTasks.users.last?.hasID(user) ?? true
-        }
-    }
-
-    /// Records whose outcomes the existing ones are, because someone else signs in.
+    /// Deletes tasks with all of their versions and outcomes, and saves this right away.
     ///
-    /// This doesn't compare when they were completed, because the clock of the device can have been wrong.
-    ///
-    /// - Parameter date: When the next user signed in, if that was some time ago. Later outcomes are theirs.
-    private func assignOutcomes(to user: MovedTasks.User, before date: Date?) throws {
-        let context = try context
-        for outcome in try context.fetch(FetchDescriptor<Outcome>()) where outcome[OutcomeOwner.self] == nil {
-            if date.map({ outcome.completionDate < $0 }) ?? true {
-                outcome[OutcomeOwner.self] = user.id
-            }
-        }
+    /// - Parameter tasks: The first version of each task.
+    package func deleteAllVersions(of tasks: [Task]) throws {
+        try deleteTasks(tasks)
         try context.save()
-    }
-
-    /// When all versions were created, by the ids of their tasks.
-    ///
-    /// - Parameter date: Only versions from before this date count, if there is one.
-    private func versions(before date: Date?) throws -> [String: Set<Date>] {
-        try context.fetch(FetchDescriptor<Task>()).reduce(into: [:]) { versions, task in
-            if date.map({ task.effectiveFrom < $0 }) ?? true {
-                versions[task.id, default: []].insert(task.effectiveFrom)
-            }
-        }
-    }
-
-    /// Deletes what a user has done, for example when they sign out.
-    ///
-    /// The tasks are only deleted if nothing of another user is left, because their outcomes need them. Moved tasks stay hidden.
-    ///
-    /// - Parameter user: The user, or `nil` to delete everything.
-    package func deleteData(of user: String?) throws {
-        if let user {
-            try userDidSignIn(user)
-        }
-        let context = try context
-        let outcomes = try context.fetch(FetchDescriptor<Outcome>())
-        let others = outcomes.filter { outcome in
-            user.map { !isOutcome(outcome, of: $0) } ?? false
-        }
-        guard others.isEmpty else {
-            for outcome in Set(outcomes).subtracting(others) {
-                context.delete(outcome)
-            }
-            try context.save()
-            // An event that was completed early is open again.
-            manuallyScheduleNotificationRefresh()
-            return
-        }
-        try deleteTasks(context.fetch(FetchDescriptor<Task>()))
-        // The users may only be forgotten once everything is gone.
-        try context.save()
-        try updateMovedTasks { $0.removeUsers() }
     }
 
     /// Lets a predicate leave out moved tasks. It stays as it is if nothing has moved.

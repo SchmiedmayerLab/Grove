@@ -7,43 +7,24 @@
 //
 
 #if canImport(Darwin)
-package import Foundation
+import Foundation
 
 
-/// Which tasks of a ``Scheduler`` another scheduler shows now, and whose data the ``Scheduler`` contains.
+/// Which tasks of a ``Scheduler`` another scheduler shows now.
 ///
-/// The ``Scheduler`` keeps moved tasks and their outcomes, but creates no events and no notifications for them any more. An app that doesn't move its tasks
-/// has no such record.
+/// The ``Scheduler`` creates no events and no notifications for them any more, also if the app registers them again. An app that doesn't move its tasks has no
+/// such record.
 @available(iOS 18, macOS 15, watchOS 11, *)
 package struct MovedTasks: Codable, Hashable, Sendable {
-    /// Someone who has signed in on this device.
-    package struct User: Codable, Hashable, Sendable {
-        package let id: String
-        /// When the user signed in, or `nil` for the first one, to whom everything before that belongs too.
-        package let since: Date?
-        /// When all versions were created that there were before the user signed in, by the ids of their tasks.
-        ///
-        /// A version was often created because someone has done something. The dates only identify them, because the clock of the device can have been wrong.
-        fileprivate let earlierVersions: [String: Set<Date>]
-
-        /// Whether this is the user with an id. Two ids that Swift treats as equal can belong to different users.
-        package func hasID(_ id: String) -> Bool {
-            self.id.isIdentical(to: id)
-        }
-    }
-
     /// The name of the file next to the scheduler's database.
     private static let filename = "moved-tasks.json"
 
-    /// Everyone who has signed in, in this order. What the scheduler records belongs to the last one.
-    package private(set) var users: [User] = []
-    /// The moved tasks, and how many users had signed in when each of them moved.
-    private var moves: [String: Int] = [:]
-
     /// The ids of the moved tasks.
-    package var ids: Set<String> {
-        Set(moves.keys)
-    }
+    package private(set) var ids: Set<String> = []
+    /// The ids of the moved tasks that the other scheduler doesn't need any more, because it has stored everything safely.
+    ///
+    /// They are deleted. This can be interrupted, and what is left then doesn't tell any more what the user has done.
+    package private(set) var finished: Set<String> = []
 
     package init() {}
 
@@ -56,12 +37,8 @@ package struct MovedTasks: Codable, Hashable, Sendable {
             return
         }
         let data = try Data(contentsOf: file)
-        do {
-            self = try JSONDecoder().decode(Self.self, from: data)
-        } catch {
-            // It isn't known whose data the scheduler contains, so nobody may get it.
-            users = [User(id: "", since: nil, earlierVersions: [:])]
-        }
+        // If it is damaged, the tasks move once more. This changes nothing in the other scheduler, which has them already.
+        self = (try? JSONDecoder().decode(Self.self, from: data)) ?? MovedTasks()
     }
 
     func write(to directory: URL) throws {
@@ -70,52 +47,17 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         try JSONEncoder().encode(self).write(to: directory.appending(component: Self.filename), options: options)
     }
 
-    package func contains(_ id: String) -> Bool {
-        moves[id] != nil
-    }
-
-    /// Whether a task had already moved when a user signed in for the first time. They have never seen it in this scheduler.
-    package func hadMoved(_ id: String, beforeSignInOf user: String) -> Bool {
-        guard let numberOfUsers = moves[id] else {
-            return false
-        }
-        return numberOfUsers <= users.firstIndex { $0.hasID(user) } ?? users.count
-    }
-
-    /// Who was signed in when a version of a task was created, or `nil` if nobody has signed in yet.
-    ///
-    /// - Parameters:
-    ///   - date: When the version was created.
-    ///   - task: The id of the task.
-    package func owner(ofVersionFrom date: Date, of task: String) -> User? {
-        users.last { $0.earlierVersions[task]?.contains(date) != true }
-    }
-
     package mutating func insert(_ id: String) {
-        moves[id] = moves[id] ?? users.count
+        ids.insert(id)
+    }
+
+    package mutating func finish(_ id: String) {
+        finished.insert(id)
     }
 
     package mutating func remove(_ id: String) {
-        moves[id] = nil
-    }
-
-    mutating func removeAll() {
-        moves = [:]
-    }
-
-    /// Records that a user is signed in now. This changes nothing if they were the last one.
-    ///
-    /// - Parameter versions: When all versions were created that belong to earlier users, by the ids of their tasks.
-    mutating func userDidSignIn(_ id: String, at date: Date, earlierVersions versions: @autoclosure () throws -> [String: Set<Date>]) rethrows {
-        if users.last?.hasID(id) != true {
-            users.append(User(id: id, since: users.isEmpty ? nil : date, earlierVersions: users.isEmpty ? [:] : try versions()))
-        }
-    }
-
-    /// Forgets everyone, after the data was deleted. The next user is the first one again.
-    mutating func removeUsers() {
-        users = []
-        moves = moves.mapValues { _ in 0 }
+        ids.remove(id)
+        finished.remove(id)
     }
 }
 #endif

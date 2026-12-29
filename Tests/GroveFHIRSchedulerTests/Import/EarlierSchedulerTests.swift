@@ -26,15 +26,20 @@ struct EarlierSchedulerTests {
         /// Dates that the user completes while the import is running, one for each time that the completions are read.
         var laterDates: [LocalDate] = []
         var fails = false
+        /// How often it was asked about a task.
+        private(set) var numberOfAdaptations = 0
+        /// The users for whom the completions were read.
         private(set) var users: [String] = []
         private(set) var imports: [Set<String>] = []
+        /// How many completions were stored after each import, and whether the server had confirmed them.
+        private(set) var results: [String] = []
 
         init(_ dates: [LocalDate]) {
             self.dates = dates
         }
 
-        func adapt(_ definition: TaskDefinition, today: LocalDate, for user: String) throws -> TaskDefinition {
-            users.append(user)
+        func adapt(_ definition: TaskDefinition, today: LocalDate) throws -> TaskDefinition {
+            numberOfAdaptations += 1
             guard !fails else {
                 throw Failure()
             }
@@ -43,10 +48,11 @@ struct EarlierSchedulerTests {
             return definition
         }
 
-        func completions(of user: String) throws -> [EarlierCompletion] {
+        func completions(for user: String) throws -> [EarlierCompletion] {
             guard !fails else {
                 throw Failure()
             }
+            users.append(user)
             defer {
                 dates += laterDates.prefix(1)
                 laterDates = Array(laterDates.dropFirst())
@@ -65,8 +71,9 @@ struct EarlierSchedulerTests {
             }
         }
 
-        func didImportCompletions(of tasks: Set<String>) throws {
+        func didImport(_ completions: Set<String>, of tasks: Set<String>, isConfirmed: Bool) throws {
             imports.append(tasks)
+            results.append("\(completions.count) \(isConfirmed ? "confirmed" : "waiting")")
         }
     }
 
@@ -154,7 +161,8 @@ struct EarlierSchedulerTests {
         #expect(Self.states(scheduler) == [.done, .open, .done, .open, .open])
         #expect(other.imports == [["bp"], ["bp"]])
         // The other scheduler is only asked about tasks that aren't stored.
-        #expect(other.users.count == 1)
+        #expect(other.numberOfAdaptations == 1)
+        #expect(other.results == ["2 confirmed", "2 confirmed"])
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -165,7 +173,7 @@ struct EarlierSchedulerTests {
         let scheduler = try Self.makeScheduler(backend)
         let other = OtherScheduler(["2027-01-03"])
         #expect(try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other) == .waiting)
-        #expect(other.users.isEmpty)
+        #expect(other.numberOfAdaptations == 0)
         #expect(other.imports.isEmpty)
         await backend.setOnline(true)
         await eventually { !other.imports.isEmpty }
@@ -184,7 +192,7 @@ struct EarlierSchedulerTests {
         scheduler.disconnect()
         try await scheduler.connect(to: ControllableBackend("Patient/b"))
         try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other)
-        #expect(other.users == ["Patient/b"])
+        #expect(Set(other.users) == ["Patient/b"])
         #expect(await first.saved.isEmpty)
     }
 
@@ -200,6 +208,11 @@ struct EarlierSchedulerTests {
         #expect(scheduler.pendingChanges.count == 2)
         #expect(Self.states(scheduler) == [.open, .done, .open, .open])
         #expect(other.imports == [["bp"]])
+        // The other scheduler must not delete anything before the server has it.
+        #expect(other.results == ["1 waiting"])
+        await backend.send()
+        try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other)
+        #expect(other.results == ["1 waiting", "1 confirmed"])
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -353,20 +366,5 @@ struct EarlierSchedulerTests {
         #expect(try await status == .done)
         #expect(other.imports == [["bp"]])
         #expect(outdated.imports.isEmpty)
-    }
-
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func reportsWhoSignsIn() throws {
-        let scheduler = try Self.makeScheduler(nil)
-        var users: [String] = []
-        scheduler.didConnect = { users.append($0) }
-        #expect(scheduler.user == nil)
-        scheduler.startConnecting(to: ControllableBackend("Patient/a"))
-        #expect(scheduler.user == "Patient/a")
-        scheduler.disconnect()
-        #expect(scheduler.user == nil)
-        scheduler.startConnecting(to: ControllableBackend("Patient/b"))
-        #expect(users == ["Patient/a", "Patient/b"])
     }
 }

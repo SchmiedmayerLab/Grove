@@ -17,16 +17,20 @@ package protocol EarlierScheduler: Sendable {
     /// - Parameters:
     ///   - definition: A task that isn't stored yet.
     ///   - today: The current date on this device.
-    ///   - user: The reference to the user who is signed in.
-    func adapt(_ definition: TaskDefinition, today: LocalDate, for user: String) throws -> TaskDefinition
+    func adapt(_ definition: TaskDefinition, today: LocalDate) throws -> TaskDefinition
 
     /// All completions of the tasks that move, also those that were imported before.
-    func completions(of user: String) throws -> [EarlierCompletion]
+    ///
+    /// - Parameter user: The reference to the user who is signed in, to whom the completions belong from now on.
+    func completions(for user: String) throws -> [EarlierCompletion]
 
     /// Is called when all completions are stored. The user can complete something in the other scheduler until then, but not afterwards.
     ///
     /// It is called again if the stored tasks have changed since, for example because the server has refused one of them.
     ///
-    /// - Parameter tasks: The ids of all tasks that have a version in this scheduler. The completions of others can't be imported yet.
-    func didImportCompletions(of tasks: Set<String>) throws
+    /// - Parameters:
+    ///   - completions: The ids of all stored completions.
+    ///   - tasks: The ids of all tasks that have a version in this scheduler. The completions of others can't be imported yet.
+    ///   - isConfirmed: Whether the server has confirmed everything, so that nothing can get lost any more.
+    func didImport(_ completions: Set<String>, of tasks: Set<String>, isConfirmed: Bool) throws
 }

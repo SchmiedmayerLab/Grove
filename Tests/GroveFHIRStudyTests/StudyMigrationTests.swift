@@ -180,6 +180,22 @@ struct StudyMigrationTests {
         }
     }
 
+    /// The study gets a task together with the new scheduler. The user has never seen it, so they haven't missed it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true])
+    func taskThatIsNewInTheStudy(hasOldData: Bool) async throws {
+        let device = Device()
+        if hasOldData {
+            try await device.manager.enroll(in: study(), enrollmentDate: Device.date(-18))
+        }
+        let newStudy = try study { $0.addSchedule(140, of: 1, .repeated(.weekly(weekday: nil, hour: 0))) }
+        #expect(try await device.migration.register(newStudy, for: StudyParticipation(joinedOn: device.today.adding(days: -18))) == .done)
+        // Without old data, nobody knows that the task is new. It counts from the enrollment then, like all others.
+        let expected = hasOldData ? ["140 3", "140 10", "140 17"] : ["140 -18", "140 -11", "140 -4", "140 3", "140 10", "140 17"]
+        #expect(device.newOccurrences().filter { $0.hasPrefix("140") } == expected)
+        #expect(device.newOccurrences().filter { $0.hasPrefix("110") } == ["110 -18", "110 -4", "110 10"])
+    }
+
     /// The user has left and joined again before this device is updated. Nothing in between was missed.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

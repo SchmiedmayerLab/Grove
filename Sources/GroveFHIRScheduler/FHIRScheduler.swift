@@ -43,6 +43,7 @@ public import Observation
 /// - ``init(identifierSystem:backend:)``
 /// - ``connect(to:)``
 /// - ``disconnect()``
+/// - ``loadingState-swift.property``
 /// - ``isConnected``
 /// - ``isCaughtUp``
 /// - ``pendingChanges``
@@ -152,7 +153,7 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     public let identifierSystem: String
 
     /// The reference to the user who is signed in.
-    package private(set) var user: String?
+    private(set) var user: String?
     private var state = SchedulerState()
     /// The latest snapshot without its resources.
     private var snapshot: Snapshot?
@@ -169,8 +170,6 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// The backend to connect to when Grove configures the module.
     @ObservationIgnored private var initialBackend: (any Backend)?
     @ObservationIgnored private var connection: Connection?
-    /// Is called with the reference to the user whenever the app connects the scheduler.
-    @ObservationIgnored package var didConnect: (@MainActor (_ user: String) -> Void)?
     /// Is sent when the app has said whether someone is signed in.
     @ObservationIgnored private let knowsUser = OneTimeSignal()
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
@@ -228,7 +227,7 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     }
 
     /// Whether anything is stored about tasks of the user, also if they are over.
-    package var hasTasks: Bool {
+    var hasTasks: Bool {
         !state.histories.isEmpty
     }
 
@@ -336,7 +335,6 @@ extension FHIRScheduler {
             }
         }
         knowsUser.send()
-        didConnect?(backend.subject)
         return connection
     }
 
@@ -925,10 +923,11 @@ extension FHIRScheduler {
                 today: LocalDate(date, in: timeZone),
                 now: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)
             )
-            let resources = planner.resources(for: try earlierScheduler.completions(of: connection.backend.subject), in: state)
+            let resources = planner.resources(for: try earlierScheduler.completions(for: connection.backend.subject), in: state)
                 .filter { stored.insert($0.id?.value?.string ?? "").inserted }
             guard !resources.isEmpty else {
-                try earlierScheduler.didImportCompletions(of: state.registeredTasks(system: identifierSystem))
+                let tasks = state.registeredTasks(system: identifierSystem)
+                try earlierScheduler.didImport(state.recordIDs, of: tasks, isConfirmed: isCaughtUp && pendingChanges.isEmpty)
                 return .complete
             }
             // Servers limit how much can be stored at once.
@@ -953,7 +952,7 @@ extension FHIRScheduler {
         )
         return switch operation.kind {
         case let .register(tasks, revision, earlierScheduler):
-            planner.plan(registering: try adapt(tasks, from: earlierScheduler, today: planner.today, for: planner.subject), as: revision, in: state)
+            planner.plan(registering: try adapt(tasks, from: earlierScheduler, today: planner.today), as: revision, in: state)
         case let .end(run, date):
             planner.plan(ending: operation.set, run: run, on: date, in: state)
         case .importCompletions:
@@ -962,17 +961,12 @@ extension FHIRScheduler {
     }
 
     /// Adds what the user already had to the tasks that aren't stored yet.
-    private func adapt(
-        _ tasks: [TaskDefinition],
-        from earlierScheduler: (any EarlierScheduler)?,
-        today: LocalDate,
-        for user: String
-    ) throws -> [TaskDefinition] {
+    private func adapt(_ tasks: [TaskDefinition], from earlierScheduler: (any EarlierScheduler)?, today: LocalDate) throws -> [TaskDefinition] {
         guard let earlierScheduler else {
             return tasks
         }
         let registered = state.registeredTasks(system: identifierSystem)
-        return try tasks.map { registered.contains($0.id) ? $0 : try earlierScheduler.adapt($0, today: today, for: user) }
+        return try tasks.map { registered.contains($0.id) ? $0 : try earlierScheduler.adapt($0, today: today) }
     }
 
     /// Whether the server has refused the same changes twice. The scheduler only tries again the next time the app starts.

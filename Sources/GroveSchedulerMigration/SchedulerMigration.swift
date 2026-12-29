@@ -28,8 +28,8 @@ import SwiftData
 /// )
 /// ```
 ///
-/// Afterwards, the tasks and their completions are in the `FHIRScheduler`. The old `Scheduler` keeps its data, but doesn't show the tasks any more and
-/// doesn't remind about them.
+/// Afterwards, the tasks and their completions are in the `FHIRScheduler`. The old `Scheduler` doesn't show the tasks any more, and doesn't remind about them.
+/// The next time that the app starts, they are deleted there, if the server has confirmed everything by then.
 ///
 /// ## Topics
 ///
@@ -71,16 +71,9 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
 
     @_documentation(visibility: internal)
     public func configure() {
-        // The old scheduler doesn't know whose data it contains, so this has to notice when someone else signs in.
-        scheduler.didConnect = { [weak self] user in
-            self?.userDidSignIn(user)
-        }
-        if let user = scheduler.user {
-            userDidSignIn(user)
-        }
         // A screen that was open while its task moved can still complete it in the old scheduler.
         outcomeSubscription = earlierScheduler.observeNewOutcomes { [weak self] outcome in
-            guard let self, earlierScheduler.movedTasks.contains(outcome.task.id) else {
+            guard let self, earlierScheduler.movedTasks.ids.contains(outcome.task.id) else {
                 return
             }
             for (set, movingTasks) in movingTasks where movingTasks.newIDs[outcome.task.id] != nil {
@@ -103,15 +96,6 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         }
     }
 
-    private func userDidSignIn(_ user: String) {
-        do {
-            try earlierScheduler.userDidSignIn(user)
-        } catch {
-            // Nothing moves until this works, because the first step of every move does it again.
-            logger.error("The user couldn't be recorded: \(error)")
-        }
-    }
-
     /// Registers all tasks of a task set, and moves those that the old scheduler has.
     ///
     /// Call this instead of `FHIRScheduler.register(_:as:revision:run:)` whenever the app starts, as long as there can be users whose data hasn't moved. It does
@@ -127,8 +111,11 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     ///
     /// If the server can't be reached, this returns `TaskSetStatus.waiting`, and the tasks stay in the old scheduler until it can.
     ///
-    /// The old scheduler doesn't know whose data it contains. What it contains when `FHIRScheduler.connect(to:)` is called for the first time belongs to that
-    /// user. When someone else signs in later, only what is recorded from then on belongs to them. The first user still gets the rest when they come back.
+    /// Moved tasks are deleted in the old scheduler as soon as nothing can get lost any more: the app was started again, and the server has confirmed
+    /// everything. A task stays there if one of its outcomes couldn't be imported, see ``unimportedOutcomes()``.
+    ///
+    /// Everything in the old scheduler moves to the user who is signed in when you call this. If different people can sign in on a device, call
+    /// ``deleteEarlierData()`` when someone signs out. Otherwise, the next user gets what hasn't moved yet.
     ///
     /// - Parameters:
     ///   - tasks: All tasks of the set, also those that have moved before.
@@ -196,31 +183,23 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         )
     }
 
-    /// The outcomes in the old scheduler that belong to the user who is signed in, but aren't in the new one.
+    /// The outcomes in the old scheduler that aren't in the new one.
     ///
-    /// These are the outcomes of tasks that haven't moved, for example because the app doesn't have them any more. If nobody is signed in, these are the
-    /// outcomes of all users, so call this before `FHIRScheduler.disconnect()`. As long as `FHIRScheduler.isConnected` is `false`, it isn't known which outcomes
-    /// were imported, so these are all of the user's.
+    /// These are the outcomes of tasks that haven't moved, for example because the app doesn't have them any more. As long as `FHIRScheduler.isConnected` is
+    /// `false`, it isn't known which ones were imported, so these are all that the old scheduler still has.
     public func unimportedOutcomes() throws -> [Outcome] {
-        let user = scheduler.user
-        if let user {
-            try earlierScheduler.userDidSignIn(user)
-        }
         let imported = scheduler.recordIDs
-        return try earlierScheduler.context.fetch(FetchDescriptor<Outcome>()).filter { outcome in
-            !imported.contains(outcome.completionID) && user.map { earlierScheduler.isOutcome(outcome, of: $0) } ?? true
-        }
+        return try earlierScheduler.context.fetch(FetchDescriptor<Outcome>()).filter { !imported.contains($0.completionID) }
     }
 
-    /// Deletes what the user who is signed in has done in the old scheduler, for example when they sign out.
+    /// Deletes all tasks and outcomes in the old scheduler, also those that haven't moved.
     ///
-    /// This also deletes the old tasks, unless outcomes of another user are left, which need them. If nobody is signed in, it deletes the data of all users.
-    /// Tasks that have moved stay in the new scheduler, also for the next user.
+    /// Call this when the app doesn't need the old scheduler any more, or when the user signs out. Tasks that have moved stay in the new scheduler.
     ///
-    /// If the data stays, nobody else gets it in the new scheduler, but it is still on the device. Before you call this, check whether there are
-    /// ``unimportedOutcomes()`` or changes that the server doesn't have yet, which `FHIRScheduler.pendingChanges` contains. They would be lost.
+    /// Before you call this, check whether there are ``unimportedOutcomes()``, or changes that the server doesn't have yet, which
+    /// `FHIRScheduler.pendingChanges` contains. They would be lost.
     public func deleteEarlierData() throws {
-        try earlierScheduler.deleteData(of: scheduler.user)
+        try earlierScheduler.deleteAllData()
     }
 }
 
