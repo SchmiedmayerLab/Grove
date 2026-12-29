@@ -60,6 +60,12 @@ struct StudyTasksTests {
             "study.1.abcdef00-0000-4000-8000-000000000003"
         ])
         #expect(tasks.definitions.map(\.component) == Array(repeating: "urn:uuid:abcdef00-0000-4000-8000-000000000001", count: 2))
+        // Nobody has to read the id to find out where a task comes from.
+        #expect(tasks.definitions[0].values == [
+            "study.id": "abcdef00-0000-4000-8000-0000000000ab",
+            "study.enrollment": 1,
+            "study.schedule": "abcdef00-0000-4000-8000-000000000002"
+        ])
         #expect(tasks.revision == 1_000_050)
         #expect(StudyTasks.set(of: TestStudy.id) == "https://grovealliance.org/fhir/study/task-sets/abcdef00-0000-4000-8000-0000000000ab")
         #expect(tasks.newIDs == [
@@ -71,18 +77,6 @@ struct StudyTasksTests {
 
         participation.rejoin(on: "2027-05-01", .startOver)
         #expect(try self.tasks(of: study, for: participation).definitions[0].id == "study.2.abcdef00-0000-4000-8000-000000000002")
-    }
-
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func readingAnIdentifier() throws {
-        let value = "study.3.abcdef00-0000-4000-8000-000000000002"
-        let id = try #require(StudyTaskID(TaskIdentifier(system: "https://example.org", value: value)))
-        #expect(id.enrollment == 3)
-        #expect(id.schedule == TestStudy.uuid(2))
-        for invalid in ["bp", value.uppercased(), value + ".1", value.replacing("study.3", with: "study.03"), value.replacing("study.3", with: "study.0")] {
-            #expect(StudyTaskID(TaskIdentifier(system: "https://example.org", value: invalid)) == nil, "\(invalid)")
-        }
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

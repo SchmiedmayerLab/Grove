@@ -50,7 +50,7 @@ struct StudyRegistrationTests {
         /// The tasks that are due between two dates, such as `1 10 2027-01-05 done` with the enrollment and the number of the schedule.
         var occurrences: [String] {
             scheduler.occurrences(in: "2027-01-01"..."2027-03-31").map { occurrence in
-                let id = StudyTaskID(occurrence.id.task)
+                let id = StudyTaskOrigin(occurrence)
                 let schedule = (100...199).first { TestStudy.uuid($0) == id?.schedule }
                 return "\(id?.enrollment ?? 0) \(schedule ?? 0) \(occurrence.date) \(occurrence.state)"
             }
@@ -84,7 +84,7 @@ struct StudyRegistrationTests {
         }
 
         func complete(_ schedule: Int, on date: LocalDate) async throws {
-            let occurrence = try #require(scheduler.occurrences(on: date).first { StudyTaskID($0.id.task)?.schedule == TestStudy.uuid(schedule) })
+            let occurrence = try #require(scheduler.occurrences(on: date).first { StudyTaskOrigin($0)?.schedule == TestStudy.uuid(schedule) })
             _ = try await scheduler.complete(occurrence)
             await backend.send()
         }
@@ -559,7 +559,7 @@ struct StudyRegistrationTests {
         try await app.start(study, participation)
         // The missed one stays in the history. An app can tell that the study doesn't have it any more.
         let occurrence = try #require(app.scheduler.occurrences(on: "2027-01-11").first)
-        #expect(StudyTaskID(occurrence.id.task)?.schedule == TestStudy.uuid(120))
+        #expect(StudyTaskOrigin(occurrence)?.schedule == TestStudy.uuid(120))
         #expect(study.studyDefinition.component(for: occurrence, in: participation) == nil)
         #expect(try self.study().studyDefinition.component(for: occurrence, in: participation)?.id == TestStudy.uuid(2))
     }
@@ -582,6 +582,10 @@ struct StudyRegistrationTests {
         // The first one is the app's own task, which doesn't come from the study.
         #expect(occurrences.map(\.id.task.value) == ["own", "study.1." + TestStudy.uuid(110).lowercase])
         #expect(components() == [nil, TestStudy.uuid(1)])
+        #expect(StudyTaskOrigin(occurrences[0]) == nil)
+        let origin = try #require(StudyTaskOrigin(occurrences[1]))
+        #expect((origin.study, origin.enrollment) == (TestStudy.id, 1))
+        #expect((origin.component, origin.schedule) == (TestStudy.uuid(1), TestStudy.uuid(110)))
         // The user can still look at it after a break, but not do a task of an enrollment that is over.
         participation.leave(on: "2027-01-06")
         participation.rejoin(on: "2027-01-08", .resume)
@@ -602,7 +606,7 @@ struct StudyRegistrationTests {
         today.set("2027-01-06")
         let newStudy = try study(revision: 2) { $0.addSchedule(130, of: 2, .repeated(.daily(hour: 9))) }
         try await app.start(newStudy, participation)
-        let occurrences = app.scheduler.occurrences(in: "2027-01-05"..."2027-01-06").filter { StudyTaskID($0.id.task)?.schedule == TestStudy.uuid(130) }
+        let occurrences = app.scheduler.occurrences(in: "2027-01-05"..."2027-01-06").filter { StudyTaskOrigin($0)?.schedule == TestStudy.uuid(130) }
         #expect(occurrences.map(\.state) == [.done, .open])
         #expect(occurrences.map { newStudy.studyDefinition.component(for: $0, in: participation)?.id } == [TestStudy.uuid(1), TestStudy.uuid(2)])
     }

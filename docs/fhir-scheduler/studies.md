@@ -96,9 +96,10 @@ All UUIDs are written in lowercase. Swift writes them in uppercase and Kotlin in
 | Task set | `https://grovealliance.org/fhir/study/task-sets/<study id>` |
 | Task identifier | The `system` is the app's own one. The `value` is `study.<enrollment>.<schedule id>`, for example `study.1.0b8d9a4e-6c0f-4f4f-9d3a-0a4d6b2f7c11`. |
 | `instantiatesCanonical` | `urn:uuid:<component id>` |
+| [Values](data-format.md#values-of-the-app) | `study.id` (`string`): the id of the study. `study.enrollment` (`integer`): the number of the enrollment. `study.schedule` (`string`): the id of the schedule. |
 | Revision | rules version × 1,000,000 + the revision of the study |
 
-- **The identifier** only says which schedule of which enrollment a task comes from ([D41](decisions.md#d41-the-id-of-a-study-task-only-contains-its-schedule)). The ids of schedules have to be unique among all studies of an app. If two studies have a schedule with the same id, the scheduler reports that the task belongs to another task set.
+- **The identifier** makes sure that all devices mean the same task ([D41](decisions.md#d41-the-id-of-a-study-task-only-contains-its-schedule)). Nobody has to read it, because the values say where the task comes from. The ids of schedules have to be unique among all studies of an app. If two studies have a schedule with the same id, the scheduler reports that the task belongs to another task set.
 - **The component** is in `instantiatesCanonical` of every version. An app uses it to find out what the user has to do: it takes the component from the version of the occurrence, and looks it up in the study.
   A schedule should keep its component. If it gets another one, it stays the same task, and its old completions count for it too. They still show what the user has done, because they point to the old version. A new component should get a new schedule with a new id.
 - **The rules version** is **1**. It is the version of the rules in this document. As soon as the first app uses them, it increases whenever they change, on all platforms.

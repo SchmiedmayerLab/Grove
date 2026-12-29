@@ -31,6 +31,8 @@ public struct TaskVersion: Identifiable, Hashable, Sendable {
     public let reminder: TaskDefinition.Reminder?
     /// The canonical URL of the study component that the task comes from.
     public let component: String?
+    /// What the app has attached to the task.
+    public let values: [String: TaskDefinition.Value]
 
     let storedSchedule: StoredSchedule
     private let shared: SharedResource<ServiceRequest>
@@ -116,6 +118,8 @@ extension TaskVersion {
         self.completionPolicy = try TaskDefinition.CompletionPolicy(serviceRequest)
         self.reminder = try TaskDefinition.Reminder(serviceRequest)
         self.component = serviceRequest.instantiatesCanonical?.first?.value?.description
+        let values = serviceRequest.extensions(named: SchedulerFormat.Extension.value).compactMap(TaskDefinition.Value.pair(in:))
+        self.values = Dictionary(values) { first, _ in first }
         self.storedSchedule = try StoredSchedule(timing)
         guard !storedSchedule.triggers.contains(where: { $0.task == task && $0.days == 0 }) else {
             throw UnsupportedFormat("The task follows itself on the same day.")
@@ -266,6 +270,46 @@ extension TaskDefinition.Reminder {
 }
 
 
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskDefinition.Value {
+    private init?(_ value: ModelsR4.Extension.ValueX?) {
+        switch value {
+        case .string(let value):
+            guard let value = value.value?.string else {
+                return nil
+            }
+            self = .string(value)
+        case .integer(let value):
+            guard let value = value.value?.integer else {
+                return nil
+            }
+            self = .integer(Int(value))
+        case .decimal(let value):
+            guard let value = value.value?.decimal else {
+                return nil
+            }
+            self = .decimal(value)
+        case .boolean(let value):
+            guard let value = value.value?.bool else {
+                return nil
+            }
+            self = .boolean(value)
+        default:
+            return nil
+        }
+    }
+
+    /// Reads a key and its value, or returns `nil` if this version of the app doesn't know them. They never change when a task is due.
+    fileprivate static func pair(in pair: ModelsR4.Extension) -> (String, TaskDefinition.Value)? {
+        guard let key = pair.extensions(named: SchedulerFormat.Part.key).first?.value?.stringValue?.value?.string,
+              let value = TaskDefinition.Value(pair.extensions(named: SchedulerFormat.Part.value).first?.value) else {
+            return nil
+        }
+        return (key, value)
+    }
+}
+
+
 // MARK: Writing
 
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -321,6 +365,16 @@ extension ServiceRequest {
             }
             extensions.append(Extension(url: SchedulerFormat.Extension.reminder, value: value))
         }
+        // All devices have to write the same resource, so the order matters.
+        extensions += definition.values.sorted { $0.key.isOrderedBefore($1.key) }.map { key, value in
+            Extension(
+                extension: [
+                    Extension(url: SchedulerFormat.Part.key, value: .string(FHIRPrimitive(FHIRString(key)))),
+                    Extension(url: SchedulerFormat.Part.value, value: value.fhirValue)
+                ],
+                url: SchedulerFormat.Extension.value
+            )
+        }
         self.extension = extensions
     }
 }
@@ -350,6 +404,19 @@ extension FHIRScheduler.TaskSetRevision {
             parts.append(Extension(url: SchedulerFormat.Part.change, value: .id(FHIRPrimitive(FHIRString(change)))))
         }
         return Extension(extension: parts, url: url)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskDefinition.Value {
+    fileprivate var fhirValue: ModelsR4.Extension.ValueX {
+        switch self {
+        case .string(let value): .string(FHIRPrimitive(FHIRString(value)))
+        case .integer(let value): .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: value))))
+        case .decimal(let value): .decimal(FHIRPrimitive(FHIRDecimal(value)))
+        case .boolean(let value): .boolean(FHIRPrimitive(FHIRBool(value)))
+        }
     }
 }
 

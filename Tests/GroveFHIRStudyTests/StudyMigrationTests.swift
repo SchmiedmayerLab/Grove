@@ -112,7 +112,7 @@ struct StudyMigrationTests {
 
         func newOccurrences(enrollment: Int = 1) -> [String] {
             new.occurrences(in: today.adding(days: -100)...today.adding(days: 21)).compactMap { occurrence in
-                let id = StudyTaskID(occurrence.id.task)
+                let id = StudyTaskOrigin(occurrence)
                 return id?.enrollment == enrollment ? describe(id?.schedule, occurrence.date, isDone: occurrence.state == .done) : nil
             }
         }

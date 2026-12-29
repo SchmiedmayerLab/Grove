@@ -95,7 +95,7 @@ This task belongs to revision 4 of an app's task set. It asks the user to measur
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | Identifies this version. See [Ids](#ids). |
-| `extension` | see below | The registration mark, the completion policy and the reminder. |
+| `extension` | see below | The registration mark, the completion policy, the reminder and the [values](#values-of-the-app) of the app. |
 | `identifier` | exactly one | The task identifier. It has a `system` and a `value`, and is the same in all versions of a task. Both only contain ASCII characters without spaces, because platforms compare other characters differently. The `system` follows the [rule for URIs](#uris). |
 | `status` | yes | See [Status of a version](#status-of-a-version). |
 | `intent` | yes | Always `order`. |
@@ -152,10 +152,31 @@ A standard FHIR extension is used wherever there is a suitable one.
 | `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`, optional) and `change` (`id`): the task set, its run and the revision that ended this version, and an id of the change that did this. Without a revision, the [whole run was ended](behavior.md#ending-and-resuming-a-task-set). For a late version that is only cleaned up, it is the newer revision that made it late, see [What happens to each task](behavior.md#what-happens-to-each-task). | The version has the status `active`, or it was ended by someone else. |
 | `grove-scheduler-completion-policy` | `ServiceRequest` | `code`: when the user may complete an occurrence, see [Completion policy](occurrences.md#completion-policy) | `anytime` |
 | `grove-scheduler-reminder` | `ServiceRequest` | `boolean` `true`: remind when the occurrence starts. If it takes the whole day, remind at the time that the app has chosen for such tasks, which is 9:00 by default. `time`: remind at this local time on the day of the occurrence. | No reminder. |
+| `grove-scheduler-value` | `ServiceRequest`, once for each value | `key` (`string`) and `value` (`string`, `integer`, `decimal` or `boolean`): something that the app has [attached](#values-of-the-app) to the task | Nothing is attached. |
 | `grove-scheduler-occurrence` | `Task` | `date` (`date`) and `time` (`time`, optional): the occurrence that this `Task` is about | The `Task` doesn't belong to the scheduler and is ignored. |
 | `grove-scheduler-migrated-from` | `Task` | `task` (`string`), `effectiveFrom` (`dateTime`), `start` (`dateTime`) and `restored` (`boolean`): the id and version of the task in the old scheduler, the start of the old event, and whether the old scheduler had [deleted the completion](migration.md#tasks-that-follow-others) | The completion wasn't [migrated](migration.md). It is information for later, and keeps the migration from restoring something for the same event. Its content isn't checked. |
 
 The extensions `grove-scheduler-start` and the standard `timing-dayOfMonth` (see [Supported schedules](occurrences.md#supported-schedules)) are the only ones that may appear inside `occurrenceTiming`.
+
+### Values of the app
+
+An app can attach values to a task, for example what it does when the user starts the task. Every value has a key, which only contains ASCII characters without spaces:
+
+```json
+{
+  "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-value",
+  "extension": [
+    { "url": "key", "valueString": "device" },
+    { "url": "value", "valueString": "cuff" }
+  ]
+}
+```
+
+- **Kinds:** a text that isn't empty, a whole number that fits into 32 bits, a decimal number with up to 15 digits, which is what Firestore can store, and `true` or `false`. The numbers 3 and 3.0 are different values, because one is an `integer` and the other one a `decimal`.
+- **Order:** the values are written after all other extensions, sorted by their keys, character by character. All devices have to write the same resource.
+- **Changes:** the values are part of the version, like the title. Other values need a new revision of the task set, and lead to a new version. The version to which a completion points still has the old ones.
+- **Reading:** a value that can't be read, for example because a newer app has written another kind, is left out. The version stays supported, because values never change when a task is due. If a key appears twice, the first one counts.
+- Studies use the keys that begin with [`study.`](studies.md#names-and-numbers).
 
 ### What makes a resource unsupported
 
@@ -166,7 +187,7 @@ A resource that belongs to the scheduler is unsupported (R10) if
 
 - it can't be decoded, or its FHIR library drops or changes something that this document forbids, such as an unknown field in the schedule,
 - a required field is missing, or a field has a value that this document doesn't allow,
-- one of the scheduler's own extensions is incomplete, has an unknown value, or appears twice, except for a start with a trigger,
+- one of the scheduler's own extensions is incomplete, has an unknown value, or appears twice, except for a start with a trigger and for [values of the app](#values-of-the-app),
 - it has a `modifierExtension` or `implicitRules` that the scheduler doesn't know, because FHIR uses these to change the meaning of a resource. This includes a `modifierExtension` on an `output`,
 - a `ServiceRequest` has `doNotPerform: true` or any `asNeeded` value, or
 - `occurrenceTiming` contains anything that isn't described in [Schedules and occurrences](occurrences.md), including unknown extensions on nested fields.

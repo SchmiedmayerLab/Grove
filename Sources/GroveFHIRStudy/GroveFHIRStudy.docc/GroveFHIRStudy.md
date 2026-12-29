@@ -73,7 +73,7 @@ case .healthDataCollection, nil:
 
 If there is no component, the user can't do the task on this device, because the study doesn't have it any more, because it belongs to an earlier enrollment, or because another device already has a newer version of the study. Don't show such an occurrence if it is still open.
 
-This only applies to the tasks of the study. For all others, such as your app's own ones, ``StudyTaskID`` is `nil`, and you can show them as usual. If your app has several studies, ask each of them.
+This only applies to the tasks of the study. For all others, such as your app's own ones, ``StudyTaskOrigin`` is `nil`, and you can show them as usual. If your app has several studies, ask each of them.
 
 The rules by which a study becomes tasks are described in the design document `docs/fhir-scheduler/studies.md` in the Grove repository. Read it before you change this module, because other platforms have to get the same tasks.
 
@@ -88,4 +88,4 @@ The rules by which a study becomes tasks are described in the design document `d
 
 ### Tasks of a study
 
-- ``StudyTaskID``
+- ``StudyTaskOrigin``

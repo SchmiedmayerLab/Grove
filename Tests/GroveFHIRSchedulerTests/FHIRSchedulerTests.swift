@@ -260,6 +260,12 @@ struct FHIRSchedulerTests {
             TaskDefinition(id: "x", title: "x", category: TaskDefinition.Category(system: "not a uri", code: "x"), schedule: .daily()),
             TaskDefinition(id: "x", title: "x", category: TaskDefinition.Category(system: "https://example.org", code: ""), schedule: .daily()),
             TaskDefinition(id: "x", title: "x", category: TaskDefinition.Category(system: "https://example.org", code: " a"), schedule: .daily()),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["not a key": 1]),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["": 1]),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["key": ""]),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["key": 2_147_483_648]),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["key": .decimal(.nan)]),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), values: ["key": .decimal(Decimal(string: "1.234567890123456") ?? 0)]),
             TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "not a uri"),
             TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "https://example.org/q|1 0"),
             TaskDefinition(id: "x", title: "x", instructions: "", schedule: .daily()),
@@ -287,6 +293,26 @@ struct FHIRSchedulerTests {
             try FHIRScheduler.TaskSetRevision(set: Self.set, run: Int(Int32.max), revision: 0).validate([])
         }
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
+    }
+
+    /// What the user has done keeps the values that it had then.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func occurrencesHaveTheValuesOfTheirVersion() async throws {
+        let clock = try Clock("2027-01-05T09:00:00Z")
+        let scheduler = Self.makeScheduler(clock, backend: OnDeviceSchedulerBackend(persistence: .inMemory))
+        var task = Self.task()
+        task.values = ["device": "cuff"]
+        try await scheduler.register([task], as: Self.set, revision: 1)
+        try await scheduler.complete(#require(scheduler.occurrences(on: "2027-01-05").first))
+        clock.now += 86_400
+        task.values = ["device": "watch", "attempts": 3]
+        try await scheduler.register([task], as: Self.set, revision: 2)
+        let versions = scheduler.occurrences(in: "2027-01-05"..."2027-01-06").map(\.version)
+        #expect(versions.map(\.?.values) == [["device": "cuff"], ["device": "watch", "attempts": 3]])
+        #expect(versions.last??.values["device"]?.string == "watch")
+        #expect(versions.last??.values["attempts"]?.integer == 3)
+        #expect(versions.last??.values["attempts"]?.decimal == nil)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

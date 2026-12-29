@@ -21,6 +21,7 @@ enum SchedulerFormat {
         static let endedBy = url("StructureDefinition/grove-scheduler-ended-by")
         static let completionPolicy = url("StructureDefinition/grove-scheduler-completion-policy")
         static let reminder = url("StructureDefinition/grove-scheduler-reminder")
+        static let value = url("StructureDefinition/grove-scheduler-value")
         static let occurrence = url("StructureDefinition/grove-scheduler-occurrence")
         static let migratedFrom = url("StructureDefinition/grove-scheduler-migrated-from")
         /// The standard extension for the day of the month in a `Timing`.
@@ -45,6 +46,8 @@ enum SchedulerFormat {
         static let effectiveFrom: FHIRPrimitive<FHIRURI> = "effectiveFrom"
         static let start: FHIRPrimitive<FHIRURI> = "start"
         static let restored: FHIRPrimitive<FHIRURI> = "restored"
+        static let key: FHIRPrimitive<FHIRURI> = "key"
+        static let value: FHIRPrimitive<FHIRURI> = "value"
     }
 
     static let root = "https://grovealliance.org/fhir/scheduler/"

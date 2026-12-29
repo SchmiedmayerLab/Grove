@@ -113,6 +113,18 @@ You don't have to increase it if you only correct a text or a translation in you
 
 All devices that register the same revision have to pass the same tasks, whatever their language and their platform are. An older app that isn't updated yet recognizes a newer revision and changes nothing. If a task has changed but the revision hasn't, the change is ignored, and it is in ``FHIRScheduler/issues``.
 
+### Attaching values
+
+A task can have values that only your app understands, for example what it does when the user starts the task:
+
+```swift
+TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .daily(), values: ["device": "cuff", "attempts": 3])
+
+let device = occurrence.version?.values["device"]?.string
+```
+
+They are texts, numbers, and `true` or `false`, so that all platforms and servers can read them. They are a part of the task, so other values need a new revision.
+
 ### Studies
 
 The module `GroveFHIRStudy` registers the tasks of a study, so that they are the same on all devices and platforms.
@@ -157,6 +169,7 @@ Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task,
 - ``TaskDefinition``
 - ``TaskDefinition/Text``
 - ``TaskDefinition/Category``
+- ``TaskDefinition/Value``
 - ``TaskSchedule``
 - ``TaskDefinition/CompletionPolicy``
 - ``FHIRScheduler/InvalidTaskSet``

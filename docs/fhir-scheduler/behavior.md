@@ -130,7 +130,7 @@ An app whose revision lies between the two can then still change or remove the t
 
 ### What counts as the same content
 
-The scheduler compares what the app defined, not the JSON: title, instructions, their translations and their language, category, schedule including its end, completion policy, reminder and study component.
+The scheduler compares what the app defined, not the JSON: title, instructions, their translations and their language, category, schedule including its end, completion policy, reminder, study component and [values](data-format.md#values-of-the-app).
 It doesn't compare the start of the active period, the authoring date or the registration mark.
 
 The start date is only compared if the app asks for a specific one, see below.

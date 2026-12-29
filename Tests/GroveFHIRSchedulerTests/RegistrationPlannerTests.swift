@@ -329,7 +329,8 @@ struct RegistrationPlannerTests {
             schedule: .weekly(every: 2, on: .monday, .friday, at: "09:00", lasting: .minutes(30), ending: .on("2027-06-01")),
             completionPolicy: .during,
             reminder: .at("08:45"),
-            component: "https://example.org/Questionnaire/bp|1.0"
+            component: "https://example.org/Questionnaire/bp|1.0",
+            values: ["device": "caf\u{E9}", "attempts": 3, "dose": 2.5, "isUrgent": true]
         )
         let changes: [(inout TaskDefinition) -> Void] = [
             { $0.title = TaskDefinition.Text("Title", language: "en", translations: ["de": "Überschrift"]) },
@@ -345,7 +346,13 @@ struct RegistrationPlannerTests {
             { $0.schedule.end = .never },
             { $0.completionPolicy = .anytime },
             { $0.reminder = .atStart },
-            { $0.component = "https://example.org/Questionnaire/bp|1.1" }
+            { $0.component = "https://example.org/Questionnaire/bp|1.1" },
+            { $0.values["device"] = "cafe\u{301}" },
+            { $0.values["attempts"] = .decimal(3) },
+            { $0.values["dose"] = 2.51 },
+            { $0.values["isUrgent"] = nil },
+            { $0.values["other"] = "new" },
+            { $0.values = [:] }
         ]
         for (index, change) in changes.enumerated() {
             var device = Device(today: "2027-01-05")

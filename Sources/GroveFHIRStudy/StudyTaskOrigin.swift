@@ -11,41 +11,64 @@ public import GroveFHIRScheduler
 public import GroveStudyDefinition
 
 
-/// The schedule of a study that a task comes from.
+/// The part of a study that a task comes from. Every task of a study says this, so nobody has to read its id.
 ///
 /// To find out what the user has to do for a task, use `StudyDefinition.component(for:in:)`.
 @available(iOS 18, macOS 15, watchOS 11, *)
-public struct StudyTaskID: Hashable, Sendable {
-    private static let prefix = "study"
-
-    /// The number of the enrollment that the task belongs to, see ``StudyParticipation/Period/enrollment``.
-    public let enrollment: Int
-    /// The id of the schedule.
-    public let schedule: StudyDefinition.ComponentSchedule.ID
-
-    /// The value of the task's identifier.
-    var value: String {
-        [Self.prefix, String(enrollment), schedule.lowercase].joined(separator: ".")
+public struct StudyTaskOrigin: Hashable, Sendable {
+    /// The keys of the values that are stored with the task.
+    private enum Key {
+        static let study = "study.id"
+        static let enrollment = "study.enrollment"
+        static let schedule = "study.schedule"
     }
 
-    init(enrollment: Int, schedule: StudyDefinition.ComponentSchedule.ID) {
+    /// The id of the study.
+    public let study: StudyDefinition.ID
+    /// The number of the enrollment that the task belongs to, see ``StudyParticipation/Period/enrollment``.
+    public let enrollment: Int
+    /// The id of the study component that the user has to do.
+    public let component: StudyDefinition.Component.ID
+    /// The id of the component's schedule. A component can have several.
+    public let schedule: StudyDefinition.ComponentSchedule.ID
+
+    /// The id of the task. It is the same on all devices, so that they know that they mean the same task.
+    var taskID: String {
+        Self.taskID(of: schedule, enrollment: enrollment)
+    }
+
+    /// What is stored with the task, except for the component, which has its own field.
+    var values: [String: TaskDefinition.Value] {
+        [Key.study: .string(study.lowercase), Key.enrollment: .integer(enrollment), Key.schedule: .string(schedule.lowercase)]
+    }
+
+    init(_ schedule: StudyDefinition.ComponentSchedule, of study: StudyDefinition.ID, enrollment: Int) {
+        self.study = study
         self.enrollment = enrollment
+        self.component = schedule.componentId
+        self.schedule = schedule.id
+    }
+
+    /// Reads where the task of an occurrence comes from.
+    ///
+    /// - Returns: `nil` if the task doesn't come from a study, or if the occurrence was done, but its task hasn't arrived on this device yet.
+    public init?(_ occurrence: TaskOccurrence) {
+        guard let version = occurrence.version,
+              let study = version.values[Key.study]?.string.flatMap(UUID.init(uuidString:)),
+              let enrollment = version.values[Key.enrollment]?.integer,
+              let component = version.component.flatMap(UUID.init(canonicalURL:)),
+              let schedule = version.values[Key.schedule]?.string.flatMap(UUID.init(uuidString:)) else {
+            return nil
+        }
+        self.study = study
+        self.enrollment = enrollment
+        self.component = component
         self.schedule = schedule
     }
 
-    /// Reads the identifier of a task.
-    ///
-    /// - Returns: `nil` if the task doesn't come from a study.
-    public init?(_ task: TaskIdentifier) {
-        let parts = task.value.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 3, parts[0] == Self.prefix,
-              let enrollment = Int(parts[1]), enrollment > 0, let schedule = UUID(uuidString: parts[2]) else {
-            return nil
-        }
-        self.init(enrollment: enrollment, schedule: schedule)
-        guard value == task.value else {
-            return nil
-        }
+    /// The id of the task of a schedule.
+    static func taskID(of schedule: StudyDefinition.ComponentSchedule.ID, enrollment: Int) -> String {
+        "study.\(enrollment).\(schedule.lowercase)"
     }
 }
 
@@ -70,11 +93,10 @@ extension StudyDefinition {
     /// - Returns: `nil` if the user can't do this on this device. The occurrence doesn't come from this study, or it belongs to an earlier enrollment. Or the study
     ///     doesn't have the component, because it was removed, or because another device already has a newer version of the study.
     public func component(for occurrence: TaskOccurrence, in participation: StudyParticipation) -> Component? {
-        guard let task = StudyTaskID(occurrence.id.task), task.enrollment == participation.periods.last?.enrollment,
-              let id = occurrence.version?.component.flatMap(Component.ID.init(canonicalURL:)) else {
+        guard let origin = StudyTaskOrigin(occurrence), origin.study == id, origin.enrollment == participation.periods.last?.enrollment else {
             return nil
         }
-        return component(withId: id)
+        return component(withId: origin.component)
     }
 }
 

@@ -247,5 +247,61 @@
         }
       }
     ]
+  },
+  "values": {
+    "extension": [
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-value",
+        "extension": [
+          {
+            "url": "key",
+            "valueString": "attempts"
+          },
+          {
+            "url": "value",
+            "valueInteger": 3
+          }
+        ]
+      },
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-value",
+        "extension": [
+          {
+            "url": "key",
+            "valueString": "device"
+          },
+          {
+            "url": "value",
+            "valueString": "cuff"
+          }
+        ]
+      },
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-value",
+        "extension": [
+          {
+            "url": "key",
+            "valueString": "dose"
+          },
+          {
+            "url": "value",
+            "valueDecimal": 2.5
+          }
+        ]
+      },
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-value",
+        "extension": [
+          {
+            "url": "key",
+            "valueString": "isUrgent"
+          },
+          {
+            "url": "value",
+            "valueBoolean": true
+          }
+        ]
+      }
+    ]
   }
 }

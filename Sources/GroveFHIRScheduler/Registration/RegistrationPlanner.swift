@@ -369,6 +369,7 @@ extension TaskDefinition {
             && completionPolicy == version.completionPolicy
             && reminder == version.reminder
             && component == version.component
+            && values == version.values
             && schedule.rhythm == stored.rhythm
             && schedule.times == stored.times
             && schedule.duration == stored.duration

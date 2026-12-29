@@ -58,7 +58,7 @@ The completion policy `.sameDay` is stricter in the new scheduler. It only allow
 
 The old titles and instructions, and values that your app has attached to tasks or outcomes, don't move.
 
-- Important: These values are deleted together with the old tasks, see <doc:#The-old-data>. If your app needs them, for example a measurement that it has stored with an outcome, read them before you call `register` for the first time.
+- Important: These values are deleted together with the old tasks, see <doc:#The-old-data>. If your app needs them, for example a measurement that it has stored with an outcome, read them before you call `register` for the first time. Simple values of a task can go into the `values` of its new definition.
 
 ### Skipped tasks
 
