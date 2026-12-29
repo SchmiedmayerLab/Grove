@@ -1023,6 +1023,7 @@ extension Scheduler {
     /// Deletes everything that this scheduler has recorded. Moved tasks stay hidden, also if the app registers them again.
     package func deleteAllData() throws {
         try deleteAllVersions(of: context.fetch(FetchDescriptor<Task>(predicate: #Predicate { $0.previousVersion == nil })))
+        try updateMovedTasks { $0.removeOutcomes() }
     }
 
     /// Deletes tasks with all of their versions and outcomes, and saves this right away.

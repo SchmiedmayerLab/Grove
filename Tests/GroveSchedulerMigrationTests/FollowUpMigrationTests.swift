@@ -502,6 +502,32 @@ struct FollowUpMigrationTests {
         #expect(participant.occurrences == ["first -4 done", "ecg 1 done", "ecg 5 open"])
     }
 
+    /// A survey is skipped on an open screen, and that is imported. Then the old scheduler deletes the outcome, and the survey must not count as done.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func skippedSurveyIsNotRestoredAfterItWasImported() async throws {
+        let device = Device { $0.reason.map { CodeableConcept(text: FHIRPrimitive(FHIRString($0))) } }
+        try device.old.createOrUpdateTask(
+            id: "survey",
+            title: "Title",
+            instructions: "Instructions",
+            schedule: .once(at: Device.date(0, hour: 12)),
+            effectiveFrom: .distantPast
+        )
+        let event = try #require(try device.old.queryEvents(for: Device.date(0)..<Device.date(1)).first)
+        let survey = TaskDefinition("survey", .once(on: device.today, at: "12:00"))
+        try await device.migrate(survey)
+        try event.complete(ignoreCompletionPolicy: true) { $0.reason = "noTime" }
+        for _ in 0..<1000 where device.new.occurrences(on: device.today).first?.state != .skipped {
+            try await Swift::Task.sleep(for: .milliseconds(5))
+        }
+        let context = try device.old.context
+        try device.old.queryAllOutcomes().forEach(context.delete)
+        try context.save()
+        try await device.migrate(survey)
+        #expect(device.new.occurrences(on: device.today).map(\.state) == [.skipped])
+    }
+
     /// A survey is done on an open screen, and the study moves it before the app has imported that. The completion keeps its time.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

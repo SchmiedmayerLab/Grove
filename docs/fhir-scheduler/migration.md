@@ -216,13 +216,14 @@ The migration moves the data once and then deletes it ([D39](decisions.md#d39-th
 
 **What the device records.** For each moved task, it stores its new id, the task set, and the number of the enrollment. It also stores which completions are [restored](#tasks-that-follow-others), and when the user did them. This is only decided once, when the task moves. Later, the study can have changed what the task follows, and the completions that explain the old versions can be gone, because the old scheduler deletes the completions before the versions. What the user still does on an old screen is added to it, because `StudyManager` can delete that completion before it is imported.
 The device also remembers when the user did each deleted task for the last time. If a task that follows one of them only moves in a later release, nothing is restored for it that happened until then.
+**Accepted:** if the old scheduler itself deletes the last completion of such a task before the task is deleted, a completion can be restored wrongly for the one that follows it. This can't happen in a study, because its tasks move together, and the old scheduler can't express follow-ups in any other way.
 
 Everything else stays in the old scheduler: tasks that haven't moved, because an app can still use them there, and completions that weren't imported. A moved task also stays if the task set doesn't have it any more before it could be deleted, for example because a study has removed it. What the user did there last is still imported. The app can ask for these completions, and deletes the rest when it doesn't need the old scheduler any more. The migration has a function for both.
 
 If a study task is registered in the old scheduler again after that, for example by `StudyManager`, it stays hidden and is deleted again the next time.
 
 **One user per device.** The old store doesn't record whose data it contains, and the migration doesn't either. Everything belongs to the user who is signed in when the app starts the migration.
-If different people can sign in on a device, the app has to delete the old data when someone signs out. Otherwise, everything that hasn't been deleted yet goes to the next user, also what has moved already.
+If different people can sign in on a device, the app has to delete the old data when someone signs out. This also removes from the device's record what the user has done. Otherwise, everything that hasn't been deleted yet goes to the next user, also what has moved already.
 
 If the record of moved tasks can't be read because the device is locked, nothing moves until it can. If it is damaged, the tasks move once more, which changes nothing. No completion is restored any more then, because nobody knows what was already deleted.
 

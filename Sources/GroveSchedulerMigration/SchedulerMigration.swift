@@ -96,15 +96,15 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
                 return
             }
             do {
-                guard let set = try earlierScheduler.updateMovedTasks().moves[outcome.task.id]?.set else {
-                    return
-                }
+                // This also reads the record if that wasn't possible when the app was launched.
                 try MovingTasks.recordCompletion(outcome, in: earlierScheduler)
+            } catch {
+                logger.error("The completion of '\(outcome.task.id)' couldn't be recorded. It is imported if it is still there: \(error)")
+            }
+            if let set = earlierScheduler.movedTasks.moves[outcome.task.id]?.set {
                 Swift::Task { [weak self] in
                     await self?.importCompletions(for: set)
                 }
-            } catch {
-                logger.error("The completion of '\(outcome.task.id)' couldn't be recorded. It is imported later if it is still there: \(error)")
             }
         }
     }
