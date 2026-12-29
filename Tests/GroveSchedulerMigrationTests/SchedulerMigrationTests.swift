@@ -447,7 +447,7 @@ struct SchedulerMigrationTests {
             #expect(device.newOccurrences == occurrences)
             // The server can still refuse the completion, which has to be read once more then.
             #expect(device.new.pendingChanges.count == 1)
-            #expect(device.old.movedTasks.deletionDates.isEmpty)
+            #expect(device.old.movedTasks.lastDeletedOutcomes.isEmpty)
             #expect(try device.old.queryAllOutcomes().count == 3)
             await backend.send()
             device.new.disconnect()
@@ -602,7 +602,7 @@ struct SchedulerMigrationTests {
         try device.old.updateMovedTasks { movedTasks in
             for id in ["bp", "walk"] {
                 movedTasks.insert(id, MovedTasks.Move(newID: id, set: Device.set, date: .now))
-                movedTasks.delete(id)
+                movedTasks.delete(id, lastDoneAt: .now)
             }
         }
         #expect(try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1) == .done)
@@ -682,7 +682,7 @@ struct SchedulerMigrationTests {
             let device = Device(backend, persistence: .onDisk(directory: directory))
             try device.old.updateMovedTasks { movedTasks in
                 movedTasks.insert("bp", MovedTasks.Move(newID: "bp-1", set: Device.set, date: Device.date(-9)))
-                movedTasks.delete("bp")
+                movedTasks.delete("bp", lastDoneAt: .now)
             }
             device.new.disconnect()
         }

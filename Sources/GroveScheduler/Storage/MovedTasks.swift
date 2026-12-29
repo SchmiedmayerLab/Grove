@@ -26,13 +26,13 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         package let enrollment: Int
         /// When the task moved, or `nil` if this scheduler didn't have it. It has to be hidden anyway, because the app can still register it here.
         package fileprivate(set) var date: Date?
-        /// The events whose outcomes this scheduler has deleted although the user did them, each as the date from which its first version was effective.
+        /// When the user did events whose outcomes this scheduler has deleted, by the dates from which their first versions were effective.
         ///
         /// This is only decided once, when the task moves. Later, a study can have changed, and what explains the old versions can be deleted. What the user
         /// does on a screen that is still open is added, because it is certain.
-        package fileprivate(set) var restoredEvents: Set<Date>
+        package fileprivate(set) var restoredEvents: [Date: Date]
 
-        package init(newID: String, set: String, enrollment: Int = 1, date: Date?, restoredEvents: Set<Date> = []) {
+        package init(newID: String, set: String, enrollment: Int = 1, date: Date?, restoredEvents: [Date: Date] = [:]) {
             self.newID = newID
             self.set = set
             self.enrollment = enrollment
@@ -46,8 +46,10 @@ package struct MovedTasks: Codable, Hashable, Sendable {
 
     /// The moved tasks, by their ids in this scheduler.
     package private(set) var moves: [String: Move] = [:]
-    /// When tasks were deleted after they had moved, by their ids. Nothing explains older versions of the tasks that follow them any more.
-    package private(set) var deletionDates: [String: Date] = [:]
+    /// When the user did something for the last time that was deleted after it had moved, by the ids of the tasks.
+    ///
+    /// Until then, nothing explains the versions of the tasks that follow them any more.
+    package private(set) var lastDeletedOutcomes: [String: Date] = [:]
     /// Whether an earlier record was damaged. It isn't known then which tasks were deleted.
     package private(set) var isIncomplete = false
 
@@ -96,13 +98,17 @@ package struct MovedTasks: Codable, Hashable, Sendable {
     }
 
     /// Records that a moved task is about to be deleted.
-    package mutating func delete(_ id: String, at date: Date = .now) {
-        deletionDates[id] = date
+    ///
+    /// - Parameters:
+    ///   - id: The id of the task in this scheduler.
+    ///   - date: When the user did it for the last time.
+    package mutating func delete(_ id: String, lastDoneAt date: Date) {
+        lastDeletedOutcomes[id] = max(date, lastDeletedOutcomes[id] ?? date)
     }
 
-    /// Records that the user has done an event of a moved task in this scheduler. Its outcome can be deleted before the other scheduler has it.
-    package mutating func restore(_ event: Date, of id: String) {
-        moves[id]?.restoredEvents.insert(event)
+    /// Records when the user has done an event of a moved task in this scheduler. Its outcome can be deleted before the other scheduler has it.
+    package mutating func restore(_ event: Date, of id: String, doneAt date: Date) {
+        moves[id]?.restoredEvents[event] = date
     }
 
     /// Shows a task here again.

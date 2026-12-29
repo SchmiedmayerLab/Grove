@@ -502,6 +502,94 @@ struct FollowUpMigrationTests {
         #expect(participant.occurrences == ["first -4 done", "ecg 1 done", "ecg 5 open"])
     }
 
+    /// A survey is done on an open screen, and the study moves it before the app has imported that. The completion keeps its time.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionKeepsItsTimeIfTheStudyMovesTheTask() async throws {
+        let device = Device()
+        try device.createOldTask("survey", since: -3, .once(at: Device.date(2, hour: 12)))
+        let event = try #require(try device.old.queryEvents(for: Device.date(2)..<Device.date(3)).first)
+        let survey = TaskDefinition("survey", .once(on: device.today.adding(days: 2), at: "12:00"))
+        try await device.migrate(survey)
+        let doneAt = Date.now
+        try event.complete(ignoreCompletionPolicy: true)
+        try device.old.createOrUpdateTask(
+            id: "survey",
+            title: "Title",
+            instructions: "Instructions",
+            schedule: .once(at: Device.date(3, hour: 12)),
+            effectiveFrom: .now.addingTimeInterval(3600),
+            shadowedOutcomesHandling: .delete
+        )
+        #expect(try device.old.queryAllOutcomes().isEmpty)
+        try await device.migrate(survey)
+        let completion = try #require(device.new.occurrences(on: device.today.adding(days: 2)).first?.completions.first)
+        #expect(abs(completion.completedAt.timeIntervalSince(doneAt)) < 60)
+    }
+
+    /// The walk was deleted, and the app still registers it in both schedulers. Only what was deleted counts, and not when the last deletion was.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func deletingAnEmptyTaskChangesNothing() async throws {
+        // The old scheduler can still use it after this test.
+        let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        let walk = TaskDefinition("walk", .daily(at: "06:00"))
+        do {
+            let device = Device(backend, persistence: .onDisk(directory: directory))
+            try device.old.updateMovedTasks { movedTasks in
+                movedTasks.insert("walk", MovedTasks.Move(newID: "walk", set: Device.set, date: Device.date(-20)))
+                movedTasks.delete("walk", lastDoneAt: Device.date(-15))
+            }
+            // The user has done the first ECG early.
+            for (day, dueDay) in [(-15, -10), (-11, -6)] {
+                try device.old.createOrUpdateTask(
+                    id: "ecg",
+                    title: "Title",
+                    instructions: "Instructions",
+                    schedule: .once(at: Device.date(dueDay, hour: 12)),
+                    effectiveFrom: Device.date(day, hour: 6)
+                )
+            }
+            try device.old.context.save()
+        }
+        do {
+            let device = Device(backend, persistence: .onDisk(directory: directory))
+            try device.createOldTask("walk", since: 0, .daily(hour: 6, minute: 0, startingAt: Device.date(0)))
+            try await device.migrate(walk)
+            #expect(try device.old.queryAllTasks().allSatisfy { $0.id == "ecg" })
+            #expect(device.old.movedTasks.lastDeletedOutcomes == ["walk": Device.date(-15)])
+        }
+        let device = Device(backend, persistence: .onDisk(directory: directory))
+        let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: "walk", days: 5), .init(task: "ecg", days: 5)])))
+        try await device.migrate(walk, ecg, revision: 2)
+        #expect(device.newOccurrences.first { $0.hasPrefix("ecg") } == "ecg -10 12:00 done")
+    }
+
+    /// The device was locked when the app was launched, so the old scheduler shows a moved ECG until its record can be read.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func ecgThatIsDoneWhileTheRecordCannotBeRead() async throws {
+        // The old scheduler can still use it after this test.
+        let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        do {
+            let participant = try Participant(joinedOn: -5, backend: backend, persistence: .onDisk(directory: directory))
+            try participant.complete("first", on: -4, hour: 9)
+            try await participant.migrate()
+            try participant.device.old.context.save()
+        }
+        let file = directory.appending(component: "moved-tasks.json").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file)
+        let device = Device(backend, persistence: .onDisk(directory: directory))
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file)
+        let event = try #require(try device.old.queryEvents(for: Device.date(1)..<Device.date(2)).first { $0.task.id == "ecg" })
+        let firstVersion = event.task.effectiveFrom
+        try event.complete(ignoreCompletionPolicy: true)
+        #expect(device.old.movedTasks.moves["ecg"]?.restoredEvents.keys.contains(firstVersion) == true)
+        #expect(try device.old.queryEvents(for: Device.date(1)..<Device.date(2)).isEmpty)
+    }
+
     /// A release has gone back to the old scheduler after the first ECG was deleted there. What the user has done since then moves like everything else.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -510,7 +598,7 @@ struct FollowUpMigrationTests {
         let old = participant.device.old
         try old.updateMovedTasks { movedTasks in
             movedTasks.insert("first", MovedTasks.Move(newID: "first", set: Device.set, date: Device.date(-30)))
-            movedTasks.delete("first", at: Device.date(-20))
+            movedTasks.delete("first", lastDoneAt: Device.date(-20))
         }
         try old.showMovedTasksAgain()
         try participant.complete("first", on: -13, hour: 18)
@@ -572,8 +660,8 @@ struct FollowUpMigrationTests {
         #expect(participant.occurrences == occurrences)
         let old = participant.device.old
         try old.updateMovedTasks { movedTasks in
-            movedTasks.delete("first")
-            movedTasks.delete("ecg")
+            movedTasks.delete("first", lastDoneAt: .now)
+            movedTasks.delete("ecg", lastDoneAt: .now)
         }
         let context = try old.context
         try old.queryAllOutcomes().forEach(context.delete)
