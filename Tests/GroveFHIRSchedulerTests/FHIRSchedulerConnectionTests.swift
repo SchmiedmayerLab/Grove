@@ -332,7 +332,7 @@ struct FHIRSchedulerConnectionTests {
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
     }
 
-    /// Task sets can belong to the user, such as the tasks of their study (assumption A22).
+    /// Task sets can belong to the user, such as the tasks of their study (D49).
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func signingOutForgetsTheTaskSets() async throws {

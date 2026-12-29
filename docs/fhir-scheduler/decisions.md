@@ -34,7 +34,7 @@ The scheduler is meant as a FHIR scheduler for apps, not as an existing schedule
 - `Task` for the definition, with the schedule as an input value. No other FHIR software would find the schedule there.
 - One stored `Task` per occurrence whose status is updated. Repeating tasks have endless occurrences, and the stored ones go out of date.
 
-A completion points to its version with `focus`, which FHIR describes as the request that a `Task` works on. `basedOn` is for a higher-level request that led to it (assumption A25).
+A completion points to its version with `focus`, which FHIR describes as the request that a `Task` works on. `basedOn` is for a higher-level request that led to it, so it isn't used.
 
 ### D3: Every change creates a new version
 
@@ -283,6 +283,8 @@ Apps that already store the periods could hand them over, because they contain t
 If a task follows another one that the user does several times, it comes every time. A follow-up that wasn't done stays as missed, like any other occurrence.
 Skipping a task counts like completing it, and an app can skip tasks. In `GroveStudy`, a skipped ECG also leads to the next one.
 If the user skips a task before its day, the follow-up counts from the planned day. If it would be due while the user has a break from the study, it comes on the first day back.
+An occurrence that has `failed` has no follow-up. Only servers write this status. If a server closes an occurrence and wants the next one to come, it writes `cancelled` ([D23](#d23-a-server-can-close-an-occurrence)).
+The format is described in [Relative schedules](occurrences.md#relative-schedules): a follow-up names the other task and a number of days.
 
 *Rejected:*
 
@@ -346,6 +348,54 @@ A task can have values with a key: texts, numbers, and `true` or `false`. They a
 - Any `Codable` value, as in `GroveScheduler`. Other platforms and servers couldn't read it.
 - No values at all. An app would have to keep them in a place of its own, by the ids of the tasks.
 
+### D43: The id of a version is calculated
+
+It is [derived](data-format.md#ids) from the user, the task, the run and the revision. So two devices that register the same tasks write the same resource, and not two.
+
+*Rejected:* random ids. A backend would have to find out which of two versions counts, and every device would have to agree with it.
+
+### D44: Every change that ends versions has an id
+
+A server can receive the same change twice, for example from Firestore's queue. It can also receive one from a device that was too slow, because another one has already ended the version for the same revision.
+The first one has to succeed, and the second one has to be refused. Without the [id](data-format.md#registration-mark), both would look the same.
+
+### D45: The names in the data format
+
+All extensions, code systems and codes have the names in [Data format](data-format.md). None of them contains the name of the Swift module (R13), because renaming the module would otherwise need a migration of everyone's data.
+They can still change until the first app ships with the scheduler, above all if the format becomes part of a guide ([Q2 and Q3](#open-questions)).
+
+### D46: Every platform calculates dates itself
+
+The rules in [Calculating occurrences](occurrences.md#calculating-occurrences) are implemented on every platform, because calendar libraries differ. Foundation skips a month without a 31st, for example.
+[Shared test cases](occurrences.md#shared-test-cases) make sure that the results are the same.
+
+Platforms also handle clock changes differently, so there is one rule for all: a [local time that doesn't exist](occurrences.md#from-local-time-to-a-point-in-time) moves forward by the length of the gap, and of one that exists twice, the first one counts. An occurrence never ends before it starts.
+
+*Rejected:* creating a `Calendar.RecurrenceRule` whenever dates are needed. Android has nothing that is guaranteed to give the same dates.
+
+### D47: A start date from the old scheduler is never compared
+
+"Every 2 weeks" needs a start date to know which weeks are meant. In the old scheduler, every device had its own one. The first one that is stored applies to all devices, and a different one on another device isn't a change of the task.
+The same applies to the [first day](migration.md#the-first-day) of a task that has moved.
+
+*Rejected:* treating it like the start date of any other task. Two devices would replace each other's versions again and again.
+
+### D48: A task set that is resumed has a new run
+
+The [run](behavior.md#ending-and-resuming-a-task-set) of a task set increases whenever it is registered again after it was ended, for example because a user joins a study again. Runs count before revisions.
+So a device that doesn't know yet that a user has left can't bring back tasks that have ended, not even with a newer revision.
+
+### D49: Signing out makes the scheduler forget the task sets
+
+This only concerns its memory, and nothing is deleted on the server. The registered sets can belong to the user, such as the tasks of their study, and the next user may take part in another one.
+The app [registers them again](behavior.md#accounts) after the next sign-in.
+
+### D50: A study becomes the same tasks on every platform
+
+[Studies](studies.md) has the rules for this, with all names and numbers. If two platforms had different ones, a user would see tasks twice, or each device would end the tasks of the other.
+Among other things, a study's tasks don't apply any more on the day on which the user leaves, and a schedule that can never start is left out.
+Whenever the rules change, the [rules version](studies.md#names-and-numbers) increases.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -366,24 +416,28 @@ These were decided one way, but may be changed later. Don't build anything that 
 
 ## Assumptions
 
-These details were filled in while writing these documents.
-Confirm or change them, and then move them to the decisions. Until the first app ships with the scheduler, all of them can still be changed.
-Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A16 became D27, A17 became part of D3, A18 part of D8, A20 became D25, A10 became D31, A23 became D33, A26 became D39, A27 became D38, and A29 became D37.
+An assumption is a detail that was filled in while writing these documents, and that nobody has confirmed yet. There are none at the moment. Until the first app ships with the scheduler, the decisions that they became can still be changed.
 
-| | Assumption | Where |
-|---|---|---|
-| **A3** | Versions written by the scheduler have an id derived from the user, the task, the run and the revision. | [Ids](data-format.md#ids) |
-| **A9** | The format and the rules for relative schedules, except for what D36 says. In particular: a `failed` occurrence has no follow-up. | [Relative schedules](occurrences.md#relative-schedules) |
-| **A11** | The names of all extensions, code systems and codes. | [Data format](data-format.md) |
-| **A12** | Every platform calculates dates with its own implementation of the rules, not with its calendar library. | [Calculating occurrences](occurrences.md#calculating-occurrences) |
-| **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. An occurrence never ends before it starts. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |
-| **A14** | A task that comes from the old scheduler can have an initial start date and a first day, which are never compared later. | [The start date](behavior.md#the-start-date) |
-| **A19** | No stored name contains the name of the Swift module (R13). | [Rules](README.md#rules-that-must-not-be-broken) |
-| **A21** | A task set has a run, which increases when the set is resumed. Runs count before revisions. | [Ending and resuming a task set](behavior.md#ending-and-resuming-a-task-set) |
-| **A22** | When a user signs out, the scheduler forgets which task sets were registered. | [Accounts](behavior.md#accounts) |
-| **A24** | The mark that ends a version contains an id for the change, so that a server can tell a slower device from a repeated change. | [Registration mark](data-format.md#registration-mark) |
-| **A25** | A completion points to its version with `focus`, and not with `basedOn`. | [A completion (`Task`)](data-format.md#a-completion-task) |
-| **A28** | The names, the numbers and the rules by which a study becomes tasks. | [Studies](studies.md) |
+| Assumption | Decision |
+|---|---|
+| A1, A2 | D16, D17 |
+| A3 | D43 |
+| A4 to A8 | D20, D21, D15, D22, D23 |
+| A9 | D36 |
+| A10 | D31 |
+| A11, A19 | D45 |
+| A12, A13 | D46 |
+| A14 | D47 |
+| A15, A16 | D24, D27 |
+| A17, A18 | D3, D8 |
+| A20 | D25 |
+| A21, A22 | D48, D49 |
+| A23 | D33 |
+| A24 | D44 |
+| A25 | D2 |
+| A26, A27 | D39, D38 |
+| A28 | D50 |
+| A29 | D37 |
 
 ## Open questions
 

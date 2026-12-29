@@ -106,7 +106,6 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 Data written by one app version is read by other versions, by other platforms and by servers, for years.
 Breaking one of these rules damages data that is already stored, or makes devices disagree.
 Refer to them by number in code comments and reviews.
-R13 still has to be confirmed (assumption A19).
 
 | | Rule | What goes wrong otherwise |
 |---|---|---|
@@ -139,7 +138,7 @@ The Swift code in these documents shows the intent. Where a part is implemented,
 ## Status labels
 
 - **Planned** marks something that is part of the design, but not of the first iteration. The first iteration has to recognize it in stored data and report it as unsupported (R10).
-- **Assumption** marks a detail that was filled in while writing, and that nobody has confirmed yet. All of them are numbered and listed in [Decisions and open questions](decisions.md#assumptions).
+- **Assumption** marks a detail that was filled in while writing, and that nobody has confirmed yet. All of them are numbered and listed in [Decisions and open questions](decisions.md#assumptions). There are none at the moment.
 - Everything else is decided.
 
 Numbers refer to these lists: **R** are the rules above, **B** the [guarantees of a backend](backends.md#what-every-backend-guarantees), and **D**, **A** and **Q** the [decisions, assumptions and open questions](decisions.md). **L** are the entries of the [decision log](decision-log.md).

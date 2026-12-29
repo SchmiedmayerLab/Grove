@@ -84,7 +84,7 @@ FHIR's `count` is only used for one-time tasks, because FHIR counts within the a
 All of this works on calendar dates in the Gregorian calendar and on local times.
 It involves no time zones, no daylight saving time and no language settings (R6, R9).
 
-**Assumption (A12):** every platform implements these rules itself, instead of using its calendar library. Calendar libraries can differ from them. Foundation, for example, skips a month that has no 31st.
+Every platform implements these rules itself, instead of using its calendar library ([D46](decisions.md#d46-every-platform-calculates-dates-itself)). Calendar libraries can differ from them. Foundation, for example, skips a month that has no 31st.
 
 ### One version
 
@@ -147,7 +147,7 @@ Their status decides whether the occurrence is open, done, skipped or failed, se
 
 The user interface, reminders and the completion policy need a point in time.
 It is calculated with the device's current time zone whenever it's needed, and never stored.
-**Assumption (A13):** the handling of clock changes in this list.
+Clock changes are handled in the same way on every platform ([D46](decisions.md#d46-every-platform-calculates-dates-itself)):
 
 - A local time that doesn't exist because the clocks go forward is moved forward by the length of the gap. In Berlin, 2:30 on 28 March 2027 becomes 3:30.
 - A local time that exists twice because the clocks go back is the first of the two.

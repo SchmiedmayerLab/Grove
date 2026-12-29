@@ -21,7 +21,7 @@ How to read it:
 - A dash in "Options" means that nobody asked. The requirement or the idea came from the maintainer.
 - An entry that a later one has replaced or narrowed says so. It stays in the log.
 
-Details that aren't in this log were filled in while writing or building. The ones that still have to be confirmed are listed as [assumptions](decisions.md#assumptions).
+Details that aren't in this log were filled in while writing or building. If one still has to be confirmed, it is listed as an [assumption](decisions.md#assumptions).
 
 ## 10 December 2026: requirements
 
@@ -35,7 +35,7 @@ Details that aren't in this log were filled in while writing or building. The on
 | **L6** | Compatibility with `GroveScheduler` | – | Neither all of its features nor the same programming interface are needed. | [What is different](migration.md#what-is-different) |
 | **L7** | Known problems | – | The redesign should fix them. The first one is that titles of tasks that are created from data are hard to translate. | [Texts and translations](behavior.md#texts-and-translations) |
 | **L8** | Old and new scheduler | – | Both exist next to each other for a while, so that an app can try the new one, or parts of it. This started as an idea. | [D14](decisions.md#d14-a-new-module-next-to-the-old-one), L48 |
-| **L9** | Format of schedules | – | Types of a platform, such as Apple's `Calendar.RecurrenceRule`, aren't stored any more. The scheduler gets its own format, and the same applies to other types. Whether dates are calculated with its own code or with the platform's calendar was left open. | **Replaced by L13:** the format is FHIR's `Timing`. How dates are calculated is assumption [A12](decisions.md#assumptions). |
+| **L9** | Format of schedules | – | Types of a platform, such as Apple's `Calendar.RecurrenceRule`, aren't stored any more. The scheduler gets its own format, and the same applies to other types. Whether dates are calculated with its own code or with the platform's calendar was left open. | **Replaced by L13:** the format is FHIR's `Timing`. How dates are calculated was decided in L107. |
 | **L10** | The existing Kotlin scheduler | – | It isn't a basis for the design. The new design will probably be ported to Android. | [D14](decisions.md#d14-a-new-module-next-to-the-old-one) |
 
 ## 17 December 2026: FHIR
@@ -203,6 +203,23 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L97** | The old scheduler let apps attach any value to a task, which studies use for what happens when the user does it. How does this work now? | It comes from the study component (recommended) | It comes from the study component, and Grove has a function for it. **Narrowed by L99.** | [D41](decisions.md#d41-the-id-of-a-study-task-only-contains-its-schedule) |
 | **L98** | The ids of study tasks contain three UUIDs. Is this still needed? | Only the schedule (recommended) · Keep the long ids | Only the schedule, together with the number of the enrollment. | [D41](decisions.md#d41-the-id-of-a-study-task-only-contains-its-schedule) |
 | **L99** | Can an app still attach something to a task? | – | Yes, simple pairs of a key and a value, in a FHIR extension. Studies use them for the study, the enrollment and the schedule. | [D42](decisions.md#d42-an-app-can-attach-simple-values-to-a-task) |
+
+The other 12 assumptions were confirmed together, as they were written.
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L100** | What happens after a server has marked an occurrence as failed? | As written (assumption A9, recommended) | No follow-up comes. A server that wants the next one to come marks it as skipped. | [D36](decisions.md#d36-every-trigger-leads-to-a-follow-up) |
+| **L101** | What happens to a task at a local time that doesn't exist, or exists twice, because the clocks change? | As written (assumption A13, recommended) | It moves forward by the length of the gap. Of two, the first one counts. | [D46](decisions.md#d46-every-platform-calculates-dates-itself) |
+| **L102** | What does the scheduler do with the registered tasks when a user signs out? | As written (assumption A22, recommended) | It forgets them, and the app registers them again after the next sign-in. Nothing is deleted on the server. | [D49](decisions.md#d49-signing-out-makes-the-scheduler-forget-the-task-sets) |
+| **L103** | How does the scheduler tell apart the times that a user takes part in a study? | As written (assumption A21, recommended) | They are counted, and the number counts before the revision of the study. | [D48](decisions.md#d48-a-task-set-that-is-resumed-has-a-new-run) |
+| **L104** | By which rules does a study become tasks? | As written (assumption A28, recommended) | By those in [Studies](studies.md), on every platform. | [D50](decisions.md#d50-a-study-becomes-the-same-tasks-on-every-platform) |
+| **L105** | Are the ids of versions random? | As written (assumption A3, recommended) | No. They are calculated, so that two devices write the same resource. | [D43](decisions.md#d43-the-id-of-a-version-is-calculated) |
+| **L106** | Which names does the data format use? | As written (assumption A11, recommended) | Those in [Data format](data-format.md). They can still change until the first app ships with the scheduler. | [D45](decisions.md#d45-the-names-in-the-data-format) |
+| **L107** | Do the platforms use their calendar libraries to calculate dates? | As written (assumption A12, recommended) | No. Each one implements the same rules. This answers what L9 left open. | [D46](decisions.md#d46-every-platform-calculates-dates-itself) |
+| **L108** | Two devices have different old start dates for the same task. Which one counts? | As written (assumption A14, recommended) | The first one that is stored. A different one is never a change. | [D47](decisions.md#d47-a-start-date-from-the-old-scheduler-is-never-compared) |
+| **L109** | Can stored names contain the name of the Swift module? | As written (assumption A19, recommended) | No. | R13, [D45](decisions.md#d45-the-names-in-the-data-format) |
+| **L110** | How does a server tell a change that it receives twice from one of a slower device? | As written (assumption A24, recommended) | Every change that ends versions has an id of its own. | [D44](decisions.md#d44-every-change-that-ends-versions-has-an-id) |
+| **L111** | Does a completion point to its task with `focus` or with `basedOn`? | As written (assumption A25, recommended) | With `focus`. | [D2](decisions.md#d2-tasks-are-defined-by-servicerequest-and-task-only-stands-for-completions) |
 
 ## Left open on purpose
 

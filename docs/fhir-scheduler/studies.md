@@ -15,7 +15,7 @@ Every platform has to turn the same study into exactly the same tasks. Otherwise
 This document contains the rules for this. On iOS, the module `GroveFHIRStudy` implements them.
 For the terms used here, see the [overview](README.md#terms).
 
-The details in this document that aren't marked with a decision are **assumption A28**.
+The details in this document that aren't marked with another decision are part of [D50](decisions.md#d50-a-study-becomes-the-same-tasks-on-every-platform).
 
 ## When a user takes part
 

@@ -143,7 +143,7 @@ In these documents, a version **applies** on the dates in its active period. Thi
 
 All URLs start with `https://grovealliance.org/fhir/scheduler/StructureDefinition/`.
 A standard FHIR extension is used wherever there is a suitable one.
-**Assumption (A11):** the names of the extensions, code systems and codes.
+The names of the extensions, code systems and codes can still change until the first app ships with the scheduler ([D45](decisions.md#d45-the-names-in-the-data-format)).
 
 | Extension | Where | Value | Without it |
 |---|---|---|---|
@@ -379,7 +379,7 @@ FHIR recommends `revoked` for this case. It can't be used here, because the acti
 
 ## Ids
 
-- **A version written by the scheduler** has a derived id, so that two devices that register the same revision write the same resource instead of two (**assumption A3**).
+- **A version written by the scheduler** has a derived id, so that two devices that register the same revision write the same resource instead of two ([D43](decisions.md#d43-the-id-of-a-version-is-calculated)).
   It is made from these five values, joined with line feeds and encoded in UTF-8: `subject.reference`, the identifier's system, the identifier's value, and the run and the revision as decimal numbers.
   The id is the first 32 characters of the lowercase hexadecimal SHA-256 hash.
 - **A version written by a server** can have any valid FHIR id.

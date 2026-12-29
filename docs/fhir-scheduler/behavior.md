@@ -146,7 +146,7 @@ An app has three choices:
 |---|---|---|
 | doesn't set a start date | the day of the first registration | keep it |
 | sets a start date | that date | use the date that the app sets. A different date is a change. |
-| sets an initial start date (**assumption A14**) | that date | keep the stored one. It is never compared. |
+| sets an initial start date ([D47](decisions.md#d47-a-start-date-from-the-old-scheduler-is-never-compared)) | that date | keep the stored one. It is never compared. |
 
 A task that [follows others](occurrences.md#relative-schedules) has no start date. If it becomes one with a start date and the app doesn't set it, that is the day of the change.
 
@@ -222,7 +222,7 @@ A task that follows others is always written, unless its end is before its first
 ### Ending and resuming a task set
 
 When a participant leaves a study, all of its tasks have to end, although the study's revision hasn't changed. They may also come back later.
-The scheduler offers two functions for this (**assumption A21** for how they work). [Studies](studies.md#registering) explains when a study uses them.
+The scheduler offers two functions for this ([D48](decisions.md#d48-a-task-set-that-is-resumed-has-a-new-run)). [Studies](studies.md#registering) explains when a study uses them.
 
 ```swift
 try await scheduler.end("https://example.org/my-app/task-sets/main", run: 1, on: lastDate)
@@ -404,7 +404,7 @@ Everything that waits belongs to the user for whom it was started. If the user s
 The same applies to an occurrence that is still on the screen. Two users can have the same task at the same time, so the scheduler checks whose occurrence it is.
 
 - **Signing in** connects the scheduler to that user's data. This is finished when their tasks are there, so an app can show them right after it. It doesn't wait for the server if there is data on the device. It also ends if the data can't be read ([L65](decision-log.md)). If the user signs out in the meantime, it fails, so that the app doesn't go on and register their tasks for the next user. The data of the user before is gone as soon as it starts.
-- **Signing out** disconnects it, removes all reminders and clears the data from memory. It deletes nothing on the server. The scheduler also forgets which task sets were registered, because they can belong to the user, such as the tasks of their study. The app registers them again for the next user (**assumption A22**).
+- **Signing out** disconnects it, removes all reminders and clears the data from memory. It deletes nothing on the server. The scheduler also forgets which task sets were registered, because they can belong to the user, such as the tasks of their study. The app registers them again for the next user ([D49](decisions.md#d49-signing-out-makes-the-scheduler-forget-the-task-sets)).
 - An app that deletes its local data when the user signs out should first give the backend time to send its changes, see [Signing out](backends.md#signing-out).
 - If a user deletes the app, changes that haven't been sent are lost. This is accepted.
 
