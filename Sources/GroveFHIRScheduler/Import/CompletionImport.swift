@@ -41,11 +41,14 @@ struct CompletionImport: Sendable {
         var state = state
         var resources: [ModelsR4.Task] = []
         var followUps: [EarlierCompletion] = []
-        for (id, completions) in Dictionary(grouping: completions, by: \.task).sorted(by: { $0.key < $1.key }) {
-            let task = TaskIdentifier(system: identifierSystem, value: id)
-            guard let history = state.histories[task], completions.contains(where: { !state.recordIDs.contains($0.id) }) else {
-                continue
+        let tasks = Dictionary(grouping: completions) { TaskIdentifier(system: identifierSystem, value: $0.task) }
+            .compactMap { task, completions in
+                state.histories[task].map { (task: task, completions: completions, isFollowUp: !$0.triggers.isEmpty) }
             }
+            // What a task follows has to be there first, also for a completion that isn't assigned through its trigger.
+            .sorted { $0.isFollowUp == $1.isFollowUp ? $0.task < $1.task : !$0.isFollowUp }
+        for (task, completions, _) in tasks where completions.contains(where: { !state.recordIDs.contains($0.id) }) {
+            let history = state.histories[task] ?? TaskHistory()
             // The task can have followed others only in some of its versions.
             let (relative, others) = completions.reduce(into: ([EarlierCompletion](), [EarlierCompletion]())) { result, completion in
                 let isRelative = history.version(on: completion.date)?.supported.map { !$0.storedSchedule.triggers.isEmpty } ?? true
@@ -55,11 +58,12 @@ struct CompletionImport: Sendable {
                     result.1.append(completion)
                 }
             }
-            resources += self.resources(for: others, of: task, in: history, imported: state.recordIDs)
+            let added = self.resources(for: others, of: task, in: history, imported: state.recordIDs)
+            state.add(added)
+            resources += added
             followUps += relative
         }
         // Each of these can lead to the next one, so they have to be assigned in the order in which the user did them.
-        state.add(resources)
         for completion in followUps.filter({ !state.recordIDs.contains($0.id) }).sorted(by: { ($0.completedAt, $0.id) < ($1.completedAt, $1.id) }) {
             let task = TaskIdentifier(system: identifierSystem, value: completion.task)
             guard let history = state.histories[task] else {
@@ -129,9 +133,8 @@ struct CompletionImport: Sendable {
             // The other scheduler creates the event a moment later.
             .filter { abs(triggeredAt.timeIntervalSince($0.completedAt)) < 60 }
             .min { abs(triggeredAt.timeIntervalSince($0.completedAt)) < abs(triggeredAt.timeIntervalSince($1.completedAt)) }
-        if let trigger, let date = occurrence(of: trigger, in: state).flatMap({ history.followUps.dates[$0] }),
-           let occurrence = history.scheduledOccurrences(of: task, on: date).first ?? history.records[date]?.first?.occurrence {
-            return occurrence
+        if let trigger, let followUp = occurrence(of: trigger, in: state).flatMap({ history.followUps.occurrences[$0] }) {
+            return followUp
         }
         // It is still shown, and it can still lead to others (R7).
         let schedules = [history.version(on: completion.date), StoredTask(history).latest].compactMap { $0?.supported?.storedSchedule }

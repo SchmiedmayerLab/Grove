@@ -98,18 +98,29 @@ struct FollowUpImportTests {
         var device = try Device()
         device.store = ResourceStore()
         for (index, (today, schedule)) in schedules.enumerated() {
-            let now = try ExchangeInstant.fhirDateTime(TimeZone.gmt.date(of: today, at: "08:00"))
-            let planner = RegistrationPlanner(subject: "Patient/x", identifierSystem: Device.system, today: today, now: now)
-            let revision = FHIRScheduler.TaskSetRevision(set: "https://example.org/my-app/task-sets/main", run: 1, revision: index)
-            let tasks = [
-                TaskDefinition(id: "first", title: "First", schedule: .once(on: "2027-01-09", at: "12:00")),
-                TaskDefinition(id: "ecg", title: "\(index)", schedule: schedule)
-            ]
-            for changes in planner.plan(registering: tasks, as: revision, in: device.state).units {
+            for changes in try changes(schedule, on: today, revision: index, in: device) {
                 try device.store.apply(changes)
             }
         }
         return device
+    }
+
+    /// The changes that give the ECG a schedule.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func changes(
+        _ schedule: TaskSchedule,
+        on today: LocalDate,
+        revision: Int,
+        in device: Device
+    ) throws -> [[FHIRScheduler.Change]] {
+        let now = try ExchangeInstant.fhirDateTime(TimeZone.gmt.date(of: today, at: "08:00"))
+        let planner = RegistrationPlanner(subject: "Patient/x", identifierSystem: Device.system, today: today, now: now)
+        let tasks = [
+            TaskDefinition(id: "first", title: "First", schedule: .once(on: "2027-01-09", at: "12:00")),
+            TaskDefinition(id: "ecg", title: "\(revision)", schedule: schedule)
+        ]
+        let revision = FHIRScheduler.TaskSetRevision(set: "https://example.org/my-app/task-sets/main", run: 1, revision: revision)
+        return planner.plan(registering: tasks, as: revision, in: device.state).units
     }
 
     /// Each one leads to the next one, so they have to be imported in the right order, and not in the order of their ids.
@@ -228,6 +239,35 @@ struct FollowUpImportTests {
         try device.store.apply([.complete(task)])
         try device.load([first, other, try Device.completion("c", due: 16, on: 16, after: 9)])
         #expect(device.occurrences == ["first 9 done", "other 9 done", "ecg 13 skipped", "ecg 16 done"])
+    }
+
+    /// Another device has completed the ECG, and it got another day and another time since. This device's completion of the same ECG belongs to the old one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func followUpThatWasDoneBeforeItsScheduleChanged() throws {
+        var device = try Self.device([("2027-01-01", .once(at: "12:00", starting: .after("first", days: 5)))])
+        let first = try Device.completion("a", of: "first", due: 9, on: 9)
+        try device.load([first, try Device.completion("b", due: 14, on: 10, after: 9)])
+        for changes in try Self.changes(.daily(at: "09:00"), on: "2027-01-11", revision: 1, in: device) {
+            try device.store.apply(changes)
+        }
+        try device.load([first, try Device.completion("c", due: 10, on: 10, after: 9)])
+        let occurrences = device.state.occurrences(in: "2027-01-14"..."2027-01-14")
+        #expect(occurrences.map(\.time) == ["09:00", "12:00"])
+        #expect(occurrences.map(\.state) == [.open, .done])
+        #expect(occurrences.last?.completions.count == 2)
+    }
+
+    /// The app has a fixed date for the ECG now, so the other scheduler says nothing about a trigger. It doesn't matter that both are imported together.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatHasAFixedDateNow() throws {
+        var device = try Self.device([
+            ("2027-01-01", .once(at: "12:00", starting: .after("first", days: 1))),
+            ("2027-01-11", .once(on: "2027-01-11", at: "12:00"))
+        ])
+        try device.load([try Device.completion("a", of: "first", due: 9, on: 9), try Device.completion("b", due: 10, on: 10)])
+        #expect(device.occurrences == ["first 9 done", "ecg 10 done", "ecg 11 open"])
     }
 
     /// The task repeated when the user skipped it for the first time. Two follow-ups with the same day as their trigger must not be mixed up.

@@ -39,8 +39,8 @@ struct TriggerEvent: Sendable {
 struct FollowUps: Sendable {
     /// The dates on which the task is due, each with the id of the version that applies then.
     fileprivate(set) var versionIDs: [LocalDate: String] = [:]
-    /// The date to which each trigger leads. The task isn't due on it any more if its version has changed after the user did it.
-    fileprivate(set) var dates: [TaskOccurrence.ID: LocalDate] = [:]
+    /// The occurrence to which each trigger leads. The task doesn't have it any more if its version has changed after the user did it.
+    fileprivate(set) var occurrences: [TaskOccurrence.ID: TaskOccurrence.ID] = [:]
 }
 
 
@@ -81,7 +81,9 @@ extension TaskHistory {
         for trigger in triggers {
             let versions = versions.compactMap { version in
                 let schedule = version.storedSchedule
-                return schedule.triggers.first { $0.task == trigger }.map { (id: version.id, period: schedule.period, days: $0.days) }
+                return schedule.triggers.first { $0.task == trigger }.map {
+                    (id: version.id, period: schedule.period, days: $0.days, time: schedule.occurrenceTimes[0])
+                }
             }
             for event in events(trigger) {
                 // A task that didn't exist when the trigger happened has nothing to catch up on.
@@ -94,13 +96,13 @@ extension TaskHistory {
                     // Looking for the version that applies is slow, and there can be thousands of events.
                     if version.period.contains(date), self.version(on: date)?.id == version.id {
                         followUps.versionIDs[date] = version.id
-                        followUps.dates[event.occurrence] = date
+                        followUps.occurrences[event.occurrence] = TaskOccurrence.ID(task: task, date: date, time: version.time)
                         break
                     }
                     // The user has done it before the version changed. Otherwise, it would come again on another day. If they have done it in another version,
                     // it was the follow-up of another trigger.
-                    if records[date]?.contains(where: { $0.versionID == version.id && $0.trigger != nil }) == true {
-                        followUps.dates[event.occurrence] = date
+                    if let record = records[date]?.first(where: { $0.versionID == version.id && $0.trigger != nil }) {
+                        followUps.occurrences[event.occurrence] = record.occurrence
                         break
                     }
                 }
