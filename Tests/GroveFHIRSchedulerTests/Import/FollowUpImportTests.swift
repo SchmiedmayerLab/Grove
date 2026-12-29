@@ -55,7 +55,7 @@ struct FollowUpImportTests {
         ///
         /// - Parameters:
         ///   - date: The day on which it was due.
-        ///   - trigger: The day on which the user did the one before.
+        ///   - trigger: The day on which the event was created, because the user did the one before.
         static func completion(
             _ id: String,
             of task: String = "ecg",
@@ -63,21 +63,23 @@ struct FollowUpImportTests {
             on day: Int,
             after trigger: Int? = nil,
             reason: String? = nil,
+            time: LocalTime = "12:00",
+            createdEarlier seconds: TimeInterval = 0,
             timeZone: TimeZone = .gmt
         ) throws -> EarlierCompletion {
-            func time(on day: Int, hour: Int) throws -> Date {
+            func january(_ day: Int, hour: Int) throws -> Date {
                 TimeZone.gmt.date(of: try #require(LocalDate(year: 2027, month: 1, day: day)), at: try #require(LocalTime(hour: hour, minute: 0, second: 0)))
             }
             return EarlierCompletion(
                 id: id,
                 task: task,
-                date: LocalDate(try time(on: date, hour: 12), in: timeZone),
-                time: "12:00",
-                completedAt: try time(on: day, hour: 18),
+                date: LocalDate(try january(date, hour: 12), in: timeZone),
+                time: time,
+                completedAt: try january(day, hour: 18),
                 timeZone: timeZone,
-                origin: EarlierCompletion.Origin(task: "old", effectiveFrom: try time(on: 1, hour: 0), start: try time(on: date, hour: 12)),
+                origin: EarlierCompletion.Origin(task: "old", effectiveFrom: try january(1, hour: 0), start: try january(date, hour: 12)),
                 skipReason: reason.map { CodeableConcept(text: FHIRPrimitive(FHIRString($0))) },
-                triggeredAt: try trigger.map { try time(on: $0, hour: 18) }
+                createdAt: try trigger.map { try january($0, hour: 18) - seconds }
             )
         }
 
@@ -273,6 +275,64 @@ struct FollowUpImportTests {
             try Device.completion("c", due: 10, on: 10)
         ])
         #expect(device.occurrences == ["ecg 9 done", "first 9 done", "ecg 10 done", "ecg 12 open"])
+    }
+
+    /// The device is further west than before, so the old times are other ones here. The trigger still leads to the right occurrence.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatHasAFixedDateNowInAnotherTimeZone() throws {
+        var device = try Self.device([
+            ("2027-01-01", .once(at: "12:00", starting: .after("first", days: 1))),
+            ("2027-01-11", .once(on: "2027-01-11", at: "12:00"))
+        ])
+        let timeZone = try #require(TimeZone(secondsFromGMT: -3 * 3600))
+        try device.load([
+            try Device.completion("a", of: "first", due: 9, on: 9, timeZone: timeZone),
+            try Device.completion("b", due: 10, on: 10, after: 9, timeZone: timeZone)
+        ])
+        #expect(device.occurrences == ["first 9 done", "ecg 10 done", "ecg 11 open"])
+    }
+
+    /// The study had moved a fixed date on the same day. The completion of the occurrence that is stored has priority over the one that only fits nearly.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func fixedDatesOnOneDay() throws {
+        var device = try Self.device([
+            ("2027-01-01", .once(on: "2027-01-08", at: "12:00")),
+            ("2027-01-10", .once(at: "12:00", starting: .after("first", days: 5)))
+        ])
+        let skipped = try Device.completion("a", due: 8, on: 7, after: 1, reason: "No watch", time: "09:00")
+        try device.load([skipped, try Device.completion("b", due: 8, on: 8, after: 2)])
+        let occurrences = device.state.occurrences(in: "2027-01-08"..."2027-01-08")
+        #expect(occurrences.map(\.time) == ["09:00", "12:00"])
+        #expect(occurrences.map(\.state) == [.skipped, .done])
+    }
+
+    /// The new scheduler had a fixed date for the last of these events. The one before keeps its own day.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func seriesThatEndsWithAFixedDate() throws {
+        let triggers = TaskSchedule.Start.after([.init(task: "first", days: 1), .init(task: "ecg", days: 1)])
+        var device = try Self.device([("2027-01-01", .once(at: "12:00", starting: triggers)), ("2027-01-08", .once(on: "2027-01-10", at: "12:00"))])
+        try device.load([
+            try Device.completion("a", of: "first", due: 9, on: 8),
+            try Device.completion("b", due: 9, on: 9, after: 8),
+            try Device.completion("c", due: 10, on: 10, after: 9)
+        ])
+        #expect(device.occurrences == ["ecg 9 done", "first 9 done", "ecg 10 done"])
+    }
+
+    /// The user did something else right after they skipped a fixed date. It can't be the reason why that was created.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func triggerIsNeverLaterThanTheEvent() throws {
+        var device = try Self.device([
+            ("2027-01-01", .once(on: "2027-01-09", at: "12:00")),
+            ("2027-01-10", .once(at: "12:00", starting: .after("first", days: 5)))
+        ])
+        let skipped = try Device.completion("a", due: 9, on: 9, after: 9, reason: "No watch", createdEarlier: 30)
+        try device.load([skipped, try Device.completion("b", of: "first", due: 9, on: 9)])
+        #expect(device.occurrences == ["ecg 9 skipped", "first 9 done", "ecg 14 open"])
     }
 
     /// The user skipped the daily ECG in the morning. Then it became a follow-up on the same day, which they did on the next one.

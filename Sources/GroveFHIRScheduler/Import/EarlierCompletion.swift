@@ -87,8 +87,8 @@ package struct EarlierCompletion: Hashable, Sendable {
     let origin: Origin
     /// Why the user skipped the event, or `nil` if they did it.
     let skipReason: CodeableConcept?
-    /// When the user did what this event follows, or `nil` if it doesn't follow anything.
-    let triggeredAt: Date?
+    /// When the event was created, if the task was due once. If it follows something, that is when the user did it.
+    let createdAt: Date?
 
     package init(
         id: String,
@@ -99,7 +99,7 @@ package struct EarlierCompletion: Hashable, Sendable {
         timeZone: TimeZone,
         origin: Origin,
         skipReason: CodeableConcept? = nil,
-        triggeredAt: Date? = nil
+        createdAt: Date? = nil
     ) {
         self.id = id
         self.task = task
@@ -109,6 +109,6 @@ package struct EarlierCompletion: Hashable, Sendable {
         self.timeZone = timeZone
         self.origin = origin
         self.skipReason = skipReason
-        self.triggeredAt = triggeredAt
+        self.createdAt = createdAt
     }
 }

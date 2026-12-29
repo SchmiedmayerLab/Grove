@@ -80,9 +80,8 @@ struct MovingTasks: EarlierScheduler {
         var descriptor = FetchDescriptor<Outcome>()
         descriptor.relationshipKeyPathsForPrefetching = [\.task]
         let outcomes = try scheduler.context.fetch(descriptor)
-        let followUps = try followUps(of: user, outcomes: outcomes)
         var times: [PersistentIdentifier: EventTimes] = [:]
-        return followUps.restored + outcomes.compactMap { outcome in
+        return try deletedCompletions(of: user, outcomes: outcomes) + outcomes.compactMap { outcome in
             let task = outcome.task
             guard let newID = newIDs[task.id], scheduler.isOutcome(outcome, of: user) else {
                 return nil
@@ -102,7 +101,7 @@ struct MovingTasks: EarlierScheduler {
                 timeZone: eventTimes.timeZone,
                 origin: EarlierCompletion.Origin(task: task.id, effectiveFrom: task.effectiveFrom, start: outcome.occurrenceStartDate),
                 skipReason: skipReason(outcome),
-                triggeredAt: followUps.triggerDates[task.persistentModelID]
+                createdAt: task.schedule.recurrence == nil ? firstVersionWithSameEvent(as: task).effectiveFrom : nil
             )
         }
     }
@@ -234,25 +233,23 @@ extension MovingTasks {
         return FollowUp(id: id, newID: newID, events: events)
     }
 
-    /// What the versions of all tasks say that follow others.
+    /// The first version with the same event as a version that is due once.
+    private func firstVersionWithSameEvent(as version: EarlierTask) -> EarlierTask {
+        var version = version
+        while let previous = version.previousVersion, previous.schedule.recurrence == nil, previous.schedule.startDate == version.schedule.startDate {
+            version = previous
+        }
+        return version
+    }
+
+    /// The completions that the old scheduler has deleted.
     ///
     /// If the user does a task before its time, and it follows itself, `StudyManager` creates its next event right away. This deletes the outcome, because the old
     /// scheduler doesn't allow one after the end of a version. But the next event shows that the user has done the task, and when.
     ///
     /// Nothing else is restored, because it wouldn't be certain. If the next event was created after the time of this one, there would still be an outcome.
-    ///
-    /// - Returns: The completions without an outcome, and when each version's event was triggered.
-    private func followUps(
-        of user: String,
-        outcomes: [Outcome]
-    ) throws -> (restored: [EarlierCompletion], triggerDates: [PersistentIdentifier: Date]) {
+    private func deletedCompletions(of user: String, outcomes: [Outcome]) throws -> [EarlierCompletion] {
         let followUps = try newIDs.filter { triggers[$0.value] != nil }.map { try followUp($0.key, movingTo: $0.value) }
-        var triggerDates: [PersistentIdentifier: Date] = [:]
-        for event in followUps.flatMap(\.events) {
-            for version in event.versions {
-                triggerDates[version.persistentModelID] = event.triggeredAt
-            }
-        }
         let versionsWithOutcome = Set(outcomes.map(\.task.persistentModelID))
         var done = outcomes.compactMap { outcome in newIDs[outcome.task.id].map { (task: $0, date: outcome.completionDate) } }
         var restored: [EarlierCompletion] = []
@@ -273,10 +270,10 @@ extension MovingTasks {
             }
             done.append((task.newID, doneAt))
             if belongs(successor, to: user) {
-                restored.append(EarlierCompletion(restoring: event.versions, as: task.newID, at: doneAt, triggeredAt: event.triggeredAt, for: user))
+                restored.append(EarlierCompletion(restoring: event.versions, as: task.newID, at: doneAt, createdAt: event.triggeredAt, for: user))
             }
         }
-        return (restored, triggerDates)
+        return restored
     }
 }
 
@@ -289,10 +286,10 @@ extension EarlierCompletion {
     ///   - versions: The versions of the task with the event that was completed, the first one first.
     ///   - newID: The new id of the task.
     ///   - date: When the user completed the event.
-    ///   - triggeredAt: When the user did what the event follows.
+    ///   - createdAt: When the event was created, because the user did what it follows.
     ///   - user: The reference to the user.
     @MainActor
-    fileprivate init(restoring versions: [GroveScheduler::Task], as newID: String, at date: Date, triggeredAt: Date, for user: String) {
+    fileprivate init(restoring versions: [GroveScheduler::Task], as newID: String, at date: Date, createdAt: Date, for user: String) {
         let task = versions[versions.count - 1]
         let times = EventTimes(task.schedule)
         let start = task.schedule.startDate
@@ -305,7 +302,7 @@ extension EarlierCompletion {
             completedAt: date,
             timeZone: times.timeZone,
             origin: Origin(task: task.id, effectiveFrom: task.effectiveFrom, start: start, restoredFrom: versions.map(\.effectiveFrom)),
-            triggeredAt: triggeredAt
+            createdAt: createdAt
         )
     }
 }
