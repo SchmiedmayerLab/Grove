@@ -152,10 +152,12 @@ Nothing is restored for an event for which something was imported before, also i
 1. The trigger is the completion of this device because of which the event was created. This is at most a minute before the first version with the event. If there are several, it is the nearest one.
 2. The trigger was imported for an occurrence. The completion gets the [follow-up of this occurrence](occurrences.md#which-day-a-follow-up-is-due), also if another device has completed it as well, or if the task has another schedule by now.
 
-If there is no such trigger, for example because the old scheduler has deleted its completion, it depends on the version that applies on the old date in the new scheduler, or on the latest version if there is none:
+If the trigger leads nowhere, for example because the task had another schedule by then, the completion keeps its old date and time.
 
-- If the task follows others in this version, a completion of an event that was due once gets the day on which the event was created plus the smallest number of days, and leads to the next one from there. A completion of a repeating task keeps its old date and time.
-- Otherwise, it is converted [like all others](#converting-a-completion).
+If the trigger isn't known, for example because the old scheduler has deleted its completion, it depends on the version that applies on the old date in the new scheduler, or on the latest version if there is none:
+
+- If the task follows others in this version, the day of an event that was due once is calculated: it is the day on which the event was created plus the smallest number of days. If this version doesn't apply on that day, or if the old task was a repeating one, the completion keeps its old date and time.
+- Otherwise, it is converted [like all others](#converting-a-completion), but never gets the date and time of a completion whose trigger is known.
 
 The completions of all these tasks are assigned in the order in which the user made them, because each one can lead to the next. If the import is interrupted, the next one gives the same result.
 If the number of days has changed, two old events can lead to the same day. They count for one occurrence then, which has both completions.

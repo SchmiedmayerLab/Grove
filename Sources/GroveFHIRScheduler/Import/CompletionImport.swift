@@ -55,7 +55,9 @@ struct CompletionImport: Sendable {
                     others.append(completion)
                 }
             }
-            resources += self.resources(for: others, of: task, in: history, imported: state.recordIDs)
+            // They must not take the date and time of one that is assigned later.
+            let reserved = followUps.filter { $0.completion.task == id }.map { ownOccurrence(of: $0.completion) }
+            resources += self.resources(for: others, of: task, in: history, imported: state.recordIDs, reserved: Set(reserved))
         }
         state.add(resources)
         // Each of these can lead to the next one, so they have to be assigned in the order in which the user did them.
@@ -80,7 +82,8 @@ struct CompletionImport: Sendable {
         for completions: [EarlierCompletion],
         of task: TaskIdentifier,
         in history: TaskHistory,
-        imported: Set<String>
+        imported: Set<String>,
+        reserved: Set<TaskOccurrence.ID>
     ) -> [ModelsR4.Task] {
         var resources: [ModelsR4.Task] = []
         let ids = Set(completions.map(\.id))
@@ -100,7 +103,7 @@ struct CompletionImport: Sendable {
             }
         }
         for completion in remaining.sorted(by: { ($0.origin.start, $0.id) < ($1.origin.start, $1.id) }) {
-            let occurrence = nearestOccurrence(to: completion, of: task, in: history, without: taken)
+            let occurrence = nearestOccurrence(to: completion, of: task, in: history, without: taken.union(reserved))
                 // It is still shown, on its own date (R7).
                 ?? TaskOccurrence.ID(task: task, date: completion.date, time: completion.time)
             add(completion, of: occurrence)
@@ -144,12 +147,18 @@ struct CompletionImport: Sendable {
         if let trigger, let followUp = occurrence(of: trigger, in: state).flatMap({ history.followUps.occurrences[$0] }) {
             return followUp
         }
-        // Without its trigger, it is still shown, and it can still lead to others (R7).
-        guard let createdAt = completion.createdAt, let schedule = schedule(for: completion, in: history),
-              let days = schedule.triggers.map(\.days).min(), let date = LocalDate(createdAt, in: completion.timeZone).adding(days: days) else {
-            return TaskOccurrence.ID(task: task, date: completion.date, time: completion.time)
+        // It is still shown, and it can still lead to others (R7). If the trigger isn't known, the day can be calculated.
+        guard trigger == nil, let createdAt = completion.createdAt, let schedule = schedule(for: completion, in: history),
+              let days = schedule.triggers.map(\.days).min(), let date = LocalDate(createdAt, in: completion.timeZone).adding(days: days),
+              history.version(on: date)?.supported?.storedSchedule == schedule else {
+            return ownOccurrence(of: completion)
         }
         return TaskOccurrence.ID(task: task, date: date, time: schedule.occurrenceTimes[0])
+    }
+
+    /// The occurrence on the old date and at the old time of a completion.
+    private func ownOccurrence(of completion: EarlierCompletion) -> TaskOccurrence.ID {
+        TaskOccurrence.ID(task: TaskIdentifier(system: identifierSystem, value: completion.task), date: completion.date, time: completion.time)
     }
 
     /// The occurrence for which a completion of the other scheduler was imported, or `nil` if it wasn't, or if the user has undone it since.

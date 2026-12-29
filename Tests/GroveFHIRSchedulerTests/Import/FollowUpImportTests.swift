@@ -287,10 +287,42 @@ struct FollowUpImportTests {
         ])
         let timeZone = try #require(TimeZone(secondsFromGMT: -3 * 3600))
         try device.load([
-            try Device.completion("a", of: "first", due: 9, on: 9, timeZone: timeZone),
-            try Device.completion("b", due: 10, on: 10, after: 9, timeZone: timeZone)
+            try Device.completion("a", of: "first", due: 9, on: 9, time: "09:00", timeZone: timeZone),
+            try Device.completion("b", due: 10, on: 10, after: 9, time: "09:00", timeZone: timeZone)
         ])
         #expect(device.occurrences == ["first 9 done", "ecg 10 done", "ecg 11 open"])
+        #expect(device.state.occurrences(in: "2027-01-10"..."2027-01-10").map(\.time) == ["12:00"])
+    }
+
+    /// In the new scheduler, the first ECG led to nothing, because the task got a fixed date before that. This one has nothing to do with the old ECG.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true])
+    func triggerThatLeadsNowhere(isKnown: Bool) throws {
+        var device = try Self.device([
+            ("2027-01-01", .once(at: "12:00", starting: .after("first", days: 5))),
+            ("2027-01-11", .once(on: "2027-01-14", at: "12:00"))
+        ])
+        let first = try Device.completion("a", of: "first", due: 9, on: 9)
+        try device.load((isKnown ? [first] : []) + [try Device.completion("b", due: 10, on: 10, after: 9)])
+        #expect(device.occurrences == ["first 9 \(isKnown ? "done" : "open")", "ecg 10 done", "ecg 14 open"])
+    }
+
+    /// The user skipped the ECG at noon, and did another one in the evening, which the new scheduler has too.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func repeatingEventNextToAFixedDate() throws {
+        var device = try Self.device([
+            ("2027-01-01", .once(at: "18:00", starting: .after("first", days: 0))),
+            ("2027-01-09", .once(on: "2027-01-09", at: "18:00"))
+        ])
+        try device.load([
+            try Device.completion("a", due: 9, on: 9, reason: "No watch"),
+            try Device.completion("b", of: "first", due: 9, on: 9),
+            try Device.completion("c", due: 9, on: 10, after: 9, time: "18:00")
+        ])
+        let occurrences = device.state.occurrences(in: "2027-01-09"..."2027-01-09").filter { $0.id.task.value == "ecg" }
+        #expect(occurrences.map(\.time) == ["12:00", "18:00"])
+        #expect(occurrences.map(\.state) == [.skipped, .done])
     }
 
     /// The study had moved a fixed date on the same day. The completion of the occurrence that is stored has priority over the one that only fits nearly.
