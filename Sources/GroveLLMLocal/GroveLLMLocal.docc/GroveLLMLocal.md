@@ -98,6 +98,12 @@ struct LLMLocalDemoView: View {
 }
 ```
 
+### Inactive Apps
+
+iOS does not allow apps to use the GPU in the background. The ``LLMLocalSession`` therefore pauses the generation while the app is not active, for example when the device is locked, and continues it at the same position once the app is active again. The stream of ``LLMLocalSession/generate()`` stays open, so no additional code is needed.
+
+The ``LLMLocalSession/state`` is `paused` in the meantime. The model stays in memory during the pause. ``LLMLocalSession/cancel()`` ends the stream immediately, and the inference stops once the app is active again. If the system ends the app in the background, the paused output is lost. The mock session of the simulator does not pause.
+
 ### Offloading
 
 To optimize inference performance and minimize resource consumption within the application, use the ``LLMLocalSession/offload()`` method. This function unloads the model from memory, thereby freeing up system resources when the model is not actively in use.

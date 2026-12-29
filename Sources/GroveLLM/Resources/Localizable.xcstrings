@@ -41,6 +41,16 @@
         }
       }
     },
+    "LLM_STATE_PAUSED" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLM state paused."
+          }
+        }
+      }
+    },
     "LLM_STATE_READY" : {
       "localizations" : {
         "en" : {

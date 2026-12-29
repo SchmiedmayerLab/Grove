@@ -29,6 +29,9 @@ import os
 /// If a model reasons before it answers, the stream contains only the answer. The reasoning is added to the ``LLMLocalSession/context`` with the
 /// `assistantThinking` role. ``LLMLocalParameters`` control if the model reasons, and how long its reasoning and answer can be together.
 ///
+/// The inference pauses while the app is not active, as iOS does not allow GPU work in the background, and continues automatically.
+/// The ``LLMLocalSession/state`` is `paused` in the meantime.
+///
 /// To offload the model and to free occupied resources by the LLM when not in use, ``LLMLocalSession/offload()`` can be called.
 ///
 /// - Warning: The ``LLMLocalSession`` shouldn't be created manually but always through the ``LLMLocalPlatform`` via the `LLMRunner`.
@@ -163,7 +166,9 @@ public final class LLMLocalSession: LLMSession, Sendable {
                 }
 
                 // Execute the output generation of the LLM
-                await self._generate(with: continuationObserver)
+                await withTaskExecutorPreference(InferenceExecutor()) {
+                    await self._generate(with: continuationObserver)
+                }
             }
         }
     }

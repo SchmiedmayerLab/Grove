@@ -24,6 +24,10 @@ public enum LLMState: CustomStringConvertible, Equatable, Sendable {
     case ready
     /// The Grove ``LLMSession`` is currently in the process of generating an output.
     case generating
+    /// The Grove ``LLMSession`` interrupted the generation of an output and continues it automatically.
+    ///
+    /// `LLMLocalSession` uses this state while the app is not active, as the system does not allow it to use the GPU in the background.
+    case paused
     /// The Grove ``LLMSession`` is currently executing function calls requested by the LLM.
     case callingTools
     /// The Grove ``LLMSession`` is in an error state as described by the associated value ``LLMError``.
@@ -37,6 +41,7 @@ public enum LLMState: CustomStringConvertible, Equatable, Sendable {
         case .loading: String(localized: LocalizedStringResource("LLM_STATE_LOADING", bundle: .atURL(from: .module)))
         case .ready: String(localized: LocalizedStringResource("LLM_STATE_READY", bundle: .atURL(from: .module)))
         case .generating: String(localized: LocalizedStringResource("LLM_STATE_GENERATING", bundle: .atURL(from: .module)))
+        case .paused: String(localized: LocalizedStringResource("LLM_STATE_PAUSED", bundle: .atURL(from: .module)))
         case .callingTools: String(localized: LocalizedStringResource("LLM_STATE_CALLING_TOOLS", bundle: .atURL(from: .module)))
         case .error: String(localized: LocalizedStringResource("LLM_STATE_ERROR", bundle: .atURL(from: .module)))
         }
@@ -50,6 +55,7 @@ public enum LLMState: CustomStringConvertible, Equatable, Sendable {
         case (.loading, .loading): true
         case (.ready, .ready): true
         case (.generating, .generating): true
+        case (.paused, .paused): true
         case (.callingTools, .callingTools): true
         case (.error, .error): true
         default: false
