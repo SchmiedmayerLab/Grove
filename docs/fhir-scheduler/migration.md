@@ -275,10 +275,15 @@ Reminder identifiers must not start with `<bundle id>.scheduler.notification`, b
 
 My Heart Counts is an app for a heart study, and the reason for this redesign. It uses `GroveScheduler` through `GroveStudy`, which turns a study's definition into tasks.
 
+A branch of the app has tried all of this with the Firebase emulator, in December 2026. The rules below are what it needed.
+Two histories of 45 days, made by the released app with a changed clock, moved without a difference, except that each got back one ECG whose completion the old scheduler had deleted.
+Tasks stayed done after the app was installed again, and two devices showed the same.
+It hasn't been tried with the data of real participants, with a real Firebase project, or with a background refresh on an iPhone.
+
 **ECGs and walk tests.** Every completed ECG leads to another ECG 5 days later, and every completed 6-minute walk test to another one 14 days later. The new scheduler does this, but the app has to change two things:
 
 - **One ECG must not count twice.** If the user records an ECG without opening its task, the app completes the task as soon as the ECG arrives. Then it completes the first open ECG of the next two weeks, unless the version of that task is newer than the ECG. In the new scheduler, a version applies for a long time, so the next ECG would be marked as done right away. The app has to choose the open occurrence before the user starts, and complete only that one afterwards if it is still open.
-- **An additional ECG** or walk test should only complete an occurrence that is due today or earlier. Otherwise, each additional one moves the next one further away.
+- **An additional ECG** or walk test that the user starts in the app completes the open task that is already due, or otherwise the next one of the next two weeks. The app does this today, and its tests expect it. The next one is then counted from that day. An ECG that the user records outside of the app only completes tasks that are due today or earlier.
 
 **Users without old data.** Someone who has deleted the app before, or has a new phone, has no old data, and the server doesn't have their tasks yet. Their first ECG was due long ago, so it isn't stored, and without it there is never another one. If the server has no tasks of the current enrollment and the device has no old data, the app has to [start over](studies.md#leaving-and-joining-again). This applies to all devices of the user, so old data on another phone isn't imported any more.
 
@@ -287,11 +292,23 @@ Today, the server stores the point in time at which the account was created, and
 For existing users, the first `start` is the local date of `StudyEnrollment.enrollmentDate` on the device that stores the list, because `StudyManager` has counted from this day. With another day, the rhythm of all repeating tasks would change.
 Two devices can store the list at the same time, so only the first one may count.
 
+Versions of the app that don't know the list still let the user leave the study and join it again, and the app can be closed between the two steps. The server records both in its own history.
+So the app compares the list with this history whenever it starts, and adds what is missing. Next to the list, it stores the date of the last entry that is already a part of it. The days alone aren't enough, because a user can leave and join again on the same day.
+
 **Joining again.** Today, all one-time tasks start again when a user joins again or installs the app again, and the repeating ones keep their rhythm. The new scheduler offers either to [start over or to continue](studies.md#leaving-and-joining-again). Starting over is closer to what happens today.
 
 **Tasks of an earlier version of the study.** Today, `StudyManager` deletes them. In the new scheduler, open ones stay visible, so the app has to [hide them](studies.md#names-and-numbers).
 
 **Everything that reads completions.** Achievements, for example, count completed tasks and read articles in the old scheduler. They have to include the completions of the new one.
+They recognize a completion by its time. The new scheduler stores milliseconds, which can be rounded differently from the more precise time in the old one. The time of a restored completion can also be a moment later. So the app has to accept small differences, and to wait until it knows what was already counted.
+
+**An empty list.** After the update, the tasks only move when the server has answered for the first time. Until then, the new scheduler has none, which doesn't mean that everything is done. The app has to say so, and must not offer anything that would complete a task.
+
+**Reminders.** Those of the old scheduler are time-sensitive, so they get through a Focus. The app has to set this for the [new ones](behavior.md#reminders) too.
+When the app starts and someone is signed in, it must not call `disconnect()` before it connects, because this removes all reminders, also those that the user hasn't seen yet.
+If a tester goes back to the released app, they have to sign out first. Nothing else removes the new reminders.
+
+**The local data of Firestore.** After a sign-out, the app deletes it the next time it starts. If someone has signed in again before that, this also deletes what they did without a connection. The questionnaires of the released app have the same problem.
 
 **Skipped tasks.** The app completes an ECG with a note if the participant can't record one, and doesn't count it as done. It has to [skip](behavior.md#skipping-an-occurrence) the ECG instead, and tell the migration which old outcomes have this note. When the next ECG arrives, it must only complete occurrences that are open, and not all that aren't done.
 

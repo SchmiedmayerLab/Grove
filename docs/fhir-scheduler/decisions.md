@@ -350,7 +350,8 @@ Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 
 - **Q11: Which system versions are supported?** Both schedulers need iOS 18, macOS 15 and watchOS 11 for now. The new scheduler uses neither SwiftData nor `Calendar.RecurrenceRule`, so older versions are possible, except on watchOS: Grove can't use FHIRModels there with the lowered minimum versions.
 - **Q12: What happens to tasks and completions from before the user signed in?** Moving them into the user's data, or starting fresh.
 - **Q13: How do apps query and filter tasks?** SwiftData predicates aren't available any more.
-- **Q18: What do apps need from the views besides a list for one day?** The views in `GroveFHIRSchedulerUI` are simple on purpose. Those of the old scheduler can also show an icon and a name for an app's own categories, a sheet with more information, a button for a task that is already done, and other alignments. My Heart Counts also shows missed tasks and several days in one list.
+- **Q18: What do apps need from the views besides a list for one day?** The views in `GroveFHIRSchedulerUI` are simple on purpose. Those of the old scheduler can also show an icon and a name for an app's own categories, a sheet with more information, a button for a task that is already done, and other alignments. My Heart Counts also shows missed tasks and several days in one list. In the [trial](migration.md#before-my-heart-counts-can-switch), the app therefore needed its own tile, its own lists for today, missed and completed tasks, and its own rule for the task that something counts for. It also had to find out by itself whether an empty list means that nothing is known yet, which the list of `GroveFHIRSchedulerUI` already does, but only internally. When a user skipped something isn't public either.
+- **Q19: Should Grove store when a user takes part in a study?** Every app with a study needs the same: a document that all devices share, a transaction, and rules for a new installation, leaving and joining again. In My Heart Counts, this is about 200 lines, and most of the mistakes that reviews found in the trial were there.
 
 ### Specific to My Heart Counts
 
@@ -360,6 +361,6 @@ Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 
 
 - The JSON examples with the official FHIR validator, once the profiles exist. So far, they have only been checked against the definitions of FHIR R4, and read and written again with FHIRModels.
 - The Firestore backend with a real Firebase project. So far, it has only been tested with the emulator, see [Firebase](backends.md#firebase).
-- A trial import of real `GroveScheduler` data.
+- An import of `GroveScheduler` data of real users. Data that the released version of My Heart Counts has created in the simulator [was imported correctly](migration.md#before-my-heart-counts-can-switch).
 - Whether scheduled notifications without a time zone move along when the user travels.
 - Whether Swift and Kotlin agree on local times that don't exist or exist twice.

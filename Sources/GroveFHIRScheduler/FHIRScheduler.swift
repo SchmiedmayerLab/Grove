@@ -351,8 +351,9 @@ extension FHIRScheduler {
     ///
     /// Task sets that were registered for this user are forgotten, also those that are still waiting. Register them again for the next user.
     ///
-    /// This also removes the reminders of the user. If nobody is signed in when the app starts, for example because the server has ended the session, call
-    /// this as well. Otherwise, the reminders from before stay.
+    /// This also removes the reminders of the user, including those that they haven't seen yet. So don't call it when the app starts and is about to connect.
+    /// If nobody is signed in when the app starts, for example because the server has ended the session, call this as well. Otherwise, the reminders from
+    /// before stay.
     public func disconnect() {
         knowsUser.send()
         updatesTask?.cancel()
