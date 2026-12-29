@@ -431,6 +431,7 @@ excluded: # paths to ignore during linting. Takes precedence over `included`.
   # The monorepo's Package.swift is a ~2,200-line generated manifest (vs the small per-package manifests
   # upstream); file_length/style linting isn't meaningful for it, so the generated manifest is excluded.
   - Package.swift
+  - Tools/*/.build
   - Tests/*/UITests/*/.derivedData
   - Tests/*/UITests/*
 

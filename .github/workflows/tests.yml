@@ -75,6 +75,7 @@ jobs:
       has_ui_jobs: ${{ steps.compute.outputs.has_ui_jobs }}
       has_fhir_conformance: ${{ steps.compute.outputs.has_fhir_conformance }}
       fhir_components: ${{ steps.compute.outputs.fhir_components }}
+      has_openapi_preprocessor: ${{ steps.compute.outputs.has_openapi_preprocessor }}
       affected: ${{ steps.compute.outputs.affected }}
     steps:
       - uses: actions/checkout@v7
@@ -427,15 +428,27 @@ jobs:
             ./Scripts/validate-fhir-conformance.sh "$component"
           done
 
+  openapi-preprocessor:
+    name: OpenAPI Preprocessor
+    needs: detect
+    if: needs.detect.outputs.has_openapi_preprocessor == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Swift
+        uses: SwiftyLab/setup-swift@v1
+      - name: Test the OpenAPI preprocessor
+        run: swift test --package-path Tools/OpenAPIPreprocessor
+
   # Single gate to use as the required status check in branch protection.
-  # Does no work itself; it aggregates the unit, UI and FHIR conformance jobs.
+  # Does no work itself; it aggregates the unit, UI, FHIR conformance and OpenAPI preprocessor jobs.
   # `!cancelled()` keeps it running (and reporting pass/fail) when `test` failed or was skipped —
   # a skipped required check never satisfies branch protection — while a run superseded by a newer
   # push shows as cancelled rather than failed.
   all-tests-pass:
     name: All tests pass
     if: ${{ !cancelled() }}
-    needs: [detect, test, test-ui, fhir-conformance]
+    needs: [detect, test, test-ui, fhir-conformance, openapi-preprocessor]
     runs-on: ubuntu-latest
     steps:
       - name: Verify test results
@@ -444,14 +457,15 @@ jobs:
           echo "test    = ${{ needs.test.result }}"
           echo "test-ui = ${{ needs.test-ui.result }}"
           echo "fhir    = ${{ needs.fhir-conformance.result }}"
+          echo "openapi = ${{ needs.openapi-preprocessor.result }}"
           if [ "${{ needs.detect.result }}" != "success" ]; then
             echo "::error::The 'detect' job did not succeed — cannot determine which tests to run."
             exit 1
           fi
-          for r in "${{ needs.test.result }}" "${{ needs.test-ui.result }}" "${{ needs.fhir-conformance.result }}"; do
+          for r in "${{ needs.test.result }}" "${{ needs.test-ui.result }}" "${{ needs.fhir-conformance.result }}" "${{ needs.openapi-preprocessor.result }}"; do
             case "$r" in
               success|skipped) ;;
               *) echo "::error::One or more test jobs did not pass (result: $r)."; exit 1 ;;
             esac
           done
-          echo "All required unit, UI and FHIR conformance jobs passed (or were not affected)."
+          echo "All required unit, UI, FHIR conformance and OpenAPI preprocessor jobs passed (or were not affected)."

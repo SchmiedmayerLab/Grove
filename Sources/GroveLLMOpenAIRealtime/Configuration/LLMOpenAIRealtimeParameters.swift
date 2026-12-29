@@ -15,12 +15,15 @@ public struct LLMOpenAIRealtimeParameters: Sendable {
     public enum ModelType: String, Sendable {
         // swiftlint:disable identifier_name
 
-        case gpt4oRealtime = "gpt-4o-realtime-preview"
-        case gpt4oRealtime_mini = "gpt-4o-mini-realtime-preview"
-        case gptRealtime = "gpt-realtime"
-        case gptRealtimeMini = "gpt-realtime-mini"
         case gptRealtime_2_1 = "gpt-realtime-2.1"
         case gptRealtime_2_1_mini = "gpt-realtime-2.1-mini"
+        /// OpenAI shuts this model down on June 1, 2027.
+        case gptRealtime_2 = "gpt-realtime-2"
+        case gptRealtime_1_5 = "gpt-realtime-1.5"
+        /// OpenAI shuts this model down on January 20, 2027.
+        case gptRealtime = "gpt-realtime"
+        /// OpenAI shuts this model down on January 20, 2027.
+        case gptRealtimeMini = "gpt-realtime-mini"
 
         // swiftlint:enable identifier_name
     }
@@ -94,7 +97,7 @@ public struct LLMOpenAIRealtimeParameters: Sendable {
     /// Creates the ``LLMOpenAIRealtimeParameters``.
     ///
     /// - Parameters:
-    ///   - modelType: The OpenAI Realtime model to use (`gpt4oRealtime`, `gpt4oRealtime_mini`, or `gptRealtime`).
+    ///   - modelType: The OpenAI Realtime model to use.
     ///   - systemPrompt: The system prompt to guide the model's behavior.
     ///   - turnDetectionSettings: Voice Activity Detection (VAD) settings to automatically detect when the user has finished speaking.
     ///                            Set to `nil` to disable automatic turn detection and require manual `endUserTurn()` calls.

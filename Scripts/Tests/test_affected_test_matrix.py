@@ -254,6 +254,7 @@ class FHIRConformanceSelectionTests(unittest.TestCase):
 
         self.assertEqual(set(result["affected"].split(",")), set(MODULE.PKGS))
         self.assertEqual(set(result["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
+        self.assertEqual(result["has_openapi_preprocessor"], "true")
 
     def test_fhir_only_schedules_every_conformance_lane_and_no_package_jobs(self):
         result = run_selector(
@@ -312,6 +313,14 @@ class InfrastructureSelectionTests(unittest.TestCase):
         self.assertEqual(result["has_jobs"], "true")
         self.assertEqual(set(result["affected"].split(",")), set(MODULE.PKGS))
         self.assertEqual(result["has_fhir_conformance"], "true")
+
+    def test_the_openapi_preprocessor_is_tested_only_by_its_own_job(self):
+        result = run_selector("Tools/OpenAPIPreprocessor/Package.swift")
+
+        self.assertEqual(result["has_openapi_preprocessor"], "true")
+        self.assertEqual(result["has_jobs"], "false")
+        self.assertEqual(result["has_fhir_conformance"], "false")
+        self.assertEqual(run_selector("Sources/Grove/Grove.swift")["has_openapi_preprocessor"], "false")
 
     def test_documentation_content_does_not_run_package_tests(self):
         result = run_selector("Sources/Grove/Grove.docc/GettingStarted.md")

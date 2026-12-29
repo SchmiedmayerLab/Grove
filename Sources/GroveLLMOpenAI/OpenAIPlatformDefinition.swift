@@ -100,7 +100,7 @@ public typealias LLMOpenAISchema = LLMOpenAILikeSchema<OpenAIPlatformDefinition>
 /// Represents an ``LLMOpenAISchema`` in execution.
 ///
 /// The ``LLMOpenAISession`` is the executable version of the OpenAI LLM containing context and state as defined by the ``LLMOpenAISchema``.
-/// It provides access to text-based models from OpenAI, such as GPT-3.5 or GPT-4.
+/// It provides access to text-based models from OpenAI, such as GPT-6.
 ///
 /// The inference is started by ``LLMOpenAILikeSession/generate()``, returning an `AsyncThrowingStream` and can be cancelled via ``LLMOpenAILikeSession/cancel()``.
 /// The ``LLMOpenAISession`` exposes its current state via the ``LLMOpenAILikeSession/context`` property, containing all the conversational history with the LLM.
@@ -131,7 +131,7 @@ public typealias LLMOpenAISchema = LLMOpenAILikeSchema<OpenAIPlatformDefinition>
 ///                 let llmSession: LLMOpenAISession = runner(
 ///                     with: LLMOpenAISchema(
 ///                         parameters: .init(
-///                             modelType: .gpt4o,
+///                             modelType: .gpt6_2_sol,
 ///                             systemPrompt: "You're a helpful assistant that answers questions from users.",
 ///                             overwritingAuthToken: "abc123"
 ///                         )
@@ -186,49 +186,39 @@ extension CredentialsTag {
 // swiftlint:disable identifier_name missing_docs
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension OpenAIPlatformDefinition.ModelType {
-    public static let `default`: Self = .gpt5_6
+    public static let `default`: Self = .gpt6_2_sol
 
     public static let wellKnownModels: [Self] = [
+        .gpt6_3_astra,
+        .gpt6_2_astra, .gpt6_2_sol,
+        .gpt6_1_sol, .gpt6_1_terra,
+        .gpt6_astra, .gpt6_sol, .gpt6_luna,
         .gpt5_6, .gpt5_6_sol, .gpt5_6_terra, .gpt5_6_luna,
         .gpt5_5, .gpt5_5_pro,
         .gpt5_4, .gpt5_4_pro, .gpt5_4_mini, .gpt5_4_nano,
-        .gpt5_2, .gpt5_2_pro, .gpt5_1,
-        .gpt5, .gpt5_mini, .gpt5_nano, .gpt5_chat, .gpt5_pro,
-        .gpt4o, .gpt4o_mini,
-        .gpt4_turbo,
-        .gpt4_1, .gpt4_1_mini, .gpt4_1_nano,
-        .o4_mini,
-        .o3, .o3_pro, .o3_mini, .o3_mini_high,
-        .o1_pro, .o1, .o1_mini,
-        .gpt3_5_turbo
+        .gpt5_2, .gpt5_2_pro, .gpt5_1
     ]
 
-    /// The models that OpenAI only serves over the legacy Chat Completions API.
+    /// The models that are served over the legacy Chat Completions API.
     ///
     /// Everything else — including model identifiers we don't know about — goes through the Responses API.
-    private static let chatCompletionModelIds: Set<String> = [
-        "gpt-4o", "gpt-4o-mini",
-        "gpt-4-turbo",
-        "gpt-3.5-turbo"
-    ]
+    private static let chatCompletionModelIds: Set<String> = ["gpt-4o", "gpt-4o-mini"]
+
+    // GPT-6 series
+    /// The most capable OpenAI model.
+    public static let gpt6_3_astra = Self(rawValue: "gpt-6.3-astra")
+    public static let gpt6_2_astra = Self(rawValue: "gpt-6.2-astra")
+    /// The model for everyday work, balancing capability against cost.
+    public static let gpt6_2_sol = Self(rawValue: "gpt-6.2-sol")
+    public static let gpt6_1_sol = Self(rawValue: "gpt-6.1-sol")
+    public static let gpt6_1_terra = Self(rawValue: "gpt-6.1-terra")
+    public static let gpt6_astra = Self(rawValue: "gpt-6-astra")
+    public static let gpt6_sol = Self(rawValue: "gpt-6-sol")
+    /// The model for cost-sensitive, high-volume work.
+    public static let gpt6_luna = Self(rawValue: "gpt-6-luna")
 
     // GPT-5 series
-    public static let gpt5 = Self(rawValue: "gpt-5")
-    public static let gpt5_mini = Self(rawValue: "gpt-5-mini")
-    public static let gpt5_nano = Self(rawValue: "gpt-5-nano")
-    public static let gpt5_chat = Self(rawValue: "gpt-5-chat-latest")
-    public static let gpt5_pro = Self(rawValue: "gpt-5-pro")
-    public static let gpt5_1 = Self(rawValue: "gpt-5.1")
-    public static let gpt5_2 = Self(rawValue: "gpt-5.2")
-    public static let gpt5_2_pro = Self(rawValue: "gpt-5.2-pro")
-    public static let gpt5_4 = Self(rawValue: "gpt-5.4")
-    public static let gpt5_4_pro = Self(rawValue: "gpt-5.4-pro")
-    public static let gpt5_4_mini = Self(rawValue: "gpt-5.4-mini")
-    public static let gpt5_4_nano = Self(rawValue: "gpt-5.4-nano")
-    public static let gpt5_5 = Self(rawValue: "gpt-5.5")
-    public static let gpt5_5_pro = Self(rawValue: "gpt-5.5-pro")
-
-    /// Routes to whichever model OpenAI currently considers the flagship of the 5.6 family.
+    /// Routes to ``gpt5_6_sol``.
     public static let gpt5_6 = Self(rawValue: "gpt-5.6")
     /// The frontier model of the 5.6 family.
     public static let gpt5_6_sol = Self(rawValue: "gpt-5.6-sol")
@@ -236,58 +226,57 @@ extension OpenAIPlatformDefinition.ModelType {
     public static let gpt5_6_terra = Self(rawValue: "gpt-5.6-terra")
     /// The 5.6 model for cost-sensitive, high-volume work.
     public static let gpt5_6_luna = Self(rawValue: "gpt-5.6-luna")
+    public static let gpt5_5 = Self(rawValue: "gpt-5.5")
+    public static let gpt5_5_pro = Self(rawValue: "gpt-5.5-pro")
+    public static let gpt5_4 = Self(rawValue: "gpt-5.4")
+    public static let gpt5_4_pro = Self(rawValue: "gpt-5.4-pro")
+    public static let gpt5_4_mini = Self(rawValue: "gpt-5.4-mini")
+    /// OpenAI shuts this model down on April 1, 2027.
+    public static let gpt5_4_nano = Self(rawValue: "gpt-5.4-nano")
+    public static let gpt5_2 = Self(rawValue: "gpt-5.2")
+    public static let gpt5_2_pro = Self(rawValue: "gpt-5.2-pro")
+    /// OpenAI shuts this model down on April 1, 2027.
+    public static let gpt5_1 = Self(rawValue: "gpt-5.1")
 
-    // GPT-4 series
+    // GPT-4 series, which OpenAI shuts down on January 14, 2027.
     public static let gpt4o = Self(rawValue: "gpt-4o")
     public static let gpt4o_mini = Self(rawValue: "gpt-4o-mini")
-    public static let gpt4_turbo = Self(rawValue: "gpt-4-turbo")
     public static let gpt4_1 = Self(rawValue: "gpt-4.1")
     public static let gpt4_1_mini = Self(rawValue: "gpt-4.1-mini")
-    public static let gpt4_1_nano = Self(rawValue: "gpt-4.1-nano")
 
-    // o-series
-    public static let o4_mini = Self(rawValue: "o4-mini")
-    public static let o3 = Self(rawValue: "o3")
-    public static let o3_pro = Self(rawValue: "o3-pro")
-    public static let o3_mini = Self(rawValue: "o3-mini")
-    public static let o3_mini_high = Self(rawValue: "o3-mini-high")
-    public static let o1_pro = Self(rawValue: "o1-pro")
-    public static let o1 = Self(rawValue: "o1")
-    public static let o1_mini = Self(rawValue: "o1-mini")
+    /// The major version of a GPT model, such as `6` for `gpt-6.2-sol`; `nil` for any other model.
+    private var gptVersion: Int? {
+        rawValue.prefixMatch(of: /gpt-(\d+)/).flatMap { Int($0.1) }
+    }
 
-    // Others
-    public static let gpt3_5_turbo = Self(rawValue: "gpt-3.5-turbo")
+    /// Whether the model reasons before it answers: the o-series, and every GPT model from version 5 on except its chat variants.
+    private var isReasoningModel: Bool {
+        if let gptVersion {
+            gptVersion >= 5 && !rawValue.contains("-chat")
+        } else {
+            rawValue.prefixMatch(of: /o\d/) != nil
+        }
+    }
 
     public var apiMode: LLMOpenAIAPIMode {
         Self.chatCompletionModelIds.contains(rawValue) ? .chatCompletions : .responses
     }
 
     public var supportsSamplingControls: Bool {
-        // The reasoning models answer a sampling control with a `400` instead of applying it. `gpt-5-chat-latest`
-        // is the non-reasoning chat variant and keeps them.
-        guard rawValue != Self.gpt5_chat.rawValue else {
-            return true
-        }
-        return !["o1", "o3", "o4", "gpt-5"].contains { rawValue.hasPrefix($0) }
+        // The reasoning models answer a sampling control with a `400` instead of applying it.
+        !isReasoningModel
     }
 
     public var supportsReasoningSummary: Bool {
-        guard apiMode == .responses else {
-            return false
-        }
-        // `gpt-5-chat-latest` is the non-reasoning chat variant, and does not emit summaries.
-        guard rawValue != Self.gpt5_chat.rawValue else {
-            return false
-        }
-        return ["o1", "o3", "o4", "gpt-5"].contains { rawValue.hasPrefix($0) }
+        apiMode == .responses && isReasoningModel
     }
 
     public var supportsImageGeneration: Bool {
-        guard apiMode == .responses, rawValue != Self.gpt5_chat.rawValue else {
+        // The hosted tool is only offered over the Responses API. The o-series, except for `o3`, and the chat variants
+        // do not take it.
+        guard apiMode == .responses else {
             return false
         }
-        // The hosted tool is offered to the mainline models from `gpt-4o` on; the `o1`/`o4` reasoning models and
-        // the chat-latest alias do not take it.
-        return ["gpt-4o", "gpt-4.1", "gpt-5", "o3"].contains { rawValue.hasPrefix($0) }
+        return gptVersion == nil ? rawValue == "o3" : isReasoningModel || rawValue.hasPrefix("gpt-4.1")
     }
 }

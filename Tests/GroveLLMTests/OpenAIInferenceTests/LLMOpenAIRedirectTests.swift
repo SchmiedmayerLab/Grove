@@ -87,7 +87,7 @@ struct LLMOpenAIRedirectTests {
             resourceTimeout: 5,
             retryPolicy: .never
         ))
-        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini, modelAccessTest: false))
+        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini, modelAccessTest: false))
         let session = platform(with: schema)
         session.context.append(userMessage: "Synthetic test content")
         let runner = Task { await platform.run() }

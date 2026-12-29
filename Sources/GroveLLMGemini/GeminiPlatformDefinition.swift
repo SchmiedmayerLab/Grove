@@ -106,7 +106,7 @@ public typealias LLMGeminiSchema = LLMOpenAILikeSchema<GeminiPlatformDefinition>
 ///                 let llmSession: LLMGeminiSession = runner(
 ///                     with: LLMGeminiSchema(
 ///                         parameters: .init(
-///                             modelType: .gemini3_1_pro,
+///                             modelType: .geminiHelium,
 ///                             systemPrompt: "You're a helpful assistant that answers questions from users.",
 ///                             overwritingAuthToken: "abc123"
 ///                         )
@@ -162,51 +162,45 @@ extension CredentialsTag {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension GeminiPlatformDefinition.ModelType {
     /// The default model to be used with Gemini.
-    public static let `default`: Self = .gemini3_7_flash
+    public static let `default`: Self = .geminiHelium
 
     public static let wellKnownModels: [Self] = [ // swiftlint:disable:this missing_docs
-        .gemini3_7_flash, .gemini3_6_flash, .gemini3_5_flash, .gemini3_5_flash_lite, .gemini3_1_flash_lite,
-        .gemini3_1_pro_preview,
-        .gemini2_5_pro, .gemini2_5_flash, .gemini2_5_flash_lite
+        .geminiHelium,
+        .gemini4_carbon, .gemini4_neon, .gemini4_hydrogen,
+        .gemini3_8_flash, .gemini3_6_flash, .gemini3_5_flash_lite, .gemini3_1_flash_lite,
+        .gemini3_1_pro_preview, .gemini3_flash_preview,
+        .gemini2_5_flash_lite
     ]
 
-    /// Gemini 3.7 Flash
-    public static let gemini3_7_flash = Self(rawValue: "gemini-3.7-flash")
+    /// Gemini Helium
+    public static let geminiHelium = Self(rawValue: "gemini-helium")
+
+    /// Gemini Carbon
+    public static let gemini4_carbon = Self(rawValue: "gemini-4-carbon")
+    /// Gemini Neon
+    public static let gemini4_neon = Self(rawValue: "gemini-4-neon")
+    /// Gemini Hydrogen
+    public static let gemini4_hydrogen = Self(rawValue: "gemini-4-hydrogen")
+
+    /// Gemini 3.8 Flash
+    public static let gemini3_8_flash = Self(rawValue: "gemini-3.8-flash")
     /// Gemini 3.6 Flash
     public static let gemini3_6_flash = Self(rawValue: "gemini-3.6-flash")
-    /// Gemini 3.5 Flash
-    public static let gemini3_5_flash = Self(rawValue: "gemini-3.5-flash")
     /// Gemini 3.5 Flash Lite
     public static let gemini3_5_flash_lite = Self(rawValue: "gemini-3.5-flash-lite")
-    /// Gemini 3.1 Flash Lite
+    /// Gemini 3.1 Flash Lite, which Google shuts down on May 7, 2027.
     public static let gemini3_1_flash_lite = Self(rawValue: "gemini-3.1-flash-lite")
-
-    /// Gemini 3.1 Pro, the most capable Gemini model. Google still ships it as a preview.
+    /// Gemini 3.1 Pro, which Google only serves as a preview.
     public static let gemini3_1_pro_preview = Self(rawValue: "gemini-3.1-pro-preview")
-    /// Gemini 3 Flash. Google still ships it as a preview.
+    /// Gemini 3 Flash, which Google only serves as a preview.
     public static let gemini3_flash_preview = Self(rawValue: "gemini-3-flash-preview")
-
-    @available(*, deprecated, renamed: "gemini3_1_pro_preview", message: "Google only serves Gemini 3.1 Pro as a preview.")
-    public static let gemini3_1_pro = Self(rawValue: "gemini-3.1-pro-preview") // swiftlint:disable:this missing_docs
-
-    @available(*, deprecated, renamed: "gemini3_1_pro_preview", message: "There is no Gemini 3 Pro; use Gemini 3.1 Pro.")
-    public static let gemini3_pro = Self(rawValue: "gemini-3.1-pro-preview") // swiftlint:disable:this missing_docs
-
-    @available(*, deprecated, renamed: "gemini3_flash_preview", message: "Google only serves Gemini 3 Flash as a preview.")
-    public static let gemini3_flash = Self(rawValue: "gemini-3-flash-preview") // swiftlint:disable:this missing_docs
-
-    /// Gemini 2.5 Pro
-    public static let gemini2_5_pro = Self(rawValue: "gemini-2.5-pro")
-    /// Gemini 2.5 Flash
-    public static let gemini2_5_flash = Self(rawValue: "gemini-2.5-flash")
     /// Gemini 2.5 Flash Lite
     public static let gemini2_5_flash_lite = Self(rawValue: "gemini-2.5-flash-lite")
 
     public var supportsSamplingControls: Bool { // swiftlint:disable:this missing_docs
-        // Google deprecated the sampling controls with the 3.5 Flash-Lite and 3.6 generation, in favour of a
-        // reasoning effort. They are ignored there rather than rejected, and Google has said later models will
-        // reject them, so nothing is gained by continuing to send them.
-        ![Self.gemini3_7_flash, .gemini3_6_flash, .gemini3_5_flash_lite].contains(self)
+        // Google deprecated the sampling controls with Gemini 3.5 Flash, in favour of a reasoning effort, and the later
+        // models ignore them. Only the models before that are listed, so a model that is not known here is not sent one.
+        [Self.gemini3_1_flash_lite, .gemini3_1_pro_preview, .gemini3_flash_preview, .gemini2_5_flash_lite].contains(self)
     }
 }
 // swiftlint:enable identifier_name

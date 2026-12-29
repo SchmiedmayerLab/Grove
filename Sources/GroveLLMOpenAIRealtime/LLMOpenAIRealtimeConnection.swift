@@ -271,17 +271,6 @@ actor LLMOpenAIRealtimeConnection {
             )
         }
 
-        let transcriptionSettings = schema.parameters.transcriptionSettings
-        let transcription: Components.Schemas.AudioTranscription? = if let transcriptionSettings {
-            Components.Schemas.AudioTranscription(
-                model: .init(value1: transcriptionSettings.model.rawValue),
-                language: transcriptionSettings.language?.identifier,
-                prompt: transcriptionSettings.prompt
-            )
-        } else {
-            nil
-        }
-
         let eventSessionUpdate = RealtimeClientEventSessionUpdate(
             _type: .session_period_update,
             session: .RealtimeSessionCreateRequestGA(
@@ -290,7 +279,7 @@ actor LLMOpenAIRealtimeConnection {
                     instructions: schema.parameters.systemPrompt,
                     audio: .init(
                         input: .init(
-                            transcription: transcription
+                            transcription: schema.parameters.transcriptionSettings?.openAIRepresentation
                         ),
                         output: .init(
                             voice: schema.parameters.voice.map { val in

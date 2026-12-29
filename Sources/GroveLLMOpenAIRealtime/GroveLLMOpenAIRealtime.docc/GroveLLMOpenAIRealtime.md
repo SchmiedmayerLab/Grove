@@ -85,10 +85,10 @@ struct LLMOpenAIRealtimeDemoView: View {
                 let llmSession: LLMOpenAIRealtimeSession = runner(
                     with: LLMOpenAIRealtimeSchema(
                         parameters: .init(
-                            modelType: .gpt4oRealtime,
+                            modelType: .gptRealtime_2_1,
                             systemPrompt: "You're a helpful assistant that answers questions from users.",
                             turnDetectionSettings: .semantic(),
-                            transcriptionSettings: .init(model: .gpt4oTranscribe)
+                            transcriptionSettings: .init(model: .gptTranscribe)
                         )
                     )
                 )
@@ -112,7 +112,7 @@ An app that must not hold a long-lived API key can have its backend mint an ephe
 ```swift
 let schema = LLMOpenAIRealtimeSchema(
     parameters: .init(
-        modelType: .gptRealtimeMini,
+        modelType: .gptRealtime_2_1_mini,
         sessionConfiguration: .server,
         followUpToolChoice: .none,
         overwritingAuthToken: .closure {
@@ -198,7 +198,7 @@ Basic voice activity detection that chunks audio based on detected periods of si
 
 ```swift
 let parameters = LLMOpenAIRealtimeParameters(
-    modelType: .gpt4oRealtime,
+    modelType: .gptRealtime_2_1,
     turnDetectionSettings: .server(
         .init(
             threshold: 0.5,                         // Activation threshold (0.0-1.0)
@@ -217,7 +217,7 @@ Advanced turn detection that uses a semantic model to determine when the user ha
 
 ```swift
 let parameters = LLMOpenAIRealtimeParameters(
-    modelType: .gpt4oRealtime,
+    modelType: .gptRealtime_2_1,
     turnDetectionSettings: .semantic(
         .init(
             eagerness: .medium,     // How eager to interrupt: .low, .medium, .high, .auto
@@ -246,9 +246,9 @@ The Realtime API can automatically transcribe user audio input into text. Config
 
 ```swift
 let parameters = LLMOpenAIRealtimeParameters(
-    modelType: .gpt4oRealtime,
+    modelType: .gptRealtime_2_1,
     transcriptionSettings: .init(
-        model: .gpt4oTranscribe,                // or .gpt4oMiniTranscribe, .whisper1
+        model: .gptTranscribe,                  // or .gptRealtimeWhisper, which takes no prompt
         language: .init(identifier: "en"),      // Optional: specify language
         prompt: "Expect medical terminology"    // Optional: guide transcription
     )
@@ -263,7 +263,7 @@ You can select from multiple OpenAI voices for the assistant's audio output:
 
 ```swift
 let parameters = LLMOpenAIRealtimeParameters(
-    modelType: .gpt4oRealtime,
+    modelType: .gptRealtime_2_1,
     voice: .alloy  // Options: .alloy, .ash, .ballad, .coral, .echo, .sage, .shimmer, .verse
 )
 ```

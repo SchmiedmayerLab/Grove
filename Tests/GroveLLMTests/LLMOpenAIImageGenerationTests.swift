@@ -15,12 +15,13 @@ import Testing
 struct LLMOpenAIImageGenerationTests {
     @Test("The mainline OpenAI models draw, the reasoning-only and legacy ones do not")
     func openAIModelsThatDraw() {
+        #expect(OpenAIPlatformDefinition.ModelType.gpt6_2_sol.supportsImageGeneration)
         #expect(OpenAIPlatformDefinition.ModelType.gpt5_4.supportsImageGeneration)
         #expect(OpenAIPlatformDefinition.ModelType.gpt4_1_mini.supportsImageGeneration)
-        #expect(OpenAIPlatformDefinition.ModelType.o3.supportsImageGeneration)
-        #expect(!OpenAIPlatformDefinition.ModelType.gpt5_chat.supportsImageGeneration)
-        #expect(!OpenAIPlatformDefinition.ModelType.o4_mini.supportsImageGeneration)
-        #expect(!OpenAIPlatformDefinition.ModelType.gpt3_5_turbo.supportsImageGeneration)
+        #expect(OpenAIPlatformDefinition.ModelType(rawValue: "o3").supportsImageGeneration)
+        #expect(!OpenAIPlatformDefinition.ModelType(rawValue: "gpt-5-chat-latest").supportsImageGeneration)
+        #expect(!OpenAIPlatformDefinition.ModelType(rawValue: "o4-mini").supportsImageGeneration)
+        #expect(!OpenAIPlatformDefinition.ModelType.gpt4o.supportsImageGeneration)
     }
 
     @Test("A finished image_generation_call yields the picture in its output format")

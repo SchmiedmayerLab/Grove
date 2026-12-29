@@ -90,15 +90,14 @@ extension LLMOpenAILikeSession {
                     value2: .init(
                         messages: context.compactMap { $0.toChatMessage() },
                         model: .init(value1: schema.parameters.modelType.rawValue),
+                        reasoning_effort: modelParameters.reasoningEffort,
                         max_completion_tokens: modelParameters.maxOutputLength,
                         frequency_penalty: modelParameters.frequencyPenalty,
                         presence_penalty: modelParameters.presencePenalty,
                         response_format: modelParameters.responseFormat,
                         stream: true,
                         stop: stop,
-                        logit_bias: modelParameters.logitBias.additionalProperties.isEmpty
-                            ? nil
-                            : modelParameters.logitBias,
+                        logit_bias: modelParameters.logitBias.additionalProperties.isEmpty ? nil : modelParameters.logitBias,
                         n: modelParameters.completionsPerOutput,
                         stream_options: platform.configuration.requestsStreamUsage ? .init(include_usage: true) : nil,
                         tools: functions.isEmpty ? nil : functions,

@@ -76,7 +76,7 @@ extension Tool {
     /// Presents this tool as an ``LLMTool``, so that it can be handed to a Grove LLM schema.
     ///
     /// ```swift
-    /// let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_6)) {
+    /// let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt6_2_sol)) {
     ///     GetWeather().asLLMTool()
     /// }
     /// ```
