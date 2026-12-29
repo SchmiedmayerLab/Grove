@@ -100,7 +100,7 @@ private struct TasksOfDay<Tile: View>: View {
             #endif
             .overlay {
                 if occurrences.isEmpty {
-                    NoTasks(reason: EmptyReason(of: scheduler))
+                    NoTasks(state: scheduler.loadingState)
                 }
             }
     }
@@ -109,19 +109,20 @@ private struct TasksOfDay<Tile: View>: View {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct NoTasks: View {
-    let reason: EmptyReason
+    let state: FHIRScheduler.LoadingState
 
     private var description: Text? {
-        switch reason {
+        switch state {
         case .loading, .signedOut: nil
-        case .unreadable: Text("Your tasks can't be loaded at the moment.", bundle: .module)
+        case .failed: Text("Your tasks can't be loaded at the moment.", bundle: .module)
         case .notLoaded: Text("Your tasks haven't been loaded yet. This can take a moment, and your device has to be online.", bundle: .module)
-        case .nothingToDo: Text("There is nothing to do on this day.", bundle: .module)
+        // If the device has tasks, but none on this day, it doesn't matter whether it is online.
+        case .notUpdated, .loaded: Text("There is nothing to do on this day.", bundle: .module)
         }
     }
 
     var body: some View {
-        if reason == .loading {
+        if state == .loading {
             ProgressView()
         } else {
             ContentUnavailableView {
