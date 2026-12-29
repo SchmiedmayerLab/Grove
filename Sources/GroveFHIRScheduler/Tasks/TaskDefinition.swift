@@ -20,6 +20,8 @@ import ModelsR4
 /// )
 /// ```
 ///
+/// Changing a definition after it was registered has no effect. To change the task, register the changed definition with a higher revision.
+///
 /// Everything in a definition has to be the same on all devices that register the same revision of a task set, also across platforms.
 /// It must not depend on the device's language, time zone or the current date. Texts from a string catalog can be different, see
 /// ``TaskDefinition/Text/init(localized:)``.
