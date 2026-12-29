@@ -410,6 +410,8 @@ struct SchedulerMigrationTests {
             #expect(!device.new.pendingChanges.isEmpty)
             #expect(try device.oldEvents.isEmpty)
             #expect(try device.old.queryAllOutcomes().count == 2)
+            // The server can still refuse a completion, which has to be read once more then.
+            #expect(device.old.movedTasks.finished.isEmpty)
         }
         await backend.send()
         await backend.setOnline(false)

@@ -204,6 +204,29 @@ struct RegistrationPlannerTests {
         }
     }
 
+    /// The task of a study counts from the day on which the user has joined again, but never overlaps with what is left of the last run.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [("2027-01-07", "2027-01-10"), ("2027-01-14", "2027-01-14"), (nil, "2027-01-20")] as [(LocalDate?, LocalDate)])
+    func firstDayInALaterRun(endOfFirstRun: LocalDate?, expected: LocalDate) throws {
+        var device = Device(today: "2027-01-05")
+        var definition = Device.definition()
+        definition.appliesFromEarliestDay = true
+        definition.earliestDay = "2027-01-05"
+        try device.register([definition], revision: 1)
+        device.today = "2027-01-20"
+        if let endOfFirstRun {
+            try device.end(run: 1, on: endOfFirstRun)
+        }
+        definition.earliestDay = "2027-01-10"
+        try device.register([definition], revision: 1, run: 2)
+        #expect(device.versions.filter { $0.status == .active }.map(\.period?.firstDay) == [expected])
+        // Another revision of the same run changes it from today on.
+        device.today = "2027-01-25"
+        definition.title = "v2"
+        try device.register([definition], revision: 2, run: 2)
+        #expect(device.versions.filter { $0.status == .active }.map(\.period?.firstDay) == ["2027-01-25"])
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatIsOverIsWrittenIfItAppliedBefore() throws {
