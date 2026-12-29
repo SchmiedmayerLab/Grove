@@ -188,6 +188,16 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L87** | What comes next: a trial in My Heart Counts, the backend for an own server, or the open assumptions? | The trial | The trial, on a branch of the app that isn't released. | [Before My Heart Counts can switch](migration.md#before-my-heart-counts-can-switch) |
 | **L88** | The trial has shown what every app with a study has to write itself: storing when a user takes part, lists of today's, missed and completed tasks, a more flexible tile, and whether the tasks are known yet. Should Grove do this? | Yes, beginning with the first one (recommended) · Another piece first | Left to the app in the first version, which leaves more freedom. It might move into Grove later. | [D35](decisions.md#d35-the-app-stores-when-a-user-takes-part-in-a-study), [Possible later changes](decisions.md#possible-later-changes) |
 
+## 29 December 2026: confirming the assumptions
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L89** | A user skips a task before its day. From which day does a follow-up count? | From the planned day (recommended) · From the day of skipping | From the planned day. | [Relative schedules](occurrences.md#relative-schedules) |
+| **L90** | A follow-up would be due while the user has a break from the study. What happens? | It comes on the first day back (recommended) · The days are counted again after the break · It is dropped | It comes on the first day back. | [Relative schedules](occurrences.md#relative-schedules) |
+| **L91** | Someone joins a study, and their tasks are only set up later. From which day do the tasks count? | 7 days after joining at most (assumption A27) · 1 day at most | From the day of the enrollment as a whole day, whenever they are set up. In an app without a study, a task counts from the day on which it is registered, unless the app says otherwise. | Not built yet: the limit of 7 days still applies ([Registering](studies.md#registering)) |
+| **L92** | How much does the scheduler itself do for devices that are offline? | – | Nothing special for now. That is up to each backend. A backend has to be able to say that it couldn't load the tasks, so that the app doesn't claim that there are none. | [Backends](backends.md#what-every-backend-guarantees) (B3) |
+| **L93** | What happens to the data in the old scheduler after it has moved? | – | It is deleted as soon as it is certain that everything has arrived. Several people who share a device aren't supported, so nothing records whose data it is. This narrows L37 and replaces assumption A26. | Not built yet: the old data still stays ([Migration](migration.md#the-old-store-stays-on-the-device)) |
+
 ## Left open on purpose
 
 | Topic | State |
