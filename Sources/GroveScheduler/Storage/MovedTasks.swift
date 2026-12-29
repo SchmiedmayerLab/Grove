@@ -16,19 +16,6 @@ import Foundation
 /// such record.
 @available(iOS 18, macOS 15, watchOS 11, *)
 package struct MovedTasks: Codable, Hashable, Sendable {
-    /// An event that the user has done, although its outcome was deleted.
-    package struct RestoredEvent: Codable, Hashable, Sendable {
-        /// When the user did it.
-        package let doneAt: Date
-        /// The id of the outcome, if it was still there when the event was recorded.
-        package let outcome: UUID?
-
-        package init(doneAt: Date, outcome: UUID? = nil) {
-            self.doneAt = doneAt
-            self.outcome = outcome
-        }
-    }
-
     /// A task that another scheduler shows now.
     package struct Move: Codable, Hashable, Sendable {
         /// The id of the task in the other scheduler.
@@ -39,13 +26,13 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         package let enrollment: Int
         /// When the task moved, or `nil` if this scheduler didn't have it. It has to be hidden anyway, because the app can still register it here.
         package fileprivate(set) var date: Date?
-        /// What the user did although this scheduler has deleted its outcomes, by the dates from which the first versions of the events were effective.
+        /// When the user did events whose outcomes this scheduler has deleted, by the dates from which their first versions were effective.
         ///
         /// This is only decided once, when the task moves. Later, a study can have changed, and what explains the old versions can be deleted. What the user
         /// does on a screen that is still open is added, because it is certain.
-        package fileprivate(set) var restoredEvents: [Date: RestoredEvent]
+        package fileprivate(set) var restoredEvents: [Date: Date]
 
-        package init(newID: String, set: String, enrollment: Int = 1, date: Date?, restoredEvents: [Date: RestoredEvent] = [:]) {
+        package init(newID: String, set: String, enrollment: Int = 1, date: Date?, restoredEvents: [Date: Date] = [:]) {
             self.newID = newID
             self.set = set
             self.enrollment = enrollment
@@ -119,9 +106,9 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         lastDeletedOutcomes[id] = max(date, lastDeletedOutcomes[id] ?? date)
     }
 
-    /// Records that the user has done an event of a moved task in this scheduler. Its outcome can be deleted before the other scheduler has it.
-    package mutating func restore(_ event: Date, of id: String, _ restoredEvent: RestoredEvent) {
-        moves[id]?.restoredEvents[event] = restoredEvent
+    /// Records when the user has done an event of a moved task in this scheduler. Its outcome can be deleted before the other scheduler has it.
+    package mutating func restore(_ event: Date, of id: String, doneAt date: Date) {
+        moves[id]?.restoredEvents[event] = date
     }
 
     /// Forgets everything about what the user has done, because it was deleted on purpose. The tasks stay hidden.

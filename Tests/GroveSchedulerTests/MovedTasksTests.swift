@@ -144,12 +144,12 @@ struct MovedTasksTests {
         try scheduler.updateMovedTasks { $0.insert("moved", MovedTasks.Move(newID: "newer-moved", set: "set", date: .distantPast)) }
         #expect(scheduler.movedTasks.moves["moved"]?.date == .distantPast)
         // What to restore is only decided once, and enrollments are told apart by their numbers.
-        let move = MovedTasks.Move(newID: "newer-moved", set: "set", date: nil, restoredEvents: [.now: MovedTasks.RestoredEvent(doneAt: .now)])
+        let move = MovedTasks.Move(newID: "newer-moved", set: "set", date: nil, restoredEvents: [.now: .now])
         try scheduler.updateMovedTasks { $0.insert("moved", move) }
         #expect(scheduler.movedTasks.moves["moved"]?.restoredEvents.isEmpty == true)
-        try scheduler.updateMovedTasks { $0.restore(.distantPast, of: "moved", MovedTasks.RestoredEvent(doneAt: .now)) }
+        try scheduler.updateMovedTasks { $0.restore(.distantPast, of: "moved", doneAt: .now) }
         #expect(scheduler.movedTasks.moves["moved"]?.restoredEvents.keys.contains(.distantPast) == true)
-        let moveAfterStartingOver = MovedTasks.Move(newID: "newer-moved", set: "set", enrollment: 2, date: nil, restoredEvents: [.now: MovedTasks.RestoredEvent(doneAt: .now)])
+        let moveAfterStartingOver = MovedTasks.Move(newID: "newer-moved", set: "set", enrollment: 2, date: nil, restoredEvents: [.now: .now])
         try scheduler.updateMovedTasks { $0.insert("moved", moveAfterStartingOver) }
         #expect(scheduler.movedTasks.moves["moved"] == moveAfterStartingOver)
         // Neither another id nor a refusal brings back what was deleted.
@@ -184,7 +184,7 @@ struct MovedTasksTests {
         try scheduler.updateMovedTasks { $0.insert("moved", MovedTasks.Move(newID: "new-moved", set: "set", date: .now)) }
         #expect(try scheduler.queryAllTasks().count == 3)
         try scheduler.updateMovedTasks { movedTasks in
-            movedTasks.restore(.distantPast, of: "moved", MovedTasks.RestoredEvent(doneAt: .now, outcome: UUID()))
+            movedTasks.restore(.distantPast, of: "moved", doneAt: .now)
             movedTasks.delete("moved", lastDoneAt: .now)
         }
         try scheduler.deleteAllData()

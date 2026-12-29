@@ -234,6 +234,30 @@ struct CompletionImportTests {
         #expect(resource.extension?.count == 1)
     }
 
+    /// The first version can begin at a date that FHIR can't express. It is still known then that something was imported for its event.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true])
+    func eventOfAVersionThatFHIRCannotExpressIsNotRestored(isUndone: Bool) throws {
+        func completion(_ id: String, restoredFrom: [Date]) -> EarlierCompletion {
+            EarlierCompletion(
+                id: id,
+                task: "bp",
+                date: "2027-01-05",
+                time: "09:00",
+                completedAt: Device.today.noon,
+                timeZone: .gmt,
+                origin: EarlierCompletion.Origin(task: "old", effectiveFrom: .distantPast, start: Device.today.noon, restoredFrom: restoredFrom)
+            )
+        }
+        var device = try Device(.once(on: "2027-01-05", at: "09:00"))
+        #expect(try device.load([completion("a", restoredFrom: [])]) == 1)
+        if isUndone {
+            try device.undo("a")
+        }
+        #expect(try device.resources([completion("b", restoredFrom: [.distantPast])]).isEmpty)
+        #expect(try device.resources([completion("b", restoredFrom: [Device.today.noon])]).count == 1)
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func completionsOfUnknownTasksAreLeftOut() throws {

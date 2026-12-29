@@ -30,6 +30,8 @@ struct FollowUpMigrationTests {
         case text
         /// It is due every day, and the study changes its text.
         case textOfDailyWalk
+        /// It is due every day, and the study changes its text half a minute later.
+        case textOfDailyWalkRightAfterwards
     }
 
     /// Random numbers that are the same for the same seed (SplitMix64).
@@ -468,20 +470,21 @@ struct FollowUpMigrationTests {
         // The old scheduler can still use it after this test.
         let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
-        let isDaily = change == .textOfDailyWalk
+        let isDaily = change == .textOfDailyWalk || change == .textOfDailyWalkRightAfterwards
         do {
             let device = Device(backend, persistence: .onDisk(directory: directory))
             try device.createWalks(isDaily: isDaily)
             let schedule: GroveScheduler::Schedule = isDaily
                 ? .daily(hour: 12, minute: 0, startingAt: Device.date(-8))
                 : .once(at: Device.date(change == .otherDate ? -5 : -6, hour: 12))
-            try device.update("walk", title: change == .otherDate ? "Title" : "Walk", schedule, at: Device.date(-6, hour: 10))
+            let date = change == .textOfDailyWalkRightAfterwards ? Device.date(-6, hour: 9).addingTimeInterval(30) : Device.date(-6, hour: 10)
+            try device.update("walk", title: change == .otherDate ? "Title" : "Walk", schedule, at: date)
             #expect(try device.old.queryAllOutcomes().count == 1)
         }
         let walkSchedule: TaskSchedule = switch change {
         case .otherDate: .once(at: "12:00", starting: .after("check-in", days: 1))
         case .text: .once(on: LocalDate(.now).adding(days: -6), at: "12:00")
-        case .textOfDailyWalk: .daily(at: "12:00")
+        case .textOfDailyWalk, .textOfDailyWalkRightAfterwards: .daily(at: "12:00")
         }
         let tasks = [TaskDefinition("check-in", .daily(at: "10:00")), TaskDefinition("walk", walkSchedule)]
         if movesLater {
@@ -507,6 +510,32 @@ struct FollowUpMigrationTests {
         let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: "walk", days: 5), .init(task: "ecg", days: 5)])))
         try await device.migrate(TaskDefinition("walk", .daily(at: "12:00")), ecg)
         #expect(device.newOccurrences.filter { $0.hasPrefix("ecg") } == ["ecg -3 12:00 done", "ecg -1 12:00"])
+    }
+
+    /// The user has done an ECG early, and the walk changes an hour later. But the walk was not still to come on that day, so it can only have been the ECG.
+    ///
+    /// - Parameter isWholeDay: Whether the walk takes the whole day, or is due after midnight where it was created.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [true, false])
+    func ecgIsRestoredIfTheWalkIsOver(isWholeDay: Bool) async throws {
+        let device = Device()
+        // The next day begins there at noon.
+        let offset = TimeZone.current.secondsFromGMT(for: Device.date(-6))
+        let timeZone = try #require(TimeZone(secondsFromGMT: offset + (offset > 0 ? -12 : 12) * 3600))
+        var calendar = Calendar.current
+        if !isWholeDay {
+            calendar.timeZone = timeZone
+        }
+        let schedule = GroveScheduler::Schedule(
+            startingAt: Device.date(-8, hour: isWholeDay ? 0 : 13),
+            duration: isWholeDay ? .allDay : .hours(1),
+            recurrence: .daily(calendar: calendar, hours: [isWholeDay ? 12 : 1], minutes: [0])
+        )
+        try device.createWalks(isDaily: true, isSecondDone: false, schedule: schedule)
+        try device.update("walk", title: "Walk", schedule, at: Device.date(-6, hour: 10))
+        let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: "walk", days: 5), .init(task: "ecg", days: 5)])))
+        try await device.migrate(TaskDefinition("walk", .daily()), ecg)
+        #expect(device.newOccurrences.filter { $0.hasPrefix("ecg") && $0.hasSuffix("done") }.count == 1)
     }
 
     /// The ECG and a survey follow each other, but the survey doesn't follow itself. So if both get a new event, the user has done the ECG.
@@ -663,7 +692,10 @@ struct FollowUpMigrationTests {
         }
         do {
             let device = Device(backend, persistence: .onDisk(directory: directory))
-            try device.createOldTask("walk", since: 0, .daily(hour: 6, minute: 0, startingAt: Device.date(0)))
+            let schedule = GroveScheduler::Schedule.daily(hour: 6, minute: 0, startingAt: Device.date(0))
+            try device.createOldTask("walk", since: 0, schedule)
+            // The user doesn't see it, so nobody can have done it before this change.
+            try device.update("walk", title: "Walk", schedule, at: Device.date(0, hour: 5))
             try await device.migrate(walk)
             #expect(try device.old.queryAllTasks().allSatisfy { $0.id == "ecg" })
             #expect(device.old.movedTasks.lastDeletedOutcomes == ["walk": Device.date(-15)])
@@ -809,9 +841,11 @@ extension Device {
     ///
     /// - Parameters:
     ///   - isDaily: Whether the walk is due every day, or once.
+    ///   - schedule: Another schedule of the walk.
     ///   - isSecondDone: Whether the second one was the walk. Otherwise, it was the ECG, and the old scheduler has deleted its outcome.
-    fileprivate func createWalks(isDaily: Bool, isSecondDone: Bool = true) throws {
-        try createOldTask("walk", since: -8, isDaily ? .daily(hour: 12, minute: 0, startingAt: Self.date(-8)) : .once(at: Self.date(-8, hour: 12)))
+    fileprivate func createWalks(isDaily: Bool, isSecondDone: Bool = true, schedule: GroveScheduler::Schedule? = nil) throws {
+        let dailyAtNoon = GroveScheduler::Schedule.daily(hour: 12, minute: 0, startingAt: Self.date(-8))
+        try createOldTask("walk", since: -8, schedule ?? (isDaily ? dailyAtNoon : .once(at: Self.date(-8, hour: 12))))
         for (day, hour) in [(-8, 13), (-6, 9)] {
             if day == -8 || isSecondDone {
                 try completeOldEvents("walk", on: day)

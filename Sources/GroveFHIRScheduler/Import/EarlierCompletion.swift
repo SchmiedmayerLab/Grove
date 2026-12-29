@@ -17,30 +17,29 @@ package import ModelsR4
 struct EarlierVersion: Hashable, Sendable {
     /// The id of the task in the other scheduler.
     private let task: String
-    /// When the version began, in milliseconds.
-    private let effectiveFrom: PointInTime
+    /// When the version began, in milliseconds, or `nil` if FHIR can't express it, such as `Date.distantPast`. Only the first version can begin then.
+    private let effectiveFrom: PointInTime?
 
     /// - Parameters:
     ///   - task: The id of the task in the other scheduler.
-    ///   - date: When the version began. If FHIR can't express it, the result is `nil`.
-    init?(of task: String, from date: Date) {
-        guard let effectiveFrom = try? ExchangeInstant.fhirDateTime(date).pointInTime else {
-            return nil
-        }
+    ///   - date: When the version began.
+    init(of task: String, from date: Date) {
         self.task = task
-        self.effectiveFrom = effectiveFrom
+        self.effectiveFrom = try? ExchangeInstant.fhirDateTime(date).pointInTime
     }
 
     /// Reads the version to which a stored `Task` belongs, or returns `nil` if it wasn't imported.
     init?(of resource: ModelsR4.Task) {
         guard let origin = resource.extensions(named: SchedulerFormat.Extension.migratedFrom).first,
-              case .string(let task) = origin.extensions(named: SchedulerFormat.Part.task).first?.value, let task = task.value?.string,
-              case .dateTime(let date) = origin.extensions(named: SchedulerFormat.Part.effectiveFrom).first?.value,
-              let effectiveFrom = date.value?.pointInTime else {
+              case .string(let task) = origin.extensions(named: SchedulerFormat.Part.task).first?.value, let task = task.value?.string else {
             return nil
         }
         self.task = task
-        self.effectiveFrom = effectiveFrom
+        self.effectiveFrom = if case .dateTime(let date) = origin.extensions(named: SchedulerFormat.Part.effectiveFrom).first?.value {
+            date.value?.pointInTime
+        } else {
+            nil
+        }
     }
 }
 
@@ -61,7 +60,7 @@ package struct EarlierCompletion: Hashable, Sendable {
 
         /// The versions with this event, if the completion was restored.
         var restoredVersions: Set<EarlierVersion> {
-            Set(restoredFrom.compactMap { EarlierVersion(of: task, from: $0) })
+            Set(restoredFrom.map { EarlierVersion(of: task, from: $0) })
         }
 
         package init(task: String, effectiveFrom: Date, start: Date, restoredFrom: [Date] = []) {
