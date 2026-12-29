@@ -9,6 +9,7 @@
 import Foundation
 import GroveFHIRContract
 @testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 @_spi(APISupport) @_spi(TestingSupport) @testable import GroveScheduler
 @testable import GroveSchedulerMigration
 import ModelsR4
@@ -239,6 +240,7 @@ struct FollowUpMigrationTests {
             revision: 1,
             run: 1,
             renamed: [:],
+            studyPrefix: "",
             afterEnding: [],
             preparation: nil,
             since: today.adding(days: -5)
@@ -407,14 +409,17 @@ struct FollowUpMigrationTests {
 
     /// The ECG moves in a later release than the walk. The walk is deleted by then, so nothing tells that it was the walk that led to another ECG.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test(arguments: [1, 2])
-    func followUpThatMovesLaterThanItsTrigger(startsBefore: Int) async throws {
+    @Test(arguments: [(1, false), (2, false), (2, true)])
+    func followUpThatMovesLaterThanItsTrigger(startsBefore: Int, isRecordDamaged: Bool) async throws {
         // The old scheduler can still use it after this test.
         let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let walk = TaskDefinition("walk", .daily(at: "06:00"))
         let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: "walk", days: 5), .init(task: "ecg", days: 5)])))
         for start in 0..<(startsBefore + 3) {
+            if isRecordDamaged, start == startsBefore {
+                try Data("{".utf8).write(to: directory.appending(component: "moved-tasks.json"))
+            }
             let device = Device(backend, persistence: .onDisk(directory: directory))
             if start == 0 {
                 try device.createOldTask("walk", since: -14, .daily(hour: 6, minute: 0, startingAt: Device.date(-14)))
@@ -438,6 +443,41 @@ struct FollowUpMigrationTests {
                 try await device.migrate(walk, ecg, revision: 2)
                 #expect(device.newOccurrences.filter { $0.hasSuffix("done") } == ["walk -13 06:00 done", "walk -10 06:00 done"])
             }
+        }
+    }
+
+    /// The server refuses the ECG that the old scheduler has deleted. Only the old versions still tell that the user has done it, so they have to stay.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func restoredCompletionThatTheServerRefuses() async throws {
+        // The old scheduler can still use it after this test.
+        let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+        let server = SimulatedServer()
+        await server.refuse { if case .complete = $0 { true } else { false } }
+        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        for start in 0..<5 {
+            let participant: Participant
+            if start == 0 {
+                participant = try Participant(joinedOn: -9, backend: backend, persistence: .onDisk(directory: directory))
+                try participant.complete("first", on: -8, hour: 9)
+                try participant.complete(on: -3, hour: 9)
+                try participant.device.old.context.save()
+            } else {
+                participant = Participant(device: Device(backend, persistence: .onDisk(directory: directory)))
+            }
+            if start == 3 {
+                await server.refuse(nil)
+            }
+            try await participant.migrate(firstDueOn: participant.device.today.adding(days: -8))
+            for _ in 0..<3 {
+                await backend.send()
+                await participant.device.new.refresh()
+            }
+            #expect(try participant.device.old.queryAllTasks().isEmpty == (start == 4), "start \(start)")
+            if start >= 3 {
+                #expect(participant.occurrences == ["first -8 done", "ecg -3 done", "ecg 2 open"])
+            }
+            participant.device.new.disconnect()
         }
     }
 

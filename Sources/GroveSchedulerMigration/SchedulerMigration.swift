@@ -136,12 +136,23 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         run: Int = 1,
         renamed: [String: String] = [:]
     ) async throws -> FHIRScheduler.TaskSetStatus {
-        try await register(tasks, as: set, revision: revision, run: run, renamed: renamed, afterEnding: [], preparation: nil, since: nil)
+        try await register(
+            tasks,
+            as: set,
+            revision: revision,
+            run: run,
+            renamed: renamed,
+            studyPrefix: "",
+            afterEnding: [],
+            preparation: nil,
+            since: nil
+        )
     }
 
     /// Registers all tasks of a task set, and moves those that the old scheduler has, but not everything that is in there.
     ///
     /// - Parameters:
+    ///   - studyPrefix: The beginning of the ids that all tasks of the study have in the old scheduler. It only matters for the tasks of a study.
     ///   - endedRuns: Earlier runs of the set that end before that, the first one first.
     ///   - preparation: The number from `FHIRScheduler.beginPreparing()`, if the tasks were prepared.
     ///   - earliestDate: The first date that the tasks are about. What the user did before stays in the old scheduler, and tasks that were due once before that
@@ -152,6 +163,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         revision: Int,
         run: Int,
         renamed: [String: String],
+        studyPrefix: String,
         afterEnding endedRuns: [FHIRScheduler.EndedRun],
         preparation: Int?,
         since earliestDate: LocalDate?
@@ -167,6 +179,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         let movingTasks = MovingTasks(
             scheduler: earlierScheduler,
             newIDs: newIDs,
+            studyPrefix: studyPrefix,
             triggers: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.triggers) }).filter { !$0.value.isEmpty },
             earliestDate: earliestDate,
             tasksOfThePast: tasksOfThePast,

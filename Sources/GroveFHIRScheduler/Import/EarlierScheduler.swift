@@ -31,6 +31,6 @@ package protocol EarlierScheduler: Sendable {
     /// - Parameters:
     ///   - completions: The ids of all stored completions.
     ///   - tasks: The ids of all tasks that have a version in this scheduler. The completions of others can't be imported yet.
-    ///   - isConfirmed: Whether the server has confirmed everything, so that nothing can get lost any more.
+    ///   - isConfirmed: Whether everything is stored, and the server has confirmed it, so that nothing can get lost any more.
     func didImport(_ completions: Set<String>, of tasks: Set<String>, isConfirmed: Bool) throws
 }

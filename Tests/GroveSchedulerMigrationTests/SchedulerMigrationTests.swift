@@ -485,6 +485,7 @@ struct SchedulerMigrationTests {
                 revision: 1,
                 run: 1,
                 renamed: [:],
+                studyPrefix: "",
                 afterEnding: [],
                 preparation: nil,
                 since: device.today.adding(days: -5)
@@ -533,6 +534,67 @@ struct SchedulerMigrationTests {
         }
     }
 
+    /// `StudyManager` has got a survey on the day on which the others have moved. It was due before that, and the migration only sees it on the next day.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [-1, -3])
+    func surveyThatWasNewWhenTheOthersMoved(createdOn day: Int) async throws {
+        let device = Device()
+        try device.old.updateMovedTasks { $0.insert("bp", as: "bp", at: Device.date(-1, hour: 13)) }
+        try device.createOldTask("survey", since: day, .once(at: Device.date(-5, hour: 9)))
+        var tasks = [TaskDefinition("bp", .daily(at: "09:00")), TaskDefinition("survey", .once(on: device.today.adding(days: -5), at: "09:00"))]
+        for index in tasks.indices {
+            tasks[index].earliestDay = device.today.adding(days: -9)
+            tasks[index].appliesFromEarliestDay = true
+        }
+        #expect(try await device.migration.register(tasks, as: Device.set, revision: 1) == .done)
+        // If the user already had it before, it stays open.
+        #expect(device.newOccurrences.filter { $0.hasPrefix("survey") } == (day == -1 ? [] : ["survey -5 09:00"]))
+    }
+
+    /// The scheduler tries again by itself if the server has refused only one of the tasks. The old scheduler never had any of them.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskOfAStudyThatIsRefusedOnceKeepsItsFirstDay() async throws {
+        let server = SimulatedServer()
+        await server.refuse { change in
+            guard case .create(let version) = change else {
+                return false
+            }
+            return version.identifier?.first?.value?.value?.string == "survey"
+        }
+        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let device = Device(backend)
+        var tasks = [TaskDefinition("bp", .daily(at: "09:00")), TaskDefinition("survey", .once(on: device.today.adding(days: -3), at: "09:00"))]
+        for index in tasks.indices {
+            tasks[index].earliestDay = device.today.adding(days: -3)
+            tasks[index].appliesFromEarliestDay = true
+        }
+        try await device.migration.register(tasks, as: Device.set, revision: 1)
+        #expect(device.newOccurrences.count == 5)
+        await backend.send()
+        await server.refuse(nil)
+        await eventually {
+            await backend.send()
+            return device.new.pendingChanges.isEmpty && device.newOccurrences.count == 5
+        }
+        #expect(device.newOccurrences.contains("survey -3 09:00"))
+    }
+
+    /// The record of moved tasks couldn't be read for a while, so the old scheduler has shown a task again that was finished already.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionOfAFinishedTask() async throws {
+        let device = try makeDeviceWithTwoTasks(OnDeviceSchedulerBackend(persistence: .inMemory))
+        try device.old.updateMovedTasks { movedTasks in
+            for id in ["bp", "walk"] {
+                movedTasks.insert(id, as: id, at: .now)
+                movedTasks.finish(id)
+            }
+        }
+        #expect(try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1) == .done)
+        #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
+    }
+
     /// What the old scheduler has belongs to the enrollment before, so it says nothing about the new one.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [false, true])
@@ -554,6 +616,7 @@ struct SchedulerMigrationTests {
             revision: 1,
             run: 2,
             renamed: ["bp": "bp-2"],
+            studyPrefix: "bp",
             afterEnding: [],
             preparation: nil,
             since: start

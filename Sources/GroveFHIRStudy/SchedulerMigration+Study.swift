@@ -39,6 +39,7 @@ extension SchedulerMigration {
                 revision: tasks.revision,
                 run: run.number,
                 renamed: tasks.newIDs,
+                studyPrefix: StudyDefinition.schedulerTaskIDPrefix + study.id.uuidString,
                 afterEnding: run.endedRuns,
                 preparation: run.preparation,
                 since: enrollment.number > 1 ? enrollment.start : nil

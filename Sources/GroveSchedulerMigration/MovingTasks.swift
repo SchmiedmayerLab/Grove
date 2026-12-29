@@ -25,6 +25,8 @@ struct MovingTasks: EarlierScheduler {
     let scheduler: Scheduler
     /// The new ids of the tasks, by the ids that they have in the old scheduler.
     let newIDs: [String: String]
+    /// The beginning of the ids that all tasks of the study have in the old scheduler, also those that the study doesn't have any more.
+    let studyPrefix: String
     /// The new ids of the tasks that follow others, each with the ids of those.
     let triggers: [String: Set<String>]
     /// The first date that the new tasks are about. Everything before that belongs to other tasks, which had the same ids in the old scheduler.
@@ -43,13 +45,13 @@ struct MovingTasks: EarlierScheduler {
         ))
         let versions = allVersions.filter(belongsToCurrentTasks)
         if definition.appliesFromEarliestDay {
-            // The old scheduler doesn't have moved tasks any more after they were deleted.
-            let hasMovedOthers = try scheduler.updateMovedTasks().newIDs.contains { newIDs[$0.key] == $0.value && $0.value != definition.id }
-            definition.appliesFromEarliestDay = try !hasMovedOthers && !hasTask(Array(newIDs.keys))
-            let others = newIDs.filter { $0.value != definition.id }.map(\.key)
-            if try hasMovedOthers || hasTask(others, createdBefore: today),
-               versions.allSatisfy({ LocalDate($0.effectiveFrom) >= today && $0.outcomes.isEmpty }) {
-                // The study has got this task only now. The user would see it as missed since the day on which they joined.
+            // The old scheduler doesn't have the other tasks any more after they were deleted.
+            let otherMoves = try scheduler.updateMovedTasks().moves.filter { newIDs[$0.key] == $0.value.newID && $0.value.newID != definition.id }
+            let moveDate = otherMoves.values.compactMap(\.date).min().map { LocalDate($0) }
+            definition.appliesFromEarliestDay = try moveDate == nil && !hasStudyTask()
+            // The study has got this task only since the others have moved, or on the same day. The user would see it as missed since they joined.
+            if let date = try moveDate ?? (hasStudyTask(exceptFor: ids, createdBefore: today) ? today : nil),
+               versions.allSatisfy({ LocalDate($0.effectiveFrom) >= date && $0.outcomes.isEmpty }) {
                 return definition
             }
         }
@@ -74,14 +76,14 @@ struct MovingTasks: EarlierScheduler {
     }
 
     func completions(for user: String) throws -> [EarlierCompletion] {
-        let finished = try scheduler.updateMovedTasks().finished
+        let movedTasks = try scheduler.updateMovedTasks()
         var descriptor = FetchDescriptor<Outcome>()
         descriptor.relationshipKeyPathsForPrefetching = [\.task]
         let outcomes = try scheduler.context.fetch(descriptor)
         var times: [PersistentIdentifier: EventTimes] = [:]
-        return try deletedCompletions(for: user, without: finished, outcomes: outcomes) + outcomes.compactMap { outcome in
+        return try deletedCompletions(for: user, without: movedTasks, outcomes: outcomes) + outcomes.compactMap { outcome in
             let task = outcome.task
-            guard let newID = newIDs[task.id], !finished.contains(task.id) else {
+            guard let newID = newIDs[task.id] else {
                 return nil
             }
             // Reading a schedule is slow, and many outcomes have the same one.
@@ -107,6 +109,9 @@ struct MovingTasks: EarlierScheduler {
     func didImport(_ completions: Set<String>, of tasks: Set<String>, isConfirmed: Bool) throws {
         // A task that has only just moved can still be on a screen.
         let unusedTasks = scheduler.tasksMovedBeforeStart
+        let ids = Array(newIDs.keys)
+        let latestVersions = FetchDescriptor<EarlierTask>(predicate: #Predicate { ids.contains($0.id) && $0.nextVersion == nil })
+        let existingIDs = Set(try scheduler.context.fetch(latestVersions).map(\.id))
         let movedTasks = try scheduler.updateMovedTasks { movedTasks in
             for (id, newID) in newIDs {
                 guard tasks.contains(newID) || tasksOfThePast.contains(newID) else {
@@ -114,7 +119,7 @@ struct MovingTasks: EarlierScheduler {
                     movedTasks.remove(id)
                     continue
                 }
-                movedTasks.insert(id, as: newID)
+                movedTasks.insert(id, as: newID, at: existingIDs.contains(id) ? .now : nil)
                 if isConfirmed, unusedTasks.contains(id) {
                     movedTasks.finish(id)
                 }
@@ -125,12 +130,15 @@ struct MovingTasks: EarlierScheduler {
         }
     }
 
-    /// Whether the old scheduler has a version of one of the tasks that belongs to the current ones.
-    private func hasTask(_ ids: [String], createdBefore date: LocalDate? = nil) throws -> Bool {
+    /// Whether the old scheduler has a version of a task of the study that belongs to the current enrollment.
+    private func hasStudyTask(exceptFor ids: [String] = [], createdBefore date: LocalDate? = nil) throws -> Bool {
+        let prefix = studyPrefix
+        // In the database, no text begins with an empty one.
+        let isAnyTask = prefix.isEmpty
         let start = earliestDate.map { TimeZone.current.start(of: $0) } ?? .distantPast
         let end = date.map { TimeZone.current.start(of: $0) } ?? .distantFuture
         var descriptor = FetchDescriptor<EarlierTask>(predicate: #Predicate { task in
-            ids.contains(task.id) && start <= task.effectiveFrom && task.effectiveFrom < end
+            (isAnyTask || task.id.starts(with: prefix)) && !ids.contains(task.id) && start <= task.effectiveFrom && task.effectiveFrom < end
         })
         descriptor.fetchLimit = 1
         return try !scheduler.context.fetch(descriptor).isEmpty
@@ -268,9 +276,14 @@ extension MovingTasks {
     /// If the user does a task before its time, and it follows itself, `StudyManager` creates its next event right away. This deletes the outcome, because the old
     /// scheduler doesn't allow one after the end of a version. But the next event shows that the user has done the task, and when.
     ///
-    /// Nothing else is restored, because it wouldn't be certain. If the next event was created after the time of this one, there would still be an outcome.
-    private func deletedCompletions(for user: String, without finished: Set<String>, outcomes: [Outcome]) throws -> [EarlierCompletion] {
+    /// Nothing else is restored, because it wouldn't be certain. If the next event was created after the time of this one, there would still be an outcome. For the
+    /// same reason, nothing is restored any more once the migration has deleted something itself.
+    private func deletedCompletions(for user: String, without movedTasks: MovedTasks, outcomes: [Outcome]) throws -> [EarlierCompletion] {
+        guard !movedTasks.isIncomplete else {
+            return []
+        }
         // If a trigger can have been deleted already, nothing tells whether the user has done that one or the task itself.
+        let finished = movedTasks.finished
         let finishedTriggers = Set(finished.compactMap { newIDs[$0] })
         let followUps = try newIDs
             .filter { !finished.contains($0.key) && triggers[$0.value]?.subtracting([$0.value]).isDisjoint(with: finishedTriggers) == true }

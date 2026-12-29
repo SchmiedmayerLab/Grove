@@ -272,6 +272,10 @@ struct EarlierSchedulerTests {
         #expect(try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other) == .done)
         #expect(other.imports == [["bp"]])
         await eventually { !scheduler.issues.isEmpty }
+        // The other scheduler has to keep what isn't stored, although nothing is waiting for the server any more.
+        await scheduler.refresh()
+        #expect(scheduler.pendingChanges.isEmpty)
+        #expect(Set(other.results) == ["0 waiting"])
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

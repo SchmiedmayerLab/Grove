@@ -79,6 +79,21 @@ struct LoadingStateTests {
         #expect(scheduler.loadingState == .signedOut)
     }
 
+    /// Firestore can deliver the completions before the tasks. They don't say what the user has to do.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionWithoutItsTask() async throws {
+        let stored = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: OnDeviceSchedulerBackend(subject: "Patient/1", persistence: .inMemory))
+        try await stored.register([TaskDefinition(id: "a", title: "Title", schedule: .daily())], as: "https://example.org/set", revision: 1)
+        let completion = try await stored.complete(#require(stored.occurrences(on: LocalDate(.now)).first))
+        let (stream, updates) = AsyncStream.makeStream(of: FHIRScheduler.BackendUpdate.self)
+        let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks")
+        updates.yield(.snapshot(FHIRScheduler.Snapshot(generation: 1, tasks: [completion.resource], isCaughtUp: false)))
+        try await scheduler.connect(to: Backend(updates: stream))
+        #expect(scheduler.occurrences(on: LocalDate(.now)).count == 1)
+        #expect(scheduler.loadingState == .notLoaded)
+    }
+
     /// The device has tasks, but doesn't know whether they are up to date.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

@@ -16,19 +16,34 @@ import Foundation
 /// such record.
 @available(iOS 18, macOS 15, watchOS 11, *)
 package struct MovedTasks: Codable, Hashable, Sendable {
+    /// A task that another scheduler shows now.
+    package struct Move: Codable, Hashable, Sendable {
+        /// The id of the task in the other scheduler.
+        package let newID: String
+        /// When the task moved, or `nil` if this scheduler didn't have it. It has to be hidden anyway, because the app can still register it here.
+        package let date: Date?
+        /// Whether the other scheduler has stored everything safely, so that the task is deleted.
+        ///
+        /// This can be interrupted. What is left then doesn't tell any more what the user has done.
+        package fileprivate(set) var isFinished = false
+    }
+
     /// The name of the file next to the scheduler's database.
     private static let filename = "moved-tasks.json"
 
-    /// The ids that the moved tasks have in the other scheduler, by their ids in this one.
-    package private(set) var newIDs: [String: String] = [:]
-    /// The ids of the moved tasks that the other scheduler doesn't need any more, because it has stored everything safely.
-    ///
-    /// They are deleted. This can be interrupted, and what is left then doesn't tell any more what the user has done.
-    package private(set) var finished: Set<String> = []
+    /// The moved tasks, by their ids in this scheduler.
+    package private(set) var moves: [String: Move] = [:]
+    /// Whether an earlier record was damaged. It isn't known then which tasks were deleted.
+    package private(set) var isIncomplete = false
 
     /// The ids of the moved tasks.
     package var ids: Set<String> {
-        Set(newIDs.keys)
+        Set(moves.keys)
+    }
+
+    /// The ids of the moved tasks that are deleted.
+    package var finished: Set<String> {
+        Set(moves.filter(\.value.isFinished).keys)
     }
 
     package init() {}
@@ -42,8 +57,12 @@ package struct MovedTasks: Codable, Hashable, Sendable {
             return
         }
         let data = try Data(contentsOf: file)
-        // If it is damaged, the tasks move once more. This changes nothing in the other scheduler, which has them already.
-        self = (try? JSONDecoder().decode(Self.self, from: data)) ?? MovedTasks()
+        do {
+            self = try JSONDecoder().decode(Self.self, from: data)
+        } catch {
+            // The tasks move once more. This changes nothing in the other scheduler, which has them already.
+            isIncomplete = true
+        }
     }
 
     func write(to directory: URL) throws {
@@ -52,17 +71,24 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         try JSONEncoder().encode(self).write(to: directory.appending(component: Self.filename), options: options)
     }
 
-    package mutating func insert(_ id: String, as newID: String) {
-        newIDs[id] = newID
+    /// Records that a task has moved. This changes nothing if it is known already.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the task in this scheduler.
+    ///   - newID: Its id in the other scheduler. It is another one if the user has started a study over since.
+    ///   - date: When the task moved, or `nil` if this scheduler doesn't have it.
+    package mutating func insert(_ id: String, as newID: String, at date: Date?) {
+        if moves[id]?.newID != newID {
+            moves[id] = Move(newID: newID, date: date)
+        }
     }
 
     package mutating func finish(_ id: String) {
-        finished.insert(id)
+        moves[id]?.isFinished = true
     }
 
     package mutating func remove(_ id: String) {
-        newIDs[id] = nil
-        finished.remove(id)
+        moves[id] = nil
     }
 }
 #endif

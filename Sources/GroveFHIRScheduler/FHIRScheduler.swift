@@ -226,9 +226,9 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
         snapshot?.isCaughtUp ?? false
     }
 
-    /// Whether anything is stored about tasks of the user, also if they are over.
+    /// Whether versions of tasks of the user are stored, also if they are over. A completion can arrive before its task.
     var hasTasks: Bool {
-        !state.histories.isEmpty
+        state.histories.values.contains { !$0.versions.isEmpty }
     }
 
     /// The ids of everything that is stored about occurrences, also of undone completions.
@@ -913,7 +913,7 @@ extension FHIRScheduler {
     ///
     /// The user can complete something there while this runs, so it looks again after storing until there is nothing new.
     private func importCompletions(from earlierScheduler: any EarlierScheduler, with connection: Connection) async throws -> Outcome {
-        var stored: Set<String> = []
+        var attempted: Set<String> = []
         while true {
             let date = environment.now()
             let timeZone = environment.timeZone()
@@ -923,11 +923,12 @@ extension FHIRScheduler {
                 today: LocalDate(date, in: timeZone),
                 now: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)
             )
-            let resources = planner.resources(for: try earlierScheduler.completions(for: connection.backend.subject), in: state)
-                .filter { stored.insert($0.id?.value?.string ?? "").inserted }
+            let missing = planner.resources(for: try earlierScheduler.completions(for: connection.backend.subject), in: state)
+            let resources = missing.filter { attempted.insert($0.id?.value?.string ?? "").inserted }
             guard !resources.isEmpty else {
-                let tasks = state.registeredTasks(system: identifierSystem)
-                try earlierScheduler.didImport(state.recordIDs, of: tasks, isConfirmed: isCaughtUp && pendingChanges.isEmpty)
+                // Something that the server has refused is still missing. The other scheduler has to keep it then.
+                let isConfirmed = missing.isEmpty && isCaughtUp && pendingChanges.isEmpty
+                try earlierScheduler.didImport(state.recordIDs, of: state.registeredTasks(system: identifierSystem), isConfirmed: isConfirmed)
                 return .complete
             }
             // Servers limit how much can be stored at once.

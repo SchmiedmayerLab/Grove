@@ -212,9 +212,9 @@ The migration moves the data once and then deletes it ([D39](decisions.md#d39-th
 
 1. **The app was started again since the task has moved.** Until then, a screen of the old scheduler can still show the task. An app can still ask the old scheduler for moved tasks themselves, but must not keep them.
 2. **The server has confirmed everything** that this device has stored in the new scheduler. While something is still waiting, nothing is deleted. A backend on the device needs no confirmation.
-3. **All of its completions are in the new scheduler.** If one couldn't be imported, for example because the user did it before they [started over](studies.md#moving-from-studymanager), the task stays, but isn't shown.
+3. **All completions are in the new scheduler,** also those that are [restored](#tasks-that-follow-others). If the server has refused one, nothing is deleted, and the next start tries again. If one can't be imported at all, for example because the user did it before they [started over](studies.md#moving-from-studymanager), only its task stays, but isn't shown.
 
-Before a task is deleted, the device records that it is finished. Nothing is imported from it any more then. The old scheduler deletes the completions first, and the app can be closed before the versions are deleted too. The versions that are left would look as if the user had done [other tasks](#tasks-that-follow-others).
+Before a task is deleted, the device records that it is finished. Nothing is restored from its old versions any more then. The old scheduler deletes the completions first, and the app can be closed before the versions are deleted too. The versions that are left would look as if the user had done [other tasks](#tasks-that-follow-others).
 For the same reason, no completion is restored for a task that follows a finished one, for example because it only moves in a later release.
 
 Everything else stays in the old scheduler: tasks that haven't moved, because an app can still use them there, and completions that weren't imported. The app can ask for these completions, and deletes the rest when it doesn't need the old scheduler any more. The migration has a function for both.
@@ -224,7 +224,7 @@ If a study task is registered in the old scheduler again after that, for example
 **One user per device.** The old store doesn't record whose data it contains, and the migration doesn't either. Everything belongs to the user who is signed in when the app starts the migration.
 If different people can sign in on a device, the app has to delete the old data when someone signs out. Otherwise, everything that hasn't been deleted yet goes to the next user, also what has moved already.
 
-If the record of moved tasks can't be read because the device is locked, nothing moves until it can. If it is damaged, the tasks move once more, which changes nothing.
+If the record of moved tasks can't be read because the device is locked, nothing moves until it can. If it is damaged, the tasks move once more, which changes nothing. No completion is restored any more then, because nobody knows what was already deleted.
 
 These rules are tested with random histories, in which the app is closed at different moments and the server can't always be reached.
 

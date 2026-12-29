@@ -196,6 +196,20 @@ struct StudyMigrationTests {
         #expect(device.newOccurrences().filter { $0.hasPrefix("110") } == ["110 -18", "110 -4", "110 10"])
     }
 
+    /// The study has other tasks now, so nothing in the old scheduler has the id of one of them. But it shows that the user has taken part before.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func studyThatHasReplacedAllItsTasks() async throws {
+        let device = Device()
+        try await device.manager.enroll(in: study(), enrollmentDate: Device.date(-18))
+        var newStudy = TestStudy()
+        newStudy.revision = 2
+        try newStudy.addArticle(1, ["en-US": ("New", nil)])
+        newStudy.addSchedule(150, of: 1, .repeated(.weekly(weekday: nil, hour: 0)))
+        #expect(try await device.migration.register(newStudy.bundle(), for: StudyParticipation(joinedOn: device.today.adding(days: -18))) == .done)
+        #expect(device.newOccurrences() == ["150 3", "150 10", "150 17"])
+    }
+
     /// The tasks have moved, and the study gets another one. `StudyManager` can learn this first, and registers the task in the old scheduler.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [false, true])
