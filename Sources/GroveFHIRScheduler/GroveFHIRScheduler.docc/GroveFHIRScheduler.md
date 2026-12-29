@@ -137,6 +137,8 @@ A ``FHIRScheduler/Backend`` stores the data of one user. ``OnDeviceSchedulerBack
 - When the user signs out, it calls ``FHIRScheduler/disconnect()``. The scheduler then forgets which tasks were registered, because they can belong to the user.
 - If nobody is signed in when the app starts, it calls ``FHIRScheduler/disconnect()`` too, so that no reminders are left.
 
+``FHIRScheduler/loadingState-swift.property`` tells whether an empty list means that there is nothing to do. A device that is offline and has no data yet doesn't know the user's tasks, so an app with its own list has to show something else then. `TaskList` in the module `GroveFHIRSchedulerUI` does this already.
+
 On Linux, building this module needs the SQLite of the system, for example from the package `libsqlite3-dev`.
 
 Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task, and a `Task` for everything that the user has done or skipped. The format, the calculation of occurrences and the reasons behind them are described in the design documents in the directory `docs/fhir-scheduler` of the Grove repository. Read them before you change this module, because data that is already stored has to stay readable, and other platforms have to get the same results.
@@ -146,6 +148,7 @@ Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task,
 ### Scheduling
 
 - ``FHIRScheduler``
+- ``FHIRScheduler/LoadingState-swift.enum``
 - ``FHIRScheduler/Issue``
 - ``FHIRScheduler/Issue/UnsupportedResource``
 

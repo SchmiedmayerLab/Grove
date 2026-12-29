@@ -83,9 +83,9 @@ The same applies if a platform can't tell what a task looks like. Grove does thi
 
 Reading the study takes time. If the user signs out while a device does this, or the app has registered or ended the same study in the meantime, the device stops.
 
-**The first days.** During the first 7 days of an enrollment, tasks that aren't stored yet get its first day as their [first day](behavior.md#writing-a-first-version), unless the enrollment has had a break (**assumption A27**).
-A user can join at 23:50, and the tasks are only registered after midnight. They would then never see what is due on the day on which they joined, and a survey that is due every 6 months would come 6 months later.
-This is an exception from [D24](decisions.md#d24-a-new-task-has-no-occurrences-in-the-past), which is about days on which the user couldn't know about the task.
+**The tasks count from the day on which the user has joined**, and not from the one on which a device registers them ([D38](decisions.md#d38-the-tasks-of-a-study-count-from-the-day-on-which-the-user-has-joined)). This is the `start` of the last period.
+A user can join at 23:59, and the tasks are only registered after midnight. They still see what was due on the day on which they joined, also if it was due before they joined on that day.
+If the study gets another task later, this one applies from the day on which it is added. The user couldn't know about it before. [Writing a first version](behavior.md#writing-a-first-version) has the exact rule.
 
 ## Names and numbers
 
@@ -186,10 +186,11 @@ The first day of the enrollment is the `start` of the first period that has its 
 - The old id of a task is `studyComponentTask.<study id>.<component id>.<schedule id>`, with the UUIDs in uppercase. It becomes the new identifier of the current enrollment.
 - **One-time tasks** that counted from the activation have another date now. If they were done, they stay done, unless the user did them ahead of time and the new date is still to come. If they weren't, they stay open ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)), also if the user has had a break since.
 - **After a break**, repeating tasks aren't missed on days before the user joined again.
-- **After starting over**, only what the user has done since the first day of the current enrollment is imported. The rest stays in the old scheduler, unless it has moved before. One-time tasks on a date before that day don't come back, and the old scheduler doesn't show them any more either.
+- **A task that is new in the study** applies from the day of the migration, if the old scheduler has other tasks of the study. The user has never seen it there. Without any old data, nobody knows this, so all tasks count from the day on which the user joined.
+- **After starting over**, only what the user has done since the first day of the current enrollment is imported. The rest stays in the old scheduler until the app [deletes it](migration.md#deleting-the-old-data), unless it has moved before. One-time tasks on a date before that day don't come back, and the old scheduler doesn't show them any more either.
 - **If the user has left**, no import begins any more. If they completed something in the old scheduler right before that, although its task had moved already, it can still be imported. Everything that isn't imported stays in the old scheduler, and `SchedulerMigration.unimportedOutcomes()` returns it.
 - **Tasks that follow others** move together with [everything that the user has done](migration.md#tasks-that-follow-others). From then on, only the new scheduler creates the next one.
 - `StudyManager` can keep registering the study. The old scheduler [doesn't show the moved tasks](migration.md#stopping-the-old-scheduler).
-- **When the user leaves or signs out**, the app also has to call `StudyManager.unenroll(from:)`. `StudyManager` would otherwise keep collecting health data for the study. It doesn't know an end in the future either, so the app does the same when that day has come. This deletes what the user did in the old scheduler, so the app first checks whether everything [was imported](migration.md#whose-data-it-is).
+- **When the user leaves or signs out**, the app also has to call `StudyManager.unenroll(from:)`. `StudyManager` would otherwise keep collecting health data for the study. It doesn't know an end in the future either, so the app does the same when that day has come. This deletes what the user did in the old scheduler, so the app first checks whether everything [was imported](migration.md#deleting-the-old-data).
 
 [Before My Heart Counts can switch](migration.md#before-my-heart-counts-can-switch) lists what this app has to do.

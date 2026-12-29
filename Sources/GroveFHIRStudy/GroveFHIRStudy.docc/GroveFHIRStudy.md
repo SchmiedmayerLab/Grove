@@ -46,6 +46,8 @@ try await scheduler.register(study, for: participation)
 
 If your app has used `StudyManager` before, call `register(_:for:)` of `SchedulerMigration` in the same way instead. What the user has done before then stays done. You can keep `StudyManager`, for example because it collects health data. When the user leaves the study, call its `unenroll(from:)` too.
 
+The tasks count from the day on which the user has joined, also if a device registers them later. A task that the study gets later applies from the day on which it is added.
+
 This includes tasks that start when the user has done something else, such as a walk test 14 days after the last one. If the user can't do a task, call `FHIRScheduler.skip(_:reason:)`, so that the next one still comes. The log says if a schedule is left out, for example because its component has no title.
 
 ### Show the tasks

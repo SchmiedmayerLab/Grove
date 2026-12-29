@@ -101,7 +101,7 @@ Firestore doesn't avoid this by itself: it only delivers changes while the app i
 
 See D30 to D32 for what this means for users.
 Two devices have two separate histories of versions, which are hard to merge. Completions can simply be added together.
-The old store is kept so that a later release can import more.
+After the import, the old data is deleted ([D39](#d39-the-old-scheduler-deletes-what-has-moved)). The versions of a moved task can't be imported later either.
 
 ### D12: Relative schedules belong to the task's definition
 
@@ -193,7 +193,7 @@ An app can also write `cancelled`, if the user skips something ([D36](#d36-every
 A task applies from the day on which it is registered for the first time, even if its start date is earlier.
 Otherwise, days on which the user couldn't know about the task would show up as missed.
 
-The exceptions are the first days of an enrollment in a [study](studies.md#registering), and a schedule that the user already had elsewhere, such as in the old scheduler. The app can pass its first day.
+There are two exceptions. The tasks of a study count from the day on which the user has joined ([D38](#d38-the-tasks-of-a-study-count-from-the-day-on-which-the-user-has-joined)). For a schedule that the user already had elsewhere, such as in the old scheduler, the app can pass its first day.
 
 ### D25: A second result is stored too
 
@@ -282,6 +282,7 @@ Apps that already store the periods could hand them over, because they contain t
 
 If a task follows another one that the user does several times, it comes every time. A follow-up that wasn't done stays as missed, like any other occurrence.
 Skipping a task counts like completing it, and an app can skip tasks. In `GroveStudy`, a skipped ECG also leads to the next one.
+If the user skips a task before its day, the follow-up counts from the planned day. If it would be due while the user has a break from the study, it comes on the first day back.
 
 *Rejected:*
 
@@ -296,6 +297,36 @@ It is imported as done, because skipping is the exception, and marked with `rest
 *Rejected:* importing it as skipped. This would never claim something that nobody has recorded, but it would be wrong for most of them.
 
 This only happens during the migration. In the new scheduler, a completion is a resource of its own, which is never deleted (R4).
+
+### D38: The tasks of a study count from the day on which the user has joined
+
+They apply from this whole day, also if a device registers them later. So nothing depends on when a device had a connection, or on which side of midnight it registered the tasks.
+A task that is due at 9:00 is there on this day, also if the user joined at 23:00.
+
+A task that a later revision of the study adds applies from the day on which it is added. The user would otherwise see it as missed for months in which it didn't exist.
+In an app without a study, a task applies from the day on which it is registered, unless the app says otherwise ([D24](#d24-a-new-task-has-no-occurrences-in-the-past)).
+
+**Accepted:** if someone joined long ago, and nothing about their tasks is known on any device or server, everything since then shows up as missed.
+
+*Rejected:* counting from this day only if a device registers the tasks within 7 days. It was meant for devices that are offline, but users need a connection to join.
+
+### D39: The old scheduler deletes what has moved
+
+The migration happens once: it reads the old data, creates the same in the new scheduler, checks that everything has arrived, and then [deletes](migration.md#deleting-the-old-data) it. The old scheduler will be removed at some point, and personal data shouldn't stay on the device without a purpose.
+This also means that a release can't go back to the old scheduler without losing what the user has done.
+
+Several people who share a device aren't supported, so nothing records whose data it is.
+
+*Rejected:*
+
+- Keeping the old data, so that a later release can import more, such as old versions.
+- Recording who has signed in, so that everyone only gets their own data. It was a large part of the migration, and an app can delete the old data when someone signs out.
+
+### D40: Each backend decides what works offline
+
+The scheduler does nothing special for devices that are offline for a long time. Data on the device is always there, Firestore has its own cache and its own queue, and other backends decide for themselves.
+
+A backend has to be able to say that it couldn't load the tasks (B3), and the scheduler passes this on: `loadingState` tells an app whether an empty list means that there is nothing to do.
 
 ## Possible later changes
 
@@ -312,19 +343,19 @@ These were decided one way, but may be changed later. Don't build anything that 
 | Reminders don't use a server push. | Servers can send a silent push after a completion. | D10 |
 | Every reminder is scheduled on its own, so they run out if the app isn't opened for a long time. | A task without an end that is due every day could use one repeating notification. It would also remind on days on which the task is already done. | [How many reminders](behavior.md#how-many-reminders) |
 | The app stores when a user takes part in a study. | Grove can store it too, as a `ResearchSubject`. | D35 |
-| Apps build their own lists of today's, missed and completed tasks, and their own tile if the simple one isn't enough. They find out by themselves whether an empty list means that nothing is known yet. | Grove offers these. The list and the tile in `GroveFHIRSchedulerUI` can already do some of it, but only for one day. Skipped tasks could say when they were skipped. | L68, L88 |
-| The migration imports no old versions. | An "import everything" mode. | D11 |
+| Apps build their own lists of today's, missed and completed tasks, and their own tile if the simple one isn't enough. | Grove offers these. The list and the tile in `GroveFHIRSchedulerUI` can already do some of it, but only for one day. Skipped tasks could say when they were skipped. | L68, L88 |
+| The migration imports no old versions. | An "import everything" mode. It would only help users whose tasks haven't moved yet, because the others don't have the old versions any more. | D11, D39 |
 
 ## Assumptions
 
 These details were filled in while writing these documents.
 Confirm or change them, and then move them to the decisions. Until the first app ships with the scheduler, all of them can still be changed.
-Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A16 became D27, A17 became part of D3, A18 part of D8, A20 became D25, A10 became D31, A23 became D33, and A29 became D37.
+Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A16 became D27, A17 became part of D3, A18 part of D8, A20 became D25, A10 became D31, A23 became D33, A26 became D39, A27 became D38, and A29 became D37.
 
 | | Assumption | Where |
 |---|---|---|
 | **A3** | Versions written by the scheduler have an id derived from the user, the task, the run and the revision. | [Ids](data-format.md#ids) |
-| **A9** | The format and the rules for relative schedules, except for what D36 says. In particular: a follow-up of something that was skipped early counts from its day, a `failed` occurrence has no follow-up, and one that would be due during a break comes on the first day after it. | [Relative schedules](occurrences.md#relative-schedules) |
+| **A9** | The format and the rules for relative schedules, except for what D36 says. In particular: a `failed` occurrence has no follow-up. | [Relative schedules](occurrences.md#relative-schedules) |
 | **A11** | The names of all extensions, code systems and codes. | [Data format](data-format.md) |
 | **A12** | Every platform calculates dates with its own implementation of the rules, not with its calendar library. | [Calculating occurrences](occurrences.md#calculating-occurrences) |
 | **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. An occurrence never ends before it starts. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |
@@ -334,8 +365,6 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | **A22** | When a user signs out, the scheduler forgets which task sets were registered. | [Accounts](behavior.md#accounts) |
 | **A24** | The mark that ends a version contains an id for the change, so that a server can tell a slower device from a repeated change. | [Registration mark](data-format.md#registration-mark) |
 | **A25** | A completion points to its version with `focus`, and not with `basedOn`. | [A completion (`Task`)](data-format.md#a-completion-task) |
-| **A26** | The data of the old scheduler belongs to the first user who signs in, and what it records later to whoever is signed in then. | [Whose data it is](migration.md#whose-data-it-is) |
-| **A27** | During the first 7 days of an enrollment without a break, tasks also apply on the days before they were registered. | [Registering](studies.md#registering) |
 | **A28** | The names, the numbers and the rules by which a study becomes tasks. | [Studies](studies.md) |
 
 ## Open questions

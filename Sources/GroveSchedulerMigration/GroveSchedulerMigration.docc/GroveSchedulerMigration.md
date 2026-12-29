@@ -76,11 +76,13 @@ SchedulerMigration { outcome in
 
 If the new schedule of a task starts `.after(_:days:)` another one, the migration reads from the old versions of the task what the user has done. This works for the tasks of `StudyManager`, which creates a new version whenever the user has done the other task. If a task follows itself, it also finds completions that the old scheduler has deleted, because the user did the task before its time.
 
-### When the user signs out
+### The old data
 
-The old scheduler doesn't know whose data it contains, so the migration records who signs in. What the old scheduler contains when the first user signs in belongs to them. When someone else signs in, only what they do from then on is theirs.
+The next time that your app starts, the migration deletes the tasks that have moved in the old scheduler, together with their outcomes. It only does this if the server has confirmed everything, and if all outcomes of a task are in the new scheduler. You don't have to do anything for this, but keep calling `register` as long as there can be users whose data hasn't moved.
 
-Delete the old data when a user signs out, because it stays on the device otherwise. Do this before you disconnect the scheduler:
+Tasks that you haven't moved yet stay in the old scheduler. So do outcomes that couldn't be imported, for example because your app doesn't have their task any more. ``SchedulerMigration/unimportedOutcomes()`` returns them. When you don't need the old scheduler any more, delete the rest with ``SchedulerMigration/deleteEarlierData()``.
+
+The old scheduler doesn't know whose data it contains. Everything moves to the user who is signed in when you call `register`. If different people can sign in on a device, delete the old data when someone signs out, before you disconnect the scheduler. Otherwise, the next user gets what hasn't moved yet:
 
 ```swift
 let isEverythingStored = try migration.unimportedOutcomes().isEmpty && scheduler.pendingChanges.isEmpty
@@ -90,11 +92,9 @@ if isEverythingStored || userWantsToSignOutAnyway {
 scheduler.disconnect()
 ```
 
-Both functions only look at what the user who is signed in has done, so another user on the same device doesn't lose anything. ``SchedulerMigration/unimportedOutcomes()`` also contains the outcomes of tasks that your app doesn't have any more. If you keep the data, the user gets the rest of it when they sign in again on this device.
-
 ### Go back to the old scheduler
 
-The old scheduler leaves out tasks that have moved, in all later releases of your app. If you have to go back to it, call `Scheduler.showMovedTasksAgain()` when the app starts. What the user has done in the new scheduler in the meantime doesn't move back.
+The old scheduler leaves out tasks that have moved, in all later releases of your app. If you have to go back to it, call `Scheduler.showMovedTasksAgain()` when the app starts, and register your tasks there again. What the migration has deleted and what the user has done in the new scheduler don't come back.
 
 ## Topics
 

@@ -36,9 +36,11 @@ If a user has two devices, their completions are added together.
 | Completions that the old scheduler has deleted | They are restored for tasks that follow themselves, see [Tasks that follow others](#tasks-that-follow-others). |
 | Start dates of the schedules | They stay, so that "every 2 weeks" keeps its rhythm, unless the app sets another one. See [The start date](#the-start-date). |
 | Missed occurrences | They are shown again, back to the last change of the task's schedule ([D30](decisions.md#d30-missed-occurrences-go-back-to-the-last-change-of-a-schedule)). See [The first day](#the-first-day). |
-| Old versions of tasks | Not imported ([D11](decisions.md#d11-the-migration-imports-completions-and-start-dates-but-no-old-versions)). The device keeps them, see [below](#the-old-store-stays-on-the-device). |
+| Old versions of tasks | Not imported ([D11](decisions.md#d11-the-migration-imports-completions-and-start-dates-but-no-old-versions)), and deleted together with their tasks. |
 | Values attached to tasks and outcomes | Not imported. An app that marks outcomes as skipped tells the migration which ones, and why (`SchedulerMigration(skipReason:)`). Otherwise, they are imported as done, and this can't be corrected later. |
-| Completions of tasks that the app no longer has | Not imported. The app can ask for them. |
+| Completions of tasks that the app no longer has | Not imported. They stay in the old scheduler, and the app can ask for them. |
+
+What has moved is then [deleted](#deleting-the-old-data) in the old scheduler.
 
 The history before the migration is therefore shown with the current wording and schedule.
 A completion that doesn't match the current schedule is kept and shown on its own date (R7).
@@ -61,11 +63,13 @@ The set contains the tasks that move now and all tasks that have moved before. T
 4. The old completions are read again, because the user can complete something while they are stored. If there are new ones, step 3 is repeated.
 5. The device records that the tasks have moved. From then on, the old scheduler leaves them out. A task that has no version in the new scheduler doesn't move, because its completions would have nothing to point to.
 
-If the server refuses a new task after that, the old scheduler shows it again, unless several users have signed in on the device.
+6. The next time that the app starts, and the server has confirmed everything, the moved tasks are [deleted](#deleting-the-old-data) in the old scheduler.
+
+If the server refuses a new task after step 5, the old scheduler shows it again.
 
 Between steps 2 and 5, both schedulers show the tasks. This only takes a moment, and is accepted.
 
-After step 5, a screen that was already open can still complete something in the old scheduler. The migration notices this and imports it. It also looks for such completions whenever the app starts.
+After step 5, a screen that was already open can still complete something in the old scheduler. The migration notices this and imports it. It also looks for such completions whenever the app starts, until the tasks are deleted.
 
 Whether a completion has been imported can be seen from its id, because it is the same in both schedulers. An undone completion isn't imported again, because its `Task` still exists.
 
@@ -87,9 +91,8 @@ The tasks of a study can't move step by step. All of them move together, except 
 
 `GroveScheduler` remembers which tasks have moved, in a file next to its database. It creates no events and no reminders for them any more ([D32](decisions.md#d32-the-old-scheduler-hides-moved-tasks-itself)).
 Its lists and its reminders are updated as soon as a task moves.
-The tasks and their completions stay in the database, and an app can still ask for the tasks themselves.
 
-A release that goes back to the old scheduler has to tell it to show the moved tasks again, with `showMovedTasksAgain()`. What the user has done in the new scheduler in the meantime doesn't move back.
+A release that goes back to the old scheduler has to tell it to show the moved tasks again, with `showMovedTasksAgain()`, and to register them there again. What was deleted since the move and what the user has done in the new scheduler don't come back.
 
 `StudyManager`, which registers the tasks of a study today, can therefore register moved tasks again without any effect.
 It deletes tasks that a study doesn't contain any more, together with their completions. If a release removes a task from a study, its old completions are lost, whether or not the app migrates.
@@ -120,6 +123,7 @@ A task that is due once applies from its start date, so it stays visible until t
 For a task that follows others, see [below](#tasks-that-follow-others).
 
 The first day is only used if the task isn't stored yet. If a new device of the user registers the tasks before the one with the old data, missed occurrences from before that day aren't shown. Completions are.
+The tasks of a study then [count from the day on which the user has joined](studies.md#registering), so all missed occurrences since then are shown, also those from before a change of the schedule.
 
 ### Tasks that follow others
 
@@ -166,7 +170,7 @@ If the user did two ECGs on the same day, the old scheduler has never shown anot
 
 **Accepted:** if a user has done the same events on two devices, but on different days, each device had its own series in the old scheduler. No completion is lost, but for which day the later ones count depends on which device imports first. There can be two open events then, see [Which day a follow-up is due](occurrences.md#which-day-a-follow-up-is-due).
 
-**Accepted:** if a device without the old data registers the tasks first, they only apply from that day on. A follow-up that was due before then, and all that would come after it, are lost on both devices. The same happens if a user has no old data at all, see [Before My Heart Counts can switch](#before-my-heart-counts-can-switch).
+**Accepted:** if a device without the old data registers the tasks first, they only apply from that day on. A follow-up that was due before then, and all that would come after it, are lost on both devices. This doesn't happen to the tasks of a study, because they count from the day on which the user has joined.
 
 These rules were tested with random participants whose data was stored in the old scheduler in the same way.
 
@@ -202,41 +206,26 @@ These rules were tested with random participants whose data was stored in the ol
 
 These rules were tested with random histories in the old scheduler's own database. An import of real data from an app hasn't been tried yet.
 
-### Whose data it is
+### Deleting the old data
 
-The old store doesn't record which user it belongs to. The device therefore records who signs in to the new scheduler (**assumption A26**):
+The migration moves the data once and then deletes it ([D39](decisions.md#d39-the-old-scheduler-deletes-what-has-moved)). A moved task is deleted with all of its versions and completions as soon as nothing can get lost any more:
 
-- What the old store contains when the first user signs in belongs to them.
-- When someone else signs in, all completions that have no owner yet get the last user as their owner. What is recorded from then on belongs to the new user. If the first one signs in again later, the same happens once more.
+1. **The app was started again since the task has moved.** Until then, a screen of the old scheduler can still show the task.
+2. **The server has confirmed everything** that this device has stored in the new scheduler. While something is still waiting, nothing is deleted. A backend on the device needs no confirmation.
+3. **All of its completions are in the new scheduler.** If one couldn't be imported, for example because the user did it before they [started over](studies.md#moving-from-studymanager), the task stays, but isn't shown.
 
-This doesn't compare when something was completed, because the clock of the device can have been wrong. The owner is stored with the old completion.
-If the sign-in can't be recorded at that moment, it is recorded as soon as possible. Only then does the time decide who completed what in the meantime.
+Before a task is deleted, the device records that it is finished. Nothing is imported from it any more then. The old scheduler deletes the completions first, and the app can be closed before the versions are deleted too. The versions that are left would look as if the user had done [other tasks](#tasks-that-follow-others).
 
-A restored completion has no owner of its own. It belongs to whoever was signed in when the version was created that shows it. For this, the device also records which versions there were when someone signed in.
+Everything else stays in the old scheduler: tasks that haven't moved, because an app can still use them there, and completions that weren't imported. The app can ask for these completions, and deletes the rest when it doesn't need the old scheduler any more. The migration has a function for both.
 
-A completion is only imported for its owner, whenever that is. So it doesn't matter whether the first user ever reached the server.
+If a study task is registered in the old scheduler again after that, for example by `StudyManager`, it stays hidden and is deleted again the next time.
 
-The old scheduler shows its tasks to everyone, also those of the last user. Someone who isn't the first user therefore only gets a part of this history:
+**One user per device.** The old store doesn't record whose data it contains, and the migration doesn't either. Everything belongs to the user who is signed in when the app starts the migration.
+If different people can sign in on a device, the app has to delete the old data when someone signs out. Otherwise, what hasn't moved yet goes to the next user.
 
-- A task that had already moved when they signed in for the first time is a new task for them.
-- A task that is due once is a new task for them if its last old version was created before the day on which they first signed in. It was due for someone else then. If it was created again since, it keeps its date, also if that is earlier.
-- Any other task applies at the earliest from the day on which they first signed in.
+If the record of moved tasks can't be read because the device is locked, nothing moves until it can. If it is damaged, the tasks move once more, which changes nothing.
 
-The first user isn't affected by this. If someone else's tasks have moved in the meantime, the first user still gets the whole history.
-
-Tasks that have moved stay hidden in the old scheduler for all users of the device.
-
-If the record can't be read because the device is locked, nothing moves until it can. If it is damaged, nobody gets the existing completions that have no owner yet, because it isn't known whose they are.
-
-### The old store stays on the device
-
-A later release may import the old versions of tasks too. To make this possible:
-
-- the old store is kept after the import,
-- every migrated completion notes which old version it came from, and
-- the app deletes the old data when the user signs out, because it is personal data of someone who isn't signed in any more. The migration has a function for this. It deletes only what belongs to this user, and keeps the old tasks as long as another user's completions need them. It also says which completions haven't been imported, so that the app can warn the user first. If the data stays, nobody else gets it in the new scheduler.
-
-Such an import would also have to move the completions that were already migrated from the current version to the right old one. How to do this without breaking R4 is open.
+These rules were tested with random histories, in which the app was closed at different moments and the server couldn't always be reached.
 
 ## What is different
 
@@ -285,7 +274,8 @@ It hasn't been tried with the data of real participants, with a real Firebase pr
 - **One ECG must not count twice.** If the user records an ECG without opening its task, the app completes the task as soon as the ECG arrives. Then it completes the first open ECG of the next two weeks, unless the version of that task is newer than the ECG. In the new scheduler, a version applies for a long time, so the next ECG would be marked as done right away. The app has to choose the open occurrence before the user starts, and complete only that one afterwards if it is still open.
 - **An additional ECG** or walk test that the user starts in the app completes the open task that is already due, or otherwise the next one of the next two weeks. The app does this today, and its tests expect it. The next one is then counted from that day. An ECG that the user records outside of the app only completes tasks that are due today or earlier.
 
-**Users without old data.** Someone who has deleted the app before, or has a new phone, has no old data, and the server doesn't have their tasks yet. Their first ECG was due long ago, so it isn't stored, and without it there is never another one. If the server has no tasks of the current enrollment and the device has no old data, the app has to [start over](studies.md#leaving-and-joining-again). This applies to all devices of the user, so old data on another phone isn't imported any more.
+**Users without old data.** Someone who has deleted the app before, or has a new phone, has no old data, and the server doesn't have their tasks yet. Their tasks count from the enrollment, so everything since then shows up as missed, although they may have done it. The next ECG comes when they do the first one, which is open since then.
+If the server has no tasks of the current enrollment and the device has no old data, the app can [start over](studies.md#leaving-and-joining-again) instead. This applies to all devices of the user, so old data on another phone isn't imported any more.
 
 **When a user takes part.** The app has to store [the periods](studies.md#when-a-user-takes-part) in which a user takes part, once per user and as plain dates.
 Today, the server stores the point in time at which the account was created, and records when the user leaves and joins again.
