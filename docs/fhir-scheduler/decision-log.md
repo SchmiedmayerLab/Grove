@@ -146,7 +146,7 @@ The first draft of these documents contained 20 assumptions. The five most impor
 
 | | Topic | Options | Decision | Where it is now |
 |---|---|---|---|---|
-| **L68** | What should the views for the new scheduler look like? | – | They are kept simple, and don't have to be the same as those in `GroveSchedulerUI`. The specific aspects are decided later. | [Q18](decisions.md#open-questions) |
+| **L68** | What should the views for the new scheduler look like? | – | They are kept simple, and don't have to be the same as those in `GroveSchedulerUI`. The specific aspects are decided later. | [Possible later changes](decisions.md#possible-later-changes) |
 
 ## 28 December 2026: the data on the device
 
@@ -186,6 +186,7 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L85** | A task follows another one that the user does several times. How often does it come? | Every time, and unanswered ones stay as missed (recommended) · Every time, but a new one replaces an unanswered one · Each task says whether it is every time or only the first time | Every time. | [D36](decisions.md#d36-every-trigger-leads-to-a-follow-up) |
 | **L86** | The old scheduler has deleted some completions, and it isn't known whether the user did or skipped these tasks. How are they imported? | As done, and marked (recommended) · As skipped | Left open by the decision, as long as it makes sense. Done and marked was chosen, because skipping is the exception. | [D37](decisions.md#d37-a-completion-that-the-old-scheduler-has-deleted-is-imported-as-done) |
 | **L87** | What comes next: a trial in My Heart Counts, the backend for an own server, or the open assumptions? | The trial | The trial, on a branch of the app that isn't released. | [Before My Heart Counts can switch](migration.md#before-my-heart-counts-can-switch) |
+| **L88** | The trial has shown what every app with a study has to write itself: storing when a user takes part, lists of today's, missed and completed tasks, a more flexible tile, and whether the tasks are known yet. Should Grove do this? | Yes, beginning with the first one (recommended) · Another piece first | Left to the app in the first version, which leaves more freedom. It might move into Grove later. | [D35](decisions.md#d35-the-app-stores-when-a-user-takes-part-in-a-study), [Possible later changes](decisions.md#possible-later-changes) |
 
 ## Left open on purpose
 

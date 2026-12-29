@@ -273,6 +273,11 @@ Apps with accounts often have these dates on their server already. The app there
 
 *Rejected:* Grove stores a FHIR `ResearchSubject` next to the tasks. Apps would get this for free, but some would have the dates in two places that can contradict each other, and every backend would need a third kind of resource. This can still be added later.
 
+The [trial in My Heart Counts](migration.md#before-my-heart-counts-can-switch) has shown what this costs: about 200 lines in the app, and most of the mistakes that reviews found there. It stays this way for the first version, because it leaves apps more freedom.
+
+If Grove does this later, every period could be a `ResearchSubject`, whose id is calculated from the user, the study and the position of the period. If two devices let the user join at the same time, both write the same resource, and the first one counts. Leaving sets the `status` to `withdrawn` and the end of the `period`, once. The number of the enrollment needs an extension.
+Apps that already store the periods could hand them over, because they contain the same.
+
 ### D36: Every trigger leads to a follow-up
 
 If a task follows another one that the user does several times, it comes every time. A follow-up that wasn't done stays as missed, like any other occurrence.
@@ -307,6 +312,7 @@ These were decided one way, but may be changed later. Don't build anything that 
 | Reminders don't use a server push. | Servers can send a silent push after a completion. | D10 |
 | Every reminder is scheduled on its own, so they run out if the app isn't opened for a long time. | A task without an end that is due every day could use one repeating notification. It would also remind on days on which the task is already done. | [How many reminders](behavior.md#how-many-reminders) |
 | The app stores when a user takes part in a study. | Grove can store it too, as a `ResearchSubject`. | D35 |
+| Apps build their own lists of today's, missed and completed tasks, and their own tile if the simple one isn't enough. They find out by themselves whether an empty list means that nothing is known yet. | Grove offers these. The list and the tile in `GroveFHIRSchedulerUI` can already do some of it, but only for one day. Skipped tasks could say when they were skipped. | L68, L88 |
 | The migration imports no old versions. | An "import everything" mode. | D11 |
 
 ## Assumptions
@@ -350,8 +356,6 @@ Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 
 - **Q11: Which system versions are supported?** Both schedulers need iOS 18, macOS 15 and watchOS 11 for now. The new scheduler uses neither SwiftData nor `Calendar.RecurrenceRule`, so older versions are possible, except on watchOS: Grove can't use FHIRModels there with the lowered minimum versions.
 - **Q12: What happens to tasks and completions from before the user signed in?** Moving them into the user's data, or starting fresh.
 - **Q13: How do apps query and filter tasks?** SwiftData predicates aren't available any more.
-- **Q18: What do apps need from the views besides a list for one day?** The views in `GroveFHIRSchedulerUI` are simple on purpose. Those of the old scheduler can also show an icon and a name for an app's own categories, a sheet with more information, a button for a task that is already done, and other alignments. My Heart Counts also shows missed tasks and several days in one list. In the [trial](migration.md#before-my-heart-counts-can-switch), the app therefore needed its own tile, its own lists for today, missed and completed tasks, and its own rule for the task that something counts for. It also had to find out by itself whether an empty list means that nothing is known yet, which the list of `GroveFHIRSchedulerUI` already does, but only internally. When a user skipped something isn't public either.
-- **Q19: Should Grove store when a user takes part in a study?** Every app with a study needs the same: a document that all devices share, a transaction, and rules for a new installation, leaving and joining again. In My Heart Counts, this is about 200 lines, and most of the mistakes that reviews found in the trial were there.
 
 ### Specific to My Heart Counts
 

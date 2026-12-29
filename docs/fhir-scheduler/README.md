@@ -63,7 +63,7 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS. On macOS and watchOS, there are reminders, but no refresh in the background. |
 | Texts from an app's [string catalog](behavior.md#texts-from-a-string-catalog) | implemented |
 | [Migration](migration.md) from `GroveScheduler` | implemented in `GroveSchedulerMigration`, and tested with the old scheduler's own database |
-| User interface | A list for one day and a tile for one task, in `GroveFHIRSchedulerUI`. What else apps need is open ([Q18](decisions.md#open-questions)). |
+| User interface | A list for one day and a tile for one task, in `GroveFHIRSchedulerUI`. Apps [build the rest themselves](decisions.md#possible-later-changes) in the first version. |
 | [The tasks of a study](studies.md) | implemented in `GroveFHIRStudy`. `GroveStudy` itself still uses the old scheduler, and both can be used together. |
 
 ## Documents
