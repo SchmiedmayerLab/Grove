@@ -175,7 +175,7 @@ An app can attach values to a task, for example what it does when the user start
 - **Kinds:** a text that isn't empty, a whole number that fits into 32 bits, a decimal number with up to 15 digits, which is what Firestore can store, and `true` or `false`. The numbers 3 and 3.0 are different values, because one is an `integer` and the other one a `decimal`.
 - **Order:** the values are written after all other extensions, sorted by their keys, character by character. All devices have to write the same resource.
 - **Changes:** the values are part of the version, like the title. Other values need a new revision of the task set, and lead to a new version. The version to which a completion points still has the old ones.
-- **Reading:** a value that can't be read, for example because a newer app has written another kind, is left out. The version stays supported, because values never change when a task is due. If a key appears twice, the first one counts.
+- **Reading:** a value that can't be read, for example because a newer app has written another kind, is left out. The version stays supported, because values never change when a task is due. If a key appears twice, the first one counts, also if it can't be read.
 - Studies use the keys that begin with [`study.`](studies.md#names-and-numbers).
 
 ### What makes a resource unsupported

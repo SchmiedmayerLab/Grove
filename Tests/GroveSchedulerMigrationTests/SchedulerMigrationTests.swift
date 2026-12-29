@@ -617,6 +617,19 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func completionOfATaskThatHasAnotherOldIDSince() async throws {
+        // The app can also learn about the change while the old screen is still open.
+        let device = Device()
+        try device.createOldTask("a.bp", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
+        let event = try #require(try device.old.queryEvents(for: Device.date(0)..<Device.date(1)).first)
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")), renamed: ["a.bp": "bp"])
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")), renamed: ["b.bp": "bp"], revision: 2)
+        try event.complete(ignoreCompletionPolicy: true)
+        await eventually { device.newOccurrences == ["bp 0 09:00 done"] }
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionOfATaskThatHasAnotherOldIDAtTheNextStart() async throws {
         let directory = makeDirectory()
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         do {
@@ -657,6 +670,8 @@ struct SchedulerMigrationTests {
             #expect(try await device.migrate(TaskDefinition("bp-1", .daily(every: 14, at: "09:00")), renamed: ["bp": "bp-1"]) == .done)
         }
         let start = device.today.adding(days: -10)
+        // On the day on which the user has started over, a task of the last enrollment had moved, which the study doesn't have any more.
+        try device.old.updateMovedTasks { $0.insert("removed", as: "removed-1", in: Device.set, at: Device.date(-10, hour: 8)) }
         var tasks = [TaskDefinition("bp-2", .daily(every: 7, at: "09:00", starting: .on(start))), TaskDefinition("survey", .once(on: start, at: "09:00"))]
         for index in tasks.indices {
             tasks[index].earliestDay = start

@@ -118,8 +118,7 @@ extension TaskVersion {
         self.completionPolicy = try TaskDefinition.CompletionPolicy(serviceRequest)
         self.reminder = try TaskDefinition.Reminder(serviceRequest)
         self.component = serviceRequest.instantiatesCanonical?.first?.value?.description
-        let values = serviceRequest.extensions(named: SchedulerFormat.Extension.value).compactMap(TaskDefinition.Value.pair(in:))
-        self.values = Dictionary(values) { first, _ in first }
+        self.values = TaskDefinition.Value.values(of: serviceRequest)
         self.storedSchedule = try StoredSchedule(timing)
         guard !storedSchedule.triggers.contains(where: { $0.task == task && $0.days == 0 }) else {
             throw UnsupportedFormat("The task follows itself on the same day.")
@@ -299,13 +298,17 @@ extension TaskDefinition.Value {
         }
     }
 
-    /// Reads a key and its value, or returns `nil` if this version of the app doesn't know them. They never change when a task is due.
-    fileprivate static func pair(in pair: ModelsR4.Extension) -> (String, TaskDefinition.Value)? {
-        guard let key = pair.extensions(named: SchedulerFormat.Part.key).first?.value?.stringValue?.value?.string,
-              let value = TaskDefinition.Value(pair.extensions(named: SchedulerFormat.Part.value).first?.value) else {
-            return nil
+    /// Reads all values. One that this version of the app doesn't know is left out, because values never change when a task is due.
+    fileprivate static func values(of serviceRequest: ServiceRequest) -> [String: TaskDefinition.Value] {
+        var values: [String: TaskDefinition.Value] = [:]
+        var keys: Set<String> = []
+        for pair in serviceRequest.extensions(named: SchedulerFormat.Extension.value) {
+            // If a key appears twice, the first one counts, also if it can't be read.
+            if let key = pair.extensions(named: SchedulerFormat.Part.key).first?.value?.stringValue?.value?.string, keys.insert(key).inserted {
+                values[key] = TaskDefinition.Value(pair.extensions(named: SchedulerFormat.Part.value).first?.value)
+            }
         }
-        return (key, value)
+        return values
     }
 }
 

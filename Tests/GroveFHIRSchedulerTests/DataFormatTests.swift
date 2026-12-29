@@ -596,9 +596,10 @@ struct DataFormatTests {
         let key: [String: LosslessJSONValue] = ["url": .string("key"), "valueString": .string("other")]
         json["extension"] = .array((json["extension"]?.elements ?? []) + [
             pair(key, ["url": .string("value"), "valueDate": .string("2027-01-05")]),
-            pair(key),
             pair(["url": .string("value"), "valueString": .string("no key")]),
-            // If a key appears twice, the first one counts.
+            // If a key appears twice, the first one counts, also if it can't be read.
+            pair(key, ["url": .string("value"), "valueString": .string("second")]),
+            pair(["url": .string("key"), "valueString": .string("empty")]),
             pair(["url": .string("key"), "valueString": .string("known")], ["url": .string("value"), "valueInteger": .number("2")])
         ])
         let version = try TaskVersion(Self.decode(json))

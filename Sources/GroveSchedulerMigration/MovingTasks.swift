@@ -48,11 +48,16 @@ struct MovingTasks: EarlierScheduler {
         let versions = allVersions.filter(belongsToCurrentTasks)
         if definition.appliesFromEarliestDay {
             // The old scheduler doesn't have the other tasks any more after they were deleted.
-            let otherMoves = try scheduler.updateMovedTasks().moves.filter { id, move in
-                // The study can have removed some of them since.
-                move.set == set && move.newID != definition.id && newIDs[id] ?? move.newID == move.newID
+            let movedTasks = try scheduler.updateMovedTasks()
+            let moveDates = movedTasks.moves.compactMap { id, move -> LocalDate? in
+                guard move.set == set, move.newID != definition.id, let date = move.date.map({ LocalDate($0) }) else {
+                    return nil
+                }
+                // The study can have removed the task since. Then only the date tells whether it belongs to the current enrollment.
+                let isCurrent = newIDs[id].map { $0 == move.newID } ?? earliestDate.map { date > $0 } ?? true
+                return isCurrent ? date : nil
             }
-            let moveDate = otherMoves.values.compactMap(\.date).map { LocalDate($0) }.filter { $0 >= earliestDate ?? $0 }.min()
+            let moveDate = moveDates.min()
             definition.appliesFromEarliestDay = try moveDate == nil && !hasStudyTask()
             // The study has got this task only since the others have moved, or on the same day. The user would see it as missed since they joined.
             if let date = try moveDate ?? (hasStudyTask(exceptFor: ids, createdBefore: today) ? today : nil),
@@ -83,14 +88,14 @@ struct MovingTasks: EarlierScheduler {
     func completions(for user: String) throws -> [EarlierCompletion] {
         let movedTasks = try scheduler.updateMovedTasks()
         // The study can have removed a task, or changed its component, since it has moved.
-        let newIDs = newIDs.merging(movedTasks.moves.filter { $0.value.set == set }.mapValues(\.newID)) { current, _ in current }
+        let allNewIDs = newIDs.merging(movedTasks.moves.filter { $0.value.set == set }.mapValues(\.newID)) { current, _ in current }
         var descriptor = FetchDescriptor<Outcome>()
         descriptor.relationshipKeyPathsForPrefetching = [\.task]
         let outcomes = try scheduler.context.fetch(descriptor)
         var times: [PersistentIdentifier: EventTimes] = [:]
-        return try deletedCompletions(for: user, without: movedTasks, newIDs: newIDs, outcomes: outcomes) + outcomes.compactMap { outcome in
+        return try deletedCompletions(for: user, without: movedTasks, outcomes: outcomes) + outcomes.compactMap { outcome in
             let task = outcome.task
-            guard let newID = newIDs[task.id] else {
+            guard let newID = allNewIDs[task.id] else {
                 return nil
             }
             // Reading a schedule is slow, and many outcomes have the same one.
@@ -285,12 +290,7 @@ extension MovingTasks {
     ///
     /// Nothing else is restored, because it wouldn't be certain. If the next event was created after the time of this one, there would still be an outcome. For the
     /// same reason, nothing is restored any more once the migration has deleted something itself.
-    private func deletedCompletions(
-        for user: String,
-        without movedTasks: MovedTasks,
-        newIDs: [String: String],
-        outcomes: [Outcome]
-    ) throws -> [EarlierCompletion] {
+    private func deletedCompletions(for user: String, without movedTasks: MovedTasks, outcomes: [Outcome]) throws -> [EarlierCompletion] {
         guard !movedTasks.isIncomplete else {
             return []
         }

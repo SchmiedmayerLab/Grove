@@ -73,13 +73,11 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     public func configure() {
         // A screen that was open while its task moved can still complete it in the old scheduler.
         outcomeSubscription = earlierScheduler.observeNewOutcomes { [weak self] outcome in
-            guard let self, earlierScheduler.movedTasks.ids.contains(outcome.task.id) else {
+            guard let self, let set = earlierScheduler.movedTasks.moves[outcome.task.id]?.set else {
                 return
             }
-            for (set, movingTasks) in movingTasks where movingTasks.newIDs[outcome.task.id] != nil {
-                Swift::Task { [weak self] in
-                    await self?.importCompletions(for: set)
-                }
+            Swift::Task { [weak self] in
+                await self?.importCompletions(for: set)
             }
         }
     }

@@ -446,6 +446,33 @@ struct FollowUpMigrationTests {
         }
     }
 
+    /// The ECG has moved, and then the study changes its component and what it follows. Its old versions don't fit the new rules, so nothing is made up from them.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func followUpThatFollowsSomethingElseSince() async throws {
+        let device = Device()
+        try device.createOldTask("walk", since: -14, .daily(hour: 6, minute: 0, startingAt: Device.date(-14)))
+        for day in [-13, -10] {
+            try device.completeOldEvents("walk", on: day)
+            let outcome = try #require(try device.old.queryAllOutcomes().first { LocalDate($0.occurrenceStartDate) == LocalDate(Device.date(day)) })
+            outcome.setValue(forKey: \.completionDate, to: Device.date(day, hour: 6))
+            try device.old.createOrUpdateTask(
+                id: "a.ecg",
+                title: "Title",
+                instructions: "Instructions",
+                schedule: .once(at: Device.date(day + 5, hour: 12)),
+                effectiveFrom: Device.date(day, hour: 6)
+            )
+        }
+        let walk = TaskDefinition("walk", .daily(at: "06:00"))
+        for (revision, trigger) in [(1, "walk"), (2, "test")] {
+            let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: trigger, days: 5), .init(task: "ecg", days: 5)])))
+            let test = TaskDefinition("test", .daily(at: "07:00"))
+            try await device.migrate(walk, ecg, test, renamed: [revision == 1 ? "a.ecg" : "b.ecg": "ecg"], revision: revision)
+            #expect(device.newOccurrences.filter { $0.hasSuffix("done") } == ["walk -13 06:00 done", "walk -10 06:00 done"])
+        }
+    }
+
     /// The server refuses the ECG that the old scheduler has deleted. Only the old versions still tell that the user has done it, so they have to stay.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

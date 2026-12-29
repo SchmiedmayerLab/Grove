@@ -93,8 +93,11 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         moves[id]?.isFinished = true
     }
 
+    /// Shows a task here again, unless it is deleted already.
     package mutating func remove(_ id: String) {
-        moves[id] = nil
+        if moves[id]?.isFinished == false {
+            moves[id] = nil
+        }
     }
 }
 #endif

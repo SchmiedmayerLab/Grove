@@ -143,7 +143,8 @@ struct MovedTasksTests {
         // The app can register a task here only after it has moved.
         try scheduler.updateMovedTasks { $0.insert("moved", as: "newer-moved", in: "set", at: .distantPast) }
         #expect(scheduler.movedTasks.moves["moved"]?.date == .distantPast)
-        // Another id doesn't bring back what was deleted.
+        // Neither another id nor a refusal brings back what was deleted.
+        try scheduler.updateMovedTasks { $0.remove("deleted") }
         try scheduler.updateMovedTasks { $0.insert("deleted", as: "newer-deleted", in: "set", at: nil) }
         #expect(scheduler.movedTasks.finished == ["deleted"])
 
