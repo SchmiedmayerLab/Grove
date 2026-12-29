@@ -101,8 +101,10 @@ extension TaskHistory {
                     }
                     // The user has done it before the version changed. Otherwise, it would come again on another day. If they have done it in another version,
                     // it was the follow-up of another trigger.
-                    if let record = records[date]?.first(where: { $0.versionID == version.id && $0.trigger != nil }) {
-                        followUps.occurrences[event.occurrence] = record.occurrence
+                    let done = (records[date] ?? []).filter { $0.versionID == version.id && $0.trigger != nil }.map(\.occurrence)
+                    if let first = done.min() {
+                        // There can also be one at another time, if it comes from another scheduler.
+                        followUps.occurrences[event.occurrence] = done.first { $0.time == version.time } ?? first
                         break
                     }
                 }

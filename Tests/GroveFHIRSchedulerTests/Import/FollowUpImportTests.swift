@@ -262,12 +262,51 @@ struct FollowUpImportTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatHasAFixedDateNow() throws {
+        let triggers = TaskSchedule.Start.after([.init(task: "first", days: 1), .init(task: "ecg", days: 1)])
         var device = try Self.device([
-            ("2027-01-01", .once(at: "12:00", starting: .after("first", days: 1))),
-            ("2027-01-11", .once(on: "2027-01-11", at: "12:00"))
+            ("2027-01-01", .once(at: "12:00", starting: triggers)),
+            ("2027-01-11", .once(on: "2027-01-12", at: "12:00"))
         ])
-        try device.load([try Device.completion("a", of: "first", due: 9, on: 9), try Device.completion("b", due: 10, on: 10)])
-        #expect(device.occurrences == ["first 9 done", "ecg 10 done", "ecg 11 open"])
+        try device.load([
+            try Device.completion("a", of: "first", due: 9, on: 8),
+            try Device.completion("b", due: 9, on: 9),
+            try Device.completion("c", due: 10, on: 10)
+        ])
+        #expect(device.occurrences == ["ecg 9 done", "first 9 done", "ecg 10 done", "ecg 12 open"])
+    }
+
+    /// The user skipped the daily ECG in the morning. Then it became a follow-up on the same day, which they did on the next one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func followUpOnTheDayOfARepeatingEvent() throws {
+        var device = try Self.device([("2027-01-09", .once(at: "18:00", starting: .after("first", days: 0)))])
+        try device.load([
+            try Device.completion("a", due: 9, on: 9, reason: "No watch"),
+            try Device.completion("b", of: "first", due: 9, on: 9),
+            try Device.completion("c", due: 9, on: 10, after: 9)
+        ])
+        let occurrences = device.state.occurrences(in: "2027-01-09"..."2027-01-09").filter { $0.id.task.value == "ecg" }
+        #expect(occurrences.map(\.time) == ["12:00", "18:00"])
+        #expect(occurrences.map(\.state) == [.skipped, .done])
+    }
+
+    /// Something at another time was imported for the same version and day. The follow-up is the one at the time of the version.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: 0..<8)
+    func followUpNextToAnotherOccurrence(number: Int) throws {
+        var device = try Self.device([("2027-01-01", .once(at: "14:00", starting: .after("first", days: 5)))])
+        let first = try Device.completion("a", of: "first", due: 9, on: 9)
+        // The order of the stored resources depends on their ids.
+        try device.load([
+            first, try Device.completion("x\(number)", due: 14, on: 14), try Device.completion("y\(number)", due: 14, on: 14, after: 9, reason: "No watch")
+        ])
+        for changes in try Self.changes(.daily(at: "09:00"), on: "2027-01-14", revision: 1, in: device) {
+            try device.store.apply(changes)
+        }
+        try device.load([first, try Device.completion("c", due: 14, on: 15, after: 9)])
+        let occurrences = device.state.occurrences(in: "2027-01-14"..."2027-01-14")
+        #expect(occurrences.map(\.time) == ["09:00", "12:00", "14:00"])
+        #expect(occurrences.map(\.completions.count) == [0, 1, 1])
     }
 
     /// The task repeated when the user skipped it for the first time. Two follow-ups with the same day as their trigger must not be mixed up.

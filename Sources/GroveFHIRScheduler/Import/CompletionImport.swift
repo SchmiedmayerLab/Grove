@@ -41,28 +41,24 @@ struct CompletionImport: Sendable {
         var state = state
         var resources: [ModelsR4.Task] = []
         var followUps: [EarlierCompletion] = []
-        let tasks = Dictionary(grouping: completions) { TaskIdentifier(system: identifierSystem, value: $0.task) }
-            .compactMap { task, completions in
-                state.histories[task].map { (task: task, completions: completions, isFollowUp: !$0.triggers.isEmpty) }
+        for (id, completions) in Dictionary(grouping: completions, by: \.task).sorted(by: { $0.key < $1.key }) {
+            let task = TaskIdentifier(system: identifierSystem, value: id)
+            guard let history = state.histories[task], completions.contains(where: { !state.recordIDs.contains($0.id) }) else {
+                continue
             }
-            // What a task follows has to be there first, also for a completion that isn't assigned through its trigger.
-            .sorted { $0.isFollowUp == $1.isFollowUp ? $0.task < $1.task : !$0.isFollowUp }
-        for (task, completions, _) in tasks where completions.contains(where: { !state.recordIDs.contains($0.id) }) {
-            let history = state.histories[task] ?? TaskHistory()
             // The task can have followed others only in some of its versions.
             let (relative, others) = completions.reduce(into: ([EarlierCompletion](), [EarlierCompletion]())) { result, completion in
-                let isRelative = history.version(on: completion.date)?.supported.map { !$0.storedSchedule.triggers.isEmpty } ?? true
-                if completion.triggeredAt != nil, isRelative {
+                let version = history.version(on: completion.date)?.supported
+                if completion.triggeredAt != nil || version?.storedSchedule.triggers.isEmpty == false {
                     result.0.append(completion)
                 } else {
                     result.1.append(completion)
                 }
             }
-            let added = self.resources(for: others, of: task, in: history, imported: state.recordIDs)
-            state.add(added)
-            resources += added
+            resources += self.resources(for: others, of: task, in: history, imported: state.recordIDs)
             followUps += relative
         }
+        state.add(resources)
         // Each of these can lead to the next one, so they have to be assigned in the order in which the user did them.
         for completion in followUps.filter({ !state.recordIDs.contains($0.id) }).sorted(by: { ($0.completedAt, $0.id) < ($1.completedAt, $1.id) }) {
             let task = TaskIdentifier(system: identifierSystem, value: completion.task)
@@ -125,6 +121,7 @@ struct CompletionImport: Sendable {
     ) -> TaskOccurrence.ID {
         let history = state.histories[task] ?? TaskHistory()
         guard let triggeredAt = completion.triggeredAt else {
+            // The other scheduler doesn't know what the event followed. It is still shown, on its own date (R7).
             return TaskOccurrence.ID(task: task, date: completion.date, time: completion.time)
         }
         let triggers = history.triggers
@@ -136,13 +133,19 @@ struct CompletionImport: Sendable {
         if let trigger, let followUp = occurrence(of: trigger, in: state).flatMap({ history.followUps.occurrences[$0] }) {
             return followUp
         }
-        // It is still shown, and it can still lead to others (R7).
-        let schedules = [history.version(on: completion.date), StoredTask(history).latest].compactMap { $0?.supported?.storedSchedule }
-        let day = LocalDate(triggeredAt, in: completion.timeZone)
-        guard let schedule = schedules.first(where: { !$0.triggers.isEmpty }),
-              let date = schedule.triggers.compactMap({ day.adding(days: $0.days) }).min() else {
-            return TaskOccurrence.ID(task: task, date: completion.date, time: completion.time)
+        let ownOccurrence = TaskOccurrence.ID(task: task, date: completion.date, time: completion.time)
+        let schedule = (history.version(on: completion.date) ?? StoredTask(history).latest)?.supported?.storedSchedule
+        guard let schedule, !schedule.triggers.isEmpty else {
+            // The other scheduler can't tell a fixed date from one that depends on something else.
+            let ids = Set(completions.map(\.id))
+            let taken = Set(history.records.values.joined().filter { ids.contains($0.id) }.map(\.occurrence))
+            return history.scheduledOccurrences(of: task, on: completion.date).first { $0 == ownOccurrence }
+                ?? nearestOccurrence(to: completion, of: task, in: history, without: taken)
+                ?? ownOccurrence
         }
+        // It is still shown, and it can still lead to others (R7).
+        let day = LocalDate(triggeredAt, in: completion.timeZone)
+        let date = schedule.triggers.compactMap { day.adding(days: $0.days) }.min() ?? completion.date
         return TaskOccurrence.ID(task: task, date: date, time: schedule.occurrenceTimes[0])
     }
 
