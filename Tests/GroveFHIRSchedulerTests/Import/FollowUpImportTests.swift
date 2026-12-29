@@ -68,6 +68,8 @@ struct FollowUpImportTests {
             func time(on day: Int, hour: Int) throws -> Date {
                 TimeZone.gmt.date(of: try #require(LocalDate(year: 2027, month: 1, day: day)), at: try #require(LocalTime(hour: hour, minute: 0, second: 0)))
             }
+            // On a real device, each event has versions of its own.
+            let version = try time(on: 1, hour: 0).addingTimeInterval(TimeInterval(id.utf8.first ?? 0))
             return EarlierCompletion(
                 id: id,
                 task: task,
@@ -75,20 +77,23 @@ struct FollowUpImportTests {
                 time: "12:00",
                 completedAt: try time(on: day, hour: 18),
                 timeZone: timeZone,
-                origin: EarlierCompletion.Origin(task: "old", effectiveFrom: try time(on: 1, hour: 0), start: try time(on: date, hour: 12)),
+                origin: EarlierCompletion.Origin(task: "old", effectiveFrom: version, start: try time(on: date, hour: 12)),
                 skipReason: reason.map { CodeableConcept(text: FHIRPrimitive(FHIRString($0))) },
                 triggeredAt: try trigger.map { try time(on: $0, hour: 18) }
             )
         }
 
-        mutating func load(_ completions: [EarlierCompletion], first count: Int = .max) throws {
+        /// - Parameter deleted: Completions that the device had before, and that the other scheduler has deleted.
+        mutating func load(_ completions: [EarlierCompletion], first count: Int = .max, afterDeleting deleted: [EarlierCompletion] = []) throws {
             let planner = CompletionImport(
                 subject: "Patient/x",
                 identifierSystem: Self.system,
                 today: Self.today,
                 now: try ExchangeInstant.fhirDateTime(TimeZone.gmt.date(of: Self.today, at: "12:00"))
             )
-            try store.apply(planner.resources(for: completions, in: state).prefix(count).map(FHIRScheduler.Change.init(storing:)))
+            let versions = Set((completions + deleted).compactMap { EarlierVersion(of: $0.origin.task, from: $0.origin.effectiveFrom) })
+            let resources = planner.resources(for: completions, versions: versions, in: state)
+            try store.apply(resources.prefix(count).map(FHIRScheduler.Change.init(storing:)))
         }
     }
 
@@ -206,6 +211,22 @@ struct FollowUpImportTests {
             try device.load(completions)
         }
         #expect(device.occurrences == ["first 9 done", "ecg 10 done", "ecg 11 open"])
+    }
+
+    /// The user skipped an ECG, and got another one on the same day. The other scheduler has then deleted that they skipped the first one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionThatWasDeletedAfterItsImport() throws {
+        let triggers = TaskSchedule.Start.after([.init(task: "first", days: 5), .init(task: "other", days: 7)])
+        var device = try Self.device([("2027-01-01", .once(at: "12:00", starting: triggers))])
+        let first = try Device.completion("a", of: "first", due: 9, on: 9)
+        let skipped = try Device.completion("b", due: 14, on: 9, after: 9, reason: "No watch")
+        try device.load([first, skipped])
+        let other = TaskOccurrence.ID(task: TaskIdentifier(system: Device.system, value: "other"), date: "2027-01-09", time: nil)
+        let task = ModelsR4.Task(status: .completed, of: other, id: "other", versionID: "x", subject: "Patient/x", at: "2027-01-09T19:00:00Z")
+        try device.store.apply([.complete(task)])
+        try device.load([first, try Device.completion("c", due: 16, on: 16, after: 9)], afterDeleting: [skipped])
+        #expect(device.occurrences == ["other 9 done", "first 9 done", "ecg 14 skipped", "ecg 16 done"])
     }
 
     /// If only the first completion was stored before the import was interrupted, the second one still gets the same occurrence.

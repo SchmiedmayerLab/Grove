@@ -30,8 +30,8 @@ struct OccurrenceRecord: Sendable {
     let day: LocalDate
     /// The id of the version that the `Task` points to.
     let versionID: String
-    /// Whether the `Task` comes from another scheduler.
-    let isImported: Bool
+    /// The version in another scheduler that the `Task` comes from, or `nil` if it wasn't imported.
+    let earlierVersion: EarlierVersion?
     let status: Status
 
     var completion: TaskOccurrence.Completion? {
@@ -74,7 +74,7 @@ extension OccurrenceRecord {
         self.happenedAt = happened.at
         self.day = happened.on
         self.versionID = versionID
-        self.isImported = !task.extensions(named: SchedulerFormat.Extension.migratedFrom).isEmpty
+        self.earlierVersion = EarlierVersion(of: task)
         self.occurrence = try TaskOccurrence.ID(task: identifier, occurrenceOf: task)
         self.status = try Self.status(of: task, id: id)
     }

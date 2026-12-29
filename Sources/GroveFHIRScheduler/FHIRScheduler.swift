@@ -924,7 +924,8 @@ extension FHIRScheduler {
                 today: LocalDate(date, in: timeZone),
                 now: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)
             )
-            let resources = planner.resources(for: try earlierScheduler.completions(of: connection.backend.subject), in: state)
+            let completions = try earlierScheduler.completions(of: connection.backend.subject)
+            let resources = planner.resources(for: completions, versions: try earlierScheduler.versionsOfFollowUps(), in: state)
                 .filter { stored.insert($0.id?.value?.string ?? "").inserted }
             guard !resources.isEmpty else {
                 try earlierScheduler.didImportCompletions(of: state.registeredTasks(system: identifierSystem))

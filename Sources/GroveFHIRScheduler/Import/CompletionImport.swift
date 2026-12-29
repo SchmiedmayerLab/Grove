@@ -31,8 +31,9 @@ struct CompletionImport: Sendable {
     ///
     /// - Parameters:
     ///   - completions: All completions of the other scheduler, also those that are stored already.
+    ///   - versions: All versions that this device has of the tasks that follow others.
     ///   - state: What is stored. A task without any version is left out, because its completions would have nothing to point to.
-    func resources(for completions: [EarlierCompletion], in state: SchedulerState) -> [ModelsR4.Task] {
+    func resources(for completions: [EarlierCompletion], versions: Set<EarlierVersion>, in state: SchedulerState) -> [ModelsR4.Task] {
         // A completion that was restored must never replace what was imported for the same event, such as that the user has skipped it.
         let completions = completions.filter { completion in
             state.recordIDs.contains(completion.id) || !completion.origin.restoredFrom.contains { date in
@@ -61,13 +62,12 @@ struct CompletionImport: Sendable {
         }
         // Each of these can lead to the next one, so they have to be assigned in the order in which the user did them.
         state.add(resources)
-        let ids = Set(followUps.map(\.id))
         for completion in followUps.filter({ !state.recordIDs.contains($0.id) }).sorted(by: { ($0.completedAt, $0.id) < ($1.completedAt, $1.id) }) {
             let task = TaskIdentifier(system: identifierSystem, value: completion.task)
             guard let history = state.histories[task] else {
                 continue
             }
-            let occurrence = followUp(for: completion, of: task, in: history, among: ids)
+            let occurrence = followUp(for: completion, of: task, in: history, versions: versions)
             if let resource = resource(for: completion, of: occurrence, in: history) {
                 state.add([resource])
                 resources.append(resource)
@@ -113,12 +113,12 @@ struct CompletionImport: Sendable {
     ///
     /// The old date doesn't help, because a study can have changed the number of days since. What the event followed is the same in both schedulers.
     ///
-    /// - Parameter ids: The ids of all completions from this device.
+    /// - Parameter versions: All versions that this device has of the tasks that follow others.
     private func followUp(
         for completion: EarlierCompletion,
         of task: TaskIdentifier,
         in history: TaskHistory,
-        among ids: Set<String>
+        versions: Set<EarlierVersion>
     ) -> TaskOccurrence.ID {
         let triggerDay = completion.triggeredAt.map { LocalDate($0, in: completion.timeZone) }
         func distance(to date: LocalDate) -> Int64 {
@@ -129,10 +129,9 @@ struct CompletionImport: Sendable {
             }
             return days.map(abs).min() ?? .max
         }
-        let imported = history.records.values.joined().filter(\.isImported)
-        let taken = Set(imported.filter { ids.contains($0.id) }.map(\.occurrence))
-        // Another device can have done the same one. But a day away, it would be the one before or after it. This also counts what the other scheduler has deleted
-        // since it was imported.
+        let imported = history.records.values.joined().filter { $0.earlierVersion != nil }
+        let taken = Set(imported.filter { $0.earlierVersion.map(versions.contains) ?? false }.map(\.occurrence))
+        // Another device can have done the same one. But a day away, it would be the one before or after it.
         let takenByAnyDevice = Set(imported.map(\.occurrence))
         let nearest = history.followUps.keys
             // In another time zone, the user can have done the trigger on another day.

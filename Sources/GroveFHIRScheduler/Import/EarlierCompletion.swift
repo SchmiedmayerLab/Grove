@@ -14,13 +14,16 @@ package import ModelsR4
 
 /// A version of a task in another scheduler, as it is noted in a completion that was imported.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct EarlierVersion: Hashable, Sendable {
+package struct EarlierVersion: Hashable, Sendable {
     /// The id of the task in the other scheduler.
     private let task: String
     /// When the version began, in milliseconds.
     private let effectiveFrom: PointInTime
 
-    init?(of task: String, from date: Date) {
+    /// - Parameters:
+    ///   - task: The id of the task in the other scheduler.
+    ///   - date: When the version began. If FHIR can't express it, the result is `nil`.
+    package init?(of task: String, from date: Date) {
         guard let effectiveFrom = try? ExchangeInstant.fhirDateTime(date).pointInTime else {
             return nil
         }

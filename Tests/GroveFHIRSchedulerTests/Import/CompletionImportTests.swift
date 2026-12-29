@@ -82,7 +82,7 @@ struct CompletionImportTests {
                 today: Self.today,
                 now: try ExchangeInstant.fhirDateTime(Self.today.noon)
             )
-            return planner.resources(for: completions, in: state)
+            return planner.resources(for: completions, versions: [], in: state)
         }
 
         @discardableResult
