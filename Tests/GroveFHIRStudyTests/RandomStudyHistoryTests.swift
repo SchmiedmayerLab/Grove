@@ -19,19 +19,6 @@ import Testing
 @Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct RandomStudyHistoryTests {
-    /// Random numbers that are the same for the same seed (SplitMix64).
-    private struct Generator: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            state &+= 0x9E37_79B9_7F4A_7C15
-            var value = state
-            value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
-            return value ^ (value >> 31)
-        }
-    }
-
     /// The current time everywhere, as a number of hours since the beginning.
     @available(iOS 18, macOS 15, watchOS 11, *)
     private final class Clock: Sendable {
@@ -51,7 +38,7 @@ struct RandomStudyHistoryTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @MainActor
     private final class Device {
-        let backend: SimulatedServerBackend
+        let backend: ManualServerBackend
         let timeZone: TimeZone
         private let clock: Clock
         private(set) var scheduler: FHIRScheduler
@@ -62,11 +49,11 @@ struct RandomStudyHistoryTests {
             LocalDate(clock.now, in: timeZone)
         }
 
-        init(_ server: SimulatedServer, _ clock: Clock, _ study: StudyBundle, offset: Int) async throws {
+        init(_ server: TestServer, _ clock: Clock, _ study: StudyBundle, offset: Int) async throws {
             self.clock = clock
             self.study = study
             timeZone = try #require(TimeZone(secondsFromGMT: offset * 3600))
-            backend = await SimulatedServerBackend(server: server)
+            backend = await ManualServerBackend(server: server)
             await backend.setSendsBeforeCatchingUp(true)
             scheduler = Self.makeScheduler(clock, timeZone)
             try await scheduler.connect(to: backend)
@@ -100,7 +87,7 @@ struct RandomStudyHistoryTests {
     @MainActor
     private final class World {
         private let clock = Clock()
-        private let server = SimulatedServer()
+        private let server = TestServer()
         private let studies: [StudyBundle]
         private var devices: [Device] = []
         private var revision = 0
@@ -108,7 +95,7 @@ struct RandomStudyHistoryTests {
         /// The occurrences that the user has completed.
         private var completed: Set<TaskOccurrence.ID> = []
 
-        init(_ studies: [StudyBundle], using generator: inout Generator) async throws {
+        init(_ studies: [StudyBundle], using generator: inout SeededGenerator) async throws {
             self.studies = studies
             for _ in 0..<Int.random(in: 2...3, using: &generator) {
                 let offset = [0, 0, 0, -8, 9].randomElement(using: &generator) ?? 0
@@ -117,7 +104,7 @@ struct RandomStudyHistoryTests {
         }
 
         /// Does something random.
-        func step(using generator: inout Generator) async throws {
+        func step(using generator: inout SeededGenerator) async throws {
             let device = devices.randomElement(using: &generator) ?? devices[0]
             switch Int.random(in: 0..<20, using: &generator) {
             case 0..<5:
@@ -169,7 +156,7 @@ struct RandomStudyHistoryTests {
             await device.backend.send()
         }
 
-        private func changeParticipation(on device: Device, using generator: inout Generator) async throws {
+        private func changeParticipation(on device: Device, using generator: inout SeededGenerator) async throws {
             guard await device.backend.isOnline else {
                 return
             }
@@ -232,7 +219,7 @@ struct RandomStudyHistoryTests {
         /// From today on, the open tasks have to be those that a user has who starts with the newest values.
         private func problemsFromTodayOn() async throws -> [String] {
             let today = devices.map(\.today).max() ?? devices[0].today
-            let device = try await Device(SimulatedServer(), clock, studies[revision], offset: devices[0].timeZone.secondsFromGMT() / 3600)
+            let device = try await Device(TestServer(), clock, studies[revision], offset: devices[0].timeZone.secondsFromGMT() / 3600)
             device.participation = participation
             try await device.register()
             let expected = Set(device.scheduler.occurrences(in: today..."2027-12-31").map(\.id)).subtracting(completed)
@@ -243,7 +230,7 @@ struct RandomStudyHistoryTests {
 
     /// Some revisions of a study. Every one adds, changes or removes schedules.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private static func studies(using generator: inout Generator) throws -> [StudyBundle] {
+    private static func studies(using generator: inout SeededGenerator) throws -> [StudyBundle] {
         typealias Definition = StudyDefinition.ComponentSchedule.ScheduleDefinition
         let definitions: [Definition] = [
             .repeated(.daily(hour: 9)),
@@ -284,10 +271,10 @@ struct RandomStudyHistoryTests {
             // Creating a study is slow, so 10 seeds share one. It only depends on the seed, so that a single one can be tried again.
             let studySeed = seed / 10
             if studies[studySeed] == nil {
-                var generator = Generator(state: ~studySeed)
+                var generator = SeededGenerator(seed: ~studySeed)
                 studies = [studySeed: try Self.studies(using: &generator)]
             }
-            var generator = Generator(state: seed)
+            var generator = SeededGenerator(seed: seed)
             let world = try await World(studies[studySeed] ?? [], using: &generator)
             for _ in 0..<Int.random(in: 10...40, using: &generator) {
                 try await world.step(using: &generator)

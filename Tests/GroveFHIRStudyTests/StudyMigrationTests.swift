@@ -269,16 +269,16 @@ struct StudyMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func userLeavesBeforeTheMigrationReachesTheServer() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let study = try study()
-        let backend = await SimulatedServerBackend(server: server)
+        let backend = await ManualServerBackend(server: server)
         await backend.setSendsBeforeCatchingUp(true)
         let device = Device(backend)
         try await device.manager.enroll(in: study, enrollmentDate: Device.date(-18))
         try device.completeOldEvents(110)
         var participation = StudyParticipation(joinedOn: device.today.adding(days: -18))
 
-        let otherBackend = await SimulatedServerBackend(server: server)
+        let otherBackend = await ManualServerBackend(server: server)
         let otherScheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: otherBackend)
         try await otherScheduler.connect(to: otherBackend)
         try await otherScheduler.register(study, for: participation)

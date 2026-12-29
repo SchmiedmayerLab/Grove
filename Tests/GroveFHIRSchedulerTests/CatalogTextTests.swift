@@ -146,16 +146,16 @@ struct CatalogTextTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [(revision: 2, run: 1), (revision: 1, run: 2)])
     func newRevisionThatWaitsForTheServer(revision: Int, run: Int) async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let old = try Self.catalog(german: "Einmal messen").text("Measure your blood pressure")
         let new = try Self.catalog(german: "Zweimal messen").text("Measure your blood pressure")
-        let first = await SimulatedServerBackend(server: server)
+        let first = await ManualServerBackend(server: server)
         let scheduler = try await Self.makeScheduler(first)
         try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
         try await scheduler.complete(try #require(scheduler.occurrences(on: "2027-01-05").first))
         await first.send()
 
-        let second = await SimulatedServerBackend(server: server)
+        let second = await ManualServerBackend(server: server)
         let updated = try await Self.makeScheduler(second, today: "2027-01-06")
         await second.setOnline(false)
         #expect(try await updated.register([Self.task(new)], as: Self.set, revision: revision, run: run) == .waiting)
@@ -168,7 +168,7 @@ struct CatalogTextTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func removedTaskThatWaitsForTheServer() async throws {
-        let backend = await SimulatedServerBackend(server: SimulatedServer())
+        let backend = await ManualServerBackend(server: TestServer())
         let scheduler = try await Self.makeScheduler(backend)
         let old = try Self.catalog(german: "Blutdruck mesen").text("Measure your blood pressure")
         let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
@@ -287,8 +287,8 @@ struct CatalogTextTests {
     func textsAreShownBeforeTheRegistrationIsDone() async throws {
         let old = try Self.catalog(german: "Blutdruck mesen").text("Measure your blood pressure")
         let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
-        let server = SimulatedServer()
-        let first = await SimulatedServerBackend(server: server)
+        let server = TestServer()
+        let first = await ManualServerBackend(server: server)
         try await Self.makeScheduler(first).register([Self.task(old)], as: Self.set, revision: 1)
         await first.send()
 
@@ -297,7 +297,7 @@ struct CatalogTextTests {
             environment: FHIRScheduler.Environment(connectionTimeout: .milliseconds(50))
         )
         #expect(try await scheduler.register([Self.task(new)], as: Self.set, revision: 1) == .waiting)
-        try await scheduler.connect(to: await SimulatedServerBackend(server: server))
+        try await scheduler.connect(to: await ManualServerBackend(server: server))
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [new])
     }
 }

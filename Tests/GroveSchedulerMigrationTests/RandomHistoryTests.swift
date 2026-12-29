@@ -20,19 +20,6 @@ import Testing
 @Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct RandomHistoryTests {
-    /// Random numbers that are the same for the same seed (SplitMix64).
-    private struct Generator: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            state &+= 0x9E37_79B9_7F4A_7C15
-            var value = state
-            value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
-            return value ^ (value >> 31)
-        }
-    }
-
     /// A schedule in both schedulers.
     @available(iOS 18, macOS 15, watchOS 11, *)
     private struct Rhythm {
@@ -40,7 +27,7 @@ struct RandomHistoryTests {
         let new: TaskSchedule
 
         @MainActor
-        static func random(startingOn day: Int, using generator: inout Generator) throws -> Rhythm {
+        static func random(startingOn day: Int, using generator: inout SeededGenerator) throws -> Rhythm {
             let start = Device.date(day)
             let hour = [6, 9, 18].randomElement(using: &generator) ?? 9
             let time = LocalTime(hour: hour) ?? .midnight
@@ -95,7 +82,7 @@ struct RandomHistoryTests {
     @Test
     func nothingIsLostAndNothingDoneIsMissed() async throws {
         for seed in 0..<UInt64(60) {
-            var generator = Generator(state: seed)
+            var generator = SeededGenerator(seed: seed)
             let device = Device()
             var day = -Int.random(in: 0...120, using: &generator)
             var new: TaskSchedule = .daily()
@@ -159,7 +146,7 @@ struct RandomHistoryTests {
     ///
     /// The ECGs are recorded as `StudyManager` does it. The old scheduler deletes the outcomes of those that were done before noon.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private func createHistory(in device: Device, startingOn start: Int, using generator: inout Generator) throws {
+    private func createHistory(in device: Device, startingOn start: Int, using generator: inout SeededGenerator) throws {
         try device.createOldTask("bp", since: start, .daily(hour: 9, minute: 0, startingAt: Device.date(start)))
         try device.createOldTask("walk", since: start, .daily(interval: 3, hour: 18, minute: 0, startingAt: Device.date(start)))
         try device.createOldTask("first", since: start, .once(at: Device.date(start + 1, hour: 12)))
@@ -191,7 +178,7 @@ struct RandomHistoryTests {
     func deletingTheOldDataChangesNothing() async throws {
         var numberOfInterruptions = 0
         for seed in 0..<UInt64(12) {
-            var generator = Generator(state: seed)
+            var generator = SeededGenerator(seed: seed)
             let start = -Int.random(in: 12...40, using: &generator)
             let historySeed = generator.next()
             let tasks = [
@@ -204,18 +191,18 @@ struct RandomHistoryTests {
                 device.new.occurrences(in: device.today.adding(days: -100)...device.today.adding(days: 30)).map { "\($0.id) \($0.state)" }
             }
             let reference = Device()
-            var history = Generator(state: historySeed)
+            var history = SeededGenerator(seed: historySeed)
             try createHistory(in: reference, startingOn: start, using: &history)
             #expect(try await reference.migration.register(tasks, as: Device.set, revision: 1) == .done)
 
             // The old scheduler can still use it after this test.
             let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
-            let backend = await SimulatedServerBackend(server: SimulatedServer(), isOnline: true)
+            let backend = await ManualServerBackend(server: TestServer())
             let numberOfStarts = Int.random(in: 3...5, using: &generator)
             for index in 0..<numberOfStarts {
                 let device = Device(backend, persistence: .onDisk(directory: directory))
                 if index == 0 {
-                    history = Generator(state: historySeed)
+                    history = SeededGenerator(seed: historySeed)
                     try createHistory(in: device, startingOn: start, using: &history)
                 }
                 await backend.setOnline(index == numberOfStarts - 1 || Int.random(in: 0..<3, using: &generator) > 0)

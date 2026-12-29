@@ -8,6 +8,7 @@
 
 import Foundation
 @testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 
 
 /// A participant leaves a study and joins it again with the same tasks, while some of the devices are offline.

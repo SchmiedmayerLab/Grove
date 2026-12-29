@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveFHIRContract
 @testable import GroveFHIRScheduler
 import GroveFHIRSchedulerTesting
 import Testing
@@ -81,31 +82,31 @@ struct EarlierSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     private actor OvertakenBackend: FHIRScheduler.Backend {
         nonisolated let subject: String
-        private let server: SimulatedServer
-        private let backend: SimulatedServerBackend
+        private let server: TestServer
+        private let backend: ManualServerBackend
         private var numberOfImports = 0
 
         nonisolated var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
             backend.updates
         }
 
-        init(_ backend: SimulatedServerBackend, server: SimulatedServer) {
+        init(_ backend: ManualServerBackend, server: TestServer) {
             self.subject = backend.subject
             self.backend = backend
             self.server = server
         }
 
         func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
-            if case .complete = changes.first {
+            if case .complete(let first) = changes.first {
                 numberOfImports += 1
                 if numberOfImports == 1 {
-                    _ = await server.receive(Array(changes.prefix(1)))
+                    await server.write(try LosslessJSONValue(encoding: first))
                 } else if numberOfImports == 2 {
                     await backend.send()
                     try await Task.sleep(for: .milliseconds(50))
                 }
             }
-            return await backend.save(changes)
+            return try await backend.save(changes)
         }
 
         func catchUp() async throws -> FHIRScheduler.Snapshot {
@@ -200,8 +201,8 @@ struct EarlierSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func doesNotWaitUntilTheServerHasConfirmedTheTasks() async throws {
-        let server = SimulatedServer()
-        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let server = TestServer()
+        let backend = await ManualServerBackend(server: server)
         let scheduler = try Self.makeScheduler(backend)
         let other = OtherScheduler(["2027-01-03"])
         #expect(try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other) == .done)
@@ -314,10 +315,10 @@ struct EarlierSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func completionsThatAreStoredAlreadyDoNotKeepOthersFromBeingStored() async throws {
-        let server = SimulatedServer()
-        var devices: [(backend: SimulatedServerBackend, scheduler: FHIRScheduler)] = []
+        let server = TestServer()
+        var devices: [(backend: ManualServerBackend, scheduler: FHIRScheduler)] = []
         for _ in 0..<2 {
-            let backend = await SimulatedServerBackend(server: server, isOnline: true)
+            let backend = await ManualServerBackend(server: server)
             devices.append((backend, try Self.makeScheduler(backend)))
         }
         try await devices[0].scheduler.register(Self.tasks, as: Self.set, revision: 1)
@@ -341,8 +342,8 @@ struct EarlierSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func partOfAnImportIsRefusedWhileItIsRunning() async throws {
-        let server = SimulatedServer()
-        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let server = TestServer()
+        let backend = await ManualServerBackend(server: server)
         let scheduler = try Self.makeScheduler(OvertakenBackend(backend, server: server))
         let first: LocalDate = "2026-06-01"
         let other = OtherScheduler((0..<150).map { first.adding(days: $0) })

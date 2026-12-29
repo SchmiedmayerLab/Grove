@@ -6,22 +6,22 @@
 // SPDX-License-Identifier: MIT
 //
 
-import GroveFHIRContract
+package import GroveFHIRContract
 
 
 extension LosslessJSONValue {
     /// The text of a string.
-    var text: String? {
+    package var text: String? {
         if case .string(let string) = self { string } else { nil }
     }
 
     /// The elements of an array, or an empty array for other values.
-    var elements: [LosslessJSONValue] {
+    package var elements: [LosslessJSONValue] {
         if case .array(let elements) = self { elements } else { [] }
     }
 
     /// The member of an object. Setting a member of something that isn't an object turns it into one.
-    subscript(name: String) -> LosslessJSONValue? {
+    package subscript(name: String) -> LosslessJSONValue? {
         get {
             if case .object(let members) = self { members[name] } else { nil }
         }

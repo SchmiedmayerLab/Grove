@@ -436,6 +436,13 @@ In rare cases, two platforms show different ones, for example if a user prefers 
 
 *Rejected:* the same rules on all platforms.
 
+### D56: The backend for a custom server waits for the first app that needs one
+
+Until then, only the tests have a small one, together with a small server. It shows that a server only has to answer [two requests](backends.md#custom-server-planned), and that everything else can be the same for all servers.
+The scheduler's other tests use it too, wherever they need a server and several devices.
+
+*Rejected:* a finished backend now. Nobody could use it yet, and the first app will show what is missing.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.

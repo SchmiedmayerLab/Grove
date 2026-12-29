@@ -36,7 +36,7 @@ package struct ResourceStore: Sendable {
         fileprivate let resource: Resource
 
         /// Decodes a resource, or returns `nil` if the JSON doesn't name a type and an id.
-        init?(_ json: LosslessJSONValue) {
+        package init?(_ json: LosslessJSONValue) {
             guard let type = json["resourceType"]?.text, let id = json["id"]?.text else {
                 return nil
             }
@@ -72,6 +72,11 @@ package struct ResourceStore: Sendable {
     /// The number of resources.
     var count: Int {
         entries.count
+    }
+
+    /// All resources, in no particular order.
+    package var allResources: [LosslessJSONValue] {
+        entries.values.map(\.json)
     }
 
     package init() {}
@@ -200,7 +205,7 @@ extension ResourceStore.Resource {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRScheduler.Change {
     /// The change that leads to the form of a resource, or `nil` if there is none.
-    init?(leadingTo entry: ResourceStore.Entry) {
+    package init?(leadingTo entry: ResourceStore.Entry) {
         switch entry.resource {
         case .serviceRequest(let shared):
             let lastDay = entry.json["occurrenceTiming"]?["repeat"]?["boundsPeriod"]?["end"]?.text.flatMap { LocalDate($0) }

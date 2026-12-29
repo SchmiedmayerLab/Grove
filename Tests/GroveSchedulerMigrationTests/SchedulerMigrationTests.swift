@@ -396,8 +396,8 @@ struct SchedulerMigrationTests {
     @Test
     func nothingIsDeletedBeforeTheServerHasIt() async throws {
         let directory = makeDirectory()
-        let server = SimulatedServer()
-        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let server = TestServer()
+        let backend = await ManualServerBackend(server: server)
         do {
             let device = try makeDeviceWithTwoTasks(backend, persistence: .onDisk(directory: directory))
             #expect(try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1) == .done)
@@ -430,7 +430,7 @@ struct SchedulerMigrationTests {
     @Test
     func completionThatIsImportedAtTheNextStart() async throws {
         let directory = makeDirectory()
-        let backend = await SimulatedServerBackend(server: SimulatedServer(), isOnline: true)
+        let backend = await ManualServerBackend(server: TestServer())
         do {
             let device = try makeDeviceWithTwoTasks(backend, persistence: .onDisk(directory: directory))
             let event = try #require(try device.old.queryEvents(for: Device.date(0)..<Device.date(1)).first { $0.task.id == "bp" })
@@ -556,14 +556,14 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [false, true])
     func taskOfAStudyThatIsRefusedOnceKeepsItsFirstDay(hasStartedOver: Bool) async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         await server.refuse { change in
             guard case .create(let version) = change else {
                 return false
             }
             return version.identifier?.first?.value?.value?.string == "survey"
         }
-        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let backend = await ManualServerBackend(server: server)
         let device = Device(backend)
         let start = device.today.adding(days: -3)
         if hasStartedOver {
@@ -675,9 +675,9 @@ struct SchedulerMigrationTests {
     @Test
     func refusedTaskIsNotDeletedAfterStartingOver() async throws {
         let directory = makeDirectory()
-        let server = SimulatedServer()
+        let server = TestServer()
         await server.refuse { if case .create = $0 { true } else { false } }
-        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let backend = await ManualServerBackend(server: server)
         do {
             let device = Device(backend, persistence: .onDisk(directory: directory))
             try device.old.updateMovedTasks { movedTasks in
@@ -767,9 +767,9 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatTheServerRefusesStaysInTheOldScheduler() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         await server.refuse { if case .create = $0 { true } else { false } }
-        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let backend = await ManualServerBackend(server: server)
         let device = try makeDeviceWithTwoTasks(backend)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
         try await eventually {
@@ -778,7 +778,7 @@ struct SchedulerMigrationTests {
         }
 
         await server.refuse(nil)
-        let other = await SimulatedServerBackend(server: server, isOnline: true)
+        let other = await ManualServerBackend(server: server)
         try await device.new.connect(to: other)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
         #expect(try device.oldEvents.isEmpty)
@@ -789,9 +789,9 @@ struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatIsRefusedOnceKeepsItsRhythm() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         await server.refuse { if case .create = $0 { true } else { false } }
-        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let backend = await ManualServerBackend(server: server)
         let device = Device(backend)
         try device.createOldTask(since: -9, .daily(interval: 2, hour: 9, minute: 0, startingAt: Device.date(-9)))
         let events = try device.oldEvents

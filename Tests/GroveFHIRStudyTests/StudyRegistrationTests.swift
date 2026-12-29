@@ -44,7 +44,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @MainActor
     private struct App {
-        let backend: SimulatedServerBackend
+        let backend: ManualServerBackend
         let scheduler: FHIRScheduler
 
         /// The tasks that are due between two dates, such as `1 10 2027-01-05 done` with the enrollment and the number of the schedule.
@@ -56,8 +56,8 @@ struct StudyRegistrationTests {
             }
         }
 
-        init(_ server: SimulatedServer, _ today: Today, in timeZone: TimeZone = .gmt) async throws {
-            backend = await SimulatedServerBackend(server: server)
+        init(_ server: TestServer, _ today: Today, in timeZone: TimeZone = .gmt) async throws {
+            backend = await ManualServerBackend(server: server)
             await backend.setSendsBeforeCatchingUp(true)
             scheduler = FHIRScheduler(
                 identifierSystem: "https://example.org/tasks",
@@ -106,7 +106,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func allDevicesShowTheSame() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today("2027-01-05")
         let (phone, tablet) = (try await App(server, today), try await App(server, today))
         let participation = StudyParticipation(joinedOn: "2027-01-05")
@@ -128,7 +128,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func resuming() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today("2027-01-05")
         let app = try await App(server, today)
         var participation = StudyParticipation(joinedOn: "2027-01-05")
@@ -150,7 +150,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func startingOver() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today("2027-01-05")
         let app = try await App(server, today)
         var participation = StudyParticipation(joinedOn: "2027-01-05")
@@ -177,7 +177,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func earlierEnrollmentNeverStaysActive() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today("2027-01-05")
         let (phone, tablet) = (try await App(server, today), try await App(server, today))
         let old = StudyParticipation(joinedOn: "2027-01-05")
@@ -209,7 +209,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: ["2027-01-03", "2027-01-04", "2027-02-20"])
     func registeringLate(on date: String) async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today(date)
         let app = try await App(server, today)
         let participation = StudyParticipation(joinedOn: "2027-01-03")
@@ -235,7 +235,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func outdatedDeviceAddsNothingToThePast() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today("2027-01-05")
         let participation = StudyParticipation(joinedOn: "2027-01-05")
         let phone = try await App(server, today)
@@ -258,14 +258,14 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func registeringTheRestLater() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today("2027-01-03")
         let app = try await App(server, today)
         let participation = StudyParticipation(joinedOn: "2027-01-03")
         try await app.start(study(), participation)
         let complete = app.occurrences
         let versions = try await app.backend.catchUp().serviceRequests
-        let otherBackend = await SimulatedServerBackend(server: SimulatedServer())
+        let otherBackend = await ManualServerBackend(server: TestServer())
         try await otherBackend.save([.create(#require(versions.first))])
         await otherBackend.send()
 
@@ -280,7 +280,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func resumingIsRegisteredLate() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today("2027-01-05")
         let app = try await App(server, today)
         var participation = StudyParticipation(joinedOn: "2027-01-05")
@@ -299,7 +299,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func endThatIsKnownInAdvance() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today("2027-01-05")
         let app = try await App(server, today)
         var participation = StudyParticipation(joinedOn: "2027-01-05", until: "2027-02-02")
@@ -311,7 +311,7 @@ struct StudyRegistrationTests {
         #expect(app.occurrences == all)
 
         // An end that is set later is no mistake of the app. It applies when the day has come, or with the next revision of the study.
-        let appWithoutEnd = try await App(SimulatedServer(), today)
+        let appWithoutEnd = try await App(TestServer(), today)
         today.set("2027-01-05")
         var laterEnd = StudyParticipation(joinedOn: "2027-01-05")
         try await appWithoutEnd.start(study(), laterEnd)
@@ -322,7 +322,7 @@ struct StudyRegistrationTests {
         #expect(appWithoutEnd.occurrences == all)
 
         // Leaving earlier is possible.
-        let otherApp = try await App(SimulatedServer(), today)
+        let otherApp = try await App(TestServer(), today)
         today.set("2027-01-05")
         try await otherApp.start(study(), participation)
         today.set("2027-01-10")
@@ -354,7 +354,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [false, true])
     func userSignsOutWhileTheStudyIsRead(hasLeftBefore: Bool) async throws {
-        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        let app = try await App(TestServer(), Today("2027-01-05"))
         var participation = StudyParticipation(joinedOn: "2027-01-01")
         if hasLeftBefore {
             participation.leave(on: "2027-01-02")
@@ -362,8 +362,8 @@ struct StudyRegistrationTests {
         }
         let call = try await startRegistering(study(), participation, with: app.scheduler)
         app.scheduler.disconnect()
-        let nextServer = SimulatedServer()
-        let nextBackend = await SimulatedServerBackend(server: nextServer)
+        let nextServer = TestServer()
+        let nextBackend = await ManualServerBackend(server: nextServer)
         try await app.scheduler.connect(to: nextBackend)
         #expect(try await call.value == .cancelled)
         #expect(await app.scheduler.refresh())
@@ -376,13 +376,13 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func userSignsOutWhileAnEarlierEnrollmentEnds() async throws {
-        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        let app = try await App(TestServer(), Today("2027-01-05"))
         var participation = StudyParticipation(joinedOn: "2027-01-01")
         try await app.start(study(), participation)
         await app.backend.setOnline(false)
         participation.rejoin(on: "2027-01-05", .startOver)
         #expect(try await app.scheduler.register(study(), for: participation) == .waiting)
-        let nextBackend = await SimulatedServerBackend(server: SimulatedServer())
+        let nextBackend = await ManualServerBackend(server: TestServer())
         try await app.scheduler.connect(to: nextBackend)
         #expect(await app.scheduler.refresh())
         #expect(app.occurrences.isEmpty)
@@ -393,7 +393,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [false, true])
     func laterCallCounts(hasLeft: Bool) async throws {
-        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        let app = try await App(TestServer(), Today("2027-01-05"))
         var participation = StudyParticipation(joinedOn: "2027-01-05")
         let large = try study { study in
             for number in 40..<80 {
@@ -421,7 +421,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func appEndsTheTaskSetDirectly() async throws {
-        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        let app = try await App(TestServer(), Today("2027-01-05"))
         let call = try await startRegistering(study(), StudyParticipation(joinedOn: "2027-01-05"), with: app.scheduler)
         try await app.scheduler.end(StudyTasks.set(of: TestStudy.id), run: 1, on: "2027-01-05")
         #expect(try await call.value == .cancelled)
@@ -432,7 +432,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func invalidCallWhileTheStudyIsRead() async throws {
-        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        let app = try await App(TestServer(), Today("2027-01-05"))
         let set = StudyTasks.set(of: TestStudy.id)
         let call = try await startRegistering(study(), StudyParticipation(joinedOn: "2027-01-05"), with: app.scheduler)
         await #expect(throws: FHIRScheduler.InvalidTaskSet.self) {
@@ -450,7 +450,7 @@ struct StudyRegistrationTests {
     @Test
     func earliestDepartureCountsWhileOffline() async throws {
         let today = Today("2027-01-05")
-        let app = try await App(SimulatedServer(), today)
+        let app = try await App(TestServer(), today)
         let study = try study { $0.addSchedule(121, of: 2, .repeated(.daily(hour: 9))) }
         var participation = StudyParticipation(joinedOn: "2027-01-05")
         try await app.start(study, participation)
@@ -469,7 +469,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func resumingWhereItIsStillTheDayBefore() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today("2027-01-05")
         let app = try await App(server, today, in: #require(TimeZone(secondsFromGMT: -13 * 3600)))
         let study = try study { study in
@@ -490,7 +490,7 @@ struct StudyRegistrationTests {
         }
 
         // The same applies to someone who joins for the first time.
-        let newApp = try await App(SimulatedServer(), today, in: #require(TimeZone(secondsFromGMT: -13 * 3600)))
+        let newApp = try await App(TestServer(), today, in: #require(TimeZone(secondsFromGMT: -13 * 3600)))
         try await newApp.start(study, StudyParticipation(joinedOn: "2027-01-20"))
         #expect(!newApp.occurrences.contains { $0.contains("2027-01-19") })
         #expect(newApp.occurrences.contains("1 122 2027-01-20 open"))
@@ -500,7 +500,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func earlierPeriodEndsTomorrow() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let today = Today("2027-01-10")
         let app = try await App(server, today, in: #require(TimeZone(secondsFromGMT: -13 * 3600)))
         let study = try study { $0.addSchedule(121, of: 2, .repeated(.daily(hour: 9))) }
@@ -521,7 +521,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func unreadableStudyChangesNothing() async throws {
-        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        let app = try await App(TestServer(), Today("2027-01-05"))
         var participation = StudyParticipation(joinedOn: "2027-01-05")
         try await app.start(study(), participation)
         let occurrences = app.occurrences
@@ -547,7 +547,7 @@ struct StudyRegistrationTests {
     @Test
     func removedComponent() async throws {
         let today = Today("2027-01-05")
-        let app = try await App(SimulatedServer(), today)
+        let app = try await App(TestServer(), today)
         let participation = StudyParticipation(joinedOn: "2027-01-05")
         try await app.start(study(), participation)
         today.set("2027-01-20")
@@ -569,7 +569,7 @@ struct StudyRegistrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func componentOfAnOccurrence() async throws {
-        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        let app = try await App(TestServer(), Today("2027-01-05"))
         var participation = StudyParticipation(joinedOn: "2027-01-05")
         let study = try study()
         try await app.start(study, participation)
@@ -599,7 +599,7 @@ struct StudyRegistrationTests {
     @Test
     func scheduleThatGetsAnotherComponent() async throws {
         let today = Today("2027-01-05")
-        let app = try await App(SimulatedServer(), today)
+        let app = try await App(TestServer(), today)
         let participation = StudyParticipation(joinedOn: "2027-01-05")
         try await app.start(study { $0.addSchedule(130, of: 1, .repeated(.daily(hour: 9))) }, participation)
         try await app.complete(130, on: "2027-01-05")

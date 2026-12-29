@@ -8,6 +8,7 @@
 
 import Foundation
 @testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)

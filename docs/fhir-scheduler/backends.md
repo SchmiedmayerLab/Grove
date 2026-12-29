@@ -137,6 +137,7 @@ The scheduler can handle a completion whose version is still missing, and versio
 
 All backends have to pass the same test suite, which runs the same user actions against each of them. In Grove, this is `BackendContract` in the target `GroveFHIRSchedulerTesting`.
 It covers B1, B2, B4, B5, B8 and B9. It has no server and no second device, so a backend with a server needs its own tests for B3 and B7, and for fields that its FHIR library doesn't know (B6). The tests of the Firebase backend, `FirestoreSchedulerBackendTests`, are an example.
+A backend with a server also has to pass `SeveralDevices`. There, three devices of one user do things in a random order, lose their connection and restart, and have to show the same in the end.
 
 ## On the device
 
@@ -258,15 +259,50 @@ An app that clears the cache anyway should at least wait for the pending writes 
 ## Custom server (planned)
 
 > [!NOTE]
-> This isn't part of the first iteration.
+> There is no backend for a custom server yet. It follows when the first app needs one. The tests have a small one, which shows that the design works: [`CustomServerBackend`](../../Sources/GroveFHIRSchedulerTesting/CustomServerBackend.swift) for the device, and [`TestServer`](../../Sources/GroveFHIRSchedulerTesting/TestServer.swift) as an example of a server. The two requests below aren't final.
 
-A server without Firebase needs two operations, whatever its interface looks like:
+A server without Firebase has to answer two requests, for one user each. It doesn't need to know what a task is.
 
-- **Send changes.** The server applies the changes of one call together (B9), never overwrites an existing resource (B4) and only accepts the allowed status changes (B5). Sending the same call twice has no further effect.
-- **Get all changes since a certain point**, without missing any.
+**Store resources that belong together:** `POST /users/{user}/scheduler/changes`
 
-Offline support is the same for every such server: resources in local files, a list of unsent changes, and retries.
-Grove should offer this as a shared helper, so that a new backend only has to implement the two operations.
+```json
+{ "changes": [
+  { "resource": { "resourceType": "ServiceRequest", "id": "a1", "status": "revoked", … }, "expectedStatuses": ["active"] },
+  { "resource": { "resourceType": "ServiceRequest", "id": "b2", "status": "active", … }, "expectedStatuses": [] }
+] }
+```
+
+The server handles one such request after another for each user, each in one transaction:
+
+1. If all resources are stored already, exactly like this, it answers `200` and does nothing. The device repeats a request if the answer got lost.
+2. If `expectedStatuses` is empty, there must not be a resource with this type and id yet (B4). Otherwise, the stored one must have one of these statuses (B5).
+3. If this isn't true for one of the resources, it stores none of them (B9), and answers `409` with a `reason`.
+4. Otherwise, it stores all of them as they are, including everything that it doesn't know (B6), and gives each one a new number that is higher than all earlier ones of this user.
+
+**Get what is new:** `GET /users/{user}/scheduler/changes?after={cursor}`
+
+```json
+{ "resources": [ … ], "cursor": "…", "hasMore": false }
+```
+
+The answer contains the newest form of every resource whose number is higher than the one in the cursor, in the order of the numbers. Without a cursor, it contains everything. Only the server knows what a cursor means. If it can't use one any more, for example because it was restored from a backup, it answers `410`, and the device gets everything again.
+A device must never see a number before a lower one is stored, or it would miss the lower one. This is why the server handles the requests of a user one after another.
+
+| Answer | What the device does |
+|---|---|
+| `200` | Removes the call from its list. |
+| `400`, `409`, `413`, `422` | Gets what is new first, and then reports the call as refused. If an earlier try got no answer, it checks before whether the call is stored anyway: another device can have changed one of the resources since then. |
+| `401`, `403` | Keeps the list, and reports that it is disconnected. It tries again with the next call from the scheduler. |
+| Everything else, or none | Tries again, and waits longer each time. |
+
+Everything on the device is the same for all such servers: a copy of what the server has, together with the last cursor, a list of unsent calls in files, and trying again.
+Grove should offer this as a shared helper, so that a new backend only has to send the two requests. The list of unsent calls is the one of the Firebase backend already. The copy in the tests is a single file, which is written completely after every change. The real one should be a database, as [on the device](#on-the-device).
+
+A server doesn't have to send a push when something changes, but it should. Without one, a device only learns about it when the app asks, with `refresh()`.
+
+The path contains the user, and the server compares it with the token. So the unsent calls of one user can't end up with another one (B8), even if the app sends the wrong token.
+
+A server that allows only the changes in the [security rules](#security-rules) is better protected against a broken app. It has to compare the stored resource with the sent one for that.
 
 A FHIR server is one possible custom server. FHIR R4 doesn't require servers to offer everything this needs, in particular creating a resource with a client-defined id only if it doesn't exist, and a complete list of changes in a reliable order. This has to be checked for each server.
 

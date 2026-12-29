@@ -44,7 +44,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @MainActor
     struct Device {
-        let backend: SimulatedServerBackend
+        let backend: ManualServerBackend
         let scheduler: FHIRScheduler
 
         /// The state of the occurrences on 5 January 2027.
@@ -58,8 +58,8 @@ struct FHIRSchedulerTests {
             }
         }
 
-        init(_ server: SimulatedServer, _ clock: Clock, isOnline: Bool = true) async {
-            backend = await SimulatedServerBackend(server: server, isOnline: isOnline)
+        init(_ server: TestServer, _ clock: Clock, isOnline: Bool = true) async {
+            backend = await ManualServerBackend(server: server, isOnline: isOnline)
             scheduler = FHIRSchedulerTests.makeScheduler(clock)
             scheduler.startConnecting(to: backend)
         }
@@ -335,7 +335,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func tasksAppearAsSoonAsTheServerIsReached() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let device = await Device(server, try Clock("2027-01-05T09:00:00Z"), isOnline: false)
         #expect(try await device.register() == .waiting)
         #expect(!device.scheduler.isCaughtUp)
@@ -374,7 +374,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func reinstalledAppGetsEverythingBack() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let clock = try Clock("2027-01-05T09:00:00Z")
         let device = await Device(server, clock)
         try await device.register()
@@ -393,7 +393,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func devicesThatRegisterAtTheSameTimeWriteOneVersion() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let clock = try Clock("2027-01-05T09:00:00Z")
         let devices = [await Device(server, clock), await Device(server, clock)]
         for device in devices {
@@ -402,7 +402,7 @@ struct FHIRSchedulerTests {
         for device in devices {
             await device.backend.send()
         }
-        #expect(await server.store.count == 1)
+        #expect(await server.resources().count == 1)
         for device in devices {
             await device.backend.pull()
             await eventually { device.scheduler.pendingChanges.isEmpty }
@@ -415,7 +415,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func newerAppWinsAlsoIfTheOlderOneWasFaster() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let clock = try Clock("2027-01-05T09:00:00Z")
         let old = await Device(server, clock)
         let new = await Device(server, clock)
@@ -441,7 +441,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func completingAndUndoingOnSeveralDevices() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let clock = try Clock("2027-01-05T09:00:00Z")
         let first = await Device(server, clock)
         let second = await Device(server, clock)
@@ -487,7 +487,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func undoingOnTwoDevicesIsNotAProblem() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let clock = try Clock("2027-01-05T09:00:00Z")
         let first = await Device(server, clock)
         let second = await Device(server, clock)
@@ -508,7 +508,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func viewsLearnAboutChangesFromOtherDevices() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let clock = try Clock("2027-01-05T09:00:00Z")
         let first = await Device(server, clock)
         let second = await Device(server, clock)
@@ -533,7 +533,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func registeringWaitsUntilEarlierChangesAreConfirmed() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let clock = try Clock("2027-01-05T09:00:00Z")
         let device = await Device(server, clock)
         #expect(try await device.scheduler.register([Self.task(title: "1")], as: Self.set, revision: 1) == .done)
@@ -551,7 +551,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func registeringDoesNotWaitForCompletions() async throws {
-        let device = await Device(SimulatedServer(), try Clock("2027-01-05T09:00:00Z"))
+        let device = await Device(TestServer(), try Clock("2027-01-05T09:00:00Z"))
         try await device.register()
         try await device.scheduler.complete(try device.occurrence)
         await eventually { device.scheduler.pendingChanges.allSatisfy { $0.hasPrefix("Task/") } }
@@ -562,7 +562,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func changesThatTheServerNeverAllowsAreReported() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let device = await Device(server, try Clock("2027-01-05T09:00:00Z"))
         await server.refuse { $0.reference.hasPrefix("ServiceRequest/") }
         try await device.scheduler.register([Self.task()], as: Self.set, revision: 1)
@@ -587,7 +587,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func refusedCompletionIsReported() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let device = await Device(server, try Clock("2027-01-05T09:00:00Z"))
         try await device.register()
         await server.refuse { $0.reference.hasPrefix("Task/") }
@@ -607,7 +607,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func endingAndResumingATaskSet() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let clock = try Clock("2027-01-05T09:00:00Z")
         let device = await Device(server, clock)
         let offline = await Device(server, clock)
@@ -638,7 +638,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func refusedEndRunsBeforeTheNextRun() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let clock = try Clock("2027-01-05T09:00:00Z")
         let device = await Device(server, clock)
         try await device.register()
@@ -666,7 +666,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func endingCancelsAWaitingRegistration() async throws {
-        let device = await Device(SimulatedServer(), try Clock("2027-01-05T09:00:00Z"), isOnline: false)
+        let device = await Device(TestServer(), try Clock("2027-01-05T09:00:00Z"), isOnline: false)
         #expect(try await device.register() == .waiting)
         #expect(try await device.scheduler.end(Self.set, run: 1, on: "2027-01-05") == .waiting)
         await device.backend.setOnline(true)
@@ -681,7 +681,7 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func reportsWhatItDoesNotSupport() async throws {
-        let server = SimulatedServer()
+        let server = TestServer()
         let device = await Device(server, try Clock("2027-01-05T09:00:00Z"))
         try await device.register()
         let json = #"""
@@ -692,7 +692,7 @@ struct FHIRSchedulerTests {
             "authoredOn": "2027-01-05T08:00:00Z"
         }
         """#
-        await server.load(try LosslessJSONValue(parsing: Data(json.utf8)))
+        await server.write(try LosslessJSONValue(parsing: Data(json.utf8)))
         await server.push()
         await eventually { !device.scheduler.issues.isEmpty }
         guard case .unsupported(let resource) = device.scheduler.issues.first else {
@@ -704,6 +704,6 @@ struct FHIRSchedulerTests {
         #expect(device.scheduler.occurrences(in: "2027-01-05"..."2027-01-08").map(\.date) == ["2027-01-05"])
         // The app leaves the task alone from now on.
         try await device.register([Self.task(title: "2")], revision: 2)
-        #expect(await server.store.count == 2)
+        #expect(await server.resources().count == 2)
     }
 }

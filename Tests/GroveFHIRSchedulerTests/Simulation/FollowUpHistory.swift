@@ -8,6 +8,7 @@
 
 import Foundation
 @testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 import ModelsR4
 
 

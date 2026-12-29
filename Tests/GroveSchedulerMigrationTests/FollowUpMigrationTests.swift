@@ -38,19 +38,6 @@ struct FollowUpMigrationTests {
         case textOfDailyWalkRightAfterwards
     }
 
-    /// Random numbers that are the same for the same seed (SplitMix64).
-    private struct Generator: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            state &+= 0x9E37_79B9_7F4A_7C15
-            var value = state
-            value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
-            return value ^ (value >> 31)
-        }
-    }
-
     /// A participant who has done ECGs with the old scheduler. All days are relative to today.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @MainActor
@@ -161,7 +148,7 @@ struct FollowUpMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: 0..<40)
     func nextECGStaysTheSame(seed: UInt64) async throws {
-        var generator = Generator(state: seed)
+        var generator = SeededGenerator(seed: seed)
         var day = -Int.random(in: 1...60, using: &generator)
         let participant = try Participant(joinedOn: day)
         var done = 0
@@ -766,9 +753,9 @@ struct FollowUpMigrationTests {
     func restoredCompletionThatTheServerRefuses() async throws {
         // The old scheduler can still use it after this test.
         let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
-        let server = SimulatedServer()
+        let server = TestServer()
         await server.refuse { if case .complete = $0 { true } else { false } }
-        let backend = await SimulatedServerBackend(server: server, isOnline: true)
+        let backend = await ManualServerBackend(server: server)
         for start in 0..<5 {
             let participant: Participant
             if start == 0 {

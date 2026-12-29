@@ -238,6 +238,7 @@ The other 12 assumptions were confirmed together, as they were written.
 | **L117** | How does an app search and filter tasks? | With its own code (recommended) · With small helpers · With a type for queries | With its own code. | [D53](decisions.md#d53-apps-filter-occurrences-with-their-own-code) |
 | **L118** | Which system versions does the new scheduler support? | iOS 18 (recommended) · Older ones too | iOS 18, macOS 15 and watchOS 11. | [D54](decisions.md#d54-the-new-scheduler-needs-ios-18-macos-15-and-watchos-11) |
 | **L119** | How does a device choose a translation if none fits exactly? | By the rules of its platform (recommended) · By the same rules everywhere | By the rules of its platform. | [D55](decisions.md#d55-every-platform-chooses-translations-in-its-own-way) |
+| **L120** | Does Grove get a backend for a custom server now? | A finished one · A small one for the tests (recommended) | Only a small one for the tests, as a proof of concept. The finished one follows when an app needs it. | [D56](decisions.md#d56-the-backend-for-a-custom-server-waits-for-the-first-app-that-needs-one) |
 
 ## Left open on purpose
 

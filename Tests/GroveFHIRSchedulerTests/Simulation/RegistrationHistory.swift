@@ -8,6 +8,7 @@
 
 import Foundation
 @testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 
 
 /// Devices with different app versions register tasks, and the user completes some of them.

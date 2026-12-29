@@ -20,7 +20,7 @@ package struct UnconfirmedCalls: Sendable {
     package struct Call: Identifiable, Sendable {
         package let id: UUID
         /// The resources that the call changes, in their new form.
-        fileprivate let resources: [ResourceStore.Entry]
+        package let resources: [ResourceStore.Entry]
 
         /// The types and ids of the resources that the call changes, such as `Task/1234`.
         package var references: Set<String> {
@@ -30,6 +30,11 @@ package struct UnconfirmedCalls: Sendable {
         /// The changes, as far as they can be told from the resources.
         package var changes: [FHIRScheduler.Change] {
             resources.compactMap(FHIRScheduler.Change.init(leadingTo:))
+        }
+
+        package init(id: UUID = UUID(), resources: [ResourceStore.Entry]) {
+            self.id = id
+            self.resources = resources
         }
     }
 
@@ -107,5 +112,18 @@ extension ResourceStore.Entry {
     /// Whether the resource has the status with which it is created.
     fileprivate var isNew: Bool {
         [RequestStatus.active.rawValue, TaskStatus.completed.rawValue, TaskStatus.cancelled.rawValue].contains(json["status"]?.text)
+    }
+
+    /// The status that the stored resource must have before it becomes this one, or nothing if there must not be one yet.
+    ///
+    /// These are the rules by which ``ResourceStore`` applies changes. A server can check them without knowing what a task is.
+    package var statusesBefore: [String] {
+        if isNew {
+            []
+        } else if reference.hasPrefix("Task/") {
+            [TaskStatus.completed.rawValue, TaskStatus.cancelled.rawValue]
+        } else {
+            [RequestStatus.active.rawValue]
+        }
     }
 }

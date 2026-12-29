@@ -8,6 +8,7 @@
 
 import Foundation
 import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 @_spi(APISupport) @_spi(TestingSupport) @testable import GroveScheduler
 @testable import GroveSchedulerMigration
 import SwiftData
@@ -72,19 +73,6 @@ struct RandomUserTests {
         }
     }
 
-    /// Random numbers that are the same for the same seed (SplitMix64).
-    private struct Generator: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            state &+= 0x9E37_79B9_7F4A_7C15
-            var value = state
-            value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
-            return value ^ (value >> 31)
-        }
-    }
-
     /// A user with a check-in every day, a walk, and an ECG that follows the walk and itself.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @MainActor
@@ -97,10 +85,10 @@ struct RandomUserTests {
         /// When the user has done ECGs.
         private(set) var ecgs: [Date] = []
         private var numberOfTexts = 0
-        private var generator: Generator
+        private var generator: SeededGenerator
 
         init(_ walk: Walk, device: Device, seed: UInt64) throws {
-            var generator = Generator(state: seed)
+            var generator = SeededGenerator(seed: seed)
             let walkDays = Int.random(in: 1...4, using: &generator)
             let ecgDays = Int.random(in: 2...6, using: &generator)
             let firstDay = Int.random(in: -30 ... -10, using: &generator)
