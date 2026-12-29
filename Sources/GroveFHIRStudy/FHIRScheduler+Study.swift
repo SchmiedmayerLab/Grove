@@ -85,7 +85,7 @@ extension FHIRScheduler {
         }
         let result: Result<StudyTasks, any Error>
         do {
-            result = .success(try await StudyTasks.read(from: study, for: enrollment, today: today))
+            result = .success(try await StudyTasks.read(from: study, for: enrollment))
         } catch {
             result = .failure(error)
         }

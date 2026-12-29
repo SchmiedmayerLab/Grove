@@ -107,7 +107,9 @@ struct RegistrationPlanner: Sendable {
     func plan(registering definitions: [TaskDefinition], as revision: FHIRScheduler.TaskSetRevision, in state: SchedulerState) -> Plan {
         var plan = Plan()
         var registered: Set<TaskIdentifier> = []
-        for definition in definitions {
+        let isFirstRevision = !state.hasEarlierRevision(than: revision)
+        for var definition in definitions {
+            definition.appliesFromEarliestDay = definition.appliesFromEarliestDay && isFirstRevision
             let task = TaskIdentifier(system: identifierSystem, value: definition.id)
             registered.insert(task)
             add(definition, of: task, as: revision, stored: StoredTask(state.histories[task]), to: &plan)
@@ -210,7 +212,7 @@ struct RegistrationPlanner: Sendable {
     private func firstDay(of definition: TaskDefinition, isStored: Bool) -> LocalDate {
         let earliestDay = definition.earliestDay ?? today
         guard !isStored, let firstDay = definition.firstDay else {
-            return max(today, earliestDay)
+            return definition.appliesFromEarliestDay ? earliestDay : max(today, earliestDay)
         }
         return max(min(firstDay, today), min(firstDay, earliestDay))
     }
@@ -226,7 +228,10 @@ struct RegistrationPlanner: Sendable {
         let ends = stored.active.map { end($0, on: yesterday, by: revision) }
         // Another device can have ended a version later than yesterday, if it is already tomorrow there. That can't be changed any more.
         let lastDays = stored.versions.compactMap { $0.status == .ended ? $0.period?.lastDay : nil }
-        let firstDay = max(today, lastDays.max()?.adding(days: 1) ?? today, definition.earliestDay ?? today)
+        let earliestDay = definition.earliestDay ?? today
+        // In a new run, the versions of the last one have ended before. If one hasn't, it would overlap with this one.
+        let startOfVersion = definition.appliesFromEarliestDay && stored.active.isEmpty ? earliestDay : max(today, earliestDay)
+        let firstDay = max(startOfVersion, lastDays.max()?.adding(days: 1) ?? startOfVersion)
         let late = Set(stored.late.map(\.id))
         let versionsAfterwards = stored.versions.filter { !late.contains($0.id) }.map { $0.status == .active ? $0.ended(on: yesterday) : $0 }
         let version = makeVersion(
@@ -282,6 +287,18 @@ struct RegistrationPlanner: Sendable {
             replacing: replaced,
             authoredOn: now
         )
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension SchedulerState {
+    /// Whether an earlier revision of the same run has registered something.
+    fileprivate func hasEarlierRevision(than revision: FHIRScheduler.TaskSetRevision) -> Bool {
+        histories.values.contains { history in
+            let stored = StoredTask(history)
+            return stored.set == revision.set && stored.revisions.contains { $0.run == revision.run && revision.isNewer(than: $0) }
+        }
     }
 }
 

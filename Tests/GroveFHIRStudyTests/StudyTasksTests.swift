@@ -38,10 +38,9 @@ struct StudyTasksTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     private func tasks(
         of study: TestStudy,
-        for participation: StudyParticipation = StudyParticipation(joinedOn: "2027-01-05"),
-        today: LocalDate = "2027-06-01"
+        for participation: StudyParticipation = StudyParticipation(joinedOn: "2027-01-05")
     ) throws -> StudyTasks {
-        try StudyTasks(of: study.bundle(), for: StudyTasks.Enrollment(of: participation), today: today)
+        try StudyTasks(of: study.bundle(), for: StudyTasks.Enrollment(of: participation))
     }
 
     // MARK: Identifiers and revision
@@ -234,8 +233,8 @@ struct StudyTasksTests {
         let participation = StudyParticipation(joinedOn: "2027-01-05")
         var leaving = participation
         leaving.leave(on: "2027-01-10")
-        let before = try StudyTasks(of: try study.bundle(), for: StudyTasks.Enrollment(of: participation), today: "2027-01-06").definitions
-        let after = try StudyTasks(of: try study.bundle(), for: StudyTasks.Enrollment(of: leaving), today: "2027-01-06")
+        let before = try StudyTasks(of: try study.bundle(), for: StudyTasks.Enrollment(of: participation)).definitions
+        let after = try StudyTasks(of: try study.bundle(), for: StudyTasks.Enrollment(of: leaving))
         #expect(after.omissions == [TestStudy.uuid(10): .isAfterEnd])
         #expect(before.map(\.schedule.end) == [.never, .never])
         #expect(after.definitions.map(\.schedule.end) == [.on("2027-01-09")])
@@ -278,24 +277,28 @@ struct StudyTasksTests {
         #expect(tasks.omissions == [TestStudy.uuid(2): .isDuplicate])
     }
 
-    /// If a device can't register the tasks on the day on which the user joined, they still have to see what was due then.
+    /// The tasks apply from the day on which the user has joined the last time.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
-    func firstDay() throws {
+    func earliestDay() throws {
         var study = TestStudy()
         try study.addArticle(1, ["en-US": ("Title", nil)])
-        study.addSchedule(2, of: 1, .once(.event(.enrollment)))
-        #expect(try tasks(of: study, today: "2027-01-05").definitions.map(\.firstDay) == ["2027-01-05"])
-        #expect(try tasks(of: study, today: "2027-01-11").definitions.map(\.firstDay) == ["2027-01-05"])
-        #expect(try tasks(of: study, today: "2027-01-12").definitions.map(\.firstDay) == [nil])
-
-        // After a break, the days on which the user didn't take part aren't missed.
+        study.addSchedule(2, of: 1, .repeated(.daily(hour: 9)))
         var participation = StudyParticipation(joinedOn: "2027-01-05")
+        func expectTasks(from day: LocalDate, countingFrom start: LocalDate) throws {
+            let task = try #require(tasks(of: study, for: participation).definitions.first)
+            #expect(task.earliestDay == day)
+            #expect(task.appliesFromEarliestDay)
+            #expect(task.firstDay == nil)
+            #expect(task.schedule.start == .on(start))
+        }
+        try expectTasks(from: "2027-01-05", countingFrom: "2027-01-05")
+        // After a break, the days on which the user didn't take part aren't missed.
         participation.leave(on: "2027-01-06")
         participation.rejoin(on: "2027-01-08", .resume)
-        #expect(try tasks(of: study, for: participation, today: "2027-01-08").definitions.map(\.firstDay) == [nil])
+        try expectTasks(from: "2027-01-08", countingFrom: "2027-01-05")
         participation.rejoin(on: "2027-01-09", .startOver)
-        #expect(try tasks(of: study, for: participation, today: "2027-01-10").definitions.map(\.firstDay) == ["2027-01-09"])
+        try expectTasks(from: "2027-01-09", countingFrom: "2027-01-09")
     }
 
     // MARK: Other properties
@@ -444,7 +447,7 @@ struct StudyTasksTests {
             try Data([0xFF, 0xFE, 0x00]).write(to: url)
         }
         #expect(throws: (any Error).self) {
-            try StudyTasks(of: bundle, for: StudyTasks.Enrollment(of: StudyParticipation(joinedOn: "2027-01-05")), today: "2027-01-05")
+            try StudyTasks(of: bundle, for: StudyTasks.Enrollment(of: StudyParticipation(joinedOn: "2027-01-05")))
         }
     }
 }

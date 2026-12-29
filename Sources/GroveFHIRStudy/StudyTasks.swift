@@ -49,9 +49,8 @@ struct StudyTasks: Sendable {
     /// - Parameters:
     ///   - study: The study.
     ///   - enrollment: The enrollment.
-    ///   - today: The current date on this device. It only decides whether tasks that aren't stored yet apply from the first day of the enrollment.
     /// - Throws: An error if a file of the study is missing or can't be read. Nothing may be registered then, because the task would end on all devices.
-    init(of study: StudyBundle, for enrollment: Enrollment, today: LocalDate) throws {
+    init(of study: StudyBundle, for enrollment: Enrollment) throws {
         let definition = study.studyDefinition
         guard definition.studyRevision < Self.studyRevisionLimit else {
             throw FHIRScheduler.InvalidTaskSet.set(
@@ -72,11 +71,9 @@ struct StudyTasks: Sendable {
                     throw Omission.isDuplicate
                 }
                 var task = try TaskDefinition(schedule, of: study, for: enrollment)
+                // The tasks count from the day on which the user has joined, and not from the one on which a device registers them.
                 task.earliestDay = enrollment.lastStart
-                if enrollment.lastStart == enrollment.start, today < enrollment.start.adding(days: 7) {
-                    // The user has just joined, so they have to see all tasks since then, also if this device couldn't register them on the same day.
-                    task.firstDay = enrollment.start
-                }
+                task.appliesFromEarliestDay = true
                 definitions.append(task)
                 newIDs[definition.schedulerTaskID(of: schedule)] = task.id
             } catch let omission as Omission {
@@ -88,9 +85,9 @@ struct StudyTasks: Sendable {
         self.newIDs = newIDs
     }
 
-    /// Turns a study into tasks like ``init(of:for:today:)``, but not on the main thread, because this reads and decodes many files.
-    nonisolated static func read(from study: StudyBundle, for enrollment: Enrollment, today: LocalDate) async throws -> StudyTasks {
-        try StudyTasks(of: study, for: enrollment, today: today)
+    /// Turns a study into tasks like ``init(of:for:)``, but not on the main thread, because this reads and decodes many files.
+    nonisolated static func read(from study: StudyBundle, for enrollment: Enrollment) async throws -> StudyTasks {
+        try StudyTasks(of: study, for: enrollment)
     }
 
     /// The name of the task set of a study. All enrollments share it, so that a new one also ends what is left of an earlier one.

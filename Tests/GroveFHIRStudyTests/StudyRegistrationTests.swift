@@ -205,21 +205,70 @@ struct StudyRegistrationTests {
         #expect(tablet.occurrences.contains { $0.hasPrefix("2 130") })
     }
 
+    /// The tasks count from the day of the enrollment, whenever a device registers them.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: ["2027-01-03", "2027-01-04", "2027-02-20"])
+    func registeringLate(on date: String) async throws {
+        let server = SimulatedServer()
+        let today = Today(date)
+        let app = try await App(server, today)
+        let participation = StudyParticipation(joinedOn: "2027-01-03")
+        let expected = [
+            "1 121 2027-01-03 open", "1 110 2027-01-03 open", "1 120 2027-01-09 open", "1 110 2027-01-17 open", "1 110 2027-01-31 open",
+            "1 110 2027-02-14 open", "1 110 2027-02-28 open", "1 110 2027-03-14 open", "1 110 2027-03-28 open"
+        ]
+        try await app.start(study { $0.addSchedule(121, of: 2, .once(.event(.enrollment))) }, participation)
+        #expect(app.occurrences == expected)
+
+        // A task that the study gets later has never been there before, so the user hasn't missed it.
+        today.set("2027-03-01")
+        try await app.start(study(revision: 2) { study in
+            study.addSchedule(121, of: 2, .once(.event(.enrollment)))
+            study.addSchedule(130, of: 2, .once(.event(.enrollment)))
+            study.addSchedule(131, of: 2, .repeated(.weekly(interval: 2, weekday: nil, hour: 9)))
+        }, participation)
+        #expect(app.occurrences.filter { !$0.hasPrefix("1 13") } == expected)
+        #expect(app.occurrences.filter { $0.hasPrefix("1 13") } == ["1 131 2027-03-14 open", "1 131 2027-03-28 open"])
+    }
+
+    /// The app was closed before it had registered all tasks.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
-    func registeringLateOnTheFirstDays() async throws {
-        let today = Today("2027-01-05")
+    func registeringTheRestLater() async throws {
+        let server = SimulatedServer()
+        let today = Today("2027-01-03")
+        let app = try await App(server, today)
         let participation = StudyParticipation(joinedOn: "2027-01-03")
-        let app = try await App(SimulatedServer(), today)
-        let study = try study { $0.addSchedule(121, of: 2, .once(.event(.enrollment))) }
-        try await app.start(study, participation)
-        #expect(app.occurrences.prefix(3) == ["1 121 2027-01-03 open", "1 110 2027-01-03 open", "1 120 2027-01-09 open"])
+        try await app.start(study(), participation)
+        let complete = app.occurrences
+        let versions = try await app.backend.catchUp().serviceRequests
+        let otherBackend = await SimulatedServerBackend(server: SimulatedServer())
+        try await otherBackend.save([.create(#require(versions.first))])
+        await otherBackend.send()
 
-        // Someone who joined long ago doesn't see everything as missed.
-        today.set("2027-02-20")
-        let laterApp = try await App(SimulatedServer(), today)
-        try await laterApp.start(study, participation)
-        #expect(laterApp.occurrences == ["1 110 2027-02-28 open", "1 110 2027-03-14 open", "1 110 2027-03-28 open"])
+        today.set("2027-01-20")
+        try await app.scheduler.connect(to: otherBackend)
+        #expect(app.occurrences.count < complete.count)
+        #expect(try await app.scheduler.register(study(), for: participation) == .done)
+        #expect(app.occurrences == complete)
+    }
+
+    /// Someone who has a break has nothing to do during it, but everything since the day on which they came back.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func resumingIsRegisteredLate() async throws {
+        let server = SimulatedServer()
+        let today = Today("2027-01-05")
+        let app = try await App(server, today)
+        var participation = StudyParticipation(joinedOn: "2027-01-05")
+        let study = try study { $0.addSchedule(121, of: 2, .repeated(.daily(hour: 9))) }
+        try await app.start(study, participation)
+        participation.leave(on: "2027-01-07")
+        participation.rejoin(on: "2027-01-10", .resume)
+        today.set("2027-01-12")
+        try await app.start(study, participation)
+        let days = app.occurrences.filter { $0.hasPrefix("1 121") }.prefix(5)
+        #expect(days == ["1 121 2027-01-05 open", "1 121 2027-01-06 open", "1 121 2027-01-10 open", "1 121 2027-01-11 open", "1 121 2027-01-12 open"])
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
