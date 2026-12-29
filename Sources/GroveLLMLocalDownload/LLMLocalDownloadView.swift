@@ -99,6 +99,10 @@ public struct LLMLocalDownloadView: View {
             .map(state: downloadManager.state, to: $viewState)
             .viewStateAlert(state: $viewState)
             .navigationBarBackButtonHidden(isDownloading)
+            .onAppear {
+                // Earlier versions did not download all configuration files, such as separate chat templates.
+                downloadManager.addMissingConfiguration()
+            }
     }
     
     /// Presents information about the model download.
@@ -155,7 +159,7 @@ public struct LLMLocalDownloadView: View {
     /// Represents the download progress of the model in percent (from 0 to 100)
     @MainActor private var downloadProgress: Double {
         if case .downloading(let progress) = self.downloadManager.state {
-            return progress.fractionCompleted * 100
+            return progress * 100
         } else if case .downloaded = self.downloadManager.state {
             return 100.0
         }

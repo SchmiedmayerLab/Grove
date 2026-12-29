@@ -26,7 +26,7 @@ struct LLMLocalChatTestView: View {
             } else {
                 LLMChatViewSchema(
                     with: LLMLocalSchema(
-                        model: .llama3_2_3B_4bit
+                        model: .qwen3_5_2B_4bit
                     )
                 )
             }
