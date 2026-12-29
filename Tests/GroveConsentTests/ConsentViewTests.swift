@@ -109,7 +109,7 @@ struct ConsentViewTests {
         let doc = try ConsentDocument(markdown: input)
         let view = ConsentDocumentView(consentDocument: doc)
             .padding(.horizontal)
-            .frame(width: 400, height: 200)
+            .frame(width: 400, height: 260)
         assertSnapshot(of: view, as: .image)
     }
 }

@@ -6,7 +6,8 @@
 // SPDX-License-Identifier: MIT
 //
 
-import MarkdownUI
+import GroveFoundation
+import GroveViews
 import SwiftUI
 
 
@@ -17,7 +18,9 @@ extension TaskView {
         
         var body: some View {
             if !text.isEmpty {
-                Markdown(text)
+                MarkdownView(document: MarkdownDocument(metadata: [:], blocks: [.markdown(id: nil, rawContents: text)]))
+                    // The view keeps the document it was created with, so different instructions need a new view.
+                    .id(text)
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

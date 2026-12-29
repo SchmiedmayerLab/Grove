@@ -11,7 +11,6 @@ public import Foundation
 private import GroveFoundation
 private import GrovePersonalInfo
 private import GroveViews
-private import MarkdownUI
 private import PencilKit
 public import SwiftUI
 
@@ -51,7 +50,7 @@ public struct ConsentDocumentView<Footer: View>: View {
                 }
                 view(for: section)
             }
-            .modifier(ConsentMarkdownStyle())
+            .environment(\.markdownHeadings, .consentDocument)
             footer
         }
     }
@@ -264,6 +263,17 @@ extension View {
             .blockingHighlight(isBlocking, in: shape)
             .padding(.vertical, 4)
     }
+}
+
+
+extension MarkdownHeadings {
+    /// A document hierarchy beneath the enclosing screen title, without shrinking deep headings below body text.
+    fileprivate static let consentDocument = MarkdownHeadings(
+        scales: [22 / 17, 20 / 17, 19 / 17, 18 / 17, 1, 1],
+        weight: .bold,
+        topSpacing: 1,
+        bottomSpacing: 0.8
+    )
 }
 
 
