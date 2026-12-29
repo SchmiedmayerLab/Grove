@@ -374,7 +374,7 @@ struct CustomServerTests {
         }
     }
 
-    /// A snapshot of the last connection can still reach a stream that is opened in the same moment. The first one of the new connection has to replace it.
+    /// What the backend knows from the last connection doesn't count for the next one, so the first snapshot says something else, and needs another number.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func newConnectionBeginsWithANewerSnapshot() async throws {

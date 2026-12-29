@@ -297,9 +297,9 @@ extension CustomServerBackend {
             return nil
         }
         synchronize()
-        // A snapshot of the last connection can still reach this stream. This one has to replace it.
+        // The last snapshot can say that the connection before this one was caught up, so this is a new one.
         generation += 1
-        return hasData ? snapshot() : nil
+        return hasData ? snapshot(isCaughtUp: isCaughtUp) : nil
     }
 
     private func closeIfUnused() {
@@ -355,7 +355,7 @@ extension CustomServerBackend {
         copy = new
     }
 
-    private func snapshot() -> FHIRScheduler.Snapshot {
+    private func snapshot(isCaughtUp: Bool) -> FHIRScheduler.Snapshot {
         resources.snapshot(generation: generation, isCaughtUp: isCaughtUp, unconfirmed: unsent.reduce(into: []) { $0.formUnion($1.call.references) })
     }
 
@@ -363,8 +363,11 @@ extension CustomServerBackend {
     private func publish() -> FHIRScheduler.Snapshot {
         generation += 1
         hasData = true
-        let snapshot = snapshot()
-        subscribers.send(.snapshot(snapshot))
-        return snapshot
+        // No connection can begin in the meantime. Otherwise, its stream could get a snapshot that says that the last connection was caught up.
+        return streams.withLock { streams in
+            let snapshot = snapshot(isCaughtUp: caughtUpConnection == streams.connection)
+            subscribers.send(.snapshot(snapshot))
+            return snapshot
+        }
     }
 }
