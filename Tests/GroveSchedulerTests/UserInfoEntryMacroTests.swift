@@ -37,17 +37,18 @@ struct UserInfoEntryMacroTests {
         )
     }
 
-    private func accessors(_ value: String, default defaultValue: String = "") -> String {
-        """
-         {
-                get {
-                    self\(value)\(defaultValue)
-                }
-                set {
-                    self\(value) = newValue
-                }
-            }
-        """
+    private func accessors(_ value: String, default defaultValue: String? = nil) -> String {
+        let getter = if let defaultValue {
+            """
+                        if let value = self\(value) {
+                            return value
+                        }
+                        return \(defaultValue)
+            """
+        } else {
+            "            self\(value)"
+        }
+        return " {\n        get {\n\(getter)\n        }\n        set {\n            self\(value) = newValue\n        }\n    }"
     }
 
     @Test
@@ -61,16 +62,25 @@ struct UserInfoEntryMacroTests {
 
     @Test
     func defaultValueIsUsedIfThereIsNone() {
-        expect("@UserInfoEntry var attempts: Int = 3", becomes: "    var attempts: Int" + accessors(#"["attempts", as: (Int).self]"#, default: " ?? (3)"))
-        expect("@UserInfoEntry var device: Device? = .cuff", becomes: "    var device: Device?" + accessors(#"["device", as: (Device).self]"#, default: " ?? (.cuff)"))
-        expect("@UserInfoEntry var isOn: Bool = a && b", becomes: "    var isOn: Bool" + accessors(#"["isOn", as: (Bool).self]"#, default: " ?? (a && b)"))
+        expect("@UserInfoEntry var attempts: Int = 3", becomes: "    var attempts: Int" + accessors(#"["attempts", as: (Int).self]"#, default: "3"))
+        expect("@UserInfoEntry var device: Device? = .cuff", becomes: "    var device: Device?" + accessors(#"["device", as: (Device).self]"#, default: ".cuff"))
+        expect("@UserInfoEntry var isOn: Bool = a && b", becomes: "    var isOn: Bool" + accessors(#"["isOn", as: (Bool).self]"#, default: "a && b"))
+    }
+
+    /// An `if` can only be the whole expression that is returned.
+    @Test
+    func defaultValueCanBeACondition() {
+        expect(
+            "@UserInfoEntry var a: Int = if b { 1 } else { 3 }",
+            becomes: "    var a: Int" + accessors(#"["a", as: (Int).self]"#, default: "if b {\n                1\n            } else {\n                3\n            }")
+        )
     }
 
     @Test
     func mistakesAreReported() {
         expect("@UserInfoEntry let a: Int?", becomes: "    let a: Int?", message: "'@UserInfoEntry' can only be applied to a single 'var'.")
         expect("@UserInfoEntry var a = 3", becomes: "    var a = 3", message: "The property needs a type.", column: 24)
-        expect("@UserInfoEntry var a: Int", becomes: "    var a: Int", message: "The property has to be optional, or needs a default value.", column: 24)
+        expect("@UserInfoEntry var a: Int", becomes: "    var a: Int", message: "The property needs a type that ends with '?', or a default value.", column: 24)
         expect(
             #"@UserInfoEntry(key: "a b") var a: Int?"#,
             becomes: "    var a: Int?",

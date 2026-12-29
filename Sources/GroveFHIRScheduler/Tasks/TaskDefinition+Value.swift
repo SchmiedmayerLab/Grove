@@ -32,7 +32,7 @@ extension TaskDefinition {
             if case .string(let value) = self { value } else { nil }
         }
 
-        /// The number, if it is a whole one.
+        /// The number, if it is a whole one that fits into an `Int` on this device.
         public var integer: Int? {
             if case .integer(let value) = self { value } else { nil }
         }
@@ -126,13 +126,12 @@ extension TaskDefinition.Value: Hashable {
     }
 
     public func hash(into hasher: inout Hasher) {
-        switch meaning.map(Self.init(_:)) {
+        switch meaning {
         case .string(let value): hasher.combine(value)
-        case .integer(let value): hasher.combine(Decimal(value))
-        case .decimal(let value): hasher.combine(value)
         case .boolean(let value): hasher.combine(value)
-        // The numbers in it can be written in several ways.
-        case .json, nil: hasher.combine(0)
+        // A number can be written in several ways, but they all have the same nearest `Double`.
+        case .number(let digits): hasher.combine(Double(digits))
+        case .object, .array, .null, nil: hasher.combine(0)
         }
     }
 }

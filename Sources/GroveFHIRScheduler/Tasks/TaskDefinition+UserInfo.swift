@@ -10,6 +10,7 @@
 import Foundation
 import GroveFHIRContract
 import GroveFoundation
+import ModelsR4
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -106,7 +107,7 @@ extension TaskDefinition {
             }
             set {
                 do {
-                    self[key] = try newValue.map { try Value(encoding: $0) }
+                    self[key] = try newValue.flatMap { try Value(encoding: $0) }
                 } catch {
                     self[key] = nil
                     problems[key] = "\(error)"
@@ -155,14 +156,21 @@ extension TaskDefinition.UserInfo {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition.Value {
+    /// The result is `nil` if the content is encoded as `null`, such as an optional value in another one.
+    ///
     /// - Parameter content: Anything that is `Codable`. Dates become texts in the form of ISO 8601, because all platforms can read these.
-    fileprivate init(encoding content: some Encodable) throws {
+    fileprivate init?(encoding content: some Encodable) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
-            try container.encode(ExchangeInstant.utcLexeme(date))
+            // This fails for a date that isn't within the years 1 to 9999.
+            try container.encode(ExchangeInstant.fhirDateTime(date).description)
         }
-        self.init(try LosslessJSONValue(parsing: encoder.encode(content), allowsAnyMemberName: true))
+        let meaning = try LosslessJSONValue(parsing: encoder.encode(content), allowsAnyMemberName: true)
+        guard meaning != .null else {
+            return nil
+        }
+        self.init(meaning)
     }
 
     fileprivate func decoded<Content: Decodable>(as type: Content.Type) throws -> Content? {
@@ -170,12 +178,10 @@ extension TaskDefinition.Value {
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
             let text = try container.decode(String.self)
-            for includesFraction in [true, false] {
-                if let date = try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: includesFraction)) {
-                    return date
-                }
+            guard let date = try DateTime(text).pointInTime?.date else {
+                throw DecodingError.dataCorruptedError(in: container, debugDescription: "This isn't a point in time in the form of ISO 8601.")
             }
-            throw DecodingError.dataCorruptedError(in: container, debugDescription: "This isn't a date in the form of ISO 8601.")
+            return date
         }
         return try meaning.map { try decoder.decode(type, from: $0.canonicalBytes()) }
     }

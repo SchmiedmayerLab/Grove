@@ -192,7 +192,7 @@ An app can attach values to a task, for example what it does when the user start
   | anything else, such as an object, a list, an empty text or a number with more digits | `json`: the JSON as a `string`, without spaces, and with the names of each object sorted by their UTF-8 bytes |
 
 - **Comparing:** two values are the same if they mean the same. The order of the names in an object doesn't matter, and neither does how a number is written. Texts are compared character by character. Platforms write some things differently, so an app that exists on several ones has to choose one form. For example, Swift writes a UUID in uppercase, and Kotlin in lowercase.
-- **Dates** are texts in the form of ISO 8601 in UTC, such as `2027-01-05T08:00:00.125Z`.
+- **Dates** are texts in the form of ISO 8601 in UTC, such as `2027-01-05T08:00:00.125Z`, in the Gregorian calendar and within the years 1 to 9999.
 - **Order:** the values are written after all other extensions, sorted by their keys, character by character. All devices have to write the same resource.
 - **Changes:** the values are part of the version, like the title. Other values need a new revision of the task set, and lead to a new version. The version to which a completion points still has the old ones. Every version contains all values, so they should be small.
 - **Reading:** a value that can't be read, for example because a newer app has written another kind, is left out. The version stays supported, because values never change when a task is due. If a key appears twice, the first one counts, also if it can't be read. If a value has both fields, `value` counts.

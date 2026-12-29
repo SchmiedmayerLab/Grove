@@ -1663,6 +1663,16 @@ var targets: [Target] = [
         plugins: [] + defaultPlugins
     ),
     // MARK: GroveScheduler
+    .macro(
+        name: "GroveSchedulerMacros",
+        dependencies: [
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftDiagnostics", package: "swift-syntax")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     .target(
         name: "GroveScheduler",
         dependencies: { () -> [Target.Dependency] in
@@ -1984,17 +1994,6 @@ var targets: [Target] = [
 
 #if canImport(Darwin)
 targets += [
-    // MARK: GroveScheduler
-    .macro(
-        name: "GroveSchedulerMacros",
-        dependencies: [
-            .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
-            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-            .product(name: "SwiftDiagnostics", package: "swift-syntax")
-        ],
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
     // MARK: GroveScheduler
     .target(
         name: "GroveSchedulerUI",

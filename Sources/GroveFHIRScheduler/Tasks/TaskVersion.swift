@@ -431,13 +431,23 @@ extension TaskDefinition.Value {
     ///
     /// Values with the same meaning are always written in the same way, except for the numbers within JSON.
     fileprivate var fhirExtension: ModelsR4.Extension {
-        let value: ModelsR4.Extension.ValueX? = switch meaning.map(Self.init(_:)) {
-        case .string(let value) where value.isFHIRString: .string(FHIRPrimitive(FHIRString(value)))
-        case .integer(let value): Int32(exactly: value).map { .integer(FHIRPrimitive(FHIRInteger($0))) }
-        // Firestore stores a double, which keeps 15 digits.
-        case .decimal(let value) where value.numberOfDigits <= 15: .decimal(FHIRPrimitive(FHIRDecimal(value)))
-        case .boolean(let value): .boolean(FHIRPrimitive(FHIRBool(value)))
-        default: nil
+        let simplest = meaning.map(Self.init(_:))
+        let value: ModelsR4.Extension.ValueX? = if let text = simplest?.string, text.isFHIRString {
+            .string(FHIRPrimitive(FHIRString(text)))
+        } else if let boolean = simplest?.boolean {
+            .boolean(FHIRPrimitive(FHIRBool(boolean)))
+        } else if let number = simplest?.decimal {
+            // An `Int` has another size on some watches, so it must not matter whether the number is an `integer` or a `decimal` here.
+            if let integer = Int32(number.description) {
+                .integer(FHIRPrimitive(FHIRInteger(integer)))
+            } else if number.numberOfDigits <= 15 {
+                // Firestore stores a double, which keeps 15 digits.
+                .decimal(FHIRPrimitive(FHIRDecimal(number)))
+            } else {
+                nil
+            }
+        } else {
+            nil
         }
         if let value {
             return Extension(url: SchedulerFormat.Part.value, value: value)

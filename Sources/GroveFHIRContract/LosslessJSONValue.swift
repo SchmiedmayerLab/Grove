@@ -329,7 +329,8 @@ extension LosslessJSONValue {
 
     /// - Parameters:
     ///   - data: The document.
-    ///   - allowsAnyMemberName: Whether the names of members can contain scalars above U+007F.
+    ///   - allowsAnyMemberName: Whether the names of members can contain scalars above U+007F. An object still can't have two names that Unicode considers the
+    ///       same, such as `U+00E9` and `e U+0301`.
     package init(parsing data: Data, allowsAnyMemberName: Bool = false) throws(ParseError) {
         guard !data.starts(with: [0xEF, 0xBB, 0xBF]) else {
             throw .byteOrderMark
@@ -365,7 +366,10 @@ extension LosslessJSONValue {
         switch (self, other) {
         case let (.object(lhs), .object(rhs)):
             lhs.count == rhs.count && lhs.allSatisfy { name, value in
-                rhs[name].map { value.matches($0, numbers: sameNumber) } ?? false
+                // A dictionary also finds a name with other scalars that Unicode considers the same.
+                rhs.index(forKey: name).map { index in
+                    rhs[index].key.utf8.elementsEqual(name.utf8) && value.matches(rhs[index].value, numbers: sameNumber)
+                } ?? false
             }
         case let (.array(lhs), .array(rhs)):
             lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { $0.matches($1, numbers: sameNumber) }

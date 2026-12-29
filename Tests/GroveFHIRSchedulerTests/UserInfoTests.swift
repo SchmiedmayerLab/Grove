@@ -114,6 +114,13 @@ struct UserInfoTests {
         changed["attempts"] = nil
         #expect(changed.isEmpty)
         #expect(changed == UserInfo())
+        // It doesn't matter how the type is written.
+        changed.retries = 1
+        #expect(changed.retries == 1)
+        changed.retries = nil
+        #expect(changed.isEmpty)
+        #expect(changed.retries == 3)
+        #expect(changed.isLate)
     }
 
     /// Another version of the app can have another type for a property.
@@ -132,7 +139,8 @@ struct UserInfoTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [
         ("cuff", "valueString cuff"), (" ä\t\n", "valueString  ä\t\n"), ("", #"json valueString """#), ("a\u{0}", #"json valueString "a\u0000""#),
-        (3, "valueInteger 3"), (-2_147_483_648, "valueInteger -2147483648"), (2_147_483_648, "json valueString 2147483648"),
+        (3, "valueInteger 3"), (-2_147_483_648, "valueInteger -2147483648"), (2_147_483_648, "valueDecimal 2147483648"),
+        (1_234_567_890_123_456, "json valueString 1234567890123456"),
         (3.0, "valueInteger 3"), (2.5, "valueDecimal 2.5"), (0.123456789012345, "valueDecimal 0.123456789012345"),
         (.decimal(Decimal(string: "0.1234567890123456") ?? 0), "json valueString 0.1234567890123456"),
         (true, "valueBoolean true"), (false, "valueBoolean false"),
@@ -151,7 +159,7 @@ struct UserInfoTests {
     func valuesAreComparedByTheirMeaning() {
         let same: [(TaskDefinition.Value, TaskDefinition.Value)] = [
             (3, .decimal(3)), (.json(#"{"a": 1.0, "b": 2}"#), .json(#"{"b":2.00,"a":1}"#)), (.json(#""x""#), "x"), (.json("true"), true),
-            (.json("1e2"), 100), (.json(#"["\u00e9"]"#), .json("[\"\u{E9}\"]"))
+            (.json("1e2"), 100), (.json("1e-128"), .json("1.0e-128")), (.json("1e400"), .json("10e399")), (.json(#"["\u00e9"]"#), .json("[\"\u{E9}\"]"))
         ]
         for (first, second) in same {
             #expect(first == second)
@@ -159,7 +167,7 @@ struct UserInfoTests {
         }
         let different: [(TaskDefinition.Value, TaskDefinition.Value)] = [
             (3, "3"), (1, true), (.json("[1, 2]"), .json("[2, 1]")), ("caf\u{E9}", "cafe\u{301}"), (.json("{}"), .json("[]")), (.json("null"), ""),
-            (.json(#"{"a": null}"#), .json("{}")), (.json("{"), .json("[")), (.decimal(.nan), 0)
+            (.json(#"{"a": null}"#), .json("{}")), (.json("{\"\u{E9}\": 1}"), .json("{\"e\u{301}\": 1}")), (.json("{"), .json("[")), (.decimal(.nan), 0)
         ]
         for (first, second) in different {
             #expect(first != second)
@@ -181,6 +189,25 @@ struct UserInfoTests {
         var other = plan
         other.dose = 2.5
         #expect(try Self.changes(registering: definition(UserInfo { $0.plan = other }), revision: 2, in: store).count == 2)
+    }
+
+    /// Calendars differ for dates before 1582, so the text has to be read in the way in which it was written.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [("1500-01-01T00:00:00Z", -14_831_769_600), ("0001-01-01T00:00:00Z", -62_135_596_800), ("9999-12-31T23:59:59Z", 253_402_300_799)])
+    func oldDatesStayTheSame(text: String, seconds: Double) {
+        let date = Date(timeIntervalSince1970: seconds)
+        let userInfo = UserInfo { $0.deadline = date }
+        #expect(userInfo["deadline"]?.string == text)
+        #expect(userInfo.deadline == date)
+        #expect(UserInfo(dictionaryLiteral: ("deadline", "2027-01-05T09:00:00+01:00")).deadline == Date(timeIntervalSince1970: 1_799_136_000))
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [Double.infinity, -.infinity, .nan, -1e12, 1e12])
+    func dateThatFHIRCannotExpressIsReported(seconds: Double) {
+        let userInfo = UserInfo { $0.deadline = Date(timeIntervalSinceReferenceDate: seconds) }
+        #expect(userInfo.deadline == nil)
+        #expect(userInfo.problem?.contains("'deadline'") == true)
     }
 
     /// Setting a property can't throw an error, so registering does.
@@ -227,6 +254,8 @@ extension TaskDefinition.UserInfo {
     @UserInfoEntry fileprivate var weight: Double?
     @UserInfoEntry fileprivate var link: URL?
     @UserInfoEntry fileprivate var deadline: Date?
+    @UserInfoEntry fileprivate var retries: Optional<Int> = 3 // swiftlint:disable:this syntactic_sugar
+    @UserInfoEntry fileprivate var isLate: Bool = if _isDebugAssertConfiguration() { true } else { true }
     @UserInfoEntry fileprivate var action: Action?
     @UserInfoEntry(key: "dosage-plan") fileprivate var plan: DosagePlan?
     @UserInfoEntry fileprivate var `default`: [Int] = []

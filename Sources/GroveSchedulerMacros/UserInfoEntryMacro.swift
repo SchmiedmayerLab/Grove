@@ -68,17 +68,27 @@ extension UserInfoEntryMacro: AccessorMacro {
         } else if binding.initializer != nil {
             contentType = type.trimmed
         } else {
-            throw error(binding, "The property has to be optional, or needs a default value.")
+            throw error(binding, "The property needs a type that ends with '?', or a default value.")
         }
         let value: ExprSyntax = "self[\(literal: try key(in: node, for: name)), as: (\(contentType)).self]"
-        // Without the parentheses, a default such as `a && b` would be read as another expression.
-        let defaultValue = binding.initializer.map { " ?? (\($0.value.trimmedDescription))" } ?? ""
-        return [
+        let getter: AccessorDeclSyntax = if let defaultValue = binding.initializer?.value.trimmed {
             """
             get {
-            \(value)\(raw: defaultValue)
+            if let value = \(value) {
+            return value
             }
-            """,
+            return \(defaultValue)
+            }
+            """
+        } else {
+            """
+            get {
+            \(value)
+            }
+            """
+        }
+        return [
+            getter,
             """
             set {
             \(value) = newValue
