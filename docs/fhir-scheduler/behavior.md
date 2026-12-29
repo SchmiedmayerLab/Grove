@@ -358,7 +358,7 @@ There are two ways to set a text:
 - **From data**, for example from a study or a server: the app passes the text in all languages, on iOS as a `LocalizationsDictionary<String>`.
 - **From the app's string catalog**: the app passes a reference to the text, on iOS with `TaskDefinition.Text(localized:)`.
 
-**Choosing a translation** ([Q4](decisions.md#open-questions)): the device chooses in the same way in which the system chooses the language of an app, so that a task doesn't show up in another language than the rest of the app. If no language fits, it shows the text without a translation.
+**Choosing a translation** ([D55](decisions.md#d55-every-platform-chooses-translations-in-its-own-way)): the device chooses in the same way in which the system chooses the language of an app, so that a task doesn't show up in another language than the rest of the app. If no language fits, it shows the text without a translation.
 If the language of that text isn't known, only the language that the user prefers most counts.
 
 ### Texts from a string catalog
@@ -408,7 +408,7 @@ The same applies to an occurrence that is still on the screen. Two users can hav
 - An app that deletes its local data when the user signs out should first give the backend time to send its changes, see [Signing out](backends.md#signing-out).
 - If a user deletes the app, changes that haven't been sent are lost. This is accepted.
 
-What happens to tasks and completions from before the user signed in is an open question ([Q12](decisions.md#open-questions)).
+Tasks and completions from before the sign-in aren't moved ([D52](decisions.md#d52-the-scheduler-knows-backends-but-no-accounts)). An app with accounts registers its tasks when the right backend is connected.
 
 ### An empty list
 

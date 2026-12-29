@@ -268,8 +268,8 @@ These features of `GroveScheduler` don't have an equivalent yet:
 
 | Feature | State |
 |---|---|
-| Queries with SwiftData predicates, and tags | open question [Q13](decisions.md#open-questions) |
-| Values attached to an outcome, also after completing it | open question [Q5](decisions.md#open-questions) |
+| Queries with SwiftData predicates, and tags | not planned, [D53](decisions.md#d53-apps-filter-occurrences-with-their-own-code) |
+| Values attached to an outcome, also after completing it | possible later, [D51](decisions.md#d51-a-completion-refers-to-its-result) |
 | Creating or changing a single task at any time | open question [Q8](decisions.md#open-questions) |
 | Grouping reminders together or under a custom name | not planned, [D28](decisions.md#d28-reminders-are-grouped-by-task) |
 | Repeating notifications, which never run out | possible later, see [How many reminders](behavior.md#how-many-reminders) |

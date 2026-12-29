@@ -59,7 +59,7 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | [Completing](behavior.md#completing-an-occurrence), [skipping](behavior.md#skipping-an-occurrence) and [undoing](behavior.md#undoing) | implemented |
 | [Tasks that follow another task](occurrences.md#relative-schedules) | implemented for tasks that are due once after each time |
 | Backend [on the device](backends.md#on-the-device), on disk or in memory | implemented, on top of the store in `GroveFHIRStore` |
-| [Firebase backend](backends.md#firebase) with its security rules | implemented in `GroveFirebaseFHIRScheduler`, and tested with the Firestore emulator |
+| [Firebase backend](backends.md#firebase) with its security rules | implemented in `GroveFirebaseFHIRScheduler`, and tested with the Firestore emulator and a real Firebase project |
 | [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS. On macOS and watchOS, there are reminders, but no refresh in the background. |
 | Texts from an app's [string catalog](behavior.md#texts-from-a-string-catalog) | implemented |
 | [Migration](migration.md) from `GroveScheduler` | implemented in `GroveSchedulerMigration`, and tested with the old scheduler's own database |
@@ -131,7 +131,7 @@ Refer to them by number in code comments and reviews.
 | calculating occurrences, versions and states | how the user interface learns about changes |
 | what registering, completing, skipping and undoing writes, except where it's [not guaranteed](behavior.md#what-happens-to-each-task) | how reminders are delivered, and how many at a time. The time for tasks that take the whole day has to be the same. |
 | what a backend has to guarantee | which backends exist |
-| choosing a translation from the stored ones, see [Texts and translations](behavior.md#texts-and-translations) | how fixed texts are looked up in the app |
+| | which of the stored translations is shown, see [Texts and translations](behavior.md#texts-and-translations), and how fixed texts are looked up in the app |
 
 The Swift code in these documents shows the intent. Where a part is implemented, the module's own documentation is authoritative.
 

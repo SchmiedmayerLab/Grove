@@ -229,11 +229,20 @@ The other 12 assumptions were confirmed together, as they were written.
 | **L113** | How are types stored that aren't simple values? | A new kind of value for raw data · A protocol for everything that can be stored · What their `Codable` code produces (recommended) | What their `Codable` code produces: simple values as FHIR values, everything else as JSON. | [Values of the app](data-format.md#values-of-the-app) |
 | **L114** | Is the JSON stored as text, as `base64Binary`, or as nested FHIR extensions? | As text (recommended) · As `base64Binary` · As nested extensions | As text. Nested extensions would be too much work for what they offer. | [Values of the app](data-format.md#values-of-the-app) |
 
+## 29 December 2026: the last small questions
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L115** | Can an app attach its own data to a completion, or a result as a value? | Later, when an app needs it (recommended) · Now, like for tasks. For results: only references (recommended) · Values too | Only references to results. Other data can be added later. | [D51](decisions.md#d51-a-completion-refers-to-its-result) |
+| **L116** | What happens to tasks from before the user signs in? | They stay behind (recommended) · The scheduler moves them into the account | The scheduler doesn't care about accounts. The app connects the right backend, and registers nothing before that. | [D52](decisions.md#d52-the-scheduler-knows-backends-but-no-accounts) |
+| **L117** | How does an app search and filter tasks? | With its own code (recommended) · With small helpers · With a type for queries | With its own code. | [D53](decisions.md#d53-apps-filter-occurrences-with-their-own-code) |
+| **L118** | Which system versions does the new scheduler support? | iOS 18 (recommended) · Older ones too | iOS 18, macOS 15 and watchOS 11. | [D54](decisions.md#d54-the-new-scheduler-needs-ios-18-macos-15-and-watchos-11) |
+| **L119** | How does a device choose a translation if none fits exactly? | By the rules of its platform (recommended) · By the same rules everywhere | By the rules of its platform. | [D55](decisions.md#d55-every-platform-chooses-translations-in-its-own-way) |
+
 ## Left open on purpose
 
 | Topic | State |
 |---|---|
-| Localization | How a device chooses a translation is still open ([Q4](decisions.md#open-questions)). The rest is decided (L80). |
 | A server and an app both change a task | Undefined (L25). |
 | The result of an undone completion | Left to the app (L33). |
 | Joining a study again, or installing the app again | Left to the app (L47, L82). |

@@ -236,7 +236,7 @@ The rules on the server therefore have to enforce B4 and B5:
 Rule 2 can be written with Firestore's rules language. `diff().affectedKeys()` compares nested objects.
 For the extensions, the backend adds `grove-scheduler-ended-by` at the end of the list, and the rule checks that the list is one longer and that everything before the new element is unchanged.
 
-The [documentation of the module](../../Sources/GroveFirebaseFHIRScheduler/GroveFirebaseFHIRScheduler.docc/Security-Rules.md) contains the complete rules for apps to copy. Tests check all of them in the Firestore emulator, and that the documentation shows the tested ones.
+The [documentation of the module](../../Sources/GroveFirebaseFHIRScheduler/GroveFirebaseFHIRScheduler.docc/Security-Rules.md) contains the complete rules for apps to copy. Tests check all of them in the Firestore emulator, and that the documentation shows the tested ones. In December 2026, the rules and the backend were also tested with a real Firebase project and two devices.
 
 Firestore allows a write if any matching rule allows it.
 An app with a general rule for everything below the user's document, such as My Heart Counts, has to exclude the scheduler's collections from it. Otherwise the stricter rules have no effect.

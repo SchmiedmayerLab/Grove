@@ -404,6 +404,38 @@ The app [registers them again](behavior.md#accounts) after the next sign-in.
 Among other things, a study's tasks don't apply any more on the day on which the user leaves, and a schedule that can never start is left out.
 Whenever the rules change, the [rules version](studies.md#names-and-numbers) increases.
 
+### D51: A completion refers to its result
+
+The `output` of a completion contains [references](data-format.md#a-completion-task), and not the results themselves. A measured blood pressure, for example, is an `Observation` of its own, where other FHIR software looks for it.
+
+*Rejected:* values in the `output`, such as a weight. FHIR allows this, but the measurement would then only exist in the completion.
+
+An app can't attach anything else to a completion, except for a reason why something was skipped. No app needs this yet.
+
+### D52: The scheduler knows backends, but no accounts
+
+An app decides which backend the scheduler uses, and when. It registers its tasks when the right backend is connected, for example after the user has signed in.
+The scheduler doesn't know whether anybody is signed in, or what kind of account it is. So it doesn't move anything from before the sign-in either.
+
+An app with Firebase that lets people start without an account can sign them in anonymously. They keep their id when they create an account later, and with it their tasks.
+
+### D53: Apps filter occurrences with their own code
+
+The scheduler returns the occurrences of a range of dates as a list, which an app filters like any other one. Everything is in memory, so this is fast, also with thousands of completions. In the trial in My Heart Counts, this replaced three types of queries.
+
+*Rejected:* a type for queries, like `@EventQuery` in `GroveScheduler`. Tags aren't needed either, because an app can [attach](#d42-an-app-can-attach-values-to-a-task) what it wants to filter by.
+
+### D54: The new scheduler needs iOS 18, macOS 15 and watchOS 11
+
+These are the minimum versions of My Heart Counts too, and no other app needs older ones.
+
+### D55: Every platform chooses translations in its own way
+
+A device shows a task in the language that its system would choose for an app. So a task never has another language than the rest of the app on this device.
+In rare cases, two platforms show different ones, for example if a user prefers European Portuguese and there is only a Brazilian translation. Nothing that is stored depends on this.
+
+*Rejected:* the same rules on all platforms.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -420,6 +452,7 @@ These were decided one way, but may be changed later. Don't build anything that 
 | Every reminder is scheduled on its own, so they run out if the app isn't opened for a long time. | A task without an end that is due every day could use one repeating notification. It would also remind on days on which the task is already done. | [How many reminders](behavior.md#how-many-reminders) |
 | The app stores when a user takes part in a study. | Grove can store it too, as a `ResearchSubject`. | D35 |
 | Apps build their own lists of today's, missed and completed tasks, and their own tile if the simple one isn't enough. | Grove offers these. The list and the tile in `GroveFHIRSchedulerUI` can already do some of it, but only for one day. Skipped tasks could say when they were skipped. | L68, L88 |
+| An app can only attach references to a completion. | It can attach its own data, like the `userInfo` of a task. Apps that don't know this ignore it, so nothing has to be migrated. | D51 |
 | The migration imports no old versions. | An "import everything" mode. It would only help users whose tasks haven't moved yet, because the others don't have the old versions any more. | D11, D39 |
 
 ## Assumptions
@@ -449,22 +482,14 @@ An assumption is a detail that was filled in while writing these documents, and 
 
 ## Open questions
 
-Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 became D28, Q10 became part of D14, Q15 became part of D19, Q16 became D26, Q17 became part of [D23](#d23-a-server-can-close-an-occurrence) and D36, Q18 was decided in [L88](decision-log.md) and D40, and Q19 became part of D35.
+Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 became D28, Q10 became part of D14, Q15 became part of D19, Q16 became D26, Q17 became part of [D23](#d23-a-server-can-close-an-occurrence) and D36, Q18 was decided in [L88](decision-log.md) and D40, Q19 became part of D35, Q4 became D55, Q5 became part of D42 and D51, Q11 became D54, Q12 became D52, and Q13 became D53.
 
 ### Affect the data format
 
 - **Q1: Does a server have to accept a completion before it counts?** Some study platforms may need this. Backends can already report changes that the server hasn't confirmed, so an app could show them differently. Raised in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83).
 - **Q2: How does this fit the study guide?** Either the guide changes where the two [don't fit together](data-format.md#relation-to-the-grove-study-guide), or the scheduler converts its data. The guide also only allows `http` and `https` URLs for study components, but [the scheduler uses](studies.md#names-and-numbers) `urn:uuid:`. Changing this later creates a new version of every task. Also raised in Grove#83.
 - **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on.
-- **Q4: How does a device choose a translation?** The [current rule](behavior.md#texts-and-translations) hasn't been compared with other platforms yet. It is the one of the system on Apple devices, and Android has its own, for example for a user who prefers European Portuguese if there is only a Brazilian translation.
-- **Q5: What can an app attach to a completion?** `GroveScheduler` allows any `Codable` value. The new scheduler allows references to results, and a reason for something that was skipped. Whether apps need more isn't clear. For tasks, this is decided ([D42](#d42-an-app-can-attach-values-to-a-task)).
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.
-
-### Affect the implementation
-
-- **Q11: Which system versions are supported?** Both schedulers need iOS 18, macOS 15 and watchOS 11 for now. The new scheduler uses neither SwiftData nor `Calendar.RecurrenceRule`, so older versions are possible, except on watchOS: Grove can't use FHIRModels there with the lowered minimum versions.
-- **Q12: What happens to tasks and completions from before the user signed in?** Moving them into the user's data, or starting fresh.
-- **Q13: How do apps query and filter tasks?** SwiftData predicates aren't available any more.
 
 ### Specific to My Heart Counts
 
@@ -473,7 +498,6 @@ Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 
 ## To be tested before the format is final
 
 - The JSON examples with the official FHIR validator, once the profiles exist. So far, they have only been checked against the definitions of FHIR R4, and read and written again with FHIRModels.
-- The Firestore backend with a real Firebase project. So far, it has only been tested with the emulator, see [Firebase](backends.md#firebase).
 - An import of `GroveScheduler` data of real users. Data that the released version of My Heart Counts has created in the simulator [was imported correctly](migration.md#before-my-heart-counts-can-switch).
 - Whether scheduled notifications without a time zone move along when the user travels.
 - Whether Swift and Kotlin agree on local times that don't exist or exist twice.
