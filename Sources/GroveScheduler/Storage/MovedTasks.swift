@@ -59,7 +59,7 @@ package struct MovedTasks: Codable, Hashable, Sendable {
 
     /// The moved tasks, by their ids in this scheduler.
     package private(set) var moves: [String: Move] = [:]
-    /// When the user did something for the last time that was deleted after it had moved, by the ids of the tasks.
+    /// When the user did something for the last time that was deleted after it had moved, or can have done it, by the ids of the tasks.
     ///
     /// Until then, nothing explains the versions of the tasks that follow them any more.
     package private(set) var lastDeletedOutcomes: [String: Date] = [:]
@@ -114,7 +114,7 @@ package struct MovedTasks: Codable, Hashable, Sendable {
     ///
     /// - Parameters:
     ///   - id: The id of the task in this scheduler.
-    ///   - date: When the user did it for the last time.
+    ///   - date: When the user did it for the last time, or can have done it.
     package mutating func delete(_ id: String, lastDoneAt date: Date) {
         lastDeletedOutcomes[id] = max(date, lastDeletedOutcomes[id] ?? date)
     }

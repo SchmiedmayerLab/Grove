@@ -22,6 +22,16 @@ import Testing
 @Suite(.serialized, .timeLimit(.minutes(5)))
 @MainActor
 struct FollowUpMigrationTests {
+    /// How the walk changes after the user has done it early.
+    enum WalkChange: CaseIterable {
+        /// It follows a check-in, and the user does another one. So the walk gets another date.
+        case otherDate
+        /// It is due once, and the study changes its text.
+        case text
+        /// It is due every day, and the study changes its text.
+        case textOfDailyWalk
+    }
+
     /// Random numbers that are the same for the same seed (SplitMix64).
     private struct Generator: RandomNumberGenerator {
         var state: UInt64
@@ -445,6 +455,78 @@ struct FollowUpMigrationTests {
         }
     }
 
+    /// The user does a walk at 9:00 that is due at noon, which leads to another ECG. At 10:00, the walk changes, and the old scheduler deletes its outcome.
+    ///
+    /// Nothing tells any more that it was the walk that led to another ECG, and not an ECG that was done early.
+    ///
+    /// - Parameters:
+    ///   - change: How the walk changes.
+    ///   - movesLater: Whether the ECG only moves after the walk has moved and was deleted.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: WalkChange.allCases, [false, true])
+    func walkWhoseOutcomeWasDeletedByAChange(change: WalkChange, movesLater: Bool) async throws {
+        // The old scheduler can still use it after this test.
+        let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        let isDaily = change == .textOfDailyWalk
+        do {
+            let device = Device(backend, persistence: .onDisk(directory: directory))
+            try device.createWalks(isDaily: isDaily)
+            let schedule: GroveScheduler::Schedule = isDaily
+                ? .daily(hour: 12, minute: 0, startingAt: Device.date(-8))
+                : .once(at: Device.date(change == .otherDate ? -5 : -6, hour: 12))
+            try device.update("walk", title: change == .otherDate ? "Title" : "Walk", schedule, at: Device.date(-6, hour: 10))
+            #expect(try device.old.queryAllOutcomes().count == 1)
+        }
+        let walkSchedule: TaskSchedule = switch change {
+        case .otherDate: .once(at: "12:00", starting: .after("check-in", days: 1))
+        case .text: .once(on: LocalDate(.now).adding(days: -6), at: "12:00")
+        case .textOfDailyWalk: .daily(at: "12:00")
+        }
+        let tasks = [TaskDefinition("check-in", .daily(at: "10:00")), TaskDefinition("walk", walkSchedule)]
+        if movesLater {
+            for _ in 0..<2 {
+                let device = Device(backend, persistence: .onDisk(directory: directory))
+                try await device.migration.register(tasks, as: Device.set, revision: 1)
+            }
+        }
+        let device = Device(backend, persistence: .onDisk(directory: directory))
+        let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: "walk", days: 5), .init(task: "ecg", days: 5)])))
+        try await device.migration.register(tasks + [ecg], as: Device.set, revision: 2)
+        #expect(device.newOccurrences.contains { $0.hasPrefix("ecg") })
+        #expect(!device.newOccurrences.contains { $0.hasPrefix("ecg") && $0.hasSuffix("done") })
+    }
+
+    /// The user has done an ECG early, and the walk changes on another day. So it can only have been the ECG.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func ecgIsRestoredIfTheWalkChangesOnAnotherDay() async throws {
+        let device = Device()
+        try device.createWalks(isDaily: true, isSecondDone: false)
+        try device.update("walk", title: "Walk", .daily(hour: 12, minute: 0, startingAt: Device.date(-8)), at: Device.date(-5, hour: 10))
+        let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: "walk", days: 5), .init(task: "ecg", days: 5)])))
+        try await device.migrate(TaskDefinition("walk", .daily(at: "12:00")), ecg)
+        #expect(device.newOccurrences.filter { $0.hasPrefix("ecg") } == ["ecg -3 12:00 done", "ecg -1 12:00"])
+    }
+
+    /// The ECG and a survey follow each other, but the survey doesn't follow itself. So if both get a new event, the user has done the ECG.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func ecgIsRestoredIfTheOtherTaskFollowsIt() async throws {
+        let device = Device()
+        try device.createWalks(isDaily: true, isSecondDone: false)
+        for (index, day) in [-8, -6].enumerated() {
+            let date = Device.date(day, hour: index == 0 ? 13 : 9).addingTimeInterval(0.01)
+            try device.update("survey", .once(at: Device.date(day + 6, hour: 12)), at: date)
+        }
+        try await device.migrate(
+            TaskDefinition("walk", .daily(at: "12:00")),
+            TaskDefinition("ecg", .once(at: "12:00", starting: .after(["walk", "survey", "ecg"].map { .init(task: $0, days: 5) }))),
+            TaskDefinition("survey", .once(at: "12:00", starting: .after("ecg", days: 6)))
+        )
+        #expect(device.newOccurrences.filter { $0.hasPrefix("ecg") } == ["ecg -3 12:00 done", "ecg -1 12:00"])
+    }
+
     /// The tasks have moved, and then the study changes something about them. The old versions of the ECG don't fit the new rules, so nothing is made up from them.
     ///
     /// - Parameters:
@@ -706,4 +788,41 @@ struct FollowUpMigrationTests {
 extension Outcome {
     /// Why the user skipped the task, as an app would store it.
     @Property var reason: String?
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension Device {
+    /// Creates a new version of an old task at any point in time, as `StudyManager` does.
+    fileprivate func update(_ id: String, title: String.LocalizationValue = "Title", _ schedule: GroveScheduler::Schedule, at date: Date) throws {
+        try old.createOrUpdateTask(
+            id: id,
+            title: title,
+            instructions: "Instructions",
+            schedule: schedule,
+            effectiveFrom: date,
+            shadowedOutcomesHandling: .delete
+        )
+    }
+
+    /// A user does a walk 8 days ago after it was due, and something 6 days ago at 9:00 that was still to come. Both lead to an ECG 5 days later.
+    ///
+    /// - Parameters:
+    ///   - isDaily: Whether the walk is due every day, or once.
+    ///   - isSecondDone: Whether the second one was the walk. Otherwise, it was the ECG, and the old scheduler has deleted its outcome.
+    fileprivate func createWalks(isDaily: Bool, isSecondDone: Bool = true) throws {
+        try createOldTask("walk", since: -8, isDaily ? .daily(hour: 12, minute: 0, startingAt: Self.date(-8)) : .once(at: Self.date(-8, hour: 12)))
+        for (day, hour) in [(-8, 13), (-6, 9)] {
+            if day == -8 || isSecondDone {
+                try completeOldEvents("walk", on: day)
+                let outcome = try #require(try old.queryAllOutcomes().first { LocalDate($0.occurrenceStartDate) == LocalDate(Self.date(day)) })
+                outcome.setValue(forKey: \.completionDate, to: Self.date(day, hour: hour))
+            }
+            try update("ecg", .once(at: Self.date(day + 5, hour: 12)), at: Self.date(day, hour: hour))
+            if day == -8, !isDaily {
+                try update("walk", .once(at: Self.date(-6, hour: 12)), at: Self.date(-7, hour: 10))
+            }
+        }
+        try old.context.save()
+    }
 }

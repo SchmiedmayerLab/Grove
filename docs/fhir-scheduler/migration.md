@@ -141,6 +141,8 @@ So a completion is restored if there is none, and if the next event was created 
 
 If several tasks have got an event at the same time, the user did the one that has a completion, or else the one that was due first. "At the same time" means within a minute, because `StudyManager` creates the events a moment after the completion.
 
+The completion of another trigger can be gone too. The old scheduler deletes the completions of all events that are still to come whenever a task changes, for example its text. If the user did a walk at 9:00 that was due at noon, and the walk changed at 10:00, nothing tells any more whether the walk or an early ECG led to the next ECG. So nothing is restored for an ECG if another trigger that doesn't follow itself changed later, while the event that the user can have done was still to come. For a trigger that repeats, only the events of the day of the change count. The ECG is open again then.
+
 A restored completion is marked with `restored`, because the old scheduler doesn't say whether the user did or skipped the event. It is imported as done ([D37](decisions.md#d37-a-completion-that-the-old-scheduler-has-deleted-is-imported-as-done)).
 Nothing is restored for an event for which something was imported before, also if the user has undone it since. The imported `Task` names the old version for this.
 
@@ -215,8 +217,7 @@ The migration moves the data once and then deletes it ([D39](decisions.md#d39-th
 3. **All completions are in the new scheduler,** also those that are [restored](#tasks-that-follow-others). If the server has refused one, nothing is deleted, and the next start tries again. If one can't be imported at all, for example because the user did it before they [started over](studies.md#moving-from-studymanager), only its task stays, but isn't shown.
 
 **What the device records.** For each moved task, it stores its new id, the task set, and the number of the enrollment. It also stores which completions are [restored](#tasks-that-follow-others), and when the user did them. This is only decided once, when the task moves. Later, the study can have changed what the task follows, and the completions that explain the old versions can be gone, because the old scheduler deletes the completions before the versions. What the user still does on an old screen is added to it, because `StudyManager` can delete that completion before it is imported.
-The device also remembers when the user did each deleted task for the last time. If a task that follows one of them only moves in a later release, nothing is restored for it that happened until then.
-**Accepted:** if the old scheduler itself deletes the last completion of such a task before the task is deleted, a completion can be restored wrongly for the one that follows it. This can't happen in a study, because its tasks move together, and the old scheduler can't express follow-ups in any other way.
+The device also remembers when the user did each deleted task for the last time, or can have done it. If a task that follows one of them only moves in a later release, nothing is restored for it that happened until then.
 
 Everything else stays in the old scheduler: tasks that haven't moved, because an app can still use them there, and completions that weren't imported. A moved task also stays if the task set doesn't have it any more before it could be deleted, for example because a study has removed it. What the user did there last is still imported. The app can ask for these completions, and deletes the rest when it doesn't need the old scheduler any more. The migration has a function for both.
 
