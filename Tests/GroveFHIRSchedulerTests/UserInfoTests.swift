@@ -120,7 +120,11 @@ struct UserInfoTests {
         changed.retries = nil
         #expect(changed.isEmpty)
         #expect(changed.retries == 3)
+        #expect(UserInfo(dictionaryLiteral: ("retries", .json("null"))).retries == 3)
         #expect(changed.isLate)
+        changed.choice = .skip
+        #expect(changed["choice"] == .json("null"))
+        #expect(changed.choice == .skip)
     }
 
     /// Another version of the app can have another type for a property.
@@ -150,7 +154,20 @@ struct UserInfoTests {
     ] as [(TaskDefinition.Value, String)])
     func storedForm(value: TaskDefinition.Value, form: String) throws {
         #expect(try Self.storedForm(of: value) == form)
-        #expect(try Self.version(with: ["key": value]).userInfo["key"] == value)
+        let stored = try #require(try Self.version(with: ["key": value]).userInfo["key"])
+        #expect(stored == value)
+        // It doesn't matter in which form a number is stored.
+        #expect(stored.integer == value.integer || value == .json("3.0"))
+        #expect(stored.decimal == value.decimal || value == .json("3.0"))
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func wholeNumbersAreIntegers() {
+        #expect(TaskDefinition.Value.decimal(3).integer == 3)
+        #expect((2.5 as TaskDefinition.Value).integer == nil)
+        #expect(TaskDefinition.Value.decimal(Decimal(sign: .plus, exponent: 30, significand: 1)).integer == nil)
+        #expect((3 as TaskDefinition.Value).decimal == 3)
     }
 
     /// Values are the same if they mean the same, so another platform can write them in another way.
@@ -200,6 +217,8 @@ struct UserInfoTests {
         #expect(userInfo["deadline"]?.string == text)
         #expect(userInfo.deadline == date)
         #expect(UserInfo(dictionaryLiteral: ("deadline", "2027-01-05T09:00:00+01:00")).deadline == Date(timeIntervalSince1970: 1_799_136_000))
+        #expect(UserInfo(dictionaryLiteral: ("deadline", "2027-01-05T08:00:00.123456789Z")).deadline == Date(timeIntervalSince1970: 1_799_136_000.123))
+        #expect(UserInfo(dictionaryLiteral: ("deadline", "2027-01-05T09:00:59.000000000000000000Z")).deadline == nil)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -241,6 +260,25 @@ extension TaskDefinition.UserInfo {
         case takeWalk
     }
 
+    /// It is `null` in JSON, but it isn't `nil`.
+    fileprivate enum Choice: Codable, Equatable {
+        case answer
+        case skip
+
+        init(from decoder: any Decoder) throws {
+            self = try decoder.singleValueContainer().decodeNil() ? .skip : .answer
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.singleValueContainer()
+            if self == .skip {
+                try container.encodeNil()
+            } else {
+                try container.encode(true)
+            }
+        }
+    }
+
     fileprivate struct DosagePlan: Codable, Equatable {
         var times: [String]
         var dose: Double
@@ -255,6 +293,7 @@ extension TaskDefinition.UserInfo {
     @UserInfoEntry fileprivate var link: URL?
     @UserInfoEntry fileprivate var deadline: Date?
     @UserInfoEntry fileprivate var retries: Optional<Int> = 3 // swiftlint:disable:this syntactic_sugar
+    @UserInfoEntry fileprivate var choice: Choice = .answer
     @UserInfoEntry fileprivate var isLate: Bool = if _isDebugAssertConfiguration() { true } else { true }
     @UserInfoEntry fileprivate var action: Action?
     @UserInfoEntry(key: "dosage-plan") fileprivate var plan: DosagePlan?

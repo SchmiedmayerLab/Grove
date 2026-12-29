@@ -99,7 +99,8 @@ extension TaskDefinition {
         public subscript<Content: Codable>(key: String, as type: Content.Type) -> Content? {
             get {
                 do {
-                    return try values[key]?.decoded(as: type)
+                    // The type can be an optional one itself, for example if it is written as `Optional<Int>`.
+                    return try values[key]?.decoded(as: type).flatMap { Self.isNil($0) ? nil : $0 }
                 } catch {
                     Self.logger.error("The value for '\(key)' in the user info can't be read as \(type): \(error)")
                     return nil
@@ -107,7 +108,7 @@ extension TaskDefinition {
             }
             set {
                 do {
-                    self[key] = try newValue.flatMap { try Value(encoding: $0) }
+                    self[key] = try newValue.flatMap { Self.isNil($0) ? nil : try Value(encoding: $0) }
                 } catch {
                     self[key] = nil
                     problems[key] = "\(error)"
@@ -149,6 +150,14 @@ extension TaskDefinition.UserInfo {
             nil
         }
     }
+
+    /// Whether something is an optional value without content. This can't be seen from its type if that has been given a name, for example.
+    fileprivate static func isNil(_ content: some Any) -> Bool {
+        func isNil(_ optional: some AnyOptional) -> Bool {
+            optional.unwrappedOptional == nil
+        }
+        return (content as? any AnyOptional).map { isNil($0) } ?? false
+    }
 }
 
 
@@ -156,21 +165,15 @@ extension TaskDefinition.UserInfo {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition.Value {
-    /// The result is `nil` if the content is encoded as `null`, such as an optional value in another one.
-    ///
     /// - Parameter content: Anything that is `Codable`. Dates become texts in the form of ISO 8601, because all platforms can read these.
-    fileprivate init?(encoding content: some Encodable) throws {
+    fileprivate init(encoding content: some Encodable) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
             // This fails for a date that isn't within the years 1 to 9999.
             try container.encode(ExchangeInstant.fhirDateTime(date).description)
         }
-        let meaning = try LosslessJSONValue(parsing: encoder.encode(content), allowsAnyMemberName: true)
-        guard meaning != .null else {
-            return nil
-        }
-        self.init(meaning)
+        self.init(try LosslessJSONValue(parsing: encoder.encode(content), allowsAnyMemberName: true))
     }
 
     fileprivate func decoded<Content: Decodable>(as type: Content.Type) throws -> Content? {
@@ -178,7 +181,8 @@ extension TaskDefinition.Value {
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
             let text = try container.decode(String.self)
-            guard let date = try DateTime(text).pointInTime?.date else {
+            // FHIRModels calculates a wrong time if there are too many digits. No platform writes more than nanoseconds.
+            guard text.utf8.count <= "2027-01-05T09:00:00.123456789+01:00".utf8.count, let date = try DateTime(text).pointInTime?.date else {
                 throw DecodingError.dataCorruptedError(in: container, debugDescription: "This isn't a point in time in the form of ISO 8601.")
             }
             return date

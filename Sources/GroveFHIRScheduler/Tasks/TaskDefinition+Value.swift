@@ -34,7 +34,11 @@ extension TaskDefinition {
 
         /// The number, if it is a whole one that fits into an `Int` on this device.
         public var integer: Int? {
-            if case .integer(let value) = self { value } else { nil }
+            switch self {
+            case .integer(let value): value
+            case .decimal(let value): Int(value.description)
+            default: nil
+            }
         }
 
         /// The number, whether it is a whole one or not.
