@@ -13,11 +13,39 @@ import Synchronization
 /// The open streams of a backend.
 @available(iOS 18, macOS 15, watchOS 11, *)
 package final class BackendSubscribers: Sendable {
-    private let continuations = Mutex<[UUID: AsyncStream<FHIRScheduler.BackendUpdate>.Continuation]>([:])
+    /// The streams that are open at one moment.
+    package struct Streams: Sendable {
+        /// Increases when a stream is opened while no other one is open.
+        package fileprivate(set) var connection = 0
+        fileprivate var continuations: [UUID: AsyncStream<FHIRScheduler.BackendUpdate>.Continuation] = [:]
+
+        /// Sends an update to these streams, and not to one that was opened later.
+        ///
+        /// - Returns: Whether at least one of them was still open.
+        @discardableResult
+        package func send(_ update: FHIRScheduler.BackendUpdate) -> Bool {
+            var isSent = false
+            for continuation in continuations.values {
+                if case .enqueued = continuation.yield(update) {
+                    isSent = true
+                }
+            }
+            return isSent
+        }
+    }
+
+    /// Nothing may be sent while this is locked: a task that is cancelled closes its stream while Swift has locked the task, and sending something to it
+    /// needs both locks in the other order.
+    private let streams = Mutex(Streams())
+
+    /// The streams that are open now.
+    package var current: Streams {
+        streams.withLock { $0 }
+    }
 
     /// Whether no stream is open.
     package var isEmpty: Bool {
-        continuations.withLock { $0.isEmpty }
+        streams.withLock { $0.continuations.isEmpty }
     }
 
     package init() {}
@@ -34,10 +62,13 @@ package final class BackendSubscribers: Sendable {
         let (stream, continuation) = AsyncStream.makeStream(of: FHIRScheduler.BackendUpdate.self)
         let id = UUID()
         continuation.onTermination = { [weak self] _ in
-            self?.continuations.withLock { _ = $0.removeValue(forKey: id) }
+            self?.streams.withLock { _ = $0.continuations.removeValue(forKey: id) }
             onClose()
         }
-        continuations.withLock { $0[id] = continuation }
+        streams.withLock { streams in
+            streams.connection += streams.continuations.isEmpty ? 1 : 0
+            streams.continuations[id] = continuation
+        }
         Task {
             if let snapshot = await current() {
                 continuation.yield(.snapshot(snapshot))
@@ -51,12 +82,6 @@ package final class BackendSubscribers: Sendable {
     /// - Returns: Whether at least one of them was still open.
     @discardableResult
     package func send(_ update: FHIRScheduler.BackendUpdate) -> Bool {
-        var isSent = false
-        for continuation in continuations.withLock({ Array($0.values) }) {
-            if case .enqueued = continuation.yield(update) {
-                isSent = true
-            }
-        }
-        return isSent
+        current.send(update)
     }
 }

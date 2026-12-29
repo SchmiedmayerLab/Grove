@@ -11,7 +11,6 @@ package import Foundation
 import GroveFHIRContract
 package import GroveFHIRScheduler
 import GroveFoundation
-import Synchronization
 
 
 /// Stores the scheduler's resources on a custom server, and works offline.
@@ -40,13 +39,6 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
         var cursor: String?
     }
 
-    /// The streams that somebody reads. A connection lasts as long as there is at least one.
-    private struct Streams {
-        var number = 0
-        /// The number of the current or last connection.
-        var connection = 0
-    }
-
     /// The server has refused a call, but nobody would hear about it.
     private struct NobodyListens: Error {}
 
@@ -57,8 +49,6 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
     private let isAutomatic: Bool
     private let retryDelay: @Sendable (_ numberOfFailures: Int) -> Duration
     private let subscribers = BackendSubscribers()
-    /// This isn't a part of the actor's state, because a stream can be closed and another one opened before the actor hears about it.
-    nonisolated private let streams = Mutex(Streams())
     /// Held during a request, so that nothing else changes the copy meanwhile.
     private let requestLock = AsyncSemaphore()
 
@@ -86,29 +76,17 @@ package actor CustomServerBackend: FHIRScheduler.Backend {
         unsent.reduce(into: copy.resources) { $0.load($1.call) }
     }
 
-    private var isOpen: Bool {
-        streams.withLock { $0.number > 0 }
-    }
-
     /// Whether the device has got everything that the server had when the current connection began.
     private var isCaughtUp: Bool {
-        caughtUpConnection == streams.withLock { $0.connection }
+        caughtUpConnection == subscribers.current.connection
     }
 
     nonisolated package var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
-        streams.withLock { streams in
-            streams.connection += streams.number == 0 ? 1 : 0
-            streams.number += 1
-        }
-        return subscribers.makeStream {
+        subscribers.makeStream {
             await self.open()
         } onClose: { [weak self] in
-            guard let self else {
-                return
-            }
-            streams.withLock { $0.number -= 1 }
             Task {
-                await self.closeIfUnused()
+                await self?.closeIfUnused()
             }
         }
     }
@@ -200,7 +178,7 @@ extension CustomServerBackend {
 
     /// Gets everything that is new on the server.
     private func fetch() async throws {
-        let connection = streams.withLock { $0.connection }
+        let connection = subscribers.current.connection
         var new = copy
         var hasMore = true
         while hasMore {
@@ -258,7 +236,7 @@ extension CustomServerBackend {
 
     /// Exchanges everything with the server in the background, and tries again until that has worked.
     private func synchronize() {
-        guard isAutomatic, isOpen, !isStopped, synchronization == nil else {
+        guard isAutomatic, !subscribers.isEmpty, !isStopped, synchronization == nil else {
             return
         }
         let id = UUID()
@@ -303,7 +281,7 @@ extension CustomServerBackend {
     }
 
     private func closeIfUnused() {
-        if !isOpen {
+        if subscribers.isEmpty {
             synchronization?.task.cancel()
             synchronization = nil
         }
@@ -363,11 +341,10 @@ extension CustomServerBackend {
     private func publish() -> FHIRScheduler.Snapshot {
         generation += 1
         hasData = true
-        // No connection can begin in the meantime. Otherwise, its stream could get a snapshot that says that the last connection was caught up.
-        return streams.withLock { streams in
-            let snapshot = snapshot(isCaughtUp: caughtUpConnection == streams.connection)
-            subscribers.send(.snapshot(snapshot))
-            return snapshot
-        }
+        // A new connection can begin while the snapshot is created. Its stream must not get this one, which can say that the last connection was caught up.
+        let streams = subscribers.current
+        let snapshot = snapshot(isCaughtUp: caughtUpConnection == streams.connection)
+        streams.send(.snapshot(snapshot))
+        return snapshot
     }
 }
