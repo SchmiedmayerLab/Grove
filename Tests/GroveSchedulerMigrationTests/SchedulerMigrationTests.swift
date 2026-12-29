@@ -410,8 +410,6 @@ struct SchedulerMigrationTests {
             #expect(!device.new.pendingChanges.isEmpty)
             #expect(try device.oldEvents.isEmpty)
             #expect(try device.old.queryAllOutcomes().count == 2)
-            // The server can still refuse a completion, which has to be read once more then.
-            #expect(device.old.movedTasks.finished.isEmpty)
         }
         await backend.send()
         await backend.setOnline(false)
@@ -425,6 +423,39 @@ struct SchedulerMigrationTests {
             try await eventually { try device.old.queryAllTasks().isEmpty }
             #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
         }
+    }
+
+    /// The user completes something on a screen of the old scheduler while its task moves, and the app is closed right after that.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionThatIsImportedAtTheNextStart() async throws {
+        let directory = makeDirectory()
+        let backend = await SimulatedServerBackend(server: SimulatedServer(), isOnline: true)
+        do {
+            let device = try makeDeviceWithTwoTasks(backend, persistence: .onDisk(directory: directory))
+            let event = try #require(try device.old.queryEvents(for: Device.date(0)..<Device.date(1)).first { $0.task.id == "bp" })
+            try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+            await backend.send()
+            device.new.disconnect()
+            try event.complete(ignoreCompletionPolicy: true)
+            try device.old.context.save()
+        }
+        let occurrences = ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00 done", "walk 0 09:00"]
+        do {
+            let device = Device(backend, persistence: .onDisk(directory: directory))
+            try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+            #expect(device.newOccurrences == occurrences)
+            // The server can still refuse the completion, which has to be read once more then.
+            #expect(device.new.pendingChanges.count == 1)
+            #expect(device.old.movedTasks.finished.isEmpty)
+            #expect(try device.old.queryAllOutcomes().count == 3)
+            await backend.send()
+            device.new.disconnect()
+        }
+        let device = Device(backend, persistence: .onDisk(directory: directory))
+        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+        #expect(device.newOccurrences == occurrences)
+        #expect(try device.old.queryAllTasks().isEmpty)
     }
 
     /// What the user has done before they started over has no place in the new scheduler. The app has to decide about it.
@@ -504,10 +535,13 @@ struct SchedulerMigrationTests {
 
     /// What the old scheduler has belongs to the enrollment before, so it says nothing about the new one.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func tasksAfterStartingOverCountFromThatDay() async throws {
+    @Test(arguments: [false, true])
+    func tasksAfterStartingOverCountFromThatDay(hasMovedBefore: Bool) async throws {
         let device = Device()
         try device.createOldTask(since: -60, .daily(interval: 14, hour: 9, minute: 0, startingAt: Device.date(-60)))
+        if hasMovedBefore {
+            #expect(try await device.migrate(TaskDefinition("bp-1", .daily(every: 14, at: "09:00")), renamed: ["bp": "bp-1"]) == .done)
+        }
         let start = device.today.adding(days: -10)
         var tasks = [TaskDefinition("bp-2", .daily(every: 7, at: "09:00", starting: .on(start))), TaskDefinition("survey", .once(on: start, at: "09:00"))]
         for index in tasks.indices {
@@ -524,7 +558,7 @@ struct SchedulerMigrationTests {
             preparation: nil,
             since: start
         ) == .done)
-        #expect(device.newOccurrences == ["bp-2 -10 09:00", "survey -10 09:00", "bp-2 -3 09:00"])
+        #expect(device.newOccurrences.filter { !$0.hasPrefix("bp-1") } == ["bp-2 -10 09:00", "survey -10 09:00", "bp-2 -3 09:00"])
         #expect(try device.oldEvents.isEmpty)
     }
 
