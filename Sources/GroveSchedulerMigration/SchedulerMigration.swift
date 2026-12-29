@@ -111,11 +111,12 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     ///
     /// If the server can't be reached, this returns `TaskSetStatus.waiting`, and the tasks stay in the old scheduler until it can.
     ///
-    /// Moved tasks are deleted in the old scheduler as soon as nothing can get lost any more: the app was started again, and the server has confirmed
-    /// everything. A task stays there if one of its outcomes couldn't be imported, see ``unimportedOutcomes()``.
+    /// Moved tasks are deleted in the old scheduler when the app was started again and the server has confirmed everything. A task stays there if one of its
+    /// outcomes couldn't be imported, see ``unimportedOutcomes()``. Values that an app has attached to tasks and outcomes aren't imported, and are deleted with
+    /// them.
     ///
     /// Everything in the old scheduler moves to the user who is signed in when you call this. If different people can sign in on a device, call
-    /// ``deleteEarlierData()`` when someone signs out. Otherwise, the next user gets what hasn't moved yet.
+    /// ``deleteEarlierData()`` when someone signs out. Otherwise, the next user gets everything that hasn't been deleted yet.
     ///
     /// - Parameters:
     ///   - tasks: All tasks of the set, also those that have moved before.

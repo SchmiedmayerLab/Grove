@@ -195,7 +195,7 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
     private var outcomeObservers: [UUID: @MainActor (Outcome) -> Void] = [:]
     /// The tasks that another scheduler shows now.
     package private(set) var movedTasks = MovedTasks()
-    /// The ids of the tasks that this scheduler hasn't shown since the app was started, because they had moved before. Nothing in the app can still use them.
+    /// The ids of the tasks that had moved before the app was started. They haven't had any events since then that a screen could still show.
     package private(set) var tasksMovedBeforeStart: Set<String> = []
     /// Whether there is a record of moved tasks that couldn't be read when the app started.
     private var hasUnreadableMovedTasks = false
@@ -989,7 +989,8 @@ extension Scheduler {
     /// This scheduler leaves out tasks that were moved with `GroveSchedulerMigration`, in all later versions of the app. If a release has to go back to this
     /// scheduler, call this when the app starts, register the tasks here again, and don't move them.
     ///
-    /// - Important: Moved tasks are deleted the next time that the app starts, together with what the user has done. This only shows what is still there.
+    /// - Important: Moved tasks are deleted the next time that the app starts, together with what the user has done. This only shows what is still there. An app
+    ///     can still get them with ``queryTasks(for:predicate:sortBy:fetchLimit:prefetchOutcomes:)-(ClosedRange<Date>,_,_,_,_)`` until then, and must not keep them.
     public func showMovedTasksAgain() throws {
         try updateMovedTasks { $0 = MovedTasks() }
     }

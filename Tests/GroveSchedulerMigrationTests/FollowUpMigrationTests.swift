@@ -405,6 +405,42 @@ struct FollowUpMigrationTests {
         #expect(participant.occurrences == ["first -12 done", "ecg -7 done", "ecg -2 done", "ecg 3 open"])
     }
 
+    /// The ECG moves in a later release than the walk. The walk is deleted by then, so nothing tells that it was the walk that led to another ECG.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [1, 2])
+    func followUpThatMovesLaterThanItsTrigger(startsBefore: Int) async throws {
+        // The old scheduler can still use it after this test.
+        let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        let walk = TaskDefinition("walk", .daily(at: "06:00"))
+        let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: "walk", days: 5), .init(task: "ecg", days: 5)])))
+        for start in 0..<(startsBefore + 3) {
+            let device = Device(backend, persistence: .onDisk(directory: directory))
+            if start == 0 {
+                try device.createOldTask("walk", since: -14, .daily(hour: 6, minute: 0, startingAt: Device.date(-14)))
+                for day in [-13, -10] {
+                    try device.completeOldEvents("walk", on: day)
+                    let outcome = try #require(try device.old.queryAllOutcomes().first { LocalDate($0.occurrenceStartDate) == device.today.adding(days: Int64(day)) })
+                    outcome.setValue(forKey: \.completionDate, to: Device.date(day, hour: 6))
+                    try device.old.createOrUpdateTask(
+                        id: "ecg",
+                        title: "Title",
+                        instructions: "Instructions",
+                        schedule: .once(at: Device.date(day + 5, hour: 12)),
+                        effectiveFrom: Device.date(day, hour: 6)
+                    )
+                }
+                try device.old.context.save()
+            }
+            if start < startsBefore {
+                try await device.migrate(walk)
+            } else {
+                try await device.migrate(walk, ecg, revision: 2)
+                #expect(device.newOccurrences.filter { $0.hasSuffix("done") } == ["walk -13 06:00 done", "walk -10 06:00 done"])
+            }
+        }
+    }
+
     /// The old scheduler deletes the outcomes first and then the tasks, and the app can be closed in between. The versions that are left look as if the old
     /// scheduler had deleted the outcomes because the user did an ECG early.
     ///

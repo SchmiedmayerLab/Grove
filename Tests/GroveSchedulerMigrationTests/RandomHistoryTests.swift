@@ -8,6 +8,7 @@
 
 import Foundation
 @testable import GroveFHIRScheduler
+import GroveFHIRSchedulerTesting
 @_spi(APISupport) @_spi(TestingSupport) @testable import GroveScheduler
 @testable import GroveSchedulerMigration
 import Testing
@@ -152,5 +153,96 @@ struct RandomHistoryTests {
                 #expect(!open.contains { $0 < device.today }, "seed \(seed)")
             }
         }
+    }
+
+    /// Creates a daily task, one that is due every 3 days, and a first ECG that leads to others, and completes some of them in the past.
+    ///
+    /// The ECGs are recorded as `StudyManager` does it. The old scheduler deletes the outcomes of those that were done before noon.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private func createHistory(in device: Device, startingOn start: Int, using generator: inout Generator) throws {
+        try device.createOldTask("bp", since: start, .daily(hour: 9, minute: 0, startingAt: Device.date(start)))
+        try device.createOldTask("walk", since: start, .daily(interval: 3, hour: 18, minute: 0, startingAt: Device.date(start)))
+        try device.createOldTask("first", since: start, .once(at: Device.date(start + 1, hour: 12)))
+        for event in try device.old.queryEvents(for: Device.date(start)..<Device.date(0)) where event.task.id != "first" && Bool.random(using: &generator) {
+            try event.complete(ignoreCompletionPolicy: true).setValue(forKey: \.completionDate, to: event.occurrence.start)
+        }
+        var day = start + 1
+        while day < 0 {
+            let date = Device.date(day, hour: Int.random(in: 6...20, using: &generator))
+            let events = try device.old.queryEvents(for: Device.date(-1000)..<Device.date(1000), predicate: #Predicate { $0.id == "first" || $0.id == "ecg" })
+            let outcome = try #require(events.last { !$0.isCompleted }).complete(ignoreCompletionPolicy: true)
+            outcome.setValue(forKey: \.completionDate, to: date)
+            try device.old.createOrUpdateTask(
+                id: "ecg",
+                title: "Title",
+                instructions: "Instructions",
+                schedule: .once(at: Device.date(day + 5, hour: 12)),
+                effectiveFrom: date,
+                shadowedOutcomesHandling: .delete
+            )
+            day += Int.random(in: 1...9, using: &generator)
+        }
+        try device.old.context.save()
+    }
+
+    /// The app is started several times, online or not, and closed while it deletes the old data. The result has to be the same as if nothing had been deleted.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func deletingTheOldDataChangesNothing() async throws {
+        var numberOfInterruptions = 0
+        for seed in 0..<UInt64(12) {
+            var generator = Generator(state: seed)
+            let start = -Int.random(in: 12...40, using: &generator)
+            let historySeed = generator.next()
+            let tasks = [
+                TaskDefinition("bp", .daily(at: "09:00")),
+                TaskDefinition("walk", .daily(every: 3, at: "18:00")),
+                TaskDefinition("first", .once(on: LocalDate(Device.date(start + 1)), at: "12:00")),
+                TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: "first", days: 5), .init(task: "ecg", days: 5)])))
+            ]
+            func describe(_ device: Device) -> [String] {
+                device.new.occurrences(in: device.today.adding(days: -100)...device.today.adding(days: 30)).map { "\($0.id) \($0.state)" }
+            }
+            let reference = Device()
+            var history = Generator(state: historySeed)
+            try createHistory(in: reference, startingOn: start, using: &history)
+            #expect(try await reference.migration.register(tasks, as: Device.set, revision: 1) == .done)
+
+            // The old scheduler can still use it after this test.
+            let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+            let backend = await SimulatedServerBackend(server: SimulatedServer(), isOnline: true)
+            let numberOfStarts = Int.random(in: 3...5, using: &generator)
+            for index in 0..<numberOfStarts {
+                let device = Device(backend, persistence: .onDisk(directory: directory))
+                if index == 0 {
+                    history = Generator(state: historySeed)
+                    try createHistory(in: device, startingOn: start, using: &history)
+                }
+                await backend.setOnline(index == numberOfStarts - 1 || Int.random(in: 0..<3, using: &generator) > 0)
+                let status = try await device.migration.register(tasks, as: Device.set, revision: 1)
+                await backend.send()
+                await device.new.refresh()
+                let movedTasks = device.old.movedTasks
+                if status == .done, movedTasks.ids.count == tasks.count, movedTasks.finished.isEmpty, device.new.pendingChanges.isEmpty, Bool.random(using: &generator) {
+                    // The next start gets this far, and is interrupted before the versions are deleted too.
+                    try device.old.updateMovedTasks { movedTasks in
+                        for id in movedTasks.ids {
+                            movedTasks.finish(id)
+                        }
+                    }
+                    let context = try device.old.context
+                    try device.old.queryAllOutcomes().forEach(context.delete)
+                    try context.save()
+                    numberOfInterruptions += 1
+                }
+                // The app is closed, so nothing of it goes on.
+                device.new.disconnect()
+            }
+            let device = Device(backend, persistence: .onDisk(directory: directory))
+            #expect(try await device.migration.register(tasks, as: Device.set, revision: 1) == .done, "seed \(seed)")
+            #expect(describe(device) == describe(reference), "seed \(seed)")
+            #expect(try device.old.queryAllTasks().isEmpty, "seed \(seed)")
+        }
+        #expect(numberOfInterruptions > 0)
     }
 }

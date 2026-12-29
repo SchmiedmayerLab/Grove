@@ -23,13 +23,13 @@ struct EarlierSchedulerTests {
 
         private(set) var numberOfImports = 0
 
-        func adapt(_ definition: TaskDefinition, today: LocalDate, for user: String) throws -> TaskDefinition {
+        func adapt(_ definition: TaskDefinition, today: LocalDate) throws -> TaskDefinition {
             var definition = definition
             definition.firstDay = today.adding(days: -Self.numberOfDays)
             return definition
         }
 
-        func completions(of user: String) throws -> [EarlierCompletion] {
+        func completions(for user: String) throws -> [EarlierCompletion] {
             (1...Self.numberOfDays).map { day in
                 let date = LocalDate(.now).adding(days: -day)
                 let start = TimeZone.current.date(of: date, at: "09:00")
@@ -45,7 +45,7 @@ struct EarlierSchedulerTests {
             }
         }
 
-        func didImportCompletions(of tasks: Set<String>) throws {
+        func didImport(_ completions: Set<String>, of tasks: Set<String>, isConfirmed: Bool) throws {
             numberOfImports += 1
         }
     }

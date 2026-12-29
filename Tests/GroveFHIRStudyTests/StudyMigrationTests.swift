@@ -196,6 +196,27 @@ struct StudyMigrationTests {
         #expect(device.newOccurrences().filter { $0.hasPrefix("110") } == ["110 -18", "110 -4", "110 10"])
     }
 
+    /// The tasks have moved, and the study gets another one. `StudyManager` can learn this first, and registers the task in the old scheduler.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true])
+    func taskThatTheStudyGetsLater(isManagerFirst: Bool) async throws {
+        let device = Device()
+        let participation = StudyParticipation(joinedOn: device.today.adding(days: -18))
+        try await device.manager.enroll(in: study(), enrollmentDate: Device.date(-18))
+        #expect(try await device.migration.register(study(), for: participation) == .done)
+        let newStudy = try study { study in
+            study.revision = 2
+            study.addSchedule(140, of: 1, .repeated(.weekly(weekday: nil, hour: 0)))
+        }
+        if isManagerFirst {
+            try await device.manager.informAboutStudies([newStudy])
+            #expect(try device.oldEvents.contains("140 -18"))
+        }
+        #expect(try await device.migration.register(newStudy, for: participation) == .done)
+        #expect(device.newOccurrences().filter { $0.hasPrefix("140") } == ["140 3", "140 10", "140 17"])
+        #expect(try device.oldEvents.isEmpty)
+    }
+
     /// The user has left and joined again before this device is updated. Nothing in between was missed.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

@@ -34,25 +34,25 @@ struct MovingTasks: EarlierScheduler {
     /// Why the user skipped a task, or `nil` if they did it.
     let skipReason: @MainActor (Outcome) -> CodeableConcept?
 
-    /// Whether the old scheduler has one of the tasks.
-    private var hasTasks: Bool {
-        get throws {
-            let ids = Array(newIDs.keys)
-            var descriptor = FetchDescriptor<EarlierTask>(predicate: #Predicate { ids.contains($0.id) })
-            descriptor.fetchLimit = 1
-            return try !scheduler.context.fetch(descriptor).isEmpty
-        }
-    }
-
     func adapt(_ definition: TaskDefinition, today: LocalDate) throws -> TaskDefinition {
         var definition = definition
         let ids = newIDs.filter { $0.value == definition.id }.map(\.key)
-        let versions = try scheduler.context.fetch(FetchDescriptor<EarlierTask>(
+        let allVersions = try scheduler.context.fetch(FetchDescriptor<EarlierTask>(
             predicate: #Predicate { ids.contains($0.id) },
             sortBy: [SortDescriptor(\.effectiveFrom)]
         ))
-        // The user already had the other tasks. They would see a new one as missed since the day on which they joined the study.
-        definition.appliesFromEarliestDay = try definition.appliesFromEarliestDay && !hasTasks
+        let versions = allVersions.filter(belongsToCurrentTasks)
+        if definition.appliesFromEarliestDay {
+            // The old scheduler doesn't have moved tasks any more after they were deleted.
+            let hasMovedOthers = try scheduler.updateMovedTasks().newIDs.contains { newIDs[$0.key] == $0.value && $0.value != definition.id }
+            definition.appliesFromEarliestDay = try !hasMovedOthers && !hasTask(Array(newIDs.keys))
+            let others = newIDs.filter { $0.value != definition.id }.map(\.key)
+            if try hasMovedOthers || hasTask(others, createdBefore: today),
+               versions.allSatisfy({ LocalDate($0.effectiveFrom) >= today && $0.outcomes.isEmpty }) {
+                // The study has got this task only now. The user would see it as missed since the day on which they joined.
+                return definition
+            }
+        }
         if triggers[definition.id] != nil {
             // The user has done the first trigger on that day, so every follow-up that the old scheduler has shown is on that day or later.
             let dates = try ids.flatMap { id in
@@ -114,7 +114,7 @@ struct MovingTasks: EarlierScheduler {
                     movedTasks.remove(id)
                     continue
                 }
-                movedTasks.insert(id)
+                movedTasks.insert(id, as: newID)
                 if isConfirmed, unusedTasks.contains(id) {
                     movedTasks.finish(id)
                 }
@@ -123,6 +123,17 @@ struct MovingTasks: EarlierScheduler {
         if isConfirmed {
             try deleteTasks(movedTasks.finished.intersection(newIDs.keys), importedAs: completions)
         }
+    }
+
+    /// Whether the old scheduler has a version of one of the tasks that belongs to the current ones.
+    private func hasTask(_ ids: [String], createdBefore date: LocalDate? = nil) throws -> Bool {
+        let start = earliestDate.map { TimeZone.current.start(of: $0) } ?? .distantPast
+        let end = date.map { TimeZone.current.start(of: $0) } ?? .distantFuture
+        var descriptor = FetchDescriptor<EarlierTask>(predicate: #Predicate { task in
+            ids.contains(task.id) && start <= task.effectiveFrom && task.effectiveFrom < end
+        })
+        descriptor.fetchLimit = 1
+        return try !scheduler.context.fetch(descriptor).isEmpty
     }
 
     /// Deletes tasks that have moved. One with an outcome that wasn't imported stays, so that nothing gets lost.
@@ -259,7 +270,11 @@ extension MovingTasks {
     ///
     /// Nothing else is restored, because it wouldn't be certain. If the next event was created after the time of this one, there would still be an outcome.
     private func deletedCompletions(for user: String, without finished: Set<String>, outcomes: [Outcome]) throws -> [EarlierCompletion] {
-        let followUps = try newIDs.filter { triggers[$0.value] != nil && !finished.contains($0.key) }.map { try followUp($0.key, movingTo: $0.value) }
+        // If a trigger can have been deleted already, nothing tells whether the user has done that one or the task itself.
+        let finishedTriggers = Set(finished.compactMap { newIDs[$0] })
+        let followUps = try newIDs
+            .filter { !finished.contains($0.key) && triggers[$0.value]?.subtracting([$0.value]).isDisjoint(with: finishedTriggers) == true }
+            .map { try followUp($0.key, movingTo: $0.value) }
         let versionsWithOutcome = Set(outcomes.map(\.task.persistentModelID))
         var done = outcomes.compactMap { outcome in newIDs[outcome.task.id].map { (task: $0, date: outcome.completionDate) } }
         var restored: [EarlierCompletion] = []

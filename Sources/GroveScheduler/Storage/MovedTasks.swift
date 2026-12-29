@@ -19,12 +19,17 @@ package struct MovedTasks: Codable, Hashable, Sendable {
     /// The name of the file next to the scheduler's database.
     private static let filename = "moved-tasks.json"
 
-    /// The ids of the moved tasks.
-    package private(set) var ids: Set<String> = []
+    /// The ids that the moved tasks have in the other scheduler, by their ids in this one.
+    package private(set) var newIDs: [String: String] = [:]
     /// The ids of the moved tasks that the other scheduler doesn't need any more, because it has stored everything safely.
     ///
     /// They are deleted. This can be interrupted, and what is left then doesn't tell any more what the user has done.
     package private(set) var finished: Set<String> = []
+
+    /// The ids of the moved tasks.
+    package var ids: Set<String> {
+        Set(newIDs.keys)
+    }
 
     package init() {}
 
@@ -47,8 +52,8 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         try JSONEncoder().encode(self).write(to: directory.appending(component: Self.filename), options: options)
     }
 
-    package mutating func insert(_ id: String) {
-        ids.insert(id)
+    package mutating func insert(_ id: String, as newID: String) {
+        newIDs[id] = newID
     }
 
     package mutating func finish(_ id: String) {
@@ -56,7 +61,7 @@ package struct MovedTasks: Codable, Hashable, Sendable {
     }
 
     package mutating func remove(_ id: String) {
-        ids.remove(id)
+        newIDs[id] = nil
         finished.remove(id)
     }
 }

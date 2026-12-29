@@ -468,6 +468,64 @@ struct SchedulerMigrationTests {
         }
     }
 
+    /// A task that is new in a study was due before the user had it, so it isn't stored. This stays the same when the old data is gone.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func newTaskOfAStudyDoesNotComeBack() async throws {
+        let directory = makeDirectory()
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        for start in 0..<4 {
+            let device = Device(backend, persistence: .onDisk(directory: directory))
+            if start == 0 {
+                try device.createOldTask(since: -9, .daily(hour: 9, minute: 0, startingAt: Device.date(-9)))
+                // The old scheduler has got this one only today, so the user has never seen it.
+                try device.createOldTask("walk", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(-9)))
+                try device.old.context.save()
+            }
+            var tasks = [
+                TaskDefinition("bp", .daily(at: "09:00", starting: .on(device.today.adding(days: -9)))),
+                TaskDefinition("walk", .daily(at: "09:00", starting: .on(device.today.adding(days: -9)))),
+                TaskDefinition("survey", .once(on: device.today.adding(days: -5), at: "09:00"))
+            ]
+            for index in tasks.indices {
+                tasks[index].earliestDay = device.today.adding(days: -9)
+                tasks[index].appliesFromEarliestDay = true
+            }
+            for _ in 0..<2 {
+                #expect(try await device.migration.register(tasks, as: Device.set, revision: 1) == .done)
+                #expect(device.newOccurrences.filter { !$0.hasPrefix("bp") } == ["walk 0 09:00"])
+                #expect(device.newOccurrences.count == 11)
+            }
+            #expect(try device.old.queryAllTasks().isEmpty == (start > 0))
+        }
+    }
+
+    /// What the old scheduler has belongs to the enrollment before, so it says nothing about the new one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func tasksAfterStartingOverCountFromThatDay() async throws {
+        let device = Device()
+        try device.createOldTask(since: -60, .daily(interval: 14, hour: 9, minute: 0, startingAt: Device.date(-60)))
+        let start = device.today.adding(days: -10)
+        var tasks = [TaskDefinition("bp-2", .daily(every: 7, at: "09:00", starting: .on(start))), TaskDefinition("survey", .once(on: start, at: "09:00"))]
+        for index in tasks.indices {
+            tasks[index].earliestDay = start
+            tasks[index].appliesFromEarliestDay = true
+        }
+        #expect(try await device.migration.register(
+            tasks,
+            as: Device.set,
+            revision: 1,
+            run: 2,
+            renamed: ["bp": "bp-2"],
+            afterEnding: [],
+            preparation: nil,
+            since: start
+        ) == .done)
+        #expect(device.newOccurrences == ["bp-2 -10 09:00", "survey -10 09:00", "bp-2 -3 09:00"])
+        #expect(try device.oldEvents.isEmpty)
+    }
+
     /// An app that lets different people sign in deletes the data when someone signs out.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
