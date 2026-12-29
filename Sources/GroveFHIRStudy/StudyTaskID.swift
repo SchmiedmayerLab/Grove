@@ -11,41 +11,26 @@ public import GroveFHIRScheduler
 public import GroveStudyDefinition
 
 
-/// The part of a study that a task comes from.
+/// The schedule of a study that a task comes from.
 ///
-/// An app uses this to find out what the user has to do for an occurrence:
-///
-/// ```swift
-/// if let id = StudyTaskID(occurrence.id.task), let component = study.studyDefinition.component(withId: id.component) {
-///     // Show the questionnaire, the article or the test.
-/// }
-/// ```
-///
-/// The component can be missing, because the study doesn't have it any more, or because another device has a newer version of the study already. The user can't
-/// do such a task on this device.
+/// To find out what the user has to do for a task, use `StudyDefinition.component(for:in:)`.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public struct StudyTaskID: Hashable, Sendable {
     private static let prefix = "study"
 
     /// The number of the enrollment that the task belongs to, see ``StudyParticipation/Period/enrollment``.
     public let enrollment: Int
-    /// The id of the study.
-    public let study: StudyDefinition.ID
-    /// The id of the study component that the user has to do.
-    public let component: StudyDefinition.Component.ID
-    /// The id of the component's schedule. A component can have several.
+    /// The id of the schedule.
     public let schedule: StudyDefinition.ComponentSchedule.ID
 
     /// The value of the task's identifier.
     var value: String {
-        ([Self.prefix, String(enrollment)] + [study, component, schedule].map(\.lowercase)).joined(separator: ".")
+        [Self.prefix, String(enrollment), schedule.lowercase].joined(separator: ".")
     }
 
-    init(enrollment: Int, study: StudyDefinition.ID, schedule: StudyDefinition.ComponentSchedule) {
+    init(enrollment: Int, schedule: StudyDefinition.ComponentSchedule.ID) {
         self.enrollment = enrollment
-        self.study = study
-        self.component = schedule.componentId
-        self.schedule = schedule.id
+        self.schedule = schedule
     }
 
     /// Reads the identifier of a task.
@@ -53,18 +38,43 @@ public struct StudyTaskID: Hashable, Sendable {
     /// - Returns: `nil` if the task doesn't come from a study.
     public init?(_ task: TaskIdentifier) {
         let parts = task.value.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 5, parts[0] == Self.prefix,
-              let enrollment = Int(parts[1]), enrollment > 0,
-              let study = UUID(uuidString: parts[2]), let component = UUID(uuidString: parts[3]), let schedule = UUID(uuidString: parts[4]) else {
+        guard parts.count == 3, parts[0] == Self.prefix,
+              let enrollment = Int(parts[1]), enrollment > 0, let schedule = UUID(uuidString: parts[2]) else {
             return nil
         }
-        self.enrollment = enrollment
-        self.study = study
-        self.component = component
-        self.schedule = schedule
+        self.init(enrollment: enrollment, schedule: schedule)
         guard value == task.value else {
             return nil
         }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension StudyDefinition {
+    /// The component of the study that the user has to do for an occurrence.
+    ///
+    /// ```swift
+    /// switch study.studyDefinition.component(for: occurrence, in: participation) {
+    /// case .questionnaire(let component): // Ask the questions.
+    /// case .informational(let component): // Show the article.
+    /// case .timedWalkingTest(let component): // Start the test.
+    /// case .customActiveTask(let component): // Start the active task.
+    /// case .healthDataCollection, nil: // There is nothing to do.
+    /// }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - occurrence: The occurrence.
+    ///   - participation: When the user takes part in the study.
+    /// - Returns: `nil` if the user can't do this on this device. The occurrence doesn't come from this study, or it belongs to an earlier enrollment. Or the study
+    ///     doesn't have the component, because it was removed, or because another device already has a newer version of the study.
+    public func component(for occurrence: TaskOccurrence, in participation: StudyParticipation) -> Component? {
+        guard let task = StudyTaskID(occurrence.id.task), task.enrollment == participation.periods.last?.enrollment,
+              let id = occurrence.version?.component.flatMap(Component.ID.init(canonicalURL:)) else {
+            return nil
+        }
+        return component(withId: id)
     }
 }
 
@@ -73,5 +83,18 @@ extension UUID {
     /// The id as all platforms write it in stored data. Swift itself uses uppercase letters.
     var lowercase: String {
         uuidString.lowercased()
+    }
+
+    /// The canonical URL of the study component with this id.
+    var canonicalURL: String {
+        "urn:uuid:" + lowercase
+    }
+
+    /// Reads the canonical URL of a study component.
+    fileprivate init?(canonicalURL: String) {
+        guard let id = UUID(uuidString: String(canonicalURL.dropFirst("urn:uuid:".count))), id.canonicalURL == canonicalURL else {
+            return nil
+        }
+        self = id
     }
 }

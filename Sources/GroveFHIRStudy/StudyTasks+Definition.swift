@@ -35,14 +35,14 @@ extension TaskDefinition {
         }
         let (title, instructions) = try Self.texts(of: component, in: study)
         self.init(
-            id: StudyTaskID(enrollment: enrollment.number, study: study.id, schedule: schedule).value,
+            id: StudyTaskID(enrollment: enrollment.number, schedule: schedule.id).value,
             title: title,
             instructions: instructions,
             category: category,
             schedule: try TaskSchedule(schedule, of: study.studyDefinition, for: enrollment),
             completionPolicy: CompletionPolicy(schedule.completionPolicy),
             reminder: try Reminder(schedule.notifications),
-            component: "urn:uuid:" + component.id.lowercase
+            component: component.id.canonicalURL
         )
         isEndPartOfRevision = false
         do {
@@ -144,7 +144,7 @@ extension TaskSchedule {
             try self.init(pattern, starting: try enrollment.start.adding(offset), ending: end)
         case let .once(.event(.completedTask(component), offsetInDays, time)):
             let triggers = Self.triggers(of: schedule, after: component, days: offsetInDays, in: study, for: enrollment)
-            let id = StudyTaskID(enrollment: enrollment.number, study: study.id, schedule: schedule).value
+            let id = StudyTaskID(enrollment: enrollment.number, schedule: schedule.id).value
             guard triggers.contains(where: { $0.task != id }) else {
                 throw .hasNoTrigger
             }
@@ -190,7 +190,7 @@ extension TaskSchedule {
             // Only the first one with an id has a task.
             .filter { ids.insert($0.id).inserted }
             .filter { $0.componentId == component && ($0.id != schedule.id || days > 0) }
-            .map { Trigger(task: StudyTaskID(enrollment: enrollment.number, study: study.id, schedule: $0).value, days: days) }
+            .map { Trigger(task: StudyTaskID(enrollment: enrollment.number, schedule: $0.id).value, days: days) }
     }
 
     /// The date and the time of a task that is due once. Without a time, it takes the whole day.

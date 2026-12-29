@@ -20,8 +20,8 @@ struct StudyTasksTests {
 
     /// The id of the task that a schedule has.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private static func taskID(_ schedule: Int, of component: Int, enrollment: Int = 1) -> String {
-        "study.\(enrollment)." + [TestStudy.id, TestStudy.uuid(component), TestStudy.uuid(schedule)].map { $0.uuidString.lowercased() }.joined(separator: ".")
+    private static func taskID(_ schedule: Int, enrollment: Int = 1) -> String {
+        "study.\(enrollment)." + TestStudy.uuid(schedule).uuidString.lowercased()
     }
 
     /// The tasks of a study with one component and one schedule for each definition.
@@ -56,8 +56,8 @@ struct StudyTasksTests {
         var participation = StudyParticipation(joinedOn: "2027-01-05")
         let tasks = try tasks(of: study, for: participation)
         #expect(tasks.definitions.map(\.id) == [
-            "study.1.abcdef00-0000-4000-8000-0000000000ab.abcdef00-0000-4000-8000-000000000001.abcdef00-0000-4000-8000-000000000002",
-            "study.1.abcdef00-0000-4000-8000-0000000000ab.abcdef00-0000-4000-8000-000000000001.abcdef00-0000-4000-8000-000000000003"
+            "study.1.abcdef00-0000-4000-8000-000000000002",
+            "study.1.abcdef00-0000-4000-8000-000000000003"
         ])
         #expect(tasks.definitions.map(\.component) == Array(repeating: "urn:uuid:abcdef00-0000-4000-8000-000000000001", count: 2))
         #expect(tasks.revision == 1_000_050)
@@ -70,17 +70,15 @@ struct StudyTasksTests {
         ])
 
         participation.rejoin(on: "2027-05-01", .startOver)
-        #expect(try self.tasks(of: study, for: participation).definitions[0].id.hasPrefix("study.2.abcdef00"))
+        #expect(try self.tasks(of: study, for: participation).definitions[0].id == "study.2.abcdef00-0000-4000-8000-000000000002")
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func readingAnIdentifier() throws {
-        let value = "study.3.abcdef00-0000-4000-8000-0000000000ab.abcdef00-0000-4000-8000-000000000001.abcdef00-0000-4000-8000-000000000002"
+        let value = "study.3.abcdef00-0000-4000-8000-000000000002"
         let id = try #require(StudyTaskID(TaskIdentifier(system: "https://example.org", value: value)))
         #expect(id.enrollment == 3)
-        #expect(id.study == TestStudy.id)
-        #expect(id.component == TestStudy.uuid(1))
         #expect(id.schedule == TestStudy.uuid(2))
         for invalid in ["bp", value.uppercased(), value + ".1", value.replacing("study.3", with: "study.03"), value.replacing("study.3", with: "study.0")] {
             #expect(StudyTaskID(TaskIdentifier(system: "https://example.org", value: invalid)) == nil, "\(invalid)")
@@ -204,9 +202,9 @@ struct StudyTasksTests {
         study.addSchedule(31, of: 1, after(2, days: -1))
         let tasks = try tasks(of: study)
         func start(_ schedules: [Int], days: Int) -> TaskSchedule.Start {
-            .after(schedules.map { TaskSchedule.Trigger(task: Self.taskID($0, of: 1), days: days) })
+            .after(schedules.map { TaskSchedule.Trigger(task: Self.taskID($0), days: days) })
         }
-        #expect(tasks.definitions.map(\.id) == [Self.taskID(10, of: 1), Self.taskID(11, of: 1), Self.taskID(12, of: 1), Self.taskID(20, of: 2)])
+        #expect(tasks.definitions.map(\.id) == [Self.taskID(10), Self.taskID(11), Self.taskID(12), Self.taskID(20)])
         #expect(tasks.definitions.dropFirst().map(\.schedule) == [
             .once(at: "12:00", starting: start([10, 11, 12, 31], days: 5)),
             .once(starting: start([10, 11, 31], days: 0)),

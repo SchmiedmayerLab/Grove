@@ -52,20 +52,28 @@ This includes tasks that start when the user has done something else, such as a 
 
 ### Show the tasks
 
-The tasks appear in the scheduler like all others. ``StudyTaskID`` tells which component of the study a task comes from:
+The tasks appear in the scheduler like all others. The study says what the user has to do for one of them:
 
 ```swift
-func component(for occurrence: TaskOccurrence) -> StudyDefinition.Component? {
-    guard let id = StudyTaskID(occurrence.id.task), id.enrollment == participation.periods.last?.enrollment else {
-        return nil
-    }
-    return study.studyDefinition.component(withId: id.component)
+switch study.studyDefinition.component(for: occurrence, in: participation) {
+case .questionnaire(let component):
+    // Ask the questions.
+case .informational(let component):
+    // Show the article.
+case .timedWalkingTest(let component):
+    // Start the test.
+case .customActiveTask(let component):
+    // Start the active task.
+case .healthDataCollection, nil:
+    // There is nothing to do.
 }
 ```
 
-If this returns `nil`, the user can't do the task on this device, because the study doesn't have it any more, because it belongs to an earlier enrollment, or because another device already has a newer version of the study. Don't show such an occurrence if it is still open.
+`StudyManager` stored this with each task, as `studyScheduledTaskAction`. The new scheduler doesn't store it, so it always comes from the current version of the study.
 
-This only applies to the tasks of the study. For all others, such as your app's own ones, ``StudyTaskID`` is `nil`, and you can show them as usual.
+If there is no component, the user can't do the task on this device, because the study doesn't have it any more, because it belongs to an earlier enrollment, or because another device already has a newer version of the study. Don't show such an occurrence if it is still open.
+
+This only applies to the tasks of the study. For all others, such as your app's own ones, ``StudyTaskID`` is `nil`, and you can show them as usual. If your app has several studies, ask each of them.
 
 The rules by which a study becomes tasks are described in the design document `docs/fhir-scheduler/studies.md` in the Grove repository. Read it before you change this module, because other platforms have to get the same tasks.
 

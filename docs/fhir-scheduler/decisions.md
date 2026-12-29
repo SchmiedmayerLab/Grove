@@ -328,6 +328,15 @@ The scheduler does nothing special for devices that are offline for a long time.
 
 A backend has to be able to say that it couldn't load the tasks, and the scheduler passes this on: `loadingState` tells an app whether [an empty list](behavior.md#an-empty-list) means that there is nothing to do.
 
+### D41: The id of a study task only contains its schedule
+
+It is `study.<enrollment>.<schedule id>`. `StudyManager` put the ids of the study, the component and the schedule into the id of a task, which made it 129 characters long.
+The study is already known from the task set, and the component from every version of the task. An app doesn't take the id apart to find out what the user has to do. In Grove, `StudyDefinition.component(for:in:)` returns the component.
+
+Tasks don't store what an app does when the user wants to do them, as `studyScheduledTaskAction` did in the old scheduler. The component says this, so it always fits the current version of the study, and other platforms can read it.
+
+*Rejected:* keeping all three ids. A study that changes the component of a schedule would then get a new task, but every stored task, completion and trigger would contain the long id.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -377,7 +386,7 @@ Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 
 - **Q2: How does this fit the study guide?** Either the guide changes where the two [don't fit together](data-format.md#relation-to-the-grove-study-guide), or the scheduler converts its data. The guide also only allows `http` and `https` URLs for study components, but [the scheduler uses](studies.md#names-and-numbers) `urn:uuid:`. Changing this later creates a new version of every task. Also raised in Grove#83.
 - **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on.
 - **Q4: How does a device choose a translation?** The [current rule](behavior.md#texts-and-translations) hasn't been compared with other platforms yet. It is the one of the system on Apple devices, and Android has its own, for example for a user who prefers European Portuguese if there is only a Brazilian translation.
-- **Q5: What can an app attach to a task or a completion?** `GroveScheduler` allows any `Codable` value, and tags. Studies can use `instantiatesCanonical` to name the study component. Whether apps need more isn't clear.
+- **Q5: What can an app attach to a task or a completion?** `GroveScheduler` allows any `Codable` value, and tags. The new scheduler has neither. Studies don't need it, because every version names its study component ([D41](#d41-the-id-of-a-study-task-only-contains-its-schedule)). Whether other apps need something isn't clear.
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.
 
 ### Affect the implementation

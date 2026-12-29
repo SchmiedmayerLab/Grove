@@ -559,8 +559,51 @@ struct StudyRegistrationTests {
         try await app.start(study, participation)
         // The missed one stays in the history. An app can tell that the study doesn't have it any more.
         let occurrence = try #require(app.scheduler.occurrences(on: "2027-01-11").first)
-        let id = try #require(StudyTaskID(occurrence.id.task))
-        #expect(id.component == TestStudy.uuid(2))
-        #expect(study.studyDefinition.component(withId: id.component) == nil)
+        #expect(StudyTaskID(occurrence.id.task)?.schedule == TestStudy.uuid(120))
+        #expect(study.studyDefinition.component(for: occurrence, in: participation) == nil)
+        #expect(try self.study().studyDefinition.component(for: occurrence, in: participation)?.id == TestStudy.uuid(2))
+    }
+
+    // MARK: What the user has to do
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func componentOfAnOccurrence() async throws {
+        let app = try await App(SimulatedServer(), Today("2027-01-05"))
+        var participation = StudyParticipation(joinedOn: "2027-01-05")
+        let study = try study()
+        try await app.start(study, participation)
+        let own = TaskDefinition(id: "own", title: "Title", schedule: .daily(), component: TestStudy.uuid(1).canonicalURL)
+        try await app.scheduler.register([own], as: "https://example.org/set", revision: 1)
+        let occurrences = app.scheduler.occurrences(on: "2027-01-05")
+        func components() -> [StudyDefinition.Component.ID?] {
+            occurrences.map { study.studyDefinition.component(for: $0, in: participation)?.id }
+        }
+        // The first one is the app's own task, which doesn't come from the study.
+        #expect(occurrences.map(\.id.task.value) == ["own", "study.1." + TestStudy.uuid(110).lowercase])
+        #expect(components() == [nil, TestStudy.uuid(1)])
+        // The user can still look at it after a break, but not do a task of an enrollment that is over.
+        participation.leave(on: "2027-01-06")
+        participation.rejoin(on: "2027-01-08", .resume)
+        #expect(components() == [nil, TestStudy.uuid(1)])
+        participation.rejoin(on: "2027-01-09", .startOver)
+        #expect(components() == [nil, nil])
+    }
+
+    /// It stays the same task. What the user has done still says what it was.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func scheduleThatGetsAnotherComponent() async throws {
+        let today = Today("2027-01-05")
+        let app = try await App(SimulatedServer(), today)
+        let participation = StudyParticipation(joinedOn: "2027-01-05")
+        try await app.start(study { $0.addSchedule(130, of: 1, .repeated(.daily(hour: 9))) }, participation)
+        try await app.complete(130, on: "2027-01-05")
+        today.set("2027-01-06")
+        let newStudy = try study(revision: 2) { $0.addSchedule(130, of: 2, .repeated(.daily(hour: 9))) }
+        try await app.start(newStudy, participation)
+        let occurrences = app.scheduler.occurrences(in: "2027-01-05"..."2027-01-06").filter { StudyTaskID($0.id.task)?.schedule == TestStudy.uuid(130) }
+        #expect(occurrences.map(\.state) == [.done, .open])
+        #expect(occurrences.map { newStudy.studyDefinition.component(for: $0, in: participation)?.id } == [TestStudy.uuid(1), TestStudy.uuid(2)])
     }
 }
