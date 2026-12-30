@@ -113,13 +113,14 @@ public final class QuestionnaireFHIRExporter: Sendable {
 
 extension QuestionnaireFHIRExporter {
     /// The extraction of one record.
-    func extraction(of record: Record) throws -> ExtractedResponse {
+    func extraction(of record: Record, forWithdrawal: Bool = false) throws -> ExtractedResponse {
         try ExtractedResponse(
             questionnaire: record.questionnaire,
             response: record.response,
             identityScope: producer.identityScope,
             repositoryScope: repositoryScope,
-            nativeSubmissionID: record.nativeSubmissionID
+            nativeSubmissionID: record.nativeSubmissionID,
+            forWithdrawal: forWithdrawal
         )
     }
 

@@ -112,8 +112,7 @@ extension RegisteredRecordingFormat {
         switch self {
         case .nativeRecordingJSON, .providerResponseJSON:
             do {
-                var scanner = StrictJSONScanner(data)
-                try scanner.validate()
+                try StrictJSONScanner(data.span).validate()
             } catch {
                 switch error {
                 case .byteOrderMark: throw .JSONByteOrderMark
