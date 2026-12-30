@@ -53,19 +53,14 @@ extension LLMOpenAILikeSession {
     ///
     /// - Returns: `true` if the client could be initialized, `false` otherwise.
     private func initializeClient() -> Bool {
-        let transport = platform.configuration.transport ?? URLSessionTransport(configuration: .init(session: platform.urlSession))
-        self.openAiClient = Client(
+        self.openAiClient = OpenAICompatibleClientFactory.makeClient(
             serverURL: self.platform.configuration.serverUrl,
-            transport: RetryMiddleware.Transport(transport),
-            middlewares: [
-                // Injects the bearer auth token for account verification into request headers
-                BearerAuthMiddleware(
-                    authToken: platform.authToken(for: schema),
-                    keychainStorage: keychainStorage
-                ),
-                // Retry policy for failed requests
-                RetryMiddleware(policy: self.platform.configuration.retryPolicy)
-            ] + platform.configuration.middlewares
+            authToken: platform.authToken(for: schema),
+            keychainStorage: keychainStorage,
+            retryPolicy: self.platform.configuration.retryPolicy,
+            timeout: platform.configuration.timeout,
+            transport: platform.configuration.transport ?? URLSessionTransport(configuration: .init(session: platform.urlSession)),
+            middlewares: platform.configuration.middlewares
         )
         return true
     }
