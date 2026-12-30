@@ -100,9 +100,9 @@ struct SchedulerNotificationsSchedulingTests {
     }
 
 
-    private func makeSetup(standard: some Standard) -> Setup {
+    private func makeSetup(standard: some Standard, allDayNotificationTime: NotificationTime = NotificationTime(hour: 9)) -> Setup {
         let scheduler = Scheduler(persistence: .inMemory)
-        let schedulerNotifications = SchedulerNotifications()
+        let schedulerNotifications = SchedulerNotifications(allDayNotificationTime: allDayNotificationTime)
         withDependencyResolution(standard: standard) {
             schedulerNotifications
             scheduler
@@ -290,6 +290,51 @@ struct SchedulerNotificationsSchedulingTests {
         #expect(recorder.added.count == events.count)
         #expect(recorder.added.allSatisfy { $0.trigger is UNTimeIntervalNotificationTrigger })
         #expect(unscheduledEvents.isEmpty)
+    }
+
+    /// The repeating trigger of a whole-day task can only express "every day" or "every week on this weekday".
+    ///
+    /// Monthly and yearly tasks must not get one, since their notification would be delivered every day.
+    @Test(arguments: [Calendar.RecurrenceRule.Frequency.daily, .weekly, .monthly, .yearly], [true, false])
+    func onlyDailyAndWeeklyWholeDayTasksUseRepeatingTrigger(frequency: Calendar.RecurrenceRule.Frequency, hasStarted: Bool) async throws {
+        // At midnight, so that the trigger would next fire tomorrow (at any time of day), which is also when the task occurs next.
+        let midnight = NotificationTime(hour: 0)
+        let setup = makeSetup(standard: ContentOnlyStandard(), allDayNotificationTime: midnight)
+        let calendar = Calendar.current
+        let day = calendar.component(.day, from: .tomorrow)
+        let start = hasStarted ? try #require(calendar.date(byAdding: .day, value: -7, to: .tomorrow)) : .tomorrow
+        let schedule: Schedule = switch frequency {
+        case .daily:
+            .daily(hour: 0, minute: 0, startingAt: start, duration: .allDay)
+        case .weekly:
+            .weekly(hour: 0, minute: 0, startingAt: start, duration: .allDay)
+        case .monthly:
+            .monthly(day: day, hour: 0, minute: 0, startingAt: start, duration: .allDay)
+        default:
+            .yearly(month: calendar.component(.month, from: .tomorrow), day: day, hour: 0, minute: 0, startingAt: start, duration: .allDay)
+        }
+        let task = try setup.scheduler.createOrUpdateTask(
+            id: "whole-day",
+            title: "Whole-Day Task",
+            instructions: "",
+            schedule: schedule,
+            notificationTime: midnight
+        ).task
+
+        let now = setup.range.lowerBound
+        var recorder = NotificationCenterRecorder()
+        let unscheduledEvents = try await setup.schedulerNotifications.addNotificationRequests(
+            for: [task],
+            using: setup.scheduler,
+            // Two weeks, so that there is only one monthly occurrence. Four weeks can have two if the clocks change in between.
+            in: now..<now.addingTimeInterval(14 * 24 * 60 * 60),
+            limit: 64
+        ) { try recorder.add($0) }
+
+        #expect(recorder.added.count == 1)
+        #expect(unscheduledEvents.isEmpty)
+        let trigger = try #require(recorder.added.first?.trigger)
+        #expect(trigger.repeats == (frequency == .daily || frequency == .weekly))
     }
 
     @Test
