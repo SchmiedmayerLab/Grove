@@ -7,6 +7,7 @@
 //
 
 #if DSTU2
+import FHIRModelsExtensions
 public import GroveFHIR
 import ModelsR4
 
@@ -21,7 +22,7 @@ extension FHIRStore {
         let mockObservation = Observation(
             code: CodeableConcept(coding: [Coding(code: "1234".asFHIRStringPrimitive())]),
             id: FHIRPrimitive<FHIRString>("1234"),
-            issued: FHIRPrimitive<Instant>(try Instant(date: .now)),
+            issued: FHIRPrimitive<Instant>(try Instant(date: .now).withASCIISeconds()),
             status: FHIRPrimitive(ObservationStatus.final)
         )
         insert(try FHIRResource(

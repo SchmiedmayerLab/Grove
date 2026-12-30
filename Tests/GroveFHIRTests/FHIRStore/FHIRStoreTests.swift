@@ -8,6 +8,7 @@
 
 #if DSTU2
 @testable import GroveFHIR
+import GroveFHIRMockPatients
 import ModelsR4
 import Testing
 
@@ -251,6 +252,19 @@ struct FHIRStoreTests {
         }
         #expect(store.count == 1)
         #expect(store.first?.id == prior.id)
+    }
+
+
+    /// FHIRModels writes the seconds of a time in the digits of the device's region, unless the time was read from text.
+    @Test
+    func testTestingResourcesCarryTheirSecondsAsText() async throws {
+        try await store.loadTestingResources()
+        guard case .r4(let resource)? = store.observations.first?.versionedResource else {
+            Issue.record("Expected an R4 Observation")
+            return
+        }
+        let issued = try #require((resource as? Observation)?.issued?.value)
+        #expect(issued.time.originalSecondsString != nil)
     }
 }
 #endif
