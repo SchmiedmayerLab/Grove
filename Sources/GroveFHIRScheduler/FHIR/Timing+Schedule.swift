@@ -78,13 +78,16 @@ extension StoredSchedule {
         if duration != nil, times.isEmpty {
             throw UnsupportedFormat("The schedule has a duration, but no time.")
         }
-        let start = SchedulerFormat.Extension.start
-        let dayOfMonth = SchedulerFormat.Extension.dayOfMonth
-        guard timing.extension?.allSatisfy({ $0.url == start || $0.url == dayOfMonth }) ?? true else {
+        let supportedExtensions = [SchedulerFormat.Extension.start, SchedulerFormat.Extension.trigger, SchedulerFormat.Extension.dayOfMonth]
+        guard timing.extension?.allSatisfy({ supportedExtensions.contains($0.url) }) ?? true else {
             throw UnsupportedFormat("The schedule contains an extension that isn't supported.")
         }
         self.triggers = try Self.triggers(of: timing)
-        self.statedStartDate = if triggers.isEmpty, let start = try timing.onlyExtension(start) { try Self.startDate(from: start) } else { nil }
+        let start = try timing.onlyExtension(SchedulerFormat.Extension.start)
+        self.statedStartDate = if let start { try Self.startDate(from: start) } else { nil }
+        guard triggers.isEmpty || statedStartDate == nil else {
+            throw UnsupportedFormat("A task that follows others has no start date.")
+        }
         self.rhythm = try Self.rhythm(of: timing, numberOfTimes: max(times.count, 1))
         guard triggers.isEmpty || rhythm == .once else {
             throw UnsupportedFormat("Only a task that is due once can follow another one.")
@@ -138,20 +141,16 @@ extension StoredSchedule {
     }
 
     private static func triggers(of timing: TimingRepeat) throws(UnsupportedFormat) -> [Trigger] {
-        let starts = timing.extensions(named: SchedulerFormat.Extension.start)
-        guard starts.contains(where: { $0.extension != nil }) else {
-            return []
-        }
         let parts = [SchedulerFormat.Part.task, SchedulerFormat.Part.days]
         var triggers: [Trigger] = []
-        for start in starts {
-            guard start.value == nil, start.id == nil, let urls = start.extension?.map(\.url), urls == parts || urls == parts.reversed(),
-                  let task = try start.onlyExtension(SchedulerFormat.Part.task), case .identifier(let identifier) = task.value,
-                  let days = try start.onlyExtension(SchedulerFormat.Part.days), case .unsignedInt(let number) = days.value,
+        for trigger in timing.extensions(named: SchedulerFormat.Extension.trigger) {
+            guard trigger.value == nil, trigger.id == nil, let urls = trigger.extension?.map(\.url), urls == parts || urls == parts.reversed(),
+                  let task = try trigger.onlyExtension(SchedulerFormat.Part.task), case .identifier(let identifier) = task.value,
+                  let days = try trigger.onlyExtension(SchedulerFormat.Part.days), case .unsignedInt(let number) = days.value,
                   [task, days].allSatisfy({ $0.extension == nil && $0.id == nil }), let task = TaskIdentifier(identifier),
                   // Anything else can mean something that this release doesn't know.
                   task.fhirIdentifier == identifier else {
-                throw UnsupportedFormat("A start names something other than another task and a number of days.")
+                throw UnsupportedFormat("A trigger is something other than another task and a number of days.")
             }
             try task.checkCharacters()
             guard !triggers.contains(where: { $0.task == task }) else {
@@ -244,7 +243,7 @@ extension Timing {
                 Extension(url: SchedulerFormat.Part.task, value: .identifier(trigger.task.fhirIdentifier)),
                 Extension(url: SchedulerFormat.Part.days, value: .unsignedInt(FHIRPrimitive(FHIRUnsignedInteger(Int32(clamping: trigger.days)))))
             ]
-            timing.append(Extension(extension: parts, url: SchedulerFormat.Extension.start), to: \.extension)
+            timing.append(Extension(extension: parts, url: SchedulerFormat.Extension.trigger), to: \.extension)
         }
         if let duration = schedule.duration {
             let (value, unit) = duration.fhirValue

@@ -17,6 +17,7 @@ enum SchedulerFormat {
     /// An extension on a `ServiceRequest` or a `Task`.
     enum Extension {
         static let start = url("StructureDefinition/grove-scheduler-start")
+        static let trigger = url("StructureDefinition/grove-scheduler-trigger")
         static let registration = url("StructureDefinition/grove-scheduler-registration")
         static let endedBy = url("StructureDefinition/grove-scheduler-ended-by")
         static let completionPolicy = url("StructureDefinition/grove-scheduler-completion-policy")

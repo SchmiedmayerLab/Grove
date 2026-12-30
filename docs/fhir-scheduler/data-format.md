@@ -112,6 +112,7 @@ This task belongs to revision 4 of an app's task set. It asks the user to measur
 
 Dates are always complete (`2027-01-04`). Local times always have the form `09:00:00`, without fractions of a second, from `00:00:00` to `23:59:59`.
 Points in time can have fractions of a second. The scheduler writes them with milliseconds. They are also compared in whole milliseconds, and further digits are cut off, so that all platforms agree on which of two is later.
+A leap second, such as 23:59:60, is unsupported, because many platforms can't read it ([D57](decisions.md#d57-the-format-follows-the-guide)).
 Revisions are whole numbers from 0 to 2,147,483,647, which is the limit of FHIR's `unsignedInt`.
 
 ### URIs
@@ -147,7 +148,8 @@ The names of the extensions, code systems and codes can still change until the f
 
 | Extension | Where | Value | Without it |
 |---|---|---|---|
-| `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date. Or, once for each [trigger](occurrences.md#relative-schedules), `task` (`Identifier`) and `days` (`unsignedInt`): the task that this one follows, and the number of days in between | The active period's start is used. |
+| `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date | The active period's start is used. |
+| `grove-scheduler-trigger` | `occurrenceTiming.repeat`, once for each [trigger](occurrences.md#relative-schedules) | `task` (`Identifier`) and `days` (`unsignedInt`): the task that this one follows, and the number of days in between | The task doesn't follow another one. |
 | `grove-scheduler-registration` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`) and `version` (`id`): the [registration mark](#registration-mark) | The version was written by someone else. |
 | `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`, optional) and `change` (`id`): the task set, its run and the revision that ended this version, and an id of the change that did this. Without a revision, the [whole run was ended](behavior.md#ending-and-resuming-a-task-set). For a late version that is only cleaned up, it is the newer revision that made it late, see [What happens to each task](behavior.md#what-happens-to-each-task). | The version has the status `active`, or it was ended by someone else. |
 | `grove-scheduler-completion-policy` | `ServiceRequest` | `code`: when the user may complete an occurrence, see [Completion policy](occurrences.md#completion-policy) | `anytime` |
@@ -156,7 +158,7 @@ The names of the extensions, code systems and codes can still change until the f
 | `grove-scheduler-occurrence` | `Task` | `date` (`date`) and `time` (`time`, optional): the occurrence that this `Task` is about | The `Task` doesn't belong to the scheduler and is ignored. |
 | `grove-scheduler-migrated-from` | `Task` | `task` (`string`), `effectiveFrom` (`dateTime`), `start` (`dateTime`) and `restored` (`boolean`): the id and version of the task in the old scheduler, the start of the old event, and whether the old scheduler had [deleted the completion](migration.md#tasks-that-follow-others) | The completion wasn't [migrated](migration.md). It is information for later, and keeps the migration from restoring something for the same event. Its content isn't checked. |
 
-The extensions `grove-scheduler-start` and the standard `timing-dayOfMonth` (see [Supported schedules](occurrences.md#supported-schedules)) are the only ones that may appear inside `occurrenceTiming`.
+The extensions `grove-scheduler-start`, `grove-scheduler-trigger` and the standard `timing-dayOfMonth` (see [Supported schedules](occurrences.md#supported-schedules)) are the only ones that may appear inside `occurrenceTiming`.
 
 ### Values of the app
 
@@ -207,7 +209,7 @@ A resource that belongs to the scheduler is unsupported (R10) if
 
 - it can't be decoded, or its FHIR library drops or changes something that this document forbids, such as an unknown field in the schedule,
 - a required field is missing, or a field has a value that this document doesn't allow,
-- one of the scheduler's own extensions is incomplete, has an unknown value, or appears twice, except for a start with a trigger and for [values of the app](#values-of-the-app),
+- one of the scheduler's own extensions is incomplete, has an unknown value, or appears twice, except for triggers and [values of the app](#values-of-the-app),
 - it has a `modifierExtension` or `implicitRules` that the scheduler doesn't know, because FHIR uses these to change the meaning of a resource. This includes a `modifierExtension` on an `output`,
 - a `ServiceRequest` has `doNotPerform: true` or any `asNeeded` value, or
 - `occurrenceTiming` contains anything that isn't described in [Schedules and occurrences](occurrences.md), including unknown extensions on nested fields.

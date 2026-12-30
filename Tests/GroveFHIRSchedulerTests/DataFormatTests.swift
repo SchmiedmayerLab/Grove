@@ -214,10 +214,10 @@ struct DataFormatTests {
             ],
             period: ActivePeriod(firstDay: "2027-01-05", lastDay: nil)
         )
-        func start(_ task: String, _ days: String) -> String {
+        func trigger(_ task: String, _ days: String) -> String {
             """
             {
-              "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start",
+              "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-trigger",
               "extension": [
                 { "url": "task", "valueIdentifier": { "system": "\(system)", "value": "\(task)" } },
                 { "url": "days", "valueUnsignedInt": \(days) }
@@ -228,7 +228,7 @@ struct DataFormatTests {
         let expected = """
         {
           "repeat": {
-            "extension": [\(start("walking-test", "3")), \(start("running-test", "2147483647"))],
+            "extension": [\(trigger("walking-test", "3")), \(trigger("running-test", "2147483647"))],
             "boundsPeriod": { "start": "2027-01-05" },
             "count": 1,
             "timeOfDay": ["09:00:00"]
@@ -347,12 +347,18 @@ struct DataFormatTests {
         #""frequency": 1, "period": 1, "periodUnit": "d", "extension": [{"url": "@start", "valueDate": "2027-01-04"}, {"url": "@start", "valueDate": "2027-01-05"}]"#,
         #""frequency": 1, "period": 1, "periodUnit": "d", "extension": [{"url": "@start", "valueDate": "2027-01-04", "_valueDate": {"id": "x"}}]"#,
         #""frequency": 1, "period": 1, "periodUnit": "mo", "extension": [{"url": "@day", "valuePositiveInt": 32}]"#,
+        #""count": 1, "extension": [{"url": "@trigger", "valueDate": "2027-01-04"}]"#,
+        #""count": 1, "extension": [{"url": "@start", @parts}]"#,
+        #""count": 1, "extension": [{"url": "@start", "valueDate": "2027-01-04"}, {"url": "@trigger", @parts}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "extension": [{"url": "@trigger", @parts}]"#,
         #""frequency": 1, "period": 1, "periodUnit": "wk", "extension": [{"url": "@day", "valuePositiveInt": 3}]"#,
         #""frequency": 1, "period": 1, "periodUnit": "mo", "extension": [{"url": "@day", "valuePositiveInt": 3}, {"url": "@day", "valuePositiveInt": 4}]"#
     ])
     func unsupportedSchedules(fields: String) throws {
         let fields = fields
             .replacing("@start", with: SchedulerFormat.root + "StructureDefinition/grove-scheduler-start")
+            .replacing("@trigger", with: SchedulerFormat.root + "StructureDefinition/grove-scheduler-trigger")
+            .replacing("@parts", with: #""extension": [{"url": "task", "valueIdentifier": {"system": "https://example.org/x", "value": "walk"}}, {"url": "days", "valueUnsignedInt": 3}]"#)
             .replacing("@day", with: "http://hl7.org/fhir/StructureDefinition/timing-dayOfMonth")
         var json = try Self.example("version")
         json["occurrenceTiming"] = try LosslessJSONValue(parsing: Data(#"{"repeat": {"boundsPeriod": {"start": "2027-01-04"}, \#(fields)}}"#.utf8))
@@ -551,6 +557,8 @@ struct DataFormatTests {
         #expect(try DateTime(text).pointInTime?.date == Date(expected, strategy: .iso8601))
         let withoutTime: DateTime = "2027-01-04"
         #expect(withoutTime.pointInTime == nil)
+        let leapSecond: DateTime = "2016-12-31T23:59:60Z"
+        #expect(leapSecond.pointInTime == nil)
     }
 
     // MARK: Values of the app

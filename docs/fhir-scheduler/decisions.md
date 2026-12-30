@@ -443,6 +443,15 @@ The scheduler's other tests use it too, wherever they need a server and several 
 
 *Rejected:* a finished backend now. Nobody could use it yet, and the first app will show what is missing.
 
+### D57: The format follows the guide
+
+A [draft of the FHIR guide](https://github.com/SchmiedmayerLab/grove-fhir/pull/129) describes the format. Writing it has shown two things that were changed here too:
+
+- **A start date and a trigger have an extension each.** Before, `grove-scheduler-start` contained either a date or the parts of a trigger. FHIR's tools refuse an extension that can have both.
+- **A point in time with a leap second is unsupported.** Many platforms can't read one, so two devices could disagree on which of two completions was the first.
+
+*Rejected:* waiting until the guide is reviewed. Nobody has stored data in this format yet, so a change doesn't need a migration now.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -495,7 +504,7 @@ Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 
 
 - **Q1: Does a server have to accept a completion before it counts?** Some study platforms may need this. Backends can already report changes that the server hasn't confirmed, so an app could show them differently. Raised in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83).
 - **Q2: How does this fit the study guide?** Either the guide changes where the two [don't fit together](data-format.md#relation-to-the-grove-study-guide), or the scheduler converts its data. The guide also only allows `http` and `https` URLs for study components, but [the scheduler uses](studies.md#names-and-numbers) `urn:uuid:`. Changing this later creates a new version of every task. Also raised in Grove#83.
-- **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on.
+- **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on. There is a [draft](https://github.com/SchmiedmayerLab/grove-fhir/pull/129).
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change. In a test with two devices, one added such a task, the other one changed it, and the first one ended it. What is missing is a simple way for an app to read the set and the current revision of a task, which are only in the FHIR resource of an occurrence so far, and a rule for two devices that change the task at the same time.
 
 ### Specific to My Heart Counts
@@ -504,7 +513,7 @@ Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 
 
 ## To be tested before the format is final
 
-- The JSON examples with the official FHIR validator, once the profiles exist. So far, they have only been checked against the definitions of FHIR R4, and read and written again with FHIRModels.
+- What the scheduler writes, with the official FHIR validator and the final profiles. The examples of a task, its next version and a completion pass with the [draft of the guide](https://github.com/SchmiedmayerLab/grove-fhir/pull/129).
 - An import of `GroveScheduler` data of real users. Data that the released version of My Heart Counts has created in the simulator [was imported correctly](migration.md#before-my-heart-counts-can-switch).
 - Whether scheduled notifications without a time zone move along when the user travels.
 - Whether Swift and Kotlin agree on local times that don't exist or exist twice.

@@ -89,9 +89,9 @@ extension LocalTime {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension DateTime {
-    /// The point in time, or `nil` if this has no complete date, no time or no UTC offset.
+    /// The point in time, or `nil` if this has no complete date, no time or no UTC offset. Many platforms can't read a leap second, so it is `nil` too.
     var pointInTime: PointInTime? {
-        guard let day = LocalDate(date), let time, let timeZone else {
+        guard let day = LocalDate(date), let time, time.second < 60, let timeZone else {
             return nil
         }
         let seconds = Int64(time.hour) * 3600 + Int64(time.minute) * 60 - Int64(timeZone.secondsFromGMT())

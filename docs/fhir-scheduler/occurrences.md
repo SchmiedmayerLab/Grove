@@ -139,7 +139,7 @@ Their status decides whether the occurrence is open, done, skipped or failed, se
 
 - **A completion without an occurrence.** A completion can have a date and time for which no version creates an occurrence, for example because the task moved to another time after the user had completed it. It is then shown as a done occurrence of its own (R7), which lasts until the end of its day. The same applies to a skipped occurrence, because it can still be a [trigger](#when-a-trigger-happens), and the user has to be able to undo it. A `failed` one isn't shown in this case.
 - **Several completions.** If an occurrence has several completions, the one with the earliest `executionPeriod.end`, compared as points in time, counts wherever only one can be used. If two are equal, it is the one whose `id` comes first when compared character by character.
-- **The title.** A done occurrence is shown with the title and instructions of the version that its completion points to, because this is what the user saw. If that version is missing or its title can't be read, the version that creates the occurrence is used, then the version that applies on that date, and then the latest version with a title. If there is none, the value of the task identifier is shown. A skipped occurrence that no version creates is shown in the same way, with the version that the `Task` with its `statusReason` points to. All other occurrences use the version that creates them. An app can show its own text for that version instead, see [Texts from a string catalog](behavior.md#texts-from-a-string-catalog).
+- **The title.** A done occurrence is shown with the title and instructions of the version that its completion points to, because this is what the user saw. If that version is missing, if nobody can tell that it belongs to this task, or if its title can't be read, the version that creates the occurrence is used, then the version that applies on that date, and then the latest version with a title. If there is none, the value of the task identifier is shown. A skipped occurrence that no version creates is shown in the same way, with the version that the `Task` with its `statusReason` points to. All other occurrences use the version that creates them. An app can show its own text for that version instead, see [Texts from a string catalog](behavior.md#texts-from-a-string-catalog).
 
 "Missed" is not a stored state. An occurrence is missed if it is over and still open.
 
@@ -185,14 +185,14 @@ Repeating follow-ups and [other events](#recorded-events-planned) are planned.
 
 ### Format
 
-The start extension names the trigger instead of a date:
+The extension `grove-scheduler-trigger` names the trigger:
 
 ```json
 "occurrenceTiming": {
   "repeat": {
     "extension": [
       {
-        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start",
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-trigger",
         "extension": [
           {
             "url": "task",
@@ -211,7 +211,7 @@ The start extension names the trigger instead of a date:
 
 - `task` is the identifier of the other task. It can also be the task itself: each ECG in My Heart Counts leads to another one 5 days later. Such a task is called a **chain**.
 - `days` is the number of days from the trigger to the follow-up, from 0 to 2,147,483,647. If the task names itself, it is at least 1.
-- A task with several triggers has one start extension for each of them. No task may be named twice, and a fixed start date can't be combined with a trigger.
+- A task with several triggers has one such extension for each of them. No task may be named twice, and a start date can't be combined with a trigger.
 - The schedule has `count: 1`. Everything else is unsupported for now.
 - The active period can have an end.
 
@@ -264,7 +264,7 @@ An example with 5 days. The study changes it to 7 days on 10 February, and the u
 | 1 March, before the user leaves on that day | 1 April | 8 March lies in the break. No version applies on 1 March, but one has started before. |
 
 - If two triggers lead to the same date, there is one occurrence, because it has the same identity.
-- If a trigger is undone, a follow-up that is still open disappears. One that was already done stays (R7).
+- If a trigger is undone, a follow-up that is still open disappears, unless another trigger leads to it too. One that was already done stays (R7).
 - An unanswered follow-up stays open like every other occurrence, also if the trigger happens again ([D36](decisions.md#d36-every-trigger-leads-to-a-follow-up)).
 
 **Accepted:** the date of an old trigger can still change, if it is undone and done again, or if a completion with an earlier date arrives from another device.
@@ -274,7 +274,7 @@ An app can prevent this by completing all open occurrences of the task that are 
 
 ### Recorded events (planned)
 
-Other events, such as "first dose taken", would be a third part of the start extension: a code for the kind of event instead of a `task`.
+Other events, such as "first dose taken", would be another part of the trigger extension: a code for the kind of event instead of a `task`.
 
 A custom event has to be stored, because a device can only calculate a schedule if it knows what happened and when.
 It would be a third kind of stored resource, with the same rules as a completion: its own id, written once, and `entered-in-error` to take it back.
@@ -300,7 +300,7 @@ FHIR has an extension for this, `http://hl7.org/fhir/StructureDefinition/relativ
 ## Shared test cases
 
 The rules in this document need one set of test cases that Swift, Kotlin and servers all run: resources and a range of dates as the input, and the list of occurrences with their states as the expected result.
-The cases are in [`occurrence-cases.json`](../../Tests/GroveFHIRSchedulerTests/Resources/occurrence-cases.json) until the format is published. After that, they should live next to it.
+The cases are in [`occurrence-cases.json`](../../Tests/GroveFHIRSchedulerTests/Resources/occurrence-cases.json) until the format is published. After that, they should live next to it. The [draft of the guide](https://github.com/SchmiedmayerLab/grove-fhir/pull/129) contains the same cases, so change both together.
 
 In each case, `version` is the id of the supported `ServiceRequest` that an occurrence is shown with, `time` is missing if the occurrence takes the whole day, and `reported` lists the unsupported resources.
 `title` and `reason` (the text of `statusReason`) are only there if a case is about them.

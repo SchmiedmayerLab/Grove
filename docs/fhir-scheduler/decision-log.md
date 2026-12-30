@@ -239,6 +239,8 @@ The other 12 assumptions were confirmed together, as they were written.
 | **L118** | Which system versions does the new scheduler support? | iOS 18 (recommended) · Older ones too | iOS 18, macOS 15 and watchOS 11. | [D54](decisions.md#d54-the-new-scheduler-needs-ios-18-macos-15-and-watchos-11) |
 | **L119** | How does a device choose a translation if none fits exactly? | By the rules of its platform (recommended) · By the same rules everywhere | By the rules of its platform. | [D55](decisions.md#d55-every-platform-chooses-translations-in-its-own-way) |
 | **L120** | Does Grove get a backend for a custom server now? | A finished one · A small one for the tests (recommended) | Only a small one for the tests, as a proof of concept. The finished one follows when an app needs it. | [D56](decisions.md#d56-the-backend-for-a-custom-server-waits-for-the-first-app-that-needs-one) |
+| **L121** | Is the FHIR guide for the scheduler written before the questions about the study guide are answered? | Draft it now (recommended) · Wait for the answers | Draft it now, in `grove-fhir`. | [Q3](decisions.md#open-questions) |
+| **L122** | The draft of the guide has shown that the format of the start extension isn't allowed. Is it changed here right away? | Now · After the guide has been reviewed | Now. | [D57](decisions.md#d57-the-format-follows-the-guide) |
 
 ## Left open on purpose
 

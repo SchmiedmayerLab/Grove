@@ -145,7 +145,7 @@ The Swift code in these documents shows the intent. Where a part is implemented,
 
 Numbers refer to these lists: **R** are the rules above, **B** the [guarantees of a backend](backends.md#what-every-backend-guarantees), and **D**, **A** and **Q** the [decisions, assumptions and open questions](decisions.md). **L** are the entries of the [decision log](decision-log.md).
 
-The format may be published as a FHIR implementation guide, which is an open question ([Q3](decisions.md#open-questions)).
+There is a [draft](https://github.com/SchmiedmayerLab/grove-fhir/pull/129) of a FHIR implementation guide for the format. Where it will be published is an open question ([Q3](decisions.md#open-questions)).
 Until it is published somewhere, all extension and code system URLs in these documents are proposals.
 After that, the published format is authoritative, and these documents explain it.
 
