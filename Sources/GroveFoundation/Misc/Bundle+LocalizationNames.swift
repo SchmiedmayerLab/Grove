@@ -17,11 +17,13 @@ extension Bundle {
     /// If none of the languages is supported, English is used, else the first name.
     package static func localizationNames(_ names: [String], for languages: some Collection<Locale.Language>) -> [String] {
         let available = names.map { (name: $0, language: Locale.Language(identifier: $0)) }
-        for language in Array(languages) + [Locale.Language(identifier: "en")] {
+        for language in languages.map({ Locale.Language(identifier: $0.minimalIdentifier) }) + [Locale.Language(identifier: "en-US")] {
             // e.g. en-AU, en-GB, en-001, en, root; the root language is its own parent
             let ancestors = sequence(first: language) { $0.parent == $0 ? nil : $0.parent }
-            let matches = ancestors.flatMap { ancestor in
-                available.filter { $0.language.isEquivalent(to: ancestor) }.map(\.name)
+            let matches = ancestors.compactMap { ancestor in
+                // pt and pt-BR are equivalent, so if a bundle has both, the exact one is used
+                let equivalent = available.filter { $0.language.isEquivalent(to: ancestor) }
+                return (equivalent.first { $0.language == ancestor } ?? equivalent.first)?.name
             }
             if !matches.isEmpty {
                 return Array(matches.uniqued())

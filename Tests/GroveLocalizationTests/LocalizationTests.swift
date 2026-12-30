@@ -199,7 +199,9 @@ struct LocalizationTests {
         TemporaryLocalizedBundle.localizations,
         ["en", "en_GB", "es", "es_419", "pt", "pt_PT", "zh_CN", "zh_HK", "zh_TW"],
         ["de-DE", "en-GB", "es-MX", "fr-CA"],
-        ["fr", "de"]
+        ["fr", "de"],
+        ["pt", "pt-BR", "en", "en-US", "de", "de-DE"],
+        ["de-DE", "de", "en-US", "en", "pt-BR", "pt"]
     ])
     func linuxLocalizationMatching(names: [String]) {
         let languages = TemporaryLocalizedBundle.expectedLocalizations.keys.map { [$0] }
