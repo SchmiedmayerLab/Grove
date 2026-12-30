@@ -126,6 +126,7 @@ NON_TEST_SCRIPT_PATHS = {
     "Scripts/build_support.py",
     "Scripts/check-documentation-targets.py",
     "Scripts/check-gyb-output.sh",
+    "Scripts/check-sample-type-defs.py",
     "Scripts/ci-dryrun.sh",
     # Durations only decide which runner a job uses, never what it tests.
     "Scripts/ci-job-durations.toml",
