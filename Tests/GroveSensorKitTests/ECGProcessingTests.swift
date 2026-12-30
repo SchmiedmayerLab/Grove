@@ -44,7 +44,7 @@ struct ECGProcessingTests {
     }
 
     @available(iOS 17.4, *)
-    @Test(arguments: ["begin", "active", "empty", "frequency", "lead", "duplicate-active", "duplicate-date"])
+    @Test(arguments: ["begin", "active", "empty", "duplicate-active", "duplicate-date", "before-begin", "nonfinite-frequency"])
     func timeRangeProcessingSkipsUnusableSessions(field: String) throws {
         var groups = Self.groups(changing: field)
         switch field {
@@ -72,17 +72,69 @@ struct ECGProcessingTests {
     }
 
     @available(iOS 17.4, *)
-    @Test(arguments: ["frequency", "lead", "duplicate-active"])
-    func inconsistentSessionFactsAreExplicitErrors(field: String) throws {
+    @Test(arguments: ["duplicate-active", "duplicate-date", "before-begin", "nonfinite-frequency"])
+    func invalidTimingCannotBecomeAnAcknowledgedSession(field: String) throws {
         var groups = Self.groups(changing: field)
         if field == "duplicate-active" { groups.append(groups[1]) }
-        #expect(throws: SensorKitECGSession.ProcessingError.inconsistentSession) { try SensorKitECGSession.process(groups) }
+        #expect(throws: SensorKitECGSession.ProcessingError.invalidTiming) { try SensorKitECGSession.process(groups) }
+    }
+
+    /// Every voltage is kept, each in an ECG that states the facts it was recorded with.
+    @available(iOS 17.4, *)
+    @Test(arguments: ["frequency", "lead", "guidance"])
+    func aFactThatChangesSplitsTheSession(field: String) throws {
+        let groups = Self.groups(changing: field)
+        let sessions = SensorKitECGSession.processLeniently(groups)
+        #expect(sessions == (try SensorKitECGSession.process(groups)))
+        #expect(sessions.map(\.startDate.timeIntervalSince1970) == [100, 101])
+        #expect(sessions.map { $0.batches.map(\.offset) } == [[0], [0]])
+        #expect(sessions.map(\.frequency.value) == [512, field == "frequency" ? 256 : 512])
+        #expect(sessions.map(\.lead) == [.rightArmMinusLeftArm, field == "lead" ? .leftArmMinusRightArm : .rightArmMinusLeftArm])
+        #expect(sessions.map(\.guidance) == [.guided, field == "guidance" ? .unguided : .guided])
+        #expect(sessions.allSatisfy { $0.sessionIdentifier == "synthetic-session" && $0.sessionStates == [.begin, .active, .end] })
     }
 
     @available(iOS 17.4, *)
-    @Test(arguments: ["duplicate-date", "before-begin", "nonfinite-frequency"])
-    func invalidTimingCannotBecomeAnAcknowledgedSession(field: String) throws {
-        #expect(throws: SensorKitECGSession.ProcessingError.invalidTiming) { try SensorKitECGSession.process(Self.groups(changing: field)) }
+    @Test
+    func aFactThatChangesBackStartsAnotherECG() throws {
+        let start = Date(timeIntervalSince1970: 100)
+        let leads: [SRElectrocardiogramSample.Lead] = [.rightArmMinusLeftArm, .leftArmMinusRightArm, .leftArmMinusRightArm, .rightArmMinusLeftArm]
+        var groups = Self.groups()
+        groups[1] = .init(identifier: groups[1].identifier, state: .active, guidance: .guided, readings: leads.enumerated().map { index, lead in
+            Self.reading(at: start.addingTimeInterval(Double(index)), lead: lead)
+        })
+        let sessions = try SensorKitECGSession.process(groups)
+        #expect(sessions.map(\.lead) == [.rightArmMinusLeftArm, .leftArmMinusRightArm, .rightArmMinusLeftArm])
+        #expect(sessions.map(\.startDate.timeIntervalSince1970) == [100, 101, 103])
+        #expect(sessions.map { $0.batches.map(\.offset) } == [[0], [0, 1], [0]])
+    }
+
+    @available(iOS 17.4, *)
+    @Test
+    func voltagesOfTheBeginAndEndStatesDoNotCostTheActiveOnes() throws {
+        let start = Date(timeIntervalSince1970: 100)
+        var groups = Self.groups()
+        groups[0] = .init(identifier: groups[0].identifier, state: .begin, guidance: .guided, readings: [Self.reading(at: start, count: 2)])
+        groups[2] = .init(
+            identifier: groups[2].identifier, state: .end, guidance: .guided, readings: [Self.reading(at: start.addingTimeInterval(2), count: 3)]
+        )
+        let sessions = SensorKitECGSession.processLeniently(groups)
+        // The begin state's voltages and the active state's first one start together; the states keep them apart and in order.
+        #expect(sessions.map(\.startDate.timeIntervalSince1970) == [100, 100, 102])
+        #expect(sessions.map { $0.batches.map(\.samples.count) } == [[2], [1, 1], [3]])
+        #expect(sessions[1].batches == (try SensorKitECGSession.process(Self.groups()).first?.batches))
+        #expect(SensorKitECGSession.processLeniently(groups.reversed()) == sessions)
+    }
+
+    @available(iOS 17.4, *)
+    @Test(arguments: ["", " "])
+    func aBlankIdentifierDoesNotCostTheSession(identifier: String) throws {
+        let groups = Self.groups().map { group in
+            SensorKitECGSession.InputGroup(identifier: identifier, state: group.state, guidance: group.guidance, readings: group.readings)
+        }
+        let session = try #require(SensorKitECGSession.processLeniently(groups).first)
+        #expect(session.sessionIdentifier == identifier)
+        #expect(session.batches == (try SensorKitECGSession.process(Self.groups()).first?.batches))
     }
 
     @available(iOS 17.4, *)
@@ -116,11 +168,32 @@ extension ECGProcessingTests {
                 samples: active ? [.init(flags: [], voltage: Measurement(value: 1, unit: .microvolts))] : []
             )
         }
+        // SensorKit states guidance per session object, so a changed guidance is a second object of the active state.
+        let active: [SensorKitECGSession.InputGroup] = field == "guidance" ? [
+            .init(identifier: "synthetic-session", state: .active, guidance: .guided, readings: [reading(0, active: true)]),
+            .init(identifier: "synthetic-session", state: .active, guidance: .unguided, readings: [reading(1, active: true)])
+        ] : [
+            .init(identifier: "synthetic-session", state: .active, guidance: .guided, readings: [reading(0, active: true), reading(1, active: true)])
+        ]
         return [
-            .init(identifier: "synthetic-session", state: .begin, guidance: .guided, readings: [reading(0, active: false)]),
-            .init(identifier: "synthetic-session", state: .active, guidance: .guided, readings: [reading(0, active: true), reading(1, active: true)]),
+            .init(identifier: "synthetic-session", state: .begin, guidance: .guided, readings: [reading(0, active: false)])
+        ] + active + [
             .init(identifier: "synthetic-session", state: .end, guidance: .guided, readings: [])
         ]
+    }
+
+    @available(iOS 17.4, *)
+    private static func reading(
+        at date: Date,
+        lead: SRElectrocardiogramSample.Lead = .rightArmMinusLeftArm,
+        count: Int = 1
+    ) -> SensorKitECGSession.InputReading {
+        .init(
+            date: date,
+            frequency: Measurement(value: 512, unit: .hertz),
+            lead: lead,
+            samples: Array(repeating: .init(flags: [], voltage: Measurement(value: 1, unit: .microvolts)), count: count)
+        )
     }
 }
 #endif
