@@ -28,6 +28,7 @@ private actor Proxy {
     }
 
     nonisolated private let listener: NWListener
+    nonisolated private let newClients: AsyncStream<NWConnection>.Continuation
     private var mode = Mode.works
     private var connections: [NWConnection] = []
     /// Whether something has arrived while nothing is passed on.
@@ -43,8 +44,9 @@ private actor Proxy {
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         let listener = try NWListener(using: parameters)
         self.listener = listener
-        let (clients, continuation) = AsyncStream.makeStream(of: NWConnection.self)
-        listener.newConnectionHandler = { continuation.yield($0) }
+        let (clients, newClients) = AsyncStream.makeStream(of: NWConnection.self)
+        self.newClients = newClients
+        listener.newConnectionHandler = { newClients.yield($0) }
         let states = AsyncStream { continuation in
             listener.stateUpdateHandler = { continuation.yield($0) }
         }
@@ -75,6 +77,9 @@ private actor Proxy {
         for (source, target, areAnswers) in [(client, server, false), (server, client, true)] {
             _Concurrency.Task { [weak self] in
                 while let data = await Self.receive(from: source) {
+                    while await self?.isHolding() == true {
+                        try? await _Concurrency.Task.sleep(for: .milliseconds(5))
+                    }
                     await self?.forward(data, to: target, areAnswers: areAnswers)
                 }
                 source.cancel()
@@ -83,12 +88,14 @@ private actor Proxy {
         }
     }
 
+    /// Whether something that has arrived has to wait.
+    private func isHolding() -> Bool {
+        isHoldingData = isHoldingData || mode == .hangs
+        return mode == .hangs
+    }
+
     /// Passes on what one side has sent.
-    private func forward(_ data: Data, to target: NWConnection, areAnswers: Bool) async {
-        while mode == .hangs {
-            isHoldingData = true
-            try? await _Concurrency.Task.sleep(for: .milliseconds(5))
-        }
+    private func forward(_ data: Data, to target: NWConnection, areAnswers: Bool) {
         if mode == .works || !areAnswers {
             target.send(content: data, completion: .idempotent)
         }
@@ -108,6 +115,7 @@ private actor Proxy {
 
     deinit {
         listener.cancel()
+        newClients.finish()
         for connection in connections {
             connection.cancel()
         }
@@ -276,10 +284,12 @@ struct FirestoreConnectionTests {
         _ = try await backend.catchUp()
         await proxy.change(to: .hangs)
         // The second call waits for the first one.
-        let calls = (0..<2).map { _ in _Concurrency.Task { try await backend.catchUp() } }
+        let calls = await backend.startCatchingUp(times: 2)
         while await !proxy.isHoldingData {
             try await _Concurrency.Task.sleep(for: .milliseconds(2))
         }
+        // The backend runs this after both calls have begun.
+        _ = await backend.startCatchingUp(times: 0)
         withExtendedLifetime(updates) {}
         updates = nil
         await proxy.change(to: .works)
@@ -308,6 +318,17 @@ struct FirestoreConnectionTests {
         try FileManager.default.removeItem(at: device.directory)
         _ = try await backend.save(changes)
         #expect(BackendContract.summary(try await BackendContract.confirmed(by: backend)) == ["c completed"])
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension FirestoreSchedulerBackend {
+    /// Starts calls that begin in this order, and before anything that the backend is asked to do later.
+    fileprivate func startCatchingUp(times: Int) -> [_Concurrency.Task<FHIRScheduler.Snapshot, any Error>] {
+        (0..<times).map { _ in
+            _Concurrency.Task { try await catchUp() }
+        }
     }
 }
 
