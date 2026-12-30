@@ -471,6 +471,16 @@ An app names a task set with `FHIRScheduler.TaskSet`, and not with a text. It wr
 
 These documents still call it "registering a task set" when it is about the rules, and the note on a version is the [registration mark](data-format.md#registration-mark).
 
+### D60: A backend delivers all resources, and the one on the device keeps them decoded
+
+After every change, a backend gives the scheduler a snapshot with everything that is stored, and not only what somebody asks for. The backend on the device keeps a decoded copy of its database for this. See [why](backends.md#why-there-is-a-decoded-copy).
+
+*Rejected:*
+
+- Reading everything from the database for every snapshot. Completing a task would take longer the more completions there are.
+- Sending only what has changed. The scheduler would have to put it together, and would keep wrong data after one missed change. After a missed snapshot, the next one corrects everything.
+- Loading only the dates that are shown. It isn't needed yet, and every backend would have to be able to do it.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -485,6 +495,8 @@ These were decided one way, but may be changed later. Don't build anything that 
 | Tasks follow local time. | A task can have a fixed time zone. | D7 |
 | Reminders don't use a server push. | Servers can send a silent push after a completion. | D10 |
 | Every reminder is scheduled on its own, so they run out if the app isn't opened for a long time. | A task without an end that is due every day could use one repeating notification. It would also remind on days on which the task is already done. | [How many reminders](behavior.md#how-many-reminders) |
+| The backend on the device creates its own store. | An app can pass one in. The backend then has to [learn about every change](backends.md#if-an-app-passes-in-its-own-store). | D60 |
+| Everything that is stored is in memory. | Only the dates that are shown are loaded, if apps have tens of thousands of completions. | D60 |
 | The app stores when a user takes part in a study. | Grove can store it too, as a `ResearchSubject`. | D35 |
 | Apps build their own lists of today's, missed and completed tasks, and their own tile if the simple one isn't enough. | Grove offers these. The list and the tile in `GroveFHIRSchedulerUI` can already do some of it, but only for one day. Skipped tasks could say when they were skipped. | L68, L88 |
 | An app can only attach references to a completion. | It can attach its own data, like the `userInfo` of a task. Apps that don't know this ignore it, so nothing has to be migrated. | D51 |

@@ -192,6 +192,38 @@ Some details that aren't obvious:
 - The tables are created in one transaction, and not with GRDB's `DatabaseMigrator`, which fails if two processes open a new file at the same time.
 - A store must not be used any more after it was closed. This is an error on Apple platforms, but a crash on Linux.
 
+### Why there is a decoded copy
+
+The backend has two properties that sound alike:
+
+- `store` is the database (`FHIRStore`). It keeps the JSON of every resource, and is the only place where something is stored.
+- `resources` is a copy of it in memory, already decoded (`ResourceStore`). It is only there to create snapshots, and can be read from the database again at any time.
+
+A snapshot contains all resources. Without the copy, every completed task would mean decoding all of them again. With 5,000 completions, reading and decoding everything took 0.3 seconds, and a `save` with the copy 7 milliseconds, in a build without optimization on a Mac.
+
+**The copy can't lead to a wrong decision.** `save` never looks at it: the rules decide with what is in the database, in the same transaction that writes the change.
+It can be old if somebody else has written to the same database. Everything that is stored gets a higher `change`, so the next `save`, `catchUp()` or new stream finds it and adds it to the copy.
+
+**Why a snapshot contains everything**, and not only the dates that somebody asks for:
+
+- The same interface has to work for every backend. Firestore and other servers would need a query for each range of dates, which also has to work offline.
+- The dates alone aren't enough. All versions of all tasks are always needed, and so is every completion that is a [trigger](occurrences.md#relative-schedules), however old it is.
+- Views get their occurrences right away. Otherwise, they would have to wait for the database, or read from it on the main thread.
+- The table has no column for the date. One could be added later and filled from the JSON.
+
+Loading only some dates is worth it with tens of thousands of completions. Three tasks a day lead to about 1,000 a year.
+
+### If an app passes in its own store
+
+The backend creates its own store, and nobody else gets it. It would be good if an app could pass one in, for example to keep its other resources in the same database. Tests could then also look at what is stored in memory. So far, they open the file of the backend with a second store, which only works on disk.
+
+The copy must not get out of date then. This is what it needs:
+
+- **The store says when something has changed**, and the backend reads what is new. GRDB reports everything that is written through the same store, also if somebody else wrote it. This is easier than with [another process](#if-a-widget-has-to-write).
+- **Deleted resources are reported too.** The store can't delete a single resource so far. A resource that is missing has no `change`, so the backend wouldn't notice it.
+- **The backend only reads `ServiceRequest`s and `Task`s.** At the moment, it reads everything, and the scheduler would report an `Observation` of the app as a mistake.
+- **The backend leaves everything else alone.** `deleteAllData()` deletes the whole file, and after an error the backend closes the store. It may only do that with a store of its own.
+
 ### If a widget has to write
 
 A widget with a "Done" button runs in a process of its own. The data is ready for that: several processes can use the same database, no completion gets lost, and B4 and B5 hold between them. This was tested with four processes that store the same resources at the same time.

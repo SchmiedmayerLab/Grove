@@ -244,6 +244,8 @@ The other 12 assumptions were confirmed together, as they were written.
 | **L123** | How does an app name a task set? | As a text · With a type of its own (recommended) | With a type of its own. A ready name for the app's own tasks would be good, but not every app has a domain. It now comes from the system of the app's identifiers. | [D58](decisions.md#d58-task-sets-have-a-type-of-their-own) |
 | **L124** | `register` sounds as if it added tasks, but it replaces all tasks of a set. What is it called? | `setTasks` (recommended) · Keep `register` | It has to change, and the documentation has to say this very clearly. The final name is `setTasks`. | [D59](decisions.md#d59-the-function-that-takes-all-tasks-is-called-settasks) |
 | **L125** | Does an app learn that a schedule of a study was left out by mistake? | It is reported as an issue (recommended) · Only the log says so | It is reported. What is left out on purpose isn't. | [Studies](studies.md#which-schedules-become-tasks) |
+| **L126** | Does the backend on the device keep a decoded copy of its database? | Keep it (recommended) · Read everything for every snapshot · Send only changes · Load only the dates that are shown | Keep it, and write down why. | [D60](decisions.md#d60-a-backend-delivers-all-resources-and-the-one-on-the-device-keeps-them-decoded) |
+| **L127** | Can an app pass its own store to the backend on the device? | – | Not yet, but it would be good, also for tests. The copy must not get out of date then. | [If an app passes in its own store](backends.md#if-an-app-passes-in-its-own-store) |
 
 ## Left open on purpose
 
@@ -264,6 +266,8 @@ The maintainer said that these may change or be added later. The reasons are in 
 - Servers send a push after a completion (L34, L35).
 - The migration imports everything (L37), for users whose tasks haven't moved yet (L93).
 - Events of an app as triggers, and repeating follow-ups (L41, L83).
+- An app passes its own store to the backend on the device (L127).
+- Only the dates that are shown are loaded (L126).
 - Changes apply from the next day (L44).
 - A study moves a task only for new participants (L46).
 - Months without the wanted day are skipped (L49).
