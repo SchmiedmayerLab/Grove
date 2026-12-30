@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import FHIRModelsExtensions
 import Foundation
 import GroveFHIRContract
 import ModelsR4
@@ -129,20 +130,11 @@ extension GraphFrame {
 
 extension GraphFrame {
     static func apply(_ value: ExtractedValue, to observation: inout Observation) {
-        switch value {
-        case .quantity(let quantity):
-            observation.value = .quantity(quantity)
-        case .boolean(let flag):
-            observation.value = .boolean(FHIRPrimitive(FHIRBool(flag)))
-        case .codeableConcept(let concept):
-            observation.value = .codeableConcept(concept)
-        case .components(let components):
-            observation.component = components.map { component in
-                ObservationComponent(
-                    code: Self.codeableConcept(component.code),
-                    value: .quantity(component.value)
-                )
-            }
+        switch value.observationContent {
+        case .scalar(let scalar):
+            observation.value = scalar
+        case .panel(let components):
+            observation.component = components
         }
     }
 
@@ -150,7 +142,7 @@ extension GraphFrame {
         FHIRPrimitive(try Instant(
             date: try authored.asNSDate(),
             timeZone: authored.timeZone ?? .utc
-        ))
+        ).withASCIISeconds())
     }
 
     /// The offset `authored` states, as a fixed zone; `Provenance.occurred` states the conversion instant at it.

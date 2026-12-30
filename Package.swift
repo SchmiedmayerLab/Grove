@@ -48,6 +48,11 @@ let defaultSwiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("InternalImportsByDefault")
 ]
 
+/// Lets a type store a `Span`. The flag is experimental, but swift-nio enables it too: the Language Steering Group promised not to break
+/// what it covers today without two subsequent releases.
+/// https://forums.swift.org/t/experimental-support-for-lifetime-dependencies-in-swift-6-2-and-beyond/78638
+let lifetimesSwiftSettings: [SwiftSetting] = [.enableExperimentalFeature("Lifetimes")]
+
 let textualTrait = "Textual"
 let mlxTrait = "MLX"
 let dstu2Trait = "DSTU2"
@@ -796,6 +801,7 @@ var targets: [Target] = [
     .target(
         name: "GroveQuestionnaireExtraction",
         dependencies: [
+            .target(name: "FHIRModelsExtensions"),
             .target(name: "GroveFHIRContract"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
@@ -812,7 +818,7 @@ var targets: [Target] = [
             .target(name: "ThreadLocal")
         ],
         exclude: targetExcludes("GroveFHIRContract"),
-        swiftSettings: defaultSwiftSettings,
+        swiftSettings: defaultSwiftSettings + lifetimesSwiftSettings,
         plugins: [] + defaultPlugins
     ),
     .target(
@@ -830,6 +836,7 @@ var targets: [Target] = [
     .target(
         name: "GroveFHIRMockPatients",
         dependencies: [
+            .target(name: "FHIRModelsExtensions"),
             .target(name: "GroveFHIR"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
@@ -845,6 +852,7 @@ var targets: [Target] = [
         dependencies: [
             .target(name: "GroveFHIR"),
             .target(name: "GroveFHIRContract"),
+            .target(name: "GroveFHIRMockPatients"),
             "GroveHealthKitFHIR"
         ],
         exclude: testTargetExcludes("GroveFHIRTests", additional: ["UITests"]),
