@@ -40,7 +40,7 @@ func userDidSignIn(userID: String, scheduler: FHIRScheduler) async throws {
 
 Call `disconnect()` on the scheduler when the user signs out, before you sign them out of Firebase. Also call it if nobody is signed in when the app starts.
 
-- Important: Don't clear Firestore's local cache when a user signs out. It contains all changes that weren't sent yet, also those of other parts of the app.
+- Important: Don't clear Firestore's local cache when a user signs out. It contains all changes that weren't sent yet, also those of other parts of the app. Don't call `Firestore.terminate()` either while a call of the scheduler is still running, because this would stop the app.
     Firestore keeps the changes of different users apart by itself.
 
 ### Protect the data on the server

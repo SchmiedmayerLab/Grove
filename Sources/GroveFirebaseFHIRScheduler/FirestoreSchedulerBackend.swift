@@ -108,7 +108,7 @@ public actor FirestoreSchedulerBackend: FHIRScheduler.Backend {
     private var unconfirmed: Set<String> = []
     private var openCalls: [UnconfirmedCalls.Call.ID: OpenCall] = [:]
     private var numberOfCalls = 0
-    /// Increases when the backend is closed. The app can shut down Firestore afterwards, so nothing may use it any more.
+    /// Increases when the backend is closed, so that a call that is still running notices that the data of the user is gone.
     private var session = 0
     private var waitingForData: [CheckedContinuation<Void, any Error>] = []
     private var waitingForEvents: [UUID: CheckedContinuation<Void, any Error>] = [:]
@@ -194,8 +194,13 @@ public actor FirestoreSchedulerBackend: FHIRScheduler.Backend {
     }
 
     public func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
+        let hasSubscribers = !subscribers.isEmpty
         await saveLock.wait()
         defer {
+            // The change is still stored if the user has signed out in the meantime, but the connection that this needs must not stay.
+            if hasSubscribers {
+                closeIfUnused()
+            }
             saveLock.signal()
         }
         try await waitForData()
@@ -245,8 +250,38 @@ public actor FirestoreSchedulerBackend: FHIRScheduler.Backend {
         defer {
             catchUpLock.signal()
         }
+        let hasSubscribers = !subscribers.isEmpty
+        func checkIsOpen() throws {
+            // The user can sign out while this waits. It must not connect again then, or ask Firestore for anything else.
+            guard !hasSubscribers || !subscribers.isEmpty else {
+                throw Disconnected(reason: "The backend was closed.")
+            }
+        }
         connect()
         await saveLock.wait()
+        do {
+            defer {
+                saveLock.signal()
+            }
+            try checkIsOpen()
+            replaceListeners()
+        }
+        // The listeners were there first, so the backend has read their documents when it gets this answer.
+        for collection in Collection.allCases {
+            try checkIsOpen()
+            try await waitForServer { event in
+                user.collection(collection.rawValue).getDocuments(source: .server) { [events] _, error in
+                    events.yield(.reached(event, error))
+                }
+            }
+        }
+        try checkIsOpen()
+        try await waitForData()
+        return snapshot
+    }
+
+    /// Makes Firestore ask the server for changes.
+    private func replaceListeners() {
         // While Firestore listens to a query, it answers it with what it already knows, without asking the server. This can be out of date if the app
         // was in the background. A new listener makes it ask, and the server only sends what has changed.
         for collection in Collection.allCases where connections[collection]?.isUpToDate == true {
@@ -254,17 +289,6 @@ public actor FirestoreSchedulerBackend: FHIRScheduler.Backend {
             connections[collection]?.listener = listen(to: collection)
             connections[collection]?.isUpToDate = false
         }
-        saveLock.signal()
-        // The listeners were there first, so the backend has read their documents when it gets this answer.
-        for collection in Collection.allCases {
-            try await waitForServer { event in
-                user.collection(collection.rawValue).getDocuments(source: .server) { [events] _, error in
-                    events.yield(.reached(event, error))
-                }
-            }
-        }
-        try await waitForData()
-        return snapshot
     }
 
     deinit {
