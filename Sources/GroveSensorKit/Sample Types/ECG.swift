@@ -13,6 +13,10 @@ public import SensorKit
 
 
 /// An ECG Session recorded by SensorKit.
+///
+/// Its frequency, lead and guidance hold for all of its voltages. If one of them changes while SensorKit records a session,
+/// or the session's begin or end state has voltages of its own, each run of voltages with the same state and facts is an ECG
+/// of its own. These ECGs share their ``sessionIdentifier`` and ``sessionStates``.
 @available(iOS 17.4, *)
 public struct SensorKitECGSession: SensorKitSampleSafeRepresentation {
     /// Why an ECG session could not be assembled.
@@ -23,9 +27,10 @@ public struct SensorKitECGSession: SensorKitSampleSafeRepresentation {
     public enum ProcessingError: Error, Equatable, Sendable {
         /// A session lacks its begin or active state, or its voltage samples (or, where one is required, its end state).
         case incompleteSession
-        /// A session states one state more than once, mixes frequencies, leads or guidance, or has no identifier.
+        /// A fetch returned samples that are no ECG samples.
         case inconsistentSession
-        /// A session's start, frequency or sample dates are not finite, or two samples share a date.
+        /// A session's start, a frequency or a sample date is not finite, a sample precedes the session's start, or two
+        /// samples with the same state and facts share a date.
         case invalidTiming
         /// The sessions of one unacknowledged batch exceed the ``SensorKitECGProcessingLimits``. Retry the fetch with
         /// larger limits; the cursor stays where it was.
@@ -62,7 +67,7 @@ public struct SensorKitECGSession: SensorKitSampleSafeRepresentation {
     }
     
     
-    /// Start date of the overall ECG.
+    /// Start date of the overall ECG: that of the session, or of the ECG's first batch if an earlier ECG shares the session.
     public let startDate: Date
 
     /// The SensorKit identifier that joins every provider session state for this ECG.
@@ -132,10 +137,10 @@ extension SRElectrocardiogramSample: SensorKitSampleProtocol {
         _ samples: some Sequence<(timestamp: Date, sample: SRElectrocardiogramSample)>
     ) throws -> [SensorKitECGSession] {
         // A time-range fetch keeps a session without its end state and skips one without its begin state or voltage
-        // samples, or with inconsistent facts; the anchored assembly logs its skips the same way.
+        // samples, or with invalid timing; the anchored assembly logs its skips the same way.
         let groups = inputGroups(samples)
         let sessions = SensorKitECGSession.processLeniently(groups)
-        let skipped = Set(groups.map(\.identifier)).count - sessions.count
+        let skipped = Set(groups.map(\.identifier)).subtracting(sessions.map(\.sessionIdentifier)).count
         if skipped > 0 {
             Logger(subsystem: "org.grovealliance.sensorKit", category: "SensorKitECGSession")
                 .notice("Skipped \(skipped, privacy: .public) unusable ECG sessions")

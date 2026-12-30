@@ -24,31 +24,49 @@ struct HealthKitSourceDocumentTimeTests {
 
     private static let resource = Data(#"{"resourceType":"Observation","id":"a1c","status":"final"}"#.utf8)
 
-    private static func facts(_ ordinal: UInt8, metadata: [String: any Sendable]) -> StoredSampleFixtures.SampleFacts {
+    private static let start = GoldenFixtures.sampleStart.addingTimeInterval(0.2505)
+    private static let end = GoldenFixtures.sampleStart.addingTimeInterval(90)
+    /// Dates no FHIR Period states: the end before the start, and an instant after the year 9999 in every time zone.
+    private static let unstatablePeriods = [(end, start), (start, Date(timeIntervalSince1970: 253_402_387_200))]
+
+    private static func facts(
+        _ ordinal: UInt8,
+        start: Date = start,
+        end: Date = end,
+        metadata: [String: any Sendable]
+    ) -> StoredSampleFixtures.SampleFacts {
         StoredSampleFixtures.SampleFacts(
             uuid: GoldenFixtures.uuid(ordinal),
-            start: GoldenFixtures.sampleStart.addingTimeInterval(0.2505),
-            end: GoldenFixtures.sampleStart.addingTimeInterval(90),
+            start: start,
+            end: end,
             device: nil,
             metadata: metadata.isEmpty ? nil : metadata,
             writer: GoldenFixtures.foreignWriter
         )
     }
 
-    private static func clinicalRecord(metadata: [String: any Sendable] = GoldenFixtures.timeZoneMetadata) throws -> HKClinicalRecord {
+    private static func clinicalRecord(
+        start: Date = start,
+        end: Date = end,
+        metadata: [String: any Sendable] = GoldenFixtures.timeZoneMetadata
+    ) throws -> HKClinicalRecord {
         try StoredSampleFixtures.clinicalRecord(
             HKClinicalType(.labResultRecord),
             fhirVersion: .primaryR4(),
             resource: resource,
-            facts: facts(0xC1, metadata: metadata)
+            facts: facts(0xC1, start: start, end: end, metadata: metadata)
         )
     }
 
-    private static func cdaDocument(metadata: [String: any Sendable] = GoldenFixtures.timeZoneMetadata) throws -> HKCDADocumentSample {
+    private static func cdaDocument(
+        start: Date = start,
+        end: Date = end,
+        metadata: [String: any Sendable] = GoldenFixtures.timeZoneMetadata
+    ) throws -> HKCDADocumentSample {
         try StoredSampleFixtures.cdaDocument(
             title: "Grove Golden Summary",
             document: Data(GoldenCase.clinicalDocumentXML.utf8),
-            facts: facts(0xC2, metadata: metadata)
+            facts: facts(0xC2, start: start, end: end, metadata: metadata)
         )
     }
 
@@ -78,6 +96,12 @@ struct HealthKitSourceDocumentTimeTests {
             throw SourceDocumentTimeMissing()
         }
         return (basis.value?.string, period)
+    }
+
+    private static func documentText(_ record: ExportedRecord) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        return String(decoding: try encoder.encode(record.document), as: UTF8.self)
     }
 
     /// The time zone the document preserves as source metadata.
@@ -152,14 +176,42 @@ struct HealthKitSourceDocumentTimeTests {
         #expect(Self.dateTime(period.end) == ("2026-08-17T22:31:30Z", []))
     }
 
-    @Test("An unreadable time zone refuses a clinical record as an Observation's would be")
+    /// The download time is provenance of the record, so a zone it cannot be stated in must not cost the record.
+    @Test("A clinical record with an unreadable time zone states its period in UTC and keeps the zone as metadata")
     func unreadableTimeZone() async throws {
-        let exports = try await ExporterFixtures.exports(.sample(try Self.clinicalRecord(metadata: [HKMetadataKeyTimeZone: "Mars/Olympus"])))
-        guard case .refused(let reason)? = exports.first?.outcome else {
-            Issue.record("expected a refusal")
-            return
+        let record = try await ExporterFixtures.export(try Self.clinicalRecord(metadata: [HKMetadataKeyTimeZone: "Mars/Olympus"]))
+        let (basis, period) = try Self.sourceDocumentTime(record)
+        #expect(basis == "clinical-record-download")
+        #expect(Self.dateTime(period.start) == ("2026-08-17T22:30:00.250Z", []))
+        #expect(Self.dateTime(period.end) == ("2026-08-17T22:31:30Z", []))
+        #expect(try Self.metadataTimeZones(record) == 1)
+        #expect(try Self.documentText(record).contains("Mars/Olympus"))
+        #expect(record.warnings.isEmpty)
+    }
+
+    /// Los Angeles kept local mean time until 1883, an offset with seconds that no FHIR date-time states.
+    @Test("A clinical record whose time zone has no statable offset states its period in UTC and keeps the zone as metadata")
+    func unstatableOffset() async throws {
+        let start = Date(timeIntervalSince1970: -3_000_000_000)
+        let record = try await ExporterFixtures.export(try Self.clinicalRecord(start: start, end: start.addingTimeInterval(90)))
+        let (_, period) = try Self.sourceDocumentTime(record)
+        #expect(Self.dateTime(period.start) == ("1874-12-07T18:40:00Z", []))
+        #expect(Self.dateTime(period.end) == ("1874-12-07T18:41:30Z", []))
+        #expect(try Self.metadataTimeZones(record) == 1)
+        #expect(record.warnings.isEmpty)
+    }
+
+    @Test("A document whose dates no period states exports without a source document time", arguments: unstatablePeriods)
+    func unstatablePeriod(start: Date, end: Date) async throws {
+        let samples: [HKSample] = [try Self.clinicalRecord(start: start, end: end), try Self.cdaDocument(start: start, end: end)]
+        for sample in samples {
+            let record = try await ExporterFixtures.export(sample)
+            #expect(try Self.sourceDocumentTimes(record).isEmpty)
+            #expect(record.document.context?.period == nil)
+            #expect(try Self.metadataTimeZones(record) == 1)
+            #expect(try Self.documentText(record).contains("America/Los_Angeles"))
+            #expect(record.warnings.isEmpty)
         }
-        #expect(reason == .invalidValue(.labResultRecord, .unsupportedMetadataValue(.timeZone)))
     }
 
     @Test("Only clinical records and CDA documents state a source document time")
