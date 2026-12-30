@@ -50,9 +50,9 @@ private actor Proxy {
         }
         listener.start(queue: .global())
         _ = await states.first { $0 == .ready }
-        _Concurrency.Task {
+        _Concurrency.Task { [weak self] in
             for await client in clients {
-                connect(client)
+                await self?.connect(client)
             }
         }
     }
@@ -72,27 +72,26 @@ private actor Proxy {
             connection.start(queue: .global())
             connections.append(connection)
         }
-        _Concurrency.Task {
-            await forward(from: client, to: server)
-        }
-        _Concurrency.Task {
-            await forward(from: server, to: client, areAnswers: true)
+        for (source, target, areAnswers) in [(client, server, false), (server, client, true)] {
+            _Concurrency.Task { [weak self] in
+                while let data = await Self.receive(from: source) {
+                    await self?.forward(data, to: target, areAnswers: areAnswers)
+                }
+                source.cancel()
+                target.cancel()
+            }
         }
     }
 
-    /// Passes on everything that one side sends, until the connection ends.
-    private func forward(from source: NWConnection, to target: NWConnection, areAnswers: Bool = false) async {
-        while let data = await Self.receive(from: source) {
-            while mode == .hangs {
-                isHoldingData = true
-                try? await _Concurrency.Task.sleep(for: .milliseconds(5))
-            }
-            if mode == .works || !areAnswers {
-                target.send(content: data, completion: .idempotent)
-            }
+    /// Passes on what one side has sent.
+    private func forward(_ data: Data, to target: NWConnection, areAnswers: Bool) async {
+        while mode == .hangs {
+            isHoldingData = true
+            try? await _Concurrency.Task.sleep(for: .milliseconds(5))
         }
-        source.cancel()
-        target.cancel()
+        if mode == .works || !areAnswers {
+            target.send(content: data, completion: .idempotent)
+        }
     }
 
     func change(to mode: Mode) {
@@ -105,6 +104,13 @@ private actor Proxy {
             connection.cancel()
         }
         connections = []
+    }
+
+    deinit {
+        listener.cancel()
+        for connection in connections {
+            connection.cancel()
+        }
     }
 }
 
@@ -269,15 +275,18 @@ struct FirestoreConnectionTests {
         var updates: AsyncStream<FHIRScheduler.BackendUpdate>? = backend.updates
         _ = try await backend.catchUp()
         await proxy.change(to: .hangs)
-        let catchUp = _Concurrency.Task { try await backend.catchUp() }
+        // The second call waits for the first one.
+        let calls = (0..<2).map { _ in _Concurrency.Task { try await backend.catchUp() } }
         while await !proxy.isHoldingData {
             try await _Concurrency.Task.sleep(for: .milliseconds(2))
         }
         withExtendedLifetime(updates) {}
         updates = nil
         await proxy.change(to: .works)
-        await #expect(throws: FirestoreSchedulerBackend.Disconnected.self) {
-            try await catchUp.value
+        for call in calls {
+            await #expect(throws: FirestoreSchedulerBackend.Disconnected.self) {
+                try await call.value
+            }
         }
     }
 

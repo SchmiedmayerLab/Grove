@@ -210,7 +210,8 @@ struct StudyTasksTests {
             Issue.record("A negative number of days isn't possible.")
             return
         }
-        #expect(reason.hasSuffix("A task can't start -1 days after another one."))
+        // The id of the task isn't part of it, because it contains the number of the enrollment, and this is logged.
+        #expect(reason == "A task can't start -1 days after another one.")
         #expect(tasks.newIDs.count == 4)
     }
 

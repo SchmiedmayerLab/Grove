@@ -61,4 +61,20 @@ struct OneTimeSignalTests {
         // It doesn't take the whole time if it has already happened.
         await signal.wait(atMost: .seconds(300))
     }
+
+    /// The time can be over before the caller has really begun to wait.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func waitingEndsAlsoWithoutAnyTime() async {
+        let signal = OneTimeSignal()
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<8 {
+                group.addTask {
+                    for _ in 0..<1000 {
+                        await signal.wait(atMost: .zero)
+                    }
+                }
+            }
+        }
+    }
 }

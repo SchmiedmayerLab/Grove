@@ -15,6 +15,13 @@ extension FHIRScheduler {
         /// One of the tasks isn't valid.
         case task(id: String, reason: String)
 
+        /// What isn't valid, without the name of the set or the id of the task.
+        package var reason: String {
+            switch self {
+            case .set(_, let reason), .task(_, let reason): reason
+            }
+        }
+
         public var description: String {
             switch self {
             case let .set(set, reason): "The task set '\(set)' isn't valid: \(reason)"

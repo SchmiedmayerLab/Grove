@@ -670,6 +670,21 @@ struct SchedulerMigrationTests {
         #expect(device.newOccurrences == ["walk 0 09:00"])
     }
 
+    /// The app passes a task for the wrong set by mistake. It has already moved to another one, so the old scheduler must not show it again.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatHasMovedToAnotherSet() async throws {
+        let device = Device()
+        try device.createOldTask(since: -1, .daily(hour: 9, minute: 0, startingAt: Device.date(-1)))
+        try device.completeOldEvents(on: -1)
+        try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
+        #expect(device.newOccurrences == ["bp -1 09:00 done", "bp 0 09:00"])
+        try await device.migration.setTasks([TaskDefinition("bp", .daily(at: "09:00"))], of: .init("https://example.org/other"), revision: 1)
+        #expect(device.new.issues.count == 1)
+        #expect(device.newOccurrences == ["bp -1 09:00 done", "bp 0 09:00"])
+        #expect(try device.oldEvents.isEmpty)
+    }
+
     /// The user has started over, and the server refuses the new task. The one from before was deleted long ago, but the old scheduler has a new one.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

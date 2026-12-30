@@ -142,8 +142,10 @@ struct MovingTasks: EarlierScheduler {
         try scheduler.updateMovedTasks { movedTasks in
             for (id, newID) in newIDs {
                 guard tasks.contains(newID) || tasksOfThePast.contains(newID) else {
-                    // The server has refused the task after it had moved, so the user gets the old one back.
-                    movedTasks.remove(id)
+                    // The server has refused the task after it had moved, so the user gets the old one back. If it has moved to another set, it stays there.
+                    if movedTasks.moves[id]?.set == set {
+                        movedTasks.remove(id)
+                    }
                     continue
                 }
                 movedTasks.insert(id, MovedTasks.Move(

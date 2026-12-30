@@ -40,13 +40,7 @@ final class OneTimeSignal: Sendable {
     /// - Parameter limit: How long to wait, or `nil` for no limit.
     nonisolated(nonsending) func wait(atMost limit: Duration? = nil) async {
         let id = UUID()
-        let timeout = limit.map { limit in
-            Task {
-                await withTimeout(of: limit) {
-                    stopWaiting(id)
-                }
-            }
-        }
+        var timeout: Task<Void, Never>?
         defer {
             timeout?.cancel()
         }
@@ -60,8 +54,17 @@ final class OneTimeSignal: Sendable {
                     state.waiting[id] = continuation
                     return false
                 }
-                if isOver {
+                guard !isOver else {
                     continuation.resume()
+                    return
+                }
+                // If the time began earlier, it could be over before there is anything to continue.
+                timeout = limit.map { limit in
+                    Task {
+                        await withTimeout(of: limit) {
+                            stopWaiting(id)
+                        }
+                    }
                 }
             }
         } onCancel: {

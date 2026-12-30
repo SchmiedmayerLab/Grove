@@ -246,17 +246,18 @@ public actor FirestoreSchedulerBackend: FHIRScheduler.Backend {
     }
 
     public func catchUp() async throws -> FHIRScheduler.Snapshot {
+        let hasSubscribers = !subscribers.isEmpty
         await catchUpLock.wait()
         defer {
             catchUpLock.signal()
         }
-        let hasSubscribers = !subscribers.isEmpty
         func checkIsOpen() throws {
             // The user can sign out while this waits. It must not connect again then, or ask Firestore for anything else.
             guard !hasSubscribers || !subscribers.isEmpty else {
                 throw Disconnected(reason: "The backend was closed.")
             }
         }
+        try checkIsOpen()
         connect()
         await saveLock.wait()
         do {

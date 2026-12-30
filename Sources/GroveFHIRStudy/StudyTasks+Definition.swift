@@ -50,7 +50,8 @@ extension TaskDefinition {
         do {
             try validate()
         } catch {
-            throw StudyTasks.Omission.isInvalid(error.description)
+            // This is logged. The id of the task would say how often the user has started over.
+            throw StudyTasks.Omission.isInvalid(error.reason)
         }
     }
 
