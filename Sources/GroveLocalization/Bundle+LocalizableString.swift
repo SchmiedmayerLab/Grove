@@ -6,8 +6,8 @@
 // SPDX-License-Identifier: MIT
 //
 
-private import Algorithms
 public import Foundation
+private import GroveFoundation
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -37,11 +37,7 @@ extension Bundle {
     ///     Setting this to `false` will cause the function to always return all localizations supported by the bundle, sorted by preference.
     public func preferredLocalizations(from preferences: some Collection<Locale.Language>, limitToPreferences: Bool = true) -> [Locale.Language] {
         if limitToPreferences {
-            return Bundle.preferredLocalizations(
-                from: self.localizations,
-                forPreferences: preferences.map(\.minimalIdentifier)
-            )
-            .map { .init(identifier: $0) }
+            return localizationNames(for: preferences).map { .init(identifier: $0) }
         } else {
             let preferences = preferences.map(\.minimalIdentifier)
             var bundleLocalizations = self.localizations
@@ -109,16 +105,10 @@ extension Bundle {
         localizations: [Locale.Language]
     ) -> String? {
         let tables = tables.isEmpty ? [.default] : tables
-        let localizations = preferredLocalizations(from: localizations)
-        // we first look for and in each language's lproj bundle
-        for language in localizations {
-            let candidateNames = [
-                language.minimalIdentifier.replacingOccurrences(of: "-", with: "_"),
-                language.minimalIdentifier.replacingOccurrences(of: "_", with: "-")
-            ]
-            guard let bundle = candidateNames.firstNonNil({ name -> Bundle? in
-                self.url(forResource: name, withExtension: "lproj").flatMap { Bundle(url: $0) }
-            }) else {
+        let names = localizationNames(for: localizations)
+        // we first look for and in each localization's lproj bundle
+        for name in names {
+            guard let bundle = self.url(forResource: name, withExtension: "lproj").flatMap({ Bundle(url: $0) }) else {
                 continue
             }
             if let title = bundle.localizedString(forKey: key, tables: tables) {
@@ -126,19 +116,19 @@ extension Bundle {
             }
         }
         // if we didn't find anything, we look for loctable files.
-        for language in localizations {
+        for name in names {
             for table in tables {
                 guard let url = self.url(
                     forResource: table.stringValue,
                     withExtension: "loctable",
                     subdirectory: nil,
-                    localization: language.minimalIdentifier
+                    localization: name
                 ) else {
                     continue
                 }
                 // NOTE: obvious potential for optimization here! there really is no need to re-read this mapping every time!
                 guard let dict = NSDictionary(contentsOf: url),
-                      let entries = dict[language.minimalIdentifier] as? [String: String] else {
+                      let entries = dict[name] as? [String: String] else {
                     continue
                 }
                 if let title = entries[key] {

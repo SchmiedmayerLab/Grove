@@ -7,6 +7,7 @@
 //
 
 public import Foundation
+private import GroveFoundation
 #if canImport(HealthKit)
 import HealthKit
 #endif
@@ -104,21 +105,17 @@ extension Bundle {
         localizations: [Locale.Language]
     ) -> String? {
         let tables = tables.isEmpty ? [.default] : tables
-        for language in Bundle.preferredLocalizations(from: localizations.map(\.minimalIdentifier)) {
-            let candidates = [
-                // for some reason SPM packages compiled via xcodebuild keep the names of the lproj folders unchanged (eg "en_GB.lproj"),
-                // but compiling with `swift build` lowercases them, so we need to check for both.
-                self.url(forResource: language.replacingOccurrences(of: "-", with: "_"), withExtension: "lproj"),
-                self.url(forResource: language.replacingOccurrences(of: "-", with: "_").lowercased(), withExtension: "lproj")
-            ]
-            guard let lproj = candidates.compactMap(\.self).first, let bundle = Bundle(url: lproj) else {
+        for language in localizations {
+            // like the system API, we only look at the best localization for each language.
+            guard let name = localizationNames(for: [language]).first,
+                  let lproj = self.url(forResource: name, withExtension: "lproj"),
+                  let bundle = Bundle(url: lproj) else {
                 continue
             }
             if let title = bundle.localizedString(forKey: key, tables: tables) {
                 return title
             }
         }
-        // To match the behaviour of apple's implementation
-        return self.localizedString(forKey: key, tables: tables)
+        return nil
     }
 }
