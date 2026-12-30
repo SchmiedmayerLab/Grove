@@ -101,7 +101,7 @@ This task belongs to revision 4 of an app's task set. It asks the user to measur
 | `intent` | yes | Always `order`. |
 | `code.text` | yes | The title. |
 | `patientInstruction` | no | The instructions. |
-| `category` | no | The kind of task, for example to choose an icon. The codes are `questionnaire`, `measurement`, `medication`, `article`, `walking-test` and `running-test`. An app uses its own code system for others. |
+| `category` | no | The kind of task, for example to choose an icon. The codes are `questionnaire`, `measurement`, `medication`, `article`, `walking-test` and `running-test`. An app uses its own code system for others. If there are several codes, the first one that has a system counts. |
 | `subject` | yes | The user. FHIR requires it, so an app without accounts uses one fixed reference. |
 | `occurrenceTiming` | yes | The schedule and the active period. See [Schedules and occurrences](occurrences.md). |
 | `occurrenceTiming.repeat.boundsPeriod` | `start` yes, `end` if the version was ended | The active period. `end` is included. While the status is `active`, it is the end of the schedule, if there is one. A version with the status `revoked` or `completed` without an `end` is unsupported, because nobody can say until when it applied. |
@@ -189,7 +189,7 @@ An app can attach values to a task, for example what it does when the user start
   |---|---|
   | a text that FHIR allows as a `string`, so it isn't empty and contains no control characters except for tabs and new lines | `value` as `string` |
   | a whole number that fits into 32 bits, whether it is written as 3 or as 3.0 | `value` as `integer` |
-  | another number with up to 15 digits, which is what Firestore can store | `value` as `decimal` |
+  | another number with up to 15 digits, which is what Firestore can store, that is smaller than 10^128 and has at most 128 decimal places, which is what Swift can read | `value` as `decimal` |
   | `true` or `false` | `value` as `boolean` |
   | anything else, such as an object, a list, an empty text or a number with more digits | `json`: the JSON as a `string`, without spaces, and with the names of each object sorted by their UTF-8 bytes |
 
@@ -197,7 +197,7 @@ An app can attach values to a task, for example what it does when the user start
 - **Dates** are texts in the form of ISO 8601 in UTC, such as `2027-01-05T08:00:00.125Z`, in the Gregorian calendar and within the years 1 to 9999.
 - **Order:** the values are written after all other extensions, sorted by their keys, character by character. All devices have to write the same resource.
 - **Changes:** the values are part of the version, like the title. Other values need a new revision of the task set, and lead to a new version. The version to which a completion points still has the old ones. Every version contains all values, so they should be small.
-- **Reading:** a value that can't be read, for example because a newer app has written another kind, is left out. The version stays supported, because values never change when a task is due. If a key appears twice, the first one counts, also if it can't be read. If a value has both fields, `value` counts.
+- **Reading:** a value that can't be read, for example because a newer app has written another kind, is left out. This only applies to valid FHIR: a `valueInteger` with a text, for example, makes the version unsupported like any other invalid field. Otherwise, it stays supported, because values never change when a task is due. If a key appears twice, the first one counts, also if it can't be read. If a value has both fields, `value` counts.
 - Studies use the keys that begin with [`study.`](studies.md#names-and-numbers).
 
 ### What makes a resource unsupported
@@ -219,6 +219,7 @@ All other unknown fields and extensions are ignored when reading, and kept when 
 FHIR libraries often drop fields that FHIR doesn't define. In `occurrenceTiming`, this could go unnoticed and show a task on wrong days, for example if a server writes `daysOfWeek` instead of `dayOfWeek`. A platform therefore has to compare the schedule that its library has read with the stored one.
 
 An unsupported resource is reported, and nothing about it is changed.
+A resource of another type, such as an `Observation`, is reported too, because it doesn't belong there.
 A resource with the status `entered-in-error` isn't checked and never reported, so that a server can take back a mistake.
 
 - **An unsupported version** creates no occurrences, but still replaces older versions on the dates in its active period. The scheduler doesn't write new versions of its task. If a version can't be decoded, its identifier and its active period are read from the JSON as far as possible. Without a readable identifier, it affects no task. Without a readable active period, it replaces nothing.
@@ -230,6 +231,8 @@ The registration mark says that the scheduler wrote this version on behalf of an
 It is only valid if its `version` is the `id` of the resource that carries it. The mark never changes.
 A server that copies a version, edits the copy and stores it under a new id therefore doesn't have a valid mark, even if it copied the extension.
 In the same way, `grove-scheduler-ended-by` has no meaning on a version with the status `active`. If such a version ends, another one is added, and the last one counts.
+
+The name of a task set is a URI that the app chooses. For the app's own tasks, the scheduler has a name that needs no choice: the `system` of the app's task identifiers, followed by `/task-sets/main`.
 
 `change` is a new UUID for every change. Two devices that end the same version for the same revision therefore write something different.
 A server needs this to tell a device that was too slow from a change that it receives twice, see [Security rules](backends.md#security-rules). Nothing else depends on it, so a reader accepts a version without it. All versions that one call ends can have the same one.

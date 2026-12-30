@@ -155,6 +155,9 @@ Clock changes are handled in the same way on every platform ([D46](decisions.md#
 - An occurrence with a duration ends that much later in elapsed time.
 - An occurrence never ends before it starts. In Greenland, the clocks go forward from 23:00 to midnight, so an occurrence at 23:30 on that day starts and ends on the next one.
 
+In Kotlin, `ZonedDateTime.of(date, time, zone)` follows the first two rules. In December 2026, Java 27 and the Swift code gave the same result for about 424,000 local times around every clock change until 2040, in all 604 time zones.
+The only exception was Cuba, because the two time zone databases had different versions. The same can happen on two devices of a user. It only moves the point in time, and never the occurrence, because the local date and time identify it.
+
 ## Completion policy
 
 The policy limits when the user may complete an occurrence.
