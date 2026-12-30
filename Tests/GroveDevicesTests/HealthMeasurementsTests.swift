@@ -147,6 +147,42 @@ struct HealthMeasurementsTests {
         }
     }
 
+    /// HealthKit raises an exception for a device without any details, which used to crash the app when such a device sent a measurement.
+    @Test(arguments: [nil, ""])
+    func measurementFromDeviceWithoutDetails(name: String?) async throws {
+        let device = MockDevice()
+        device.$id.inject(UUID())
+        device.$name.inject(name)
+        device.$state.inject(.connected)
+        device.weightScale.$weightMeasurement.inject(.mock())
+        device.weightScale.$weightMeasurement.enableSubscriptions()
+
+        let measurements = HealthMeasurements()
+        measurements.configure(inMemoryStorage: true)
+        measurements.configureReceivingMeasurements(for: device, on: \.weightScale)
+
+        device.weightScale.$weightMeasurement.inject(.mock())
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(measurements.pendingMeasurements.count == 1)
+
+        try measurements.refreshFetchingMeasurements() // clear pending measurements and fetch again from storage
+        let measurement = try #require(measurements.pendingMeasurements.first)
+        #expect(measurements.pendingMeasurements.count == 1)
+        #expect(measurement.samples.allSatisfy { $0.device?.name == "Generic Device" })
+    }
+
+    @Test
+    func healthKitDeviceKeepsReportedDetails() {
+        let device = MockDevice()
+        device.deviceInformation.$modelNumber.inject("MD1")
+        #expect(device.hkDevice.name == nil)
+        #expect(device.hkDevice.model == "MD1")
+
+        device.$name.inject("Mock Device")
+        #expect(device.hkDevice.name == "Mock Device")
+        #expect(device.hkDevice.model == "MD1")
+    }
+
     @Test
     func discardingMeasurements() async throws {
         let device = MockDevice.createMockDevice(state: .connected)
