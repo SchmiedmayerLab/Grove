@@ -58,9 +58,10 @@ extension Questionnaire {
 
     /// The offered language to render the questionnaire in for `locale`.
     ///
-    /// An exact tag match wins (`es-US`), then a language sharing the locale's primary language (`es`),
-    /// then the base language. Resolve every text in the result with ``LocalizedText/resolved(in:)``;
-    /// `nil` means the base language is unknown and nothing else matched, so the base strings render.
+    /// An exact tag match wins (`es-US`), then a language sharing the locale's primary language (`es`), preferably in
+    /// the locale's script (`zh-Hant` rather than `zh-Hans` for `zh_TW`), then the base language. Resolve every text
+    /// in the result with ``LocalizedText/resolved(in:)``; `nil` means the base language is unknown and nothing else
+    /// matched, so the base strings render.
     public func renderingLanguage(for locale: Locale) -> String? {
         locale.renderingLanguage(base: metadata.language, translations: translationLanguages)
     }
