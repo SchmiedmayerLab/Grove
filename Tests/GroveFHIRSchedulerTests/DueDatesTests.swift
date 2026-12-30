@@ -93,7 +93,7 @@ struct DueDatesTests {
         let invalid: [TaskSchedule] = [
             .daily(every: 0), .weekly(every: -1), .monthly(onDay: 32), .monthly(onDay: 0), .yearly(every: Int.max),
             .daily(at: "08:00", "08:00"), .daily(lasting: .minutes(5)), .daily(at: "08:00", lasting: .zero),
-            .daily(at: "08:00", lasting: .seconds(-1)), .daily(at: "08:00", lasting: .seconds(Int64(Int32.max))),
+            .daily(at: "08:00", lasting: .seconds(-1)), .daily(at: "08:00", lasting: .microseconds(999)), .daily(at: "08:00", lasting: .seconds(Int64(Int32.max))),
             .daily(at: "08:00", "20:00", ending: .after(occurrences: 3)), .daily(ending: .after(occurrences: 0)),
             TaskSchedule(rhythm: .once, times: ["08:00", "09:00"]), TaskSchedule(rhythm: .once, end: .on("2027-01-01"))
         ]

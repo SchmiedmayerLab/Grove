@@ -126,8 +126,8 @@ extension StoredSchedule {
         }
         guard let value = try timing.duration?.plainValue("The duration").decimal,
               let unit = try timing.durationUnit?.plainValue("The unit of the duration").string,
-              let duration = Swift.Duration(value: value, fhirUnit: unit), duration > .zero else {
-            throw UnsupportedFormat("The duration isn't a positive number of seconds, minutes or hours.")
+              let duration = Swift.Duration(value: value, fhirUnit: unit), duration >= TaskSchedule.shortestDuration else {
+            throw UnsupportedFormat("The duration isn't a number of seconds, minutes or hours, or is shorter than a millisecond.")
         }
         return duration
     }

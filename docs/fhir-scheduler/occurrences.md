@@ -31,7 +31,7 @@ Every schedule also has an active period in `boundsPeriod`, and usually a start 
 
 - **`timeOfDay`** contains the local times on each due day. Without it, an occurrence takes the whole day.
 - **The day of the month** is the standard extension `http://hl7.org/fhir/StructureDefinition/timing-dayOfMonth` on `repeat`, with a `valuePositiveInt` from 1 to 31. It may appear once.
-- **`duration`** with `durationUnit` (`s`, `min` or `h`) says how long an occurrence lasts. Both can be added to any schedule with a `timeOfDay`, and the duration has to be more than 0 and less than 2,147,483,647 seconds. Without them, an occurrence lasts until the end of its day.
+- **`duration`** with `durationUnit` (`s`, `min` or `h`) says how long an occurrence lasts. Both can be added to any schedule with a `timeOfDay`, and the duration has to be at least one millisecond and less than 2,147,483,647 seconds. Without them, an occurrence lasts until the end of its day.
 - **`period`** has to be a positive whole number, up to 2,147,483,647.
 - **`frequency`** says how many occurrences one period contains: the number of days in `dayOfWeek`, or 1 without them, multiplied by the number of times in `timeOfDay`, or 1 without them. A different value makes the schedule unsupported, because it's unclear which of the two is right.
 - **`dayOfWeek` and `timeOfDay`** must not contain duplicates.

@@ -248,6 +248,8 @@ extension TaskSchedule {
 extension TaskSchedule {
     /// The largest number of days, weeks, months or years between two due days, which is the limit of FHIR's `positiveInt`.
     static let largestInterval = Int(Int32.max)
+    /// The shortest duration, because all points in time are compared in whole milliseconds.
+    static let shortestDuration = Duration.milliseconds(1)
     /// All durations are shorter than this.
     private static let durationLimit = Duration.seconds(Int64(Int32.max))
 
@@ -279,8 +281,8 @@ extension TaskSchedule {
         if Set(times).count != times.count {
             return "The same time appears twice."
         }
-        if let duration, duration <= .zero || duration >= Self.durationLimit {
-            return "The duration has to be more than 0 and less than 2,147,483,647 seconds."
+        if let duration, duration < Self.shortestDuration || duration >= Self.durationLimit {
+            return "The duration has to be at least a millisecond and less than 2,147,483,647 seconds."
         }
         if duration != nil, times.isEmpty {
             return "A task that takes the whole day can't have a duration."

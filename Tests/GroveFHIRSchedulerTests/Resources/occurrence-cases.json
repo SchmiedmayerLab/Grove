@@ -1746,5 +1746,14 @@
     ],
     "occurrences": [],
     "reported": ["ServiceRequest/a"]
+  },
+  {
+    "name": "duration-below-a-millisecond-is-reported",
+    "from": "2027-02-01", "to": "2027-02-03",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "x"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "duration": 0.0009, "durationUnit": "s", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start", "valueDate": "2027-02-01"}], "boundsPeriod": {"start": "2027-02-01"}, "timeOfDay": ["09:00:00"]}}, "authoredOn": "2026-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [],
+    "reported": ["ServiceRequest/a"]
   }
 ]

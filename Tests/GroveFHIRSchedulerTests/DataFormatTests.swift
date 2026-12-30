@@ -336,6 +336,7 @@ struct DataFormatTests {
         #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "_timeOfDay": [{"id": "x"}]"#,
         #""frequency": 1, "period": 1, "periodUnit": "wk", "dayOfWeek": ["mon"], "_dayOfWeek": [{"id": "x"}]"#,
         #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": -5, "durationUnit": "min""#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 0.000999, "durationUnit": "s""#,
         #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 1000000, "durationUnit": "h""#,
         #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 9e127, "durationUnit": "h""#,
         #""frequency": 1, "period": 1, "periodUnit": "d", "skipHolidays": true"#,
