@@ -201,7 +201,9 @@ struct LocalizationTests {
         ["de-DE", "en-GB", "es-MX", "fr-CA"],
         ["fr", "de"],
         ["pt", "pt-BR", "en", "en-US", "de", "de-DE"],
-        ["de-DE", "de", "en-US", "en", "pt-BR", "pt"]
+        ["de-DE", "de", "en-US", "en", "pt-BR", "pt"],
+        // an Info.plist can declare the localizations in another spelling than that of the folders
+        ["en-GB", "pt-BR", "zh-Hans", "en", "en_GB", "pt_BR", "zh_Hans"]
     ])
     func linuxLocalizationMatching(names: [String]) {
         let languages = TemporaryLocalizedBundle.expectedLocalizations.keys.map { [$0] }

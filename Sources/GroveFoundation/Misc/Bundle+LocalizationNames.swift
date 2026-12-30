@@ -20,10 +20,12 @@ extension Bundle {
         for language in languages.map({ Locale.Language(identifier: $0.minimalIdentifier) }) + [Locale.Language(identifier: "en-US")] {
             // e.g. en-AU, en-GB, en-001, en, root; the root language is its own parent
             let ancestors = sequence(first: language) { $0.parent == $0 ? nil : $0.parent }
-            let matches = ancestors.compactMap { ancestor in
-                // pt and pt-BR are equivalent, so if a bundle has both, the exact one is used
+            let matches = ancestors.flatMap { ancestor in
+                // pt and pt-BR are equivalent, so if a bundle has both, only the exact one is used.
+                // There can be several names for one language, e.g. en-GB and en_GB, if the Info.plist and the folders differ.
                 let equivalent = available.filter { $0.language.isEquivalent(to: ancestor) }
-                return (equivalent.first { $0.language == ancestor } ?? equivalent.first)?.name
+                let exact = equivalent.filter { $0.language == ancestor }
+                return (exact.isEmpty ? equivalent : exact).map(\.name)
             }
             if !matches.isEmpty {
                 return Array(matches.uniqued())
