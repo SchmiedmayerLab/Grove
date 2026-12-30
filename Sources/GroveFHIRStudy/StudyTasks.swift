@@ -52,8 +52,8 @@ struct StudyTasks: Sendable {
     private static let studyRevisionLimit = 1_000_000
 
     let definitions: [TaskDefinition]
-    /// The schedules without a task, by their ids.
-    let omissions: [UUID: Omission]
+    /// Why schedules have no task, by their ids. Several schedules can have the same id by mistake.
+    let omissions: [UUID: [Omission]]
     /// The new ids of the tasks, by the ids that they have in the old scheduler.
     let newIDs: [String: String]
     let revision: Int
@@ -76,7 +76,7 @@ struct StudyTasks: Sendable {
         self.revision = Self.rulesVersion * Self.studyRevisionLimit + Int(definition.studyRevision)
 
         var definitions: [TaskDefinition] = []
-        var omissions: [UUID: Omission] = [:]
+        var omissions: [UUID: [Omission]] = [:]
         var newIDs: [String: String] = [:]
         var schedules: Set<UUID> = []
         for schedule in definition.componentSchedules {
@@ -91,7 +91,7 @@ struct StudyTasks: Sendable {
                 definitions.append(task)
                 newIDs[definition.schedulerTaskID(of: schedule)] = task.id
             } catch let omission as Omission {
-                omissions[schedule.id] = omission
+                omissions[schedule.id, default: []].append(omission)
             }
         }
         self.definitions = definitions

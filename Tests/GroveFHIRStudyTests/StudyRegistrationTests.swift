@@ -626,8 +626,12 @@ struct StudyRegistrationTests {
         await tablet.update()
         try await tablet.start(broken, participation, issues: issues)
         #expect(tablet.occurrences == phone.occurrences)
-        // Nobody has to know about it any more after the user has left.
-        try await tablet.start(broken, StudyParticipation(joinedOn: "2027-01-05", until: "2027-01-08"))
+
+        // Nobody has to know about it any more after the user has left, also if the app ends the tasks itself.
+        try await tablet.scheduler.end(StudyTasks.set(of: TestStudy.id), run: 1, on: "2027-01-08")
+        #expect(tablet.scheduler.issues.isEmpty)
+        try await otherApp.start(broken, participation, issues: issues)
+        try await otherApp.start(broken, StudyParticipation(joinedOn: "2027-01-05", until: "2027-01-08"))
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

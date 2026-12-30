@@ -725,8 +725,9 @@ extension FHIRScheduler {
         }
         overtakePreparations(of: set, by: preparation)
         if let run = registeredTasks[set]?.revision.run, runs.contains(where: { $0.run == run }) {
-            // Nothing is imported for tasks that are over, also if they have been registered already.
+            // Nothing is imported for tasks that are over, also if they have been registered already. Nobody has to know what was left out any more either.
             cancelImports(for: set)
+            leftOutTasks[set] = nil
         }
         for run in runs {
             cancelRegistrations(of: set, run: run.run)

@@ -170,7 +170,7 @@ struct StudyTasksTests {
             until: "2027-01-14"
         )
         #expect(tasks.definitions.map(\.schedule) == [.daily(at: "09:00", starting: .on("2027-01-05"), ending: .on("2027-01-13")), .once(on: "2027-01-13")])
-        #expect(tasks.omissions == [TestStudy.uuid(102): .isAfterEnd, TestStudy.uuid(103): .isAfterEnd])
+        #expect(tasks.omissions == [TestStudy.uuid(102): [.isAfterEnd], TestStudy.uuid(103): [.isAfterEnd]])
         #expect(StudyTasks.Omission.isAfterEnd.mistake == nil)
     }
 
@@ -205,9 +205,9 @@ struct StudyTasksTests {
             .once(starting: start([10, 11, 31], days: 0)),
             .once(starting: start([10, 11, 12, 31], days: 1))
         ])
-        #expect(tasks.omissions[TestStudy.uuid(21)] == .hasNoTrigger)
-        #expect(tasks.omissions[TestStudy.uuid(30)] == .hasNoTrigger)
-        guard case .isInvalid(let reason) = tasks.omissions[TestStudy.uuid(31)] else {
+        #expect(tasks.omissions[TestStudy.uuid(21)] == [.hasNoTrigger])
+        #expect(tasks.omissions[TestStudy.uuid(30)] == [.hasNoTrigger])
+        guard case .isInvalid(let reason) = tasks.omissions[TestStudy.uuid(31)]?.first else {
             Issue.record("A negative number of days isn't possible.")
             return
         }
@@ -229,7 +229,7 @@ struct StudyTasksTests {
         leaving.leave(on: "2027-01-10")
         let before = try StudyTasks(of: try study.bundle(), for: StudyTasks.Enrollment(of: participation)).definitions
         let after = try StudyTasks(of: try study.bundle(), for: StudyTasks.Enrollment(of: leaving))
-        #expect(after.omissions == [TestStudy.uuid(10): .isAfterEnd])
+        #expect(after.omissions == [TestStudy.uuid(10): [.isAfterEnd]])
         #expect(before.map(\.schedule.end) == [.never, .never])
         #expect(after.definitions.map(\.schedule.end) == [.on("2027-01-09")])
         #expect(after.definitions.map(\.schedule.start) == [before[1].schedule.start])
@@ -256,8 +256,8 @@ struct StudyTasksTests {
         )
         #expect(tasks.definitions.map(\.schedule) == [.daily(at: "10:00", starting: .on("2027-01-05"))])
         #expect(tasks.omissions.count == 13)
-        #expect(tasks.omissions.values.count { $0 == .unsupportedEvent } == 2)
-        #expect(tasks.omissions.values.allSatisfy { $0.mistake != nil })
+        #expect(tasks.omissions.values.count { $0 == [.unsupportedEvent] } == 2)
+        #expect(tasks.omissions.values.joined().allSatisfy { $0.mistake != nil })
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -267,9 +267,12 @@ struct StudyTasksTests {
         try study.addArticle(1, ["en-US": ("Title", nil)])
         study.addSchedule(2, of: 1, .repeated(.daily(hour: 9)))
         study.addSchedule(2, of: 1, .repeated(.daily(hour: 10)))
+        // Both mistakes have to be known.
+        study.addSchedule(3, of: 1, .repeated(.daily(hour: 24)))
+        study.addSchedule(3, of: 1, .repeated(.daily(hour: 10)))
         let tasks = try tasks(of: study)
         #expect(tasks.definitions.map(\.schedule.times) == [["09:00"]])
-        #expect(tasks.omissions == [TestStudy.uuid(2): .isDuplicate])
+        #expect(tasks.omissions == [TestStudy.uuid(2): [.isDuplicate], TestStudy.uuid(3): [.isInvalid("There is no such time: 24:0:0"), .isDuplicate]])
     }
 
     /// The tasks apply from the day on which the user has joined the last time.
@@ -326,7 +329,7 @@ struct StudyTasksTests {
         #expect(tasks.definitions.map(\.category) == [.article, .questionnaire, ecg])
         #expect(tasks.definitions.map(\.completionPolicy) == [.sameDay, .during, .sameDayAfterStart])
         #expect(tasks.definitions.map(\.reminder) == [nil, .atStart, .at("08:30")])
-        #expect(tasks.omissions == [TestStudy.uuid(40): .isHealthData])
+        #expect(tasks.omissions == [TestStudy.uuid(40): [.isHealthData]])
         #expect(StudyTasks.Omission.isHealthData.mistake == nil)
     }
 
@@ -393,7 +396,7 @@ struct StudyTasksTests {
             TaskDefinition.Text("Spaces around it", language: "en-US")
         ])
         #expect(tasks.definitions.map(\.instructions) == [nil, nil, TaskDefinition.Text("\u{A0}and here\u{A0}", language: "en-US")])
-        #expect(tasks.omissions == [TestStudy.uuid(30): .hasNoTitle])
+        #expect(tasks.omissions == [TestStudy.uuid(30): [.hasNoTitle]])
     }
 
     #if canImport(Darwin)

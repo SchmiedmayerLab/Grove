@@ -82,7 +82,6 @@ extension FHIRScheduler {
         guard endedRuns.count < periods.count else {
             // An earlier call that still reads the study must not register it afterwards.
             _ = endPreparing(preparation, of: set)
-            report(leftOut: [], of: set)
             return try await end(set, runs: endedRuns, preparation: preparation)
         }
         let result: Result<StudyTasks, any Error>
@@ -97,7 +96,10 @@ extension FHIRScheduler {
         }
         switch result {
         case .success(let tasks):
-            for (schedule, omission) in tasks.omissions {
+            let omissions = tasks.omissions
+                .sorted { $0.key.uuidString < $1.key.uuidString }
+                .flatMap { schedule, omissions in omissions.map { (schedule, $0) } }
+            for (schedule, omission) in omissions {
                 let message = "The schedule \(schedule) of the study \(study.id) is left out: \(omission)"
                 #if canImport(Darwin)
                 // Nothing in it is about the user, and the system would otherwise hide it.
@@ -106,8 +108,7 @@ extension FHIRScheduler {
                 logger.notice("\(message)")
                 #endif
             }
-            let mistakes = tasks.omissions.compactMap { schedule, omission in omission.mistake.map { (schedule.uuidString, $0) } }
-            report(leftOut: mistakes.sorted { $0.0 < $1.0 }, of: set)
+            report(leftOut: omissions.compactMap { schedule, omission in omission.mistake.map { (schedule.uuidString, $0) } }, of: set)
             return try await register(tasks, enrollment, set, StudyRun(number: periods.count, endedRuns: endedRuns, preparation: preparation))
         case .failure(let error):
             if !endedRuns.isEmpty {
