@@ -8,22 +8,28 @@
 
 import Foundation
 import GroveFoundation
+import Synchronization
 
 
 /// Something that happens once, and that others can wait for.
 @available(iOS 18, macOS 15, watchOS 11, *)
-@MainActor
-final class OneTimeSignal {
-    private var hasHappened = false
-    private var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
+final class OneTimeSignal: Sendable {
+    private struct State {
+        var hasHappened = false
+        var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
+    }
 
-    nonisolated init() {}
+    private let state = Mutex(State())
 
     /// Lets everybody who waits continue. Nobody has to wait from now on.
     func send() {
-        hasHappened = true
-        let continuations = waiting.values
-        waiting = [:]
+        let continuations = state.withLock { state in
+            state.hasHappened = true
+            defer {
+                state.waiting = [:]
+            }
+            return Array(state.waiting.values)
+        }
         for continuation in continuations {
             continuation.resume()
         }
@@ -32,12 +38,12 @@ final class OneTimeSignal {
     /// Waits until it has happened. This ends early if the caller is cancelled, or if it takes too long.
     ///
     /// - Parameter limit: How long to wait, or `nil` for no limit.
-    func wait(atMost limit: Duration? = nil) async {
+    nonisolated(nonsending) func wait(atMost limit: Duration? = nil) async {
         let id = UUID()
         let timeout = limit.map { limit in
             Task {
                 await withTimeout(of: limit) {
-                    await stopWaiting(id)
+                    stopWaiting(id)
                 }
             }
         }
@@ -46,20 +52,24 @@ final class OneTimeSignal {
         }
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                if hasHappened || Task.isCancelled {
+                let isOver = state.withLock { state in
+                    // If the caller is cancelled right after this, `stopWaiting` has to wait for the lock, and finds the continuation.
+                    guard !state.hasHappened, !Task.isCancelled else {
+                        return true
+                    }
+                    state.waiting[id] = continuation
+                    return false
+                }
+                if isOver {
                     continuation.resume()
-                } else {
-                    waiting[id] = continuation
                 }
             }
         } onCancel: {
-            Task {
-                await stopWaiting(id)
-            }
+            stopWaiting(id)
         }
     }
 
     private func stopWaiting(_ id: UUID) {
-        waiting.removeValue(forKey: id)?.resume()
+        state.withLock { $0.waiting.removeValue(forKey: id) }?.resume()
     }
 }
