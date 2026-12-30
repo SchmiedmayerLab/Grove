@@ -130,7 +130,7 @@ struct SampleTypesTests {
         ) -> String? {
             let primary = bundle.localizedString(forKey: key, tables: tables, localizations: localizations)
             let fallback = bundle.localizedStringForKeyFallback(key: key, tables: tables, localizations: localizations)
-            #expect(primary == fallback)
+            #expect(primary == fallback, "\(key) in \(localizations.map(\.minimalIdentifier))")
             return fallback
         }
         
@@ -159,6 +159,23 @@ struct SampleTypesTests {
             tables: [.custom("Localizable-HKTypes"), .default],
             localizations: [.init(identifier: "jp"), .init(identifier: "en")]
         ) == "Nutrition")
+        
+        // compares the results of the system API and of the fallback
+        let keys = HKObjectType.allKnownObjectTypes.map(\.identifier) + ["NOT_A_SAMPLE_TYPE"]
+        for language in ["en", "en-US", "en-GB", "en_GB", "de", "de-AT", "es", "es-US", "es-MX", "fr", "fr-CA", "pt-BR", "zh-Hans", "zh-Hant"] {
+            for key in keys {
+                _ = fallbackKey(
+                    key: key,
+                    tables: [.custom("Localizable-HKTypes"), .default],
+                    localizations: [.init(identifier: language)]
+                )
+            }
+        }
+        #expect(fallbackKey(
+            key: SampleType.heartRate.id,
+            tables: [.custom("Localizable-HKTypes"), .default],
+            localizations: [.init(identifier: "de-AT")]
+        ) == "Herzfrequenz")
     }
     
     

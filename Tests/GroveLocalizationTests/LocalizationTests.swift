@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveFoundation
 #if os(macOS) || targetEnvironment(macCatalyst)
 import HealthKit
 #endif
@@ -16,6 +17,70 @@ import Testing
 // Suite is Skipped on Linux:
 // localization methods are unavailable outside Apple platforms
 #if canImport(Darwin)
+/// How the names of a bundle's `.lproj` folders are written.
+enum LocalizationFolderSpelling: CaseIterable {
+    /// `en-GB.lproj`
+    case hyphen
+    /// `en_GB.lproj`
+    case underscore
+    /// `en-gb.lproj`, as written by `swift build`
+    case lowercase
+    
+    func folderName(for localization: String) -> String {
+        switch self {
+        case .hyphen:
+            localization
+        case .underscore:
+            localization.replacingOccurrences(of: "-", with: "_")
+        case .lowercase:
+            localization.lowercased()
+        }
+    }
+}
+
+
+/// A bundle on disk whose `LANG` text is the name of the localization it comes from.
+private final class TemporaryLocalizedBundle {
+    static let localizations = ["en", "en-GB", "de", "pt-BR", "zh-Hans", "zh-Hant"]
+    
+    /// The localization that has to be used for a language.
+    static let expectedLocalizations = [
+        "pt-BR": "pt-BR",
+        "pt": "pt-BR",
+        "zh-Hans": "zh-Hans",
+        "zh-Hans-CN": "zh-Hans",
+        "zh-Hant": "zh-Hant",
+        "zh-HK": "zh-Hant",
+        "en": "en",
+        "en-US": "en",
+        "en-GB": "en-GB",
+        "en_GB": "en-GB",
+        "de-AT": "de",
+        "ja": "en"
+    ]
+    
+    let bundle: Bundle
+    
+    init(spelling: LocalizationFolderSpelling) throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).bundle", directoryHint: .isDirectory)
+        for localization in Self.localizations {
+            let folder = url.appending(path: "\(spelling.folderName(for: localization)).lproj", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var strings = "\"LANG\" = \"\(localization)\";\n"
+            if ["en", "de"].contains(localization) {
+                strings += "\"LANG_WITHOUT_REGIONS\" = \"\(localization)\";\n"
+            }
+            try Data(strings.utf8).write(to: folder.appending(path: "Localizable.strings"))
+        }
+        bundle = try #require(Bundle(url: url))
+    }
+    
+    deinit {
+        try? FileManager.default.removeItem(at: bundle.bundleURL)
+    }
+}
+
+
 @Suite
 struct LocalizationTests {
     private let allSupportedLanguages: [Locale.Language] = [
@@ -99,6 +164,54 @@ struct LocalizationTests {
     }
     
     
+    @Test(arguments: LocalizationFolderSpelling.allCases)
+    func fallbackUsesNamesOfLocalizationFolders(spelling: LocalizationFolderSpelling) throws {
+        let bundle = try TemporaryLocalizedBundle(spelling: spelling)
+        for (language, expected) in TemporaryLocalizedBundle.expectedLocalizations {
+            let languages = [Locale.Language(identifier: language)]
+            let fallback = bundle.bundle.localizedStringForKeyFallback(key: "LANG", tables: [], localizations: languages)
+            #expect(fallback == expected, "\(language)")
+            #expect(bundle.bundle.localizedString(forKey: "LANG", tables: [], localizations: languages) == expected, "\(language)")
+            if #available(macOS 15.4, iOS 18.4, tvOS 18.4, watchOS 11.4, visionOS 2.4, *) {
+                #expect(bundle.bundle.localizedString(forKey: "LANG", value: nil, table: nil, localizations: languages) == expected, "\(language)")
+            }
+        }
+    }
+    
+    
+    @Test(arguments: LocalizationFolderSpelling.allCases)
+    func fallbackUsesLanguageIfRegionHasNoTranslation(spelling: LocalizationFolderSpelling) throws {
+        let bundle = try TemporaryLocalizedBundle(spelling: spelling)
+        for (language, expected) in ["en-GB": "en", "en_GB": "en", "de-AT": "de", "pt-BR": nil] {
+            let languages = [Locale.Language(identifier: language)]
+            let fallback = bundle.bundle.localizedStringForKeyFallback(key: "LANG_WITHOUT_REGIONS", tables: [], localizations: languages)
+            #expect(fallback == expected, "\(language)")
+            #expect(
+                bundle.bundle.localizedString(forKey: "LANG_WITHOUT_REGIONS", tables: [], localizations: languages) == expected,
+                "\(language)"
+            )
+        }
+    }
+    
+    
+    /// Linux has its own matching, which has to select the same localizations as Foundation does here.
+    @Test(arguments: [
+        TemporaryLocalizedBundle.localizations,
+        ["en", "en_GB", "es", "es_419", "pt", "pt_PT", "zh_CN", "zh_HK", "zh_TW"],
+        ["de-DE", "en-GB", "es-MX", "fr-CA"],
+        ["fr", "de"]
+    ])
+    func linuxLocalizationMatching(names: [String]) {
+        let languages = TemporaryLocalizedBundle.expectedLocalizations.keys.map { [$0] }
+            + [["en-AU"], ["es"], ["es-US"], ["fr"], ["pt-AO"], ["root"], ["de", "en"], ["en", "en-GB"], ["ja", "de"], []]
+        for languages in languages {
+            let languages = languages.map { Locale.Language(identifier: $0) }
+            let expected = Bundle.preferredLocalizations(from: names, forPreferences: languages.map(\.minimalIdentifier))
+            #expect(Bundle.localizationNames(names, for: languages) == expected, "\(languages.map(\.minimalIdentifier))")
+        }
+    }
+    
+    
     @Test
     @available(macOS 14.0, macCatalyst 17.0, *)
     func bundleLocalizationUtils2() throws {
@@ -117,6 +230,15 @@ struct LocalizationTests {
         
         #expect(bundle.localizedString(forKey: key1, tables: [.custom("Localizable-DataTypes")], localizations: [.de, .en]) == "Schritte")
         #expect(bundle.localizedStringForKeyFallback(key: key1, tables: [.custom("Localizable-DataTypes")], localizations: [.de, .en]) == "Schritte")
+        
+        for language in ["pt-BR", "zh-Hans", "zh-Hant", "en-GB", "en_GB", "de-AT"] {
+            let languages = [Locale.Language(identifier: language)]
+            let expected = try #require(bundle.localizedString(forKey: key1, tables: [.custom("Localizable-DataTypes")], localizations: languages))
+            #expect(
+                bundle.localizedStringForKeyFallback(key: key1, tables: [.custom("Localizable-DataTypes")], localizations: languages) == expected,
+                "\(language)"
+            )
+        }
         #endif
     }
     
