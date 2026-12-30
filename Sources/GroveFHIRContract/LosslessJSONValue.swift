@@ -60,19 +60,23 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
         case nonASCIIMemberName = "non-ascii-member-name"
         case unpairedSurrogate = "unpaired-surrogate"
     }
+}
 
-    private struct Parser {
+
+extension LosslessJSONValue {
+    private struct Parser: ~Copyable, ~Escapable {
         private static let simpleEscapes: [UInt8: Unicode.Scalar] = [
             UInt8(ascii: "\""): "\"", UInt8(ascii: "\\"): "\\", UInt8(ascii: "/"): "/", UInt8(ascii: "b"): "\u{08}",
             UInt8(ascii: "f"): "\u{0C}", UInt8(ascii: "n"): "\n", UInt8(ascii: "r"): "\r", UInt8(ascii: "t"): "\t"
         ]
 
-        let bytes: [UInt8]
+        let bytes: Span<UInt8>
         var index = 0
 
         var isAtEnd: Bool { index >= bytes.count }
 
-        init(bytes: [UInt8]) {
+        @_lifetime(copy bytes)
+        init(_ bytes: Span<UInt8>) {
             self.bytes = bytes
         }
 
@@ -176,7 +180,7 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
         private mutating func literal(_ text: String) throws(ParseError) {
             let expected = Array(text.utf8)
             guard bytes.count - index >= expected.count,
-                  Array(bytes[index..<(index + expected.count)]) == expected else {
+                  bytes.extracting(index..<(index + expected.count)).withUnsafeBufferPointer({ $0.elementsEqual(expected) }) else {
                 throw .invalidJSON
             }
             index += expected.count
@@ -197,7 +201,7 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
                 }
                 try digits(allowingLeadingZeroOnly: false)
             }
-            return String(decoding: bytes[start..<index], as: UTF8.self)
+            return bytes.string(in: start..<index)
         }
 
         private mutating func digits(allowingLeadingZeroOnly: Bool) throws(ParseError) {
@@ -214,6 +218,30 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
         }
 
         private mutating func string() throws(ParseError) -> String {
+            let start = index + 1
+            var end = start
+            var combinedBytes: UInt8 = 0
+            while end < bytes.count {
+                switch bytes[end] {
+                case UInt8(ascii: "\""):
+                    guard combinedBytes < 0x80 || bytes.isValidUTF8(in: start..<end) else {
+                        throw .invalidUTF8
+                    }
+                    index = end + 1
+                    return bytes.string(in: start..<end)
+                case UInt8(ascii: "\\"):
+                    return try escapedString()
+                case 0x00...0x1F:
+                    throw .invalidJSON
+                default:
+                    combinedBytes |= bytes[end]
+                    end += 1
+                }
+            }
+            throw .invalidJSON
+        }
+
+        private mutating func escapedString() throws(ParseError) -> String {
             index += 1
             var scalars = String.UnicodeScalarView()
             var utf8Run: [UInt8] = []
@@ -288,8 +316,8 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
 
         private mutating func codeUnit() throws(ParseError) -> UInt16 {
             guard bytes.count - index >= 4,
-                  bytes[index..<(index + 4)].allSatisfy(\.isASCIIHexDigit),
-                  let unit = UInt16(String(decoding: bytes[index..<(index + 4)], as: UTF8.self), radix: 16) else {
+                  bytes.extracting(index..<(index + 4)).withUnsafeBufferPointer({ $0.allSatisfy(\.isASCIIHexDigit) }),
+                  let unit = UInt16(bytes.string(in: index..<(index + 4)), radix: 16) else {
                 throw .invalidJSON
             }
             index += 4
@@ -301,7 +329,7 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
         guard !data.starts(with: [0xEF, 0xBB, 0xBF]) else {
             throw .byteOrderMark
         }
-        var parser = Parser(bytes: Array(data))
+        var parser = Parser(data.span)
         let value = try parser.value()
         parser.skipWhitespace()
         guard parser.isAtEnd else {

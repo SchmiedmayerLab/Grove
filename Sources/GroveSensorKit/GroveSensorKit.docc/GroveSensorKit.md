@@ -60,6 +60,7 @@ Since most sensors' returned samples aren't thread-safe, GroveSensorKit provides
 When you fetch data from a sensor (e.g., using ``Sensor/fetch(from:timeRange:)`` or ``SensorKit-class/fetchAnchored(_:acquisitionNamespace:batchSize:initialStartDate:ecgProcessingLimits:)``), GroveSensorKit automatically transforms the raw SensorKit samples into their respective safe representations.
 For some sensors this step also performs additional pre-processing; for example, when fetching ECG data, SensorKit returns a bunch of individual [`SRElectrocardiogramSample`](https://developer.apple.com/documentation/sensorkit/srelectrocardiogramsample) objects each of which represents just a small part of the total ECG.
 Fetching ECG data via GroveSensorKit implicitly processes the raw `SRElectrocardiogramSample`s into ``SensorKitECGSession``s, each of which represents a logical ECG session.
+A ``SensorKitECGSession`` has one frequency, lead and guidance. If one of them changes while SensorKit records a session, or the session's begin or end state has voltages too, each run of voltages with the same state and facts becomes a ``SensorKitECGSession`` of its own, with the same session identifier.
 The safe representation retains the source session identifier, every observed provider session state,
 the per-point flags, and the waveform values. This lets downstream persistence preserve the complete
 native evidence instead of reconstructing it from the clinical waveform alone.
@@ -106,7 +107,7 @@ The cursor is a SensorKit timestamp. Fetch results are expected in ascending tim
 
 
 #### ECG Sessions
-With ``SensorKitECGProcessingLimits`` and a sample-count batch size, ECG sessions whose samples arrive in several fetch results are assembled into complete sessions. A sample is then one session, so the batch size counts sessions.
+With ``SensorKitECGProcessingLimits`` and a sample-count batch size, ECG sessions whose samples arrive in several fetch results are assembled into complete sessions. A sample is then one session, or one run of a session whose facts change, so the batch size counts these.
 
 - A session that has all its states but can't be assembled is skipped and logged by count. So is a fragment of a session that was delivered or skipped earlier, as long as the fetch still knows the session: it forgets the sessions before a batch's boundary when it delivers the batch, and the skipped sessions when it reaches the session limit without a sample to deliver. A fragment of a session the fetch isn't assembling is skipped the same way unless its fetch result carries the session's begin state, since it can't become a session; it doesn't end the unfinished sessions either.
 - An unfinished session ends when a fetch result carries data of another session and none of its own. It is delivered without its end state, or skipped without its begin state or voltage samples, and joins the batch at the boundary before that fetch result. A fetch result that carries no data of a session the fetch is assembling, because its groups are all fragments the fetch skips or it has none, doesn't move that boundary, and its peripheral isn't named for the batch. The sessions of one device are expected not to overlap in time; when they do, the interrupted session is delivered once, without the data that arrives after the other session started. This assumes that SensorKit doesn't send a session's begin state again: a repeated begin state after a batch's boundary starts the session anew.
@@ -116,7 +117,7 @@ With ``SensorKitECGProcessingLimits`` and a sample-count batch size, ECG session
 - A fetch result that doesn't fit the limits together with the sessions retained so far ends the batch at its last boundary, and the fetch goes on with the next batch. The limits count the batch's delivered sessions and the unfinished ones; the session limit also counts the skipped ones. The fetch fails with ``SensorKitECGSession/ProcessingError/assemblyCapacityExceeded`` when a fetch result doesn't fit the limits together with the sessions that no batch can end before, such as a single session larger than the limits; the cursor stays, so a retry with larger limits can assemble it.
 
 Without the limits, or with a time-interval batch size, an ECG fetch covers the whole time range as one batch, so that no batch's edge cuts a session.
-A time-range fetch keeps a session without its end state and skips a session without its begin state or voltage samples, or with inconsistent facts.
+A time-range fetch keeps a session without its end state and skips a session without its begin or active state or voltage samples, or with invalid timing.
 
 ### Performance Considerations
 The amount of samples collected varies significantly across the different sensors.

@@ -261,7 +261,10 @@ extension RecordingFile {
     ///
     /// The file is unnamed before the first byte is written. A builder that is not finished closes its file, so a
     /// failure never exposes a partial snapshot.
-    struct Builder: ~Copyable {
+    ///
+    /// `package` because the public ``RecordingCSVFileWriter`` stores a builder: an optimized build hides the type metadata
+    /// of an internal type, and an app whose code destroys a writer can then fail to link.
+    package struct Builder: ~Copyable {
         private let storage: Storage
         private let maximumByteCount: Int
         private var pending = Data()
