@@ -30,8 +30,11 @@ extension TaskDefinition {
     ///
     /// - Throws: `StudyTasks.Omission` if the schedule can't have a task, or an error if a file of the study can't be read.
     init(_ schedule: StudyDefinition.ComponentSchedule, of study: StudyBundle, for enrollment: StudyTasks.Enrollment) throws {
-        guard let component = study.studyDefinition.component(withId: schedule.componentId), let category = Category(component) else {
+        guard let component = study.studyDefinition.component(withId: schedule.componentId) else {
             throw StudyTasks.Omission.hasNoComponent
+        }
+        guard let category = Category(component) else {
+            throw StudyTasks.Omission.isHealthData
         }
         let (title, instructions) = try Self.texts(of: component, in: study)
         let origin = StudyTaskOrigin(schedule, of: study.id, enrollment: enrollment.number)

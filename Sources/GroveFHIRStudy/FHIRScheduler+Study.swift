@@ -36,7 +36,8 @@ extension FHIRScheduler {
     /// Call this whenever the app starts, right after the user has joined, and whenever the study or the participation has changed. Try to load the current
     /// version of the study before that. If the app has used `StudyManager` before, call `SchedulerMigration.register(_:for:)` instead.
     ///
-    /// Schedules that can't have a task are left out, for example because the study has no title for the component. The log says why.
+    /// Schedules that can't have a task are left out, and the others are registered. The log says why. If this is a mistake in the study, for example because it
+    /// has no title for the component, it is also in ``issues`` as ``Issue/taskLeftOut(id:set:reason:)``.
     ///
     /// - Parameters:
     ///   - study: The study.
@@ -81,6 +82,7 @@ extension FHIRScheduler {
         guard endedRuns.count < periods.count else {
             // An earlier call that still reads the study must not register it afterwards.
             _ = endPreparing(preparation, of: set)
+            report(leftOut: [], of: set)
             return try await end(set, runs: endedRuns, preparation: preparation)
         }
         let result: Result<StudyTasks, any Error>
@@ -104,6 +106,8 @@ extension FHIRScheduler {
                 logger.notice("\(message)")
                 #endif
             }
+            let mistakes = tasks.omissions.compactMap { schedule, omission in omission.mistake.map { (schedule.uuidString, $0) } }
+            report(leftOut: mistakes.sorted { $0.0 < $1.0 }, of: set)
             return try await register(tasks, enrollment, set, StudyRun(number: periods.count, endedRuns: endedRuns, preparation: preparation))
         case .failure(let error):
             if !endedRuns.isEmpty {

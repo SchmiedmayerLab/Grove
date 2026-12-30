@@ -243,6 +243,7 @@ The other 12 assumptions were confirmed together, as they were written.
 | **L122** | The draft of the guide has shown that the format of the start extension isn't allowed. Is it changed here right away? | Now · After the guide has been reviewed | Now. | [D57](decisions.md#d57-the-format-follows-the-guide) |
 | **L123** | How does an app name a task set? | As a text · With a type of its own (recommended) | With a type of its own. A ready name for the app's own tasks would be good, but not every app has a domain. It now comes from the system of the app's identifiers. | [D58](decisions.md#d58-task-sets-have-a-type-of-their-own) |
 | **L124** | `register` sounds as if it added tasks, but it replaces all tasks of a set. What is it called? | `setTasks` (recommended) · Keep `register` | It has to change, and the documentation has to say this very clearly. The final name is `setTasks`. | [D59](decisions.md#d59-the-function-that-takes-all-tasks-is-called-settasks) |
+| **L125** | Does an app learn that a schedule of a study was left out by mistake? | It is reported as an issue (recommended) · Only the log says so | It is reported. What is left out on purpose isn't. | [Studies](studies.md#which-schedules-become-tasks) |
 
 ## Left open on purpose
 

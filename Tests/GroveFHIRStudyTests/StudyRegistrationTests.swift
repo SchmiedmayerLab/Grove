@@ -67,7 +67,7 @@ struct StudyRegistrationTests {
         }
 
         /// Registers a study as an app does when it starts, and waits until the server has everything.
-        func start(_ study: StudyBundle, _ participation: StudyParticipation) async throws {
+        func start(_ study: StudyBundle, _ participation: StudyParticipation, issues: [FHIRScheduler.Issue] = []) async throws {
             var status = try await scheduler.register(study, for: participation)
             for _ in 0..<1000 where status == .waiting {
                 await backend.send()
@@ -75,7 +75,7 @@ struct StudyRegistrationTests {
             }
             #expect(status == .done)
             await backend.send()
-            #expect(scheduler.issues.isEmpty)
+            #expect(scheduler.issues == issues)
         }
 
         /// Receives what other devices have done.
@@ -606,8 +606,11 @@ struct StudyRegistrationTests {
             study.addSchedule(131, of: 3, .once(.event(.completedTask(componentId: TestStudy.uuid(9)), offsetInDays: 1)))
             study.schedules.reverse()
         }
+        let issues = [("82", "There is no such time: 24:0:0"), ("83", "It follows a component that no other schedule contains.")].map { id, reason in
+            FHIRScheduler.Issue.taskLeftOut(id: "ABCDEF00-0000-4000-8000-0000000000\(id)", set: StudyTasks.set(of: TestStudy.id), reason: reason)
+        }
         for app in [phone, tablet] {
-            try await app.start(broken, participation)
+            try await app.start(broken, participation, issues: issues)
             #expect(app.occurrences == expected)
         }
 
@@ -621,8 +624,10 @@ struct StudyRegistrationTests {
         #expect(phone.occurrences.first { $0.hasPrefix("1 130") } == "1 130 2027-01-12 open")
         // A device that doesn't have the new revision yet must not end the task that it can't express.
         await tablet.update()
-        try await tablet.start(broken, participation)
+        try await tablet.start(broken, participation, issues: issues)
         #expect(tablet.occurrences == phone.occurrences)
+        // Nobody has to know about it any more after the user has left.
+        try await tablet.start(broken, StudyParticipation(joinedOn: "2027-01-05", until: "2027-01-08"))
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

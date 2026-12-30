@@ -22,14 +22,28 @@ struct StudyTasks: Sendable {
         case hasNoTrigger
         /// It starts with an event that never happens.
         case unsupportedEvent
-        /// The study has no such component, or it is one that the user doesn't have to do anything for.
         case hasNoComponent
+        /// The user doesn't have to do anything for the component, because it only collects health data.
+        case isHealthData
         case hasNoTitle
         /// Another schedule has the same id.
         case isDuplicate
         /// It is due when the user doesn't take part any more.
         case isAfterEnd
         case isInvalid(String)
+
+        /// What is wrong in the study, or `nil` if the schedule is left out on purpose.
+        var mistake: String? {
+            switch self {
+            case .hasNoTrigger: "It follows a component that no other schedule contains."
+            case .unsupportedEvent: "No task can start when the user leaves or the study ends."
+            case .hasNoComponent: "Its component isn't in the study."
+            case .hasNoTitle: "Its component has no title."
+            case .isDuplicate: "Another schedule has the same id."
+            case .isInvalid(let reason): reason
+            case .isHealthData, .isAfterEnd: nil
+            }
+        }
     }
 
     /// The version of the rules by which a study becomes tasks. It increases whenever they change, on all platforms.

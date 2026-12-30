@@ -171,6 +171,7 @@ struct StudyTasksTests {
         )
         #expect(tasks.definitions.map(\.schedule) == [.daily(at: "09:00", starting: .on("2027-01-05"), ending: .on("2027-01-13")), .once(on: "2027-01-13")])
         #expect(tasks.omissions == [TestStudy.uuid(102): .isAfterEnd, TestStudy.uuid(103): .isAfterEnd])
+        #expect(StudyTasks.Omission.isAfterEnd.mistake == nil)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -256,6 +257,7 @@ struct StudyTasksTests {
         #expect(tasks.definitions.map(\.schedule) == [.daily(at: "10:00", starting: .on("2027-01-05"))])
         #expect(tasks.omissions.count == 13)
         #expect(tasks.omissions.values.count { $0 == .unsupportedEvent } == 2)
+        #expect(tasks.omissions.values.allSatisfy { $0.mistake != nil })
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -324,7 +326,8 @@ struct StudyTasksTests {
         #expect(tasks.definitions.map(\.category) == [.article, .questionnaire, ecg])
         #expect(tasks.definitions.map(\.completionPolicy) == [.sameDay, .during, .sameDayAfterStart])
         #expect(tasks.definitions.map(\.reminder) == [nil, .atStart, .at("08:30")])
-        #expect(tasks.omissions == [TestStudy.uuid(40): .hasNoComponent])
+        #expect(tasks.omissions == [TestStudy.uuid(40): .isHealthData])
+        #expect(StudyTasks.Omission.isHealthData.mistake == nil)
     }
 
     // MARK: Texts

@@ -124,6 +124,8 @@ These schedules are left out, on all platforms in the same way:
 | A schedule whose component doesn't exist or has no title | There is nothing to show. |
 | A schedule with a value that the scheduler doesn't support, such as the time 24:00, or an id that another schedule before it has | One mistake must not affect the other tasks. |
 
+All of these are mistakes in the study. An app finds them in `FHIRScheduler.issues` as `taskLeftOut`. A schedule for the collection of health data isn't reported, and neither is one that is only due after the user has left.
+
 A platform must not leave out others, for example because the user can't do a task on this device. It would end them for the other platforms.
 It registers them, and hides them in its user interface.
 

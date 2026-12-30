@@ -159,6 +159,8 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// The latest snapshot without its resources.
     private var snapshot: Snapshot?
     private var taskSetIssues: [String: [Issue]] = [:]
+    /// What couldn't become a task, by the URI of the task set.
+    private var leftOutTasks: [String: [Issue]] = [:]
     private var backendIssues: [Issue] = []
 
     @ObservationIgnored private let logger = Logger(subsystem: "org.grovealliance.scheduler", category: "FHIRScheduler")
@@ -246,7 +248,8 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     ///
     /// Issues disappear when their cause is gone. Refused changes stay until the user signs out or the app starts again.
     public var issues: [Issue] {
-        state.unsupported.map { .unsupported($0) } + taskSetIssues.sorted { $0.key < $1.key }.flatMap(\.value) + backendIssues
+        let issues = [taskSetIssues, leftOutTasks].flatMap { $0.sorted { $0.key < $1.key }.flatMap(\.value) }
+        return state.unsupported.map { .unsupported($0) } + issues + backendIssues
     }
 
     /// Creates a scheduler.
@@ -364,6 +367,7 @@ extension FHIRScheduler {
         snapshot = nil
         state = SchedulerState()
         taskSetIssues = [:]
+        leftOutTasks = [:]
         backendIssues = []
         waitingOperations = []
         finishedOperations = []
@@ -618,6 +622,15 @@ extension FHIRScheduler {
         }
         lastPreparations[set] = preparation
         return true
+    }
+
+    /// Reports what couldn't become a task of a set, instead of what was reported for this set before.
+    ///
+    /// - Parameters:
+    ///   - tasks: What was left out, and why.
+    ///   - set: The name of the task set.
+    package func report(leftOut tasks: [(id: String, reason: String)], of set: TaskSet) {
+        leftOutTasks[set.uri(in: identifierSystem)] = tasks.map { .taskLeftOut(id: $0.id, set: set, reason: $0.reason) }
     }
 
     /// Lets all calls that are still preparing the tasks of a set have no effect, if the app has registered or ended it without preparing anything.
