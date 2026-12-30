@@ -241,29 +241,18 @@ extension Schedule: Equatable, Hashable {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension Schedule: Codable {/*
-    private enum CodingKeys: String, CodingKey {
-        case startDate
-        case scheduleDuration
-        case recurrenceRule
-        case notificationMatchingHint
-    }
-
+extension Schedule: Codable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.startDate = try container.decode(Date.self, forKey: .startDate)
-        self.scheduleDuration = try container.decode(Schedule.Duration.SwiftDataDuration.self, forKey: .scheduleDuration)
-        self.recurrenceRule = try container.decodeIfPresent(Data.self, forKey: .recurrenceRule)
-        self.notificationMatchingHint = try container.decodeIfPresent(NotificationMatchingHint.self, forKey: .notificationMatchingHint)
+        startDate = try container.decode(Date.self, forKey: .startDate)
+        scheduleDuration = try container.decode(Duration.SwiftDataDuration.self, forKey: .scheduleDuration)
+        recurrenceRule = try container.decodeIfPresent(Data.self, forKey: .recurrenceRule)
+        // SwiftData stores an enum case with associated values as one column per value, and nothing else.
+        // `.allDayNotification(weekday: nil)` leaves all of them empty, so SwiftData reports the hint as missing, and crashes
+        // if it is read using `decode`. No other hint can be missing, since the others always store at least one value.
+        notificationMatchingHint = try container.decodeIfPresent(NotificationMatchingHint.self, forKey: .notificationMatchingHint)
+            ?? .allDayNotification(weekday: nil)
     }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(startDate, forKey: .startDate)
-        try container.encode(scheduleDuration, forKey: .scheduleDuration)
-        try container.encode(recurrenceRule, forKey: .recurrenceRule)
-        try container.encode(notificationMatchingHint, forKey: .notificationMatchingHint)
-    }*/
 }
 
 
