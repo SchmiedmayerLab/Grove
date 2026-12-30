@@ -81,7 +81,7 @@ enum ContentCorpusGrid {
 
     /// Every vector, in corpus order.
     static var vectors: [ContentCorpusVector] {
-        quantities + categories + times + correlations + workouts + statesOfMind + assessments + bareRows
+        quantities + categories + times + correlations + workouts + statesOfMind + assessments + bareRows + structuredOutputs
             + metadata + precedence + electrocardiograms + recordings + clinicalDocuments + retractions + catalog + reverseProjections
             + roundTrips + guideExamples
     }

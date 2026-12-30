@@ -160,6 +160,33 @@ struct HealthKitContentCompiler {
         return HealthKitContentPlan(type, entry: entry, route: route, outputs: outputs)
     }
 
+    /// The row must claim exactly `profile`; a structured rule whose row names another profile does not compile.
+    private static func expectProfile(
+        _ row: HealthKitContractRow,
+        _ profile: FHIRPrimitive<Canonical>
+    ) throws(HealthKitContentDefect) {
+        guard row.profiles == [profile] else {
+            throw HealthKitContentDefect("claims \(row.profiles), not \(profile)")
+        }
+    }
+
+    /// The plan of a type converted to one structured clinical resource, whose row claims exactly that resource's profile.
+    private static func structured(
+        _ route: HealthKitContentPlan.Route,
+        row: HealthKitContractRow,
+        type: HealthKitSourceType,
+        entry: HealthKitCatalog.Entry
+    ) throws(HealthKitContentDefect) -> HealthKitContentPlan {
+        let (profile, role): (FHIRPrimitive<Canonical>, String) = switch route {
+        case .medicationStatement: (Profile.healthkitUserAnnotatedMedication, "medication-statement")
+        case .medicationAdministration: (Profile.healthkitMedicationDoseEvent, "medication-administration")
+        case .visionPrescription: (Profile.healthkitVisionPrescription, "vision-prescription")
+        default: preconditionFailure("Only a structured clinical route plans one structured output.")
+        }
+        try expectProfile(row, profile)
+        return HealthKitContentPlan(type, entry: entry, route: route, outputs: [.structured(role: role)])
+    }
+
     /// The contract of a row: its first measurement's.
     private func contract(of row: HealthKitContractRow) throws(HealthKitContentDefect) -> MeasurementContract {
         guard let id = row.measurementIDs.first, let contract = contracts[id] else {
@@ -236,8 +263,15 @@ struct HealthKitContentCompiler {
                 title: row.title
             )
             return Self.clinical(document, type: type, entry: entry)
+        case .medicationStatement:
+            return try Self.structured(.medicationStatement, row: row, type: type, entry: entry)
+        case .medicationAdministration:
+            return try Self.structured(.medicationAdministration, row: row, type: type, entry: entry)
+        case .visionPrescription:
+            return try Self.structured(.visionPrescription, row: row, type: type, entry: entry)
         }
     }
+
 
     /// The Observation plan of a measurement.
     private mutating func observation(

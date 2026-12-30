@@ -113,6 +113,17 @@ enum StoredSampleFixtures {
             ("HKScoredAssessment", ["score"]),
             ("HKElectrocardiogramVoltageMeasurement", ["timeSinceSampleStart", "leadIVoltage"])
         ]
+        if #available(iOS 26, macOS 26, watchOS 26, *) {
+            table += [
+                (
+                    "HKMedicationDoseEvent",
+                    [
+                        "logStatus", "logOrigin", "medicationConceptIdentifier", "scheduledDate", "scheduledDoseQuantity",
+                        "doseQuantity", "doseUnitString"
+                    ]
+                )
+            ]
+        }
         #if !os(watchOS)
         table += [
             ("HKCDADocumentSample", ["document"]),

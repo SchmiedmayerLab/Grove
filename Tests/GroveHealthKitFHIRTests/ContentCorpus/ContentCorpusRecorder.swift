@@ -34,7 +34,13 @@ enum ContentCorpusRecorder {
     }
 
     /// The output resources a graph's content layer produces; every other entry is envelope.
-    private static let outputResourceTypes: Set<String> = [ResourceType.observation.rawValue, ResourceType.documentReference.rawValue]
+    private static let outputResourceTypes: Set<String> = [
+        ResourceType.observation.rawValue,
+        ResourceType.documentReference.rawValue,
+        ResourceType.medicationStatement.rawValue,
+        ResourceType.medicationAdministration.rawValue,
+        ResourceType.visionPrescription.rawValue
+    ]
 
     /// The corpus line's output for `input`; a vector the fixtures cannot rebuild throws instead.
     static func output(for input: ContentCorpusInput) async throws -> LosslessJSONValue {

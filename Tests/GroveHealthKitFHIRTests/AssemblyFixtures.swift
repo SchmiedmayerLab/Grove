@@ -21,25 +21,29 @@ import Testing
 enum AssemblyFixtures {
     /// Every conversion of `record` under `inputs`' facts and options, the record's own first: what the exporter builds
     /// for it.
-    static func conversions(_ record: HealthKitFHIRExporter.Record, _ inputs: ExportInputs = ExportInputs()) throws -> [HealthKitAssembly.Conversion] {
+    static func conversions(
+        _ record: HealthKitFHIRExporter.Record,
+        _ inputs: ExportInputs = ExportInputs()
+    ) throws -> [HealthKitAssembly.Conversion] {
         let exporter = try ExporterFixtures.exporter(inputs)
-        let plan = try #require(HealthKitContentPlan.plan(for: record.sample))
+        guard let sample = record.sample else {
+            return try medicationConversions(record, exporter: exporter, inputs: inputs)
+        }
+        let plan = try #require(HealthKitContentPlan.plan(for: sample))
         let request = Self.request(
-            for: record.sample,
+            for: sample,
             revisionOverride: record.unsavedSampleRevision(producer: exporter.producer.facts),
             exporter: exporter,
             inputs: inputs
         )
         switch record {
-        case .sample(let sample):
+        case .sample, .unsavedSample:
             return try exporter.assembly.convert(sample, plan: plan, request: request)
-        case .unsavedSample(let unsavedSample, _):
-            return try exporter.assembly.convert(unsavedSample.sample, plan: plan, request: request)
         case let .electrocardiogram(ecg, voltages, symptoms):
-            var symptomRequests: [UUID: HealthKitAssembly.Request] = [:]
-            for symptom in symptoms.samples {
-                symptomRequests[symptom.uuid] = Self.request(for: symptom, exporter: exporter, inputs: inputs)
-            }
+            let symptomRequests = Dictionary(
+                symptoms.samples.map { ($0.uuid, Self.request(for: $0, exporter: exporter, inputs: inputs)) },
+                uniquingKeysWith: { first, _ in first }
+            )
             let evidence = try plan.ecgEvidence(ecg, voltages: voltages)
             return try exporter.assembly.convertECG(evidence, symptoms: symptoms, plan: plan, request: request, symptomRequests: symptomRequests)
         case .fileRecording(let recording):
@@ -66,7 +70,23 @@ enum AssemblyFixtures {
         case let .clinicalRecord(resource, attachments):
             return try exporter.assembly.convertClinicalRecord(resource, attachments: attachments, plan: plan, request: request)
         #endif
+        case .userAnnotatedMedication:
+            return []
         }
+    }
+
+    /// The conversions of a record that is no sample: a user-annotated medication.
+    private static func medicationConversions(
+        _ record: HealthKitFHIRExporter.Record,
+        exporter: HealthKitFHIRExporter,
+        inputs: ExportInputs
+    ) throws -> [HealthKitAssembly.Conversion] {
+        guard #available(iOS 26, macOS 26, watchOS 26, *), case let .userAnnotatedMedication(boxed) = record else {
+            return []
+        }
+        let plan = HealthKitContentPlan[.userAnnotatedMedicationConcept]
+        let request = HealthKitAssembly.Request(instant: inputs.instant, facts: exporter.producer.facts)
+        return try exporter.assembly.convertUserAnnotatedMedication(boxed.medication, plan: plan, request: request)
     }
 
     /// The record's own conversion of `sample`.

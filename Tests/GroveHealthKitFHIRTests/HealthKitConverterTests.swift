@@ -981,21 +981,17 @@ struct HealthKitFHIRConverterTests {
     @Test
     func batchReportsEveryFailureWithoutDroppingRecords() async throws {
         let supported = quantitySample(.bodyMass, unit: .gramUnit(with: .kilo), value: 68.4)
-        let deferred = try StoredSampleFixtures.seriesSample(
-            HKVisionPrescription.self,
-            sampleType: HKObjectType.visionPrescriptionType(),
-            facts: GoldenCase.seriesFacts(uuid: 0xF6, duration: 0)
-        )
+        let refused = quantitySample(.stepCount, unit: .count(), value: 431, interval: 0)
         let exporter = try ExporterFixtures.exporter(inputs)
-        let exports = try await ExporterFixtures.collect(exporter, samples: [supported, deferred] as [HKSample], at: timestamp)
+        let exports = try await ExporterFixtures.collect(exporter, samples: [supported, refused] as [HKSample], at: timestamp)
         #expect(exports.compactMap(\.record).count == 1)
         guard exports.count == 2, case .refused(let error) = exports[1].outcome else {
             Issue.record("The refused record keeps its source identity and typed reason")
             return
         }
-        #expect(exports[1].source.uuid == deferred.uuid)
-        #expect(error == .notYetConvertible(.visionPrescription))
-        #expect(error.diagnostic.code == "mobile-input.not-yet-convertible")
+        #expect(exports[1].source.uuid == refused.uuid)
+        #expect(error == .invalidValue(.stepCount, .effectivePeriodInvalid))
+        #expect(error.diagnostic.code == "mobile-input.effective-period-invalid")
     }
 }
 

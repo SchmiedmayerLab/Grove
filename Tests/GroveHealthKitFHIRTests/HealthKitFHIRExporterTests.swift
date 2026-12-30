@@ -159,11 +159,10 @@ struct HealthKitFHIRExporterTests {
             sampleType: HKObjectType.visionPrescriptionType(),
             facts: GoldenCase.seriesFacts(uuid: 0xF6, duration: 0)
         )
-        let notYetConvertible = ExchangeGraphRule.mobileInputNotYetConvertible.diagnostic(at: "HKSample.sampleType")
         let expected: [(HealthKitConversionError, ProducerDiagnostic)] = [
             (.invalidValue(.stepCount, .outsideDomain), ExchangeGraphRule.mobileInputValueOutsideDomain.diagnostic(at: "HKSample.value")),
             (.invalidValue(.audiogram, .shapeInvalid), ExchangeGraphRule.mobileInputValueShapeInvalid.diagnostic(at: "HKSample.value")),
-            (.notYetConvertible(.visionPrescription), notYetConvertible)
+            (.invalidValue(.visionPrescription, .shapeInvalid), ExchangeGraphRule.mobileInputValueShapeInvalid.diagnostic(at: "HKSample.value"))
         ]
         let samples: [HKSample] = [fractionalSteps, audiogram, prescription, try GoldenFixtures.heartRate(uuid: GoldenFixtures.uuid(8))]
         let exports = try await Self.collect(Self.exporter(), samples)

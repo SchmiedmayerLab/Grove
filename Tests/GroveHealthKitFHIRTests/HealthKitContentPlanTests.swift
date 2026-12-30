@@ -65,7 +65,11 @@ struct HealthKitContentPlanTests {
             }
             guard case .refused(let refusal) = plan.route else {
                 #expect(!plan.outputs.isEmpty, "\(type.rawValue) converts but mints no outputs")
-                #expect(row.implementationStatus == .supported, "\(type.rawValue) is \(row.implementationStatus) but converts")
+                let structured: Set<HealthKitSourceType> = [.visionPrescription, .medicationDoseEvent, .userAnnotatedMedicationConcept]
+                #expect(
+                    row.implementationStatus == .supported || structured.contains(type),
+                    "\(type.rawValue) is \(row.implementationStatus) but converts"
+                )
                 #expect(!plan.outputs.contains { $0.artifactFormatCode != nil }, "\(type.rawValue)")
                 continue
             }

@@ -236,6 +236,15 @@ struct HealthKitSampleMetadata: Sendable {
         contentFields = rule.contentFields
     }
 
+    /// Empty metadata of a record that is no sample.
+    init(empty rule: MetadataRule) {
+        values = [:]
+        memberValues = []
+        containedValues = []
+        wasUserEntered = false
+        contentFields = rule.contentFields
+    }
+
     /// The metadata of each object `sample` contains that states some; a sample of any other class contains none.
     private static func containedMetadata(of sample: HKSample) -> [[String: Any]] {
         switch sample {
@@ -446,6 +455,15 @@ extension ExchangeOutputDraft {
             }
         case .document(let document):
             document.context?.period?.start?.namesZone == true || document.context?.period?.end?.namesZone == true
+        case .medicationAdministration(let administration):
+            switch administration.effective {
+            case .dateTime(let instant): instant.namesZone
+            case .period(let period): period.start?.namesZone == true || period.end?.namesZone == true
+            }
+        case .visionPrescription(let prescription):
+            prescription.created.namesZone || prescription.dateWritten.namesZone
+        case .medicationStatement:
+            false
         }
     }
 }

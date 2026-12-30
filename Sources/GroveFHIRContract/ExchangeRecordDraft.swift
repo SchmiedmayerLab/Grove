@@ -116,6 +116,9 @@ package struct ExchangeOutputDraft: Sendable {
     package enum Resource: Sendable {
         case observation(Observation)
         case document(DocumentReference)
+        case medicationStatement(MedicationStatement)
+        case medicationAdministration(MedicationAdministration)
+        case visionPrescription(VisionPrescription)
     }
 
     /// Apple's paired sync metadata, carried as a writer-record identity and version.
