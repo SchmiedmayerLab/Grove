@@ -37,7 +37,7 @@ extension FHIRScheduler {
     /// version of the study before that. If the app has used `StudyManager` before, call `SchedulerMigration.register(_:for:)` instead.
     ///
     /// Schedules that can't have a task are left out, and the others are registered. The log says why. If this is a mistake in the study, for example because it
-    /// has no title for the component, it is also in ``issues`` as ``Issue/taskLeftOut(id:set:reason:)``.
+    /// has no title for the component, it is also in the scheduler's `issues`, as `taskLeftOut(id:set:reason:)`.
     ///
     /// - Parameters:
     ///   - study: The study.
