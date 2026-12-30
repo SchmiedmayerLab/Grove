@@ -68,6 +68,16 @@ Use `response(from:)` instead when the receiver already holds the Questionnaire.
 Publishing requires a canonical URL, a Semantic Versioning 2.0.0 version, a base language, and at least one item; the response points at the exact `url|version` and carries one complete business identifier.
 `Questionnaire.id` and `QuestionnaireResponse.id` stay empty unless a repository already assigned one and the caller supplies a `RepositoryID`.
 
+### Import a Response
+
+Read a stored response back into the answers Grove collected:
+
+```swift
+let answers = try QuestionnaireResponses(importing: storedResponse, for: questionnaire)
+```
+
+The response must answer that questionnaire. Group wrappers, questions nested beneath a parent, and follow-ups nested beneath a selected choice return to the places export wrote them. A question the response does not answer stays unanswered. An answer whose value does not match its question, an unknown `linkId`, or a modifier extension fails the import instead of dropping the answer.
+
 ### Accept a Pair
 
 Run ``PairValidator`` when accepting a pair from elsewhere:
@@ -99,6 +109,8 @@ A kind with encoding support states the FHIR item type its questions are written
 - ``GroveQuestionnaire/QuestionnaireClock/authored(_:)``
 - ``ModelsR4/Questionnaire/init(_:repositoryID:)``
 - ``ModelsR4/QuestionnaireResponse/init(_:subject:author:source:status:identifier:repositoryID:renderedIn:authored:authoredTimeZone:)``
+- ``GroveQuestionnaire/QuestionnaireResponses/init(importing:for:)``
+- ``QuestionnaireResponseImportError``
 - ``ResourceBuilder``
 - ``ResourcePair``
 - ``PairValidator``
