@@ -6,49 +6,64 @@
 // SPDX-License-Identifier: MIT
 //
 
+#if canImport(Darwin)
 #if os(iOS) || os(visionOS)
 import BackgroundTasks
+#endif
 import Foundation
 import OSLog
 
 
+/// A refresh that the system has started. Only the system can create a `BGTask`, so tests replace it.
+@available(iOS 18, macOS 15, watchOS 11, *)
+protocol StartedRefresh: AnyObject {
+    /// What the system calls shortly before it stops the app. It doesn't say on which thread.
+    var expirationHandler: (() -> Void)? { get set }
+
+    func setTaskCompleted(success: Bool)
+}
+
+
+/// Runs a refresh, and tells the system exactly once how it ended.
+@available(iOS 18, macOS 15, watchOS 11, *)
+@MainActor
+final class RefreshRun {
+    private let started: any StartedRefresh
+    private var isCompleted = false
+
+    init(of started: any StartedRefresh) {
+        self.started = started
+    }
+
+    func start(_ refresh: @escaping @MainActor () async -> Bool) {
+        let refreshing = Task {
+            complete(success: await refresh())
+        }
+        // The system stops the app if it doesn't get an answer in time.
+        started.expirationHandler = {
+            Task { @MainActor in
+                refreshing.cancel()
+                self.complete(success: false)
+            }
+        }
+    }
+
+    private func complete(success: Bool) {
+        guard !isCompleted else {
+            return
+        }
+        isCompleted = true
+        started.expirationHandler = nil
+        started.setTaskCompleted(success: success)
+    }
+}
+
+
+#if os(iOS) || os(visionOS)
 /// Asks the system to wake up the app from time to time.
 @available(iOS 18, macOS 15, watchOS 11, *)
 @MainActor
 enum BackgroundRefresh {
-    /// One refresh that the system has started.
-    @MainActor
-    private final class Run {
-        private let task: BGTask
-        private var isCompleted = false
-
-        init(of task: BGTask) {
-            self.task = task
-        }
-
-        func start(_ refresh: @escaping @MainActor () async -> Bool) {
-            let refreshing = Task {
-                complete(success: await refresh())
-            }
-            // The system stops the app if it doesn't answer in time. It doesn't say on which thread it calls this.
-            task.expirationHandler = {
-                Task { @MainActor in
-                    refreshing.cancel()
-                    self.complete(success: false)
-                }
-            }
-        }
-
-        private func complete(success: Bool) {
-            guard !isCompleted else {
-                return
-            }
-            isCompleted = true
-            task.expirationHandler = nil
-            task.setTaskCompleted(success: success)
-        }
-    }
-
     /// The other scheduler has its own identifier, because the system only allows one handler for each.
     static let identifier = "\(Bundle.main.bundleIdentifier ?? "app").tasks.refresh"
 
@@ -83,7 +98,7 @@ enum BackgroundRefresh {
             MainActor.assumeIsolated {
                 // The request is used up now. The next one has to be there even if this refresh doesn't come to its end.
                 schedule(after: .now.addingTimeInterval(24 * 60 * 60))
-                Run(of: task).start(refresh)
+                RefreshRun(of: task).start(refresh)
             }
         }
     }
@@ -110,4 +125,8 @@ enum BackgroundRefresh {
         }
     }
 }
+
+
+extension BGTask: StartedRefresh {}
+#endif
 #endif

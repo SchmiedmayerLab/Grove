@@ -186,9 +186,14 @@ extension TaskReminders {
     /// Connects the reminders to the scheduler, when Grove configures it.
     func start(for scheduler: FHIRScheduler) {
         start(for: scheduler, with: SystemReminderCenter(notifications: notifications), constraint: standard as? any TaskRemindersConstraint)
+        updateWhenTheDayChanges(accordingTo: .default)
+    }
+
+    /// Updates the reminders when a new day begins, or when the user travels to another time zone.
+    func updateWhenTheDayChanges(accordingTo notificationCenter: NotificationCenter) {
         for name in [Notification.Name.NSSystemTimeZoneDidChange, .NSCalendarDayChanged] {
             Task { [weak self] in
-                for await _ in NotificationCenter.default.notifications(named: name).map({ _ in }) {
+                for await _ in notificationCenter.notifications(named: name).map({ _ in }) {
                     self?.updateSoon()
                 }
             }
