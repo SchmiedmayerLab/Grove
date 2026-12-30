@@ -87,14 +87,22 @@ final class TestAppUITests: XCTestCase {
         XCTAssert(app.staticTexts["Opened: walk"].waitForExistence(timeout: 10))
     }
 
-    /// A reminder isn't delivered if the user has already done the task.
+    /// The scheduler looks after the reminders when the app becomes active. A reminder isn't delivered if the user has already done the task.
     @MainActor
-    func testReminderDisappears() {
+    func testReminderComesBackAndDisappears() {
         // The reminder would be delivered long after the test, so it can only disappear because the scheduler removes it.
         app.launchArguments += ["-reminderDelay", "3600"]
         app.deleteAndLaunch(withSpringboardAppName: "TestApp")
         app.buttons["Remind Soon"].tap()
         XCTAssert(app.staticTexts["Reminders: 1"].waitForExistence(timeout: 20))
+
+        app.buttons["Remove Reminders"].tap()
+        XCTAssert(app.staticTexts["Reminders: 0"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        XCTAssert(waitUntil(timeout: 10) { app.state != .runningForeground })
+        app.activate()
+        XCTAssert(app.staticTexts["Reminders: 1"].waitForExistence(timeout: 20))
+
         app.buttons["Walk: Open"].tap()
         XCTAssert(app.staticTexts["Reminders: 0"].waitForExistence(timeout: 20))
         XCTAssert(app.buttons["Walk: Done"].exists)
@@ -105,6 +113,7 @@ final class TestAppUITests: XCTestCase {
         XCTAssert(app.launchAndWait())
         app.tabBars.buttons["Today"].tap()
         XCTAssert(app.staticTexts["No Tasks"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["There is nothing to do on this day."].exists)
         app.buttons["Add Tasks"].tap()
 
         // A task that is completed with a button. The user can take it back.

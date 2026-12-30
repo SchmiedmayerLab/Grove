@@ -11,7 +11,11 @@
 import Foundation
 import GroveFHIRScheduler
 import GroveViews
+import OSLog
 import SwiftUI
+
+
+private let logger = Logger(subsystem: "org.grovealliance.scheduler", category: "GroveFHIRSchedulerUI")
 
 
 /// The button of a tile. It shows an alert if its action fails.
@@ -47,7 +51,9 @@ struct CompleteButton: View {
 
     var body: some View {
         TileButton(title: LocalizedStringResource("Complete", bundle: .module), task: occurrence.title.localized()) {
-            _ = try await scheduler.complete(occurrence)
+            try await store {
+                _ = try await scheduler.complete(occurrence)
+            }
         }
     }
 }
@@ -65,9 +71,11 @@ struct UndoButton: View {
     var body: some View {
         AsyncButton(state: $viewState) {
             try await perform {
-                // Another completion can have arrived since the tile was shown, and it can have a result.
-                try await scheduler.undoCompletion(of: occurrence) { current in
-                    TaskTile.Status(of: current, at: .now, in: timeZone) == .done(canBeUndone: true)
+                try await store {
+                    // Another completion can have arrived since the tile was shown, and it can have a result.
+                    try await scheduler.undoCompletion(of: occurrence) { current in
+                        TaskTile.Status(of: current, at: .now, in: timeZone) == .done(canBeUndone: true)
+                    }
                 }
             }
         } label: {
@@ -94,21 +102,44 @@ private func perform(_ action: @escaping @MainActor () async throws -> Void) asy
             try await action()
         }.value
     } catch let error as FHIRScheduler.CompletionError {
-        throw ReadableError(error: error)
+        throw ReadableError(error)
+    }
+}
+
+
+/// Stores something that the user has done. If the backend fails, its error only says something to a developer.
+@available(iOS 18, macOS 15, watchOS 11, *)
+@MainActor
+func store(_ action: @MainActor () async throws -> Void) async throws {
+    do {
+        try await action()
+    } catch let error as FHIRScheduler.CompletionError {
+        throw error
+    } catch {
+        logger.error("What the user has done couldn't be stored: \(error)")
+        throw ReadableError.notStored
     }
 }
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-private struct ReadableError: LocalizedError {
-    let error: FHIRScheduler.CompletionError
+enum ReadableError: LocalizedError {
+    case notAllowedNow
+    case notAvailable
+    case notStored
 
     var errorDescription: String? {
-        switch error {
-        case .notAllowedNow:
-            String(localized: "You can't do this task at the moment.", bundle: .module)
-        case .notConnected, .unknownOccurrence:
-            String(localized: "This task isn't available any more.", bundle: .module)
+        switch self {
+        case .notAllowedNow: String(localized: "You can't do this task at the moment.", bundle: .module)
+        case .notAvailable: String(localized: "This task isn't available any more.", bundle: .module)
+        case .notStored: String(localized: "This couldn't be saved. Try again.", bundle: .module)
+        }
+    }
+
+    init(_ error: FHIRScheduler.CompletionError) {
+        self = switch error {
+        case .notAllowedNow: .notAllowedNow
+        case .notConnected, .unknownOccurrence: .notAvailable
         }
     }
 }

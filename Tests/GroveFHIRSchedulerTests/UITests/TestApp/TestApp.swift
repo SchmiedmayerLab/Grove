@@ -16,6 +16,15 @@ struct UITestsApp: App {
 
     var body: some Scene {
         WindowGroup {
+            content
+                .grove(appDelegate)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let example = ExampleView.name {
+            ExampleView(name: example)
+        } else {
             TabView {
                 Tab("Scheduler", systemImage: "wrench") {
                     TasksView()
@@ -24,7 +33,6 @@ struct UITestsApp: App {
                     TodayView()
                 }
             }
-                .grove(appDelegate)
         }
     }
 }

@@ -227,6 +227,22 @@
         }
       }
     },
+    "This couldn't be saved. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das konnte nicht gespeichert werden. Versuche es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "This task isn't available any more." : {
       "localizations" : {
         "de" : {

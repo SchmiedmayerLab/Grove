@@ -152,4 +152,16 @@ struct StatusTests {
             #expect(TaskTile.Status(of: occurrence, at: open.start(in: Self.timeZone), in: Self.timeZone) == expected)
         }
     }
+
+    /// An error of the database, for example, says nothing to the user. The errors of the scheduler already have a text.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func errorsWhileStoring() async {
+        await #expect(throws: ReadableError.notStored) {
+            try await store { throw CocoaError(.fileWriteOutOfSpace) }
+        }
+        await #expect(throws: FHIRScheduler.CompletionError.notAllowedNow) {
+            try await store { throw FHIRScheduler.CompletionError.notAllowedNow }
+        }
+    }
 }

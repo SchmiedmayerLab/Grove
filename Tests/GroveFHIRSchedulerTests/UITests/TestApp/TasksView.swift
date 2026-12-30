@@ -42,19 +42,7 @@ struct TasksView: View {
                     }
                 }
             }
-            Section("Actions") {
-                Button("Register Tasks") {
-                    perform(registerTasks)
-                }
-                Button("Remind Soon") {
-                    perform(registerReminder)
-                }
-                Button("Allow Notifications") {
-                    perform {
-                        _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
-                    }
-                }
-            }
+            actions
             OldTasksSection()
             Section("State") {
                 Text("Reminders: \(numberOfReminders)")
@@ -70,6 +58,25 @@ struct TasksView: View {
                     try? await Task.sleep(for: .milliseconds(250))
                 }
             }
+    }
+
+    private var actions: some View {
+        Section("Actions") {
+            Button("Register Tasks") {
+                perform(registerTasks)
+            }
+            Button("Remind Soon") {
+                perform(registerReminder)
+            }
+            Button("Allow Notifications") {
+                perform {
+                    _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                }
+            }
+            Button("Remove Reminders") {
+                UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+            }
+        }
     }
 
     private func perform(_ action: @escaping @MainActor () async throws -> Void) {
