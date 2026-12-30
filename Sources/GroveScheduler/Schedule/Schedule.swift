@@ -247,11 +247,16 @@ extension Schedule: Codable {
         startDate = try container.decode(Date.self, forKey: .startDate)
         scheduleDuration = try container.decode(Duration.SwiftDataDuration.self, forKey: .scheduleDuration)
         recurrenceRule = try container.decodeIfPresent(Data.self, forKey: .recurrenceRule)
-        // SwiftData stores an enum case with associated values as one column per value, and nothing else.
-        // `.allDayNotification(weekday: nil)` leaves all of them empty, so SwiftData reports the hint as missing, and crashes
-        // if it is read using `decode`. No other hint can be missing, since the others always store at least one value.
-        notificationMatchingHint = try container.decodeIfPresent(NotificationMatchingHint.self, forKey: .notificationMatchingHint)
-            ?? .allDayNotification(weekday: nil)
+        // SwiftData stores an enum case with associated values as one column per value, and nothing else, so
+        // `.allDayNotification(weekday: nil)` leaves all of them empty. No other hint does: they always store at least one value.
+        do {
+            // On OS 27, SwiftData reports such a hint as missing (and crashes if it is read using `decode`).
+            notificationMatchingHint = try container.decodeIfPresent(NotificationMatchingHint.self, forKey: .notificationMatchingHint)
+                ?? .allDayNotification(weekday: nil)
+        } catch DecodingError.typeMismatch(let type, _) where type == NotificationMatchingHint.self {
+            // Before that, SwiftData decodes the hint, which fails because there is no case.
+            notificationMatchingHint = .allDayNotification(weekday: nil)
+        }
     }
 }
 
