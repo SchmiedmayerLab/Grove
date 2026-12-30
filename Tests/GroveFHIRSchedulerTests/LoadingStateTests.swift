@@ -84,7 +84,7 @@ struct LoadingStateTests {
     @Test
     func completionWithoutItsTask() async throws {
         let stored = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: OnDeviceSchedulerBackend(subject: "Patient/1", persistence: .inMemory))
-        try await stored.register([TaskDefinition(id: "a", title: "Title", schedule: .daily())], as: "https://example.org/set", revision: 1)
+        try await stored.register([TaskDefinition(id: "a", title: "Title", schedule: .daily())], as: .main, revision: 1)
         let completion = try await stored.complete(#require(stored.occurrences(on: LocalDate(.now)).first))
         let (stream, updates) = AsyncStream.makeStream(of: FHIRScheduler.BackendUpdate.self)
         let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks")
@@ -100,7 +100,7 @@ struct LoadingStateTests {
     func storedTasks() async throws {
         let stored = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: OnDeviceSchedulerBackend(subject: "Patient/1", persistence: .inMemory))
         let task = TaskDefinition(id: "a", title: "Title", schedule: .once(on: LocalDate(.now).adding(days: 1)))
-        try await stored.register([task], as: "https://example.org/set", revision: 1)
+        try await stored.register([task], as: .main, revision: 1)
         let version = try #require(stored.occurrences(on: LocalDate(.now).adding(days: 1)).first?.version)
         let (stream, updates) = AsyncStream.makeStream(of: FHIRScheduler.BackendUpdate.self)
         let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks")
@@ -108,10 +108,17 @@ struct LoadingStateTests {
         try await scheduler.connect(to: Backend(updates: stream))
         #expect(scheduler.occurrences(on: LocalDate(.now)).isEmpty)
         #expect(scheduler.loadingState == .notUpdated)
+        // The tasks on the device are still there, so this is no reason to say that they couldn't be loaded.
+        updates.yield(.disconnected(reason: "Lost"))
+        while scheduler.issues.isEmpty {
+            await Task.yield()
+        }
+        #expect(scheduler.loadingState == .notUpdated)
         updates.yield(.snapshot(FHIRScheduler.Snapshot(generation: 2, serviceRequests: [version.serviceRequest], isCaughtUp: true)))
         while !scheduler.isCaughtUp {
             await Task.yield()
         }
+        #expect(scheduler.issues.isEmpty)
         #expect(scheduler.loadingState == .loaded)
         // What the user sees is still there, so this is no reason to say that nothing could be loaded.
         updates.yield(.disconnected(reason: "Lost"))

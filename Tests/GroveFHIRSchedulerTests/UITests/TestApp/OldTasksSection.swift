@@ -40,7 +40,7 @@ struct OldTasksSection: View {
                 Swift::Task {
                     try await migration.register(
                         [TaskDefinition(id: "medicine", title: "Medicine", schedule: .daily())],
-                        as: "https://example.org/test-app/task-sets/moved",
+                        as: .init("https://example.org/test-app/task-sets/moved"),
                         revision: 1,
                         renamed: ["medication": "medicine"]
                     )

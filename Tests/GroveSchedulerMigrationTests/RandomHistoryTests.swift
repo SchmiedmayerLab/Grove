@@ -193,7 +193,7 @@ struct RandomHistoryTests {
             let reference = Device()
             var history = SeededGenerator(seed: historySeed)
             try createHistory(in: reference, startingOn: start, using: &history)
-            #expect(try await reference.migration.register(tasks, as: Device.set, revision: 1) == .done)
+            #expect(try await reference.migration.register(tasks, as: .main, revision: 1) == .done)
 
             // The old scheduler can still use it after this test.
             let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
@@ -206,7 +206,7 @@ struct RandomHistoryTests {
                     try createHistory(in: device, startingOn: start, using: &history)
                 }
                 await backend.setOnline(index == numberOfStarts - 1 || Int.random(in: 0..<3, using: &generator) > 0)
-                let status = try await device.migration.register(tasks, as: Device.set, revision: 1)
+                let status = try await device.migration.register(tasks, as: .main, revision: 1)
                 await backend.send()
                 await device.new.refresh()
                 let movedTasks = device.old.movedTasks
@@ -226,7 +226,7 @@ struct RandomHistoryTests {
                 device.new.disconnect()
             }
             let device = Device(backend, persistence: .onDisk(directory: directory))
-            #expect(try await device.migration.register(tasks, as: Device.set, revision: 1) == .done, "seed \(seed)")
+            #expect(try await device.migration.register(tasks, as: .main, revision: 1) == .done, "seed \(seed)")
             #expect(describe(device) == describe(reference), "seed \(seed)")
             #expect(try device.old.queryAllTasks().isEmpty, "seed \(seed)")
         }

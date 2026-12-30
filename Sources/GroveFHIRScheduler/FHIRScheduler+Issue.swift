@@ -15,7 +15,7 @@ extension FHIRScheduler {
         /// A task has changed, but the revision of its task set hasn't. The change is ignored, because other devices couldn't tell which one is newer.
         case revisionNotIncreased(task: TaskIdentifier, revision: Int)
         /// A task belongs to another task set. It can't move, and needs a new identifier in the new set.
-        case otherTaskSet(task: TaskIdentifier, set: String)
+        case otherTaskSet(task: TaskIdentifier, set: TaskSet)
         /// Changes weren't stored, because the server refused them.
         case refused([Change], reason: String)
         /// The connection was lost, and the backend can't restore it by itself.

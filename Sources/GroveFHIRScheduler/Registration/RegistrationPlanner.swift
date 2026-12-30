@@ -158,7 +158,7 @@ struct RegistrationPlanner: Sendable {
             return
         }
         if let set = stored.set, set != revision.set { // 2
-            plan.issues.append(.otherTaskSet(task: task, set: set))
+            plan.issues.append(.otherTaskSet(task: task, set: FHIRScheduler.TaskSet(set, in: identifierSystem)))
             return
         }
         if stored.revisions.contains(where: { $0.isNewer(than: revision) }) { // 3

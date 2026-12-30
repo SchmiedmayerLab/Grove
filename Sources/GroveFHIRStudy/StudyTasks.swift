@@ -91,8 +91,8 @@ struct StudyTasks: Sendable {
     }
 
     /// The name of the task set of a study. All enrollments share it, so that a new one also ends what is left of an earlier one.
-    static func set(of study: StudyDefinition.ID) -> String {
-        "https://grovealliance.org/fhir/study/task-sets/" + study.lowercase
+    static func set(of study: StudyDefinition.ID) -> FHIRScheduler.TaskSet {
+        FHIRScheduler.TaskSet("https://grovealliance.org/fhir/study/task-sets/" + study.lowercase)
     }
 }
 

@@ -15,9 +15,10 @@ import GroveFHIRSchedulerTesting
 import GroveHealthKit
 @_spi(APISupport) @_spi(TestingSupport) import GroveScheduler
 import GroveSchedulerMigration
-import GroveStudy
+@testable import GroveStudy
 import GroveStudyDefinition
 import GroveTesting
+import SwiftData
 import Testing
 
 
@@ -78,9 +79,9 @@ private actor BackendWithoutCompletions: FHIRScheduler.Backend {
 struct StudyMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @MainActor
-    private final class Device {
-        let old = Scheduler(persistence: .inMemory)
-        let manager = StudyManager(persistence: .inMemory)
+    final class Device {
+        let old: Scheduler
+        let manager: StudyManager
         let new: FHIRScheduler
         let migration = SchedulerMigration()
         let today = LocalDate(.now)
@@ -95,7 +96,11 @@ struct StudyMigrationTests {
             }
         }
 
-        init(_ backend: any FHIRScheduler.Backend = OnDeviceSchedulerBackend(persistence: .inMemory)) {
+        /// - Parameter directory: Where the old data is stored. Another device with the same directory is the app after it was started again.
+        init(_ backend: any FHIRScheduler.Backend = OnDeviceSchedulerBackend(persistence: .inMemory), directory: URL? = nil) {
+            old = Scheduler(persistence: directory.map { .onDisk(directory: $0) } ?? .inMemory)
+            let store = directory.map { ModelConfiguration(url: $0.appending(component: "GroveStudy.sqlite")) }
+            manager = store.map { StudyManager(modelConfiguration: $0) } ?? StudyManager(persistence: .inMemory)
             new = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: backend)
             withDependencyResolution(standard: TestStandard()) {
                 old
@@ -132,7 +137,7 @@ struct StudyMigrationTests {
 
     /// A task every 2 weeks, one that is due once, and an ECG that leads to another one.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private func study(_ change: (inout TestStudy) -> Void = { _ in }) throws -> StudyBundle {
+    func study(_ change: (inout TestStudy) -> Void = { _ in }) throws -> StudyBundle {
         var study = TestStudy()
         try study.addArticle(1, ["en-US": ("Every 2 weeks", nil)])
         try study.addArticle(2, ["en-US": ("Once", nil)])

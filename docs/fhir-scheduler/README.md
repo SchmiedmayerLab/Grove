@@ -92,7 +92,7 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | **Start date** | The date from which a schedule counts, for example for "every 2 weeks". It is usually the same in all versions of a task. |
 | **Occurrence** | One date, or one date and time, on which a task is due. |
 | **Completion** | A stored `Task` with the status `completed`. A `Task` can also say that an occurrence was skipped or that a completion was undone. |
-| **Task set** | The tasks that one part of an app registers together, for example all tasks of a study. |
+| **Task set** | The tasks that one part of an app registers together, for example all tasks of a study. An app can have several. |
 | **Revision** | A whole number that an app increases whenever something in its task set changes. |
 | **Run** | A number that counts how often a task set was started. It is 1, unless the set was ended and started again. |
 | **Registration mark** | The note on a version that says which task set, in which run and revision, wrote it. |

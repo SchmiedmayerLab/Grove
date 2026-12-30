@@ -18,102 +18,6 @@ import UserNotifications
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct TaskRemindersTests {
-    private enum SlowResult: CaseIterable {
-        case isPending
-        case isDelivered
-        case fails
-    }
-
-    /// Keeps the notifications instead of delivering them.
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    private final class Center: ReminderCenter {
-        let limit = 64
-        var permission = ReminderPermission.granted
-        var asked = 0
-        var requests: [String: UNNotificationRequest] = [:]
-        var visible: [String: UNNotificationContent] = [:]
-        /// The identifiers of all notifications that were added.
-        var added: [String] = []
-        /// What happens to the next notification that is added, after the test has continued it.
-        var slowResult: SlowResult?
-        var adding: CheckedContinuation<Void, Never>?
-        /// Whether the next removal takes until the test continues it.
-        var isRemovalSlow = false
-        var removing: CheckedContinuation<Void, Never>?
-        /// How often the system is asked for time in the background at the moment.
-        var numberOfBackgroundTimes = 0
-
-        /// The titles and times of the pending notifications, in the order of their dates.
-        var summary: [String] {
-            requests.values.map { request in
-                let date = (request.trigger as? UNCalendarNotificationTrigger)?.dateComponents
-                let time = String(format: "%02d-%02d %02d:%02d", date?.month ?? 0, date?.day ?? 0, date?.hour ?? 0, date?.minute ?? 0)
-                return "\(time) \(request.content.title)"
-            }
-                .sorted()
-        }
-
-        func permission() async -> ReminderPermission {
-            permission
-        }
-
-        func requestQuietPermission() async throws {
-            asked += 1
-            permission = .granted
-        }
-
-        func pending() async -> [UNNotificationRequest] {
-            Array(requests.values)
-        }
-
-        func delivered() async -> [(id: String, content: UNNotificationContent)] {
-            visible.map { ($0.key, $0.value) }
-        }
-
-        func add(_ request: UNNotificationRequest) async throws {
-            if let slowResult {
-                self.slowResult = nil
-                await withCheckedContinuation { adding = $0 }
-                switch slowResult {
-                case .isPending:
-                    break
-                case .isDelivered:
-                    visible[request.identifier] = request.content
-                    return
-                case .fails:
-                    throw CancellationError()
-                }
-            }
-            requests[request.identifier] = request
-            added.append(request.identifier)
-        }
-
-        func removePending(_ ids: Set<String>) async {
-            if isRemovalSlow, !ids.isEmpty {
-                isRemovalSlow = false
-                await withCheckedContinuation { removing = $0 }
-            }
-            requests = requests.filter { !ids.contains($0.key) }
-        }
-
-        func removeDelivered(_ ids: Set<String>) async {
-            visible = visible.filter { !ids.contains($0.key) }
-        }
-
-        func beginBackgroundTime() -> @MainActor () -> Void {
-            numberOfBackgroundTimes += 1
-            return { self.numberOfBackgroundTimes -= 1 }
-        }
-
-        /// Delivers the next notification.
-        func deliverNext() throws -> TaskOccurrence.ID {
-            let request = try #require(requests.values.min { $0.identifier < $1.identifier })
-            requests[request.identifier] = nil
-            visible[request.identifier] = request.content
-            return try #require(TaskOccurrence.ID(reminder: request.content))
-        }
-    }
-
     private actor QuietStandard: Standard, TaskRemindersConstraint {
         @MainActor
         func shouldRemind(of occurrence: TaskOccurrence) async -> Bool {
@@ -152,14 +56,13 @@ struct TaskRemindersTests {
         }
     }
 
-    private static let set = "https://example.org/set"
     nonisolated private static let timeZone = TimeZone(identifier: "Europe/Berlin") ?? .gmt
 
     private let center: AnyObject
 
     init() {
         if #available(iOS 18, macOS 15, watchOS 11, *) {
-            center = Center()
+            center = TestReminderCenter()
         } else {
             center = NSNull()
         }
@@ -193,7 +96,7 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func newTextFromTheStringCatalog() async throws {
-        let center = Center()
+        let center = TestReminderCenter()
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
@@ -201,7 +104,7 @@ struct TaskRemindersTests {
         let catalogs = [try StringCatalog(["en": ["KEY": "Old"]]).text("KEY"), try StringCatalog(["en": ["KEY": "New"]]).text("KEY")]
         var definition = task("a", title: catalogs[0], count: 1)
         definition.instructions = nil
-        try await scheduler.register([definition], as: Self.set, revision: 1)
+        try await scheduler.register([definition], as: .main, revision: 1)
         await reminders.update()
         #expect(center.summary == ["01-04 09:00 Old"])
         // The update that the change of the store has started must not hide a missing one.
@@ -209,7 +112,7 @@ struct TaskRemindersTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         definition.title = catalogs[1]
-        try await scheduler.register([definition], as: Self.set, revision: 1)
+        try await scheduler.register([definition], as: .main, revision: 1)
         while center.summary != ["01-04 09:00 New"] {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -219,7 +122,7 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func refreshKeepsTextsFromTheStringCatalog() async throws {
-        let center = Center()
+        let center = TestReminderCenter()
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         func start(registering title: TaskDefinition.Text?, link: String = "one") async throws {
             let scheduler = makeScheduler(nil)
@@ -231,7 +134,7 @@ struct TaskRemindersTests {
             if let title {
                 var definition = task("a", title: title, count: 2)
                 definition.instructions = nil
-                try await scheduler.register([definition], as: Self.set, revision: 1)
+                try await scheduler.register([definition], as: .main, revision: 1)
             }
             await reminders.update()
         }
@@ -249,7 +152,7 @@ struct TaskRemindersTests {
         let other = makeScheduler(backend)
         var definition = task("a", title: "Other", count: 2)
         definition.instructions = nil
-        try await other.register([definition], as: Self.set, revision: 2)
+        try await other.register([definition], as: .main, revision: 2)
         try await start(registering: nil)
         #expect(center.summary == ["01-04 09:00 Other", "01-05 09:00 Other"])
     }
@@ -258,7 +161,7 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func registeringDuringAnUpdate() async throws {
-        let center = Center()
+        let center = TestReminderCenter()
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         func startApp() async throws -> (FHIRScheduler, TaskReminders) {
             let (scheduler, reminders) = (makeScheduler(nil), TaskReminders())
@@ -272,8 +175,8 @@ struct TaskRemindersTests {
             return definition
         }
         let (first, firstReminders) = try await startApp()
-        try await first.register([definition("Old")], as: Self.set, revision: 1)
-        try await first.register([definition("New")], as: Self.set, revision: 1)
+        try await first.register([definition("Old")], as: .main, revision: 1)
+        try await first.register([definition("New")], as: .main, revision: 1)
         await firstReminders.update()
         #expect(center.summary == ["01-04 09:00 New"])
 
@@ -285,7 +188,7 @@ struct TaskRemindersTests {
         while center.removing == nil {
             await Task.yield()
         }
-        try await second.register([definition("New")], as: Self.set, revision: 1)
+        try await second.register([definition("New")], as: .main, revision: 1)
         center.removing?.resume()
         await update.value
         #expect(center.summary == ["01-04 09:00 New"])
@@ -294,11 +197,11 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func contentOfAReminder() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
-        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", count: 1)], as: .main, revision: 1)
         await reminders.update()
         let request = try #require(center.requests.values.first)
         #expect(center.requests.count == 1)
@@ -324,7 +227,7 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func remindersFollowTheTasks() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
@@ -333,7 +236,7 @@ struct TaskRemindersTests {
         try await center.add(old)
         await reminders.update()
         #expect(center.requests.count == 1)
-        try await scheduler.register([task("a")], as: Self.set, revision: 1)
+        try await scheduler.register([task("a")], as: .main, revision: 1)
         await reminders.update()
         #expect(center.summary == ["01-04 09:00 Title", "01-05 09:00 Title", "01-06 09:00 Title"])
         // Nothing has changed, so nothing is scheduled again.
@@ -347,10 +250,10 @@ struct TaskRemindersTests {
         try await scheduler.undoCompletion(of: today)
         await reminders.update()
         #expect(center.summary.count == 3)
-        try await scheduler.register([task("a", title: "New", at: "10:00")], as: Self.set, revision: 2)
+        try await scheduler.register([task("a", title: "New", at: "10:00")], as: .main, revision: 2)
         await reminders.update()
         #expect(center.summary == ["01-04 10:00 New", "01-05 10:00 New", "01-06 10:00 New"])
-        try await scheduler.end(Self.set, run: 1, on: "2027-01-04")
+        try await scheduler.end(.main, run: 1, on: "2027-01-04")
         await reminders.update()
         #expect(center.requests.isEmpty)
     }
@@ -359,11 +262,11 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func deliveredReminderDisappears() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
-        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", count: 1)], as: .main, revision: 1)
         await reminders.update()
         let id = try center.deliverNext()
         center.visible["other"] = UNNotificationContent()
@@ -378,11 +281,11 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func signingOutRemovesAllReminders() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
-        try await scheduler.register([task("a")], as: Self.set, revision: 1)
+        try await scheduler.register([task("a")], as: .main, revision: 1)
         await reminders.update()
         _ = try center.deliverNext()
         let other = UNNotificationRequest(identifier: "other", content: UNNotificationContent(), trigger: nil)
@@ -400,11 +303,11 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func signingOutDoesNotWaitForTheApp() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
-        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", count: 1)], as: .main, revision: 1)
         await reminders.update()
         #expect(center.requests.count == 1)
         let standard = SlowStandard()
@@ -429,9 +332,9 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func refreshDoesNotWaitForTheServerToUpdateTheReminders() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let backend = ControllableBackend()
-        try await makeScheduler(backend).register([task("a")], as: Self.set, revision: 1)
+        try await makeScheduler(backend).register([task("a")], as: .main, revision: 1)
         await backend.hold()
         let scheduler = makeScheduler(backend)
         let reminders = TaskReminders()
@@ -449,9 +352,9 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [false, true])
     func refreshWaitsForTheStoredDataIfTheServerCannotBeReached(hasLostConnection: Bool) async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let stored = ControllableBackend()
-        try await makeScheduler(stored).register([task("a")], as: Self.set, revision: 1)
+        try await makeScheduler(stored).register([task("a")], as: .main, revision: 1)
         let snapshot = try await stored.catchUp()
         let (stream, updates) = AsyncStream.makeStream(of: FHIRScheduler.BackendUpdate.self)
         let scheduler = makeScheduler(UnreachableBackend(stream: stream))
@@ -478,12 +381,12 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func signingOutRemovesTheRemindersWithoutAScheduler() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let reminders = TaskReminders()
         do {
             let scheduler = makeScheduler()
             reminders.start(for: scheduler, with: center, constraint: nil)
-            try await scheduler.register([task("a")], as: Self.set, revision: 1)
+            try await scheduler.register([task("a")], as: .main, revision: 1)
             await reminders.update()
             #expect(center.requests.count == 3)
             scheduler.disconnect()
@@ -496,13 +399,13 @@ struct TaskRemindersTests {
 
     /// The system can still be adding a reminder when the user signs out.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test(arguments: SlowResult.allCases)
-    private func reminderThatIsAddedWhileTheUserSignsOutIsRemoved(result: SlowResult) async throws {
-        let center = try #require(center as? Center)
+    @Test(arguments: TestReminderCenter.SlowResult.allCases)
+    func reminderThatIsAddedWhileTheUserSignsOutIsRemoved(result: TestReminderCenter.SlowResult) async throws {
+        let center = try #require(center as? TestReminderCenter)
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
-        try await scheduler.register([task("a")], as: Self.set, revision: 1)
+        try await scheduler.register([task("a")], as: .main, revision: 1)
         center.slowResult = result
         let update = _Concurrency.Task { await reminders.update() }
         while center.adding == nil {
@@ -512,7 +415,7 @@ struct TaskRemindersTests {
         reminders.userDidSignOut()
         // The next user has the same task.
         try await scheduler.connect(to: OnDeviceSchedulerBackend(subject: "Patient/2", persistence: .inMemory))
-        try await scheduler.register([task("a", title: "New", count: 1)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", title: "New", count: 1)], as: .main, revision: 1)
         let next = _Concurrency.Task { await reminders.update() }
         try await _Concurrency.Task.sleep(for: .milliseconds(20))
         center.adding?.resume()
@@ -526,14 +429,14 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [true, false])
     func remindersStayIfTheSameUserConnectsAgain(isRemovalSlow: Bool) async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let scheduler = makeScheduler(backend)
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
         scheduler.use(reminders)
         center.slowResult = isRemovalSlow ? nil : .isPending
-        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", count: 1)], as: .main, revision: 1)
         while isRemovalSlow ? center.requests.isEmpty : center.adding == nil {
             await _Concurrency.Task.yield()
         }
@@ -556,14 +459,14 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func updateOfAnEarlierConnectionEnds() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let scheduler = makeScheduler(backend)
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
         scheduler.use(reminders)
         center.slowResult = .isPending
-        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", count: 1)], as: .main, revision: 1)
         while center.adding == nil {
             await _Concurrency.Task.yield()
         }
@@ -594,7 +497,7 @@ struct TaskRemindersTests {
     func identifiersAreUnambiguous() async throws {
         func identifier(subject: String, system: String) async throws -> String {
             let scheduler = FHIRScheduler(identifierSystem: system, backend: OnDeviceSchedulerBackend(subject: subject, persistence: .inMemory))
-            try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+            try await scheduler.register([task("a", count: 1)], as: .main, revision: 1)
             let occurrence = try #require(scheduler.occurrences(on: LocalDate(.now)).first)
             return ReminderFormat.identifier(of: occurrence)
         }
@@ -608,9 +511,9 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func refreshOfAUserWhoSignsOutIsCancelled() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let scheduler = makeScheduler()
-        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", count: 1)], as: .main, revision: 1)
         let reminders = TaskReminders()
         let standard = SlowStandard()
         reminders.start(for: scheduler, with: center, constraint: standard)
@@ -630,13 +533,13 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func refreshDoesNotWaitForADecisionAboutTheLastUser() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         let standard = SlowStandard()
         reminders.start(for: scheduler, with: center, constraint: standard)
         scheduler.use(reminders)
-        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", count: 1)], as: .main, revision: 1)
         while standard.waiting == nil {
             await _Concurrency.Task.yield()
         }
@@ -652,16 +555,16 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [ReminderPermission.undecided, .granted, .denied], [true, false])
     func permission(permission: ReminderPermission, startsQuietly: Bool) async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         center.permission = permission
         let scheduler = makeScheduler()
         let reminders = TaskReminders(wholeDayTime: "09:00", startsQuietly: startsQuietly)
         reminders.start(for: scheduler, with: center, constraint: nil)
-        try await scheduler.register([TaskDefinition(id: "a", title: "Title", schedule: .daily())], as: Self.set, revision: 1)
+        try await scheduler.register([TaskDefinition(id: "a", title: "Title", schedule: .daily())], as: .main, revision: 1)
         await reminders.update()
         // Without reminders, there is no reason to ask for anything.
         #expect(center.asked == 0)
-        try await scheduler.register([task("a")], as: Self.set, revision: 2)
+        try await scheduler.register([task("a")], as: .main, revision: 2)
         await reminders.update()
         let isQuiet = permission == .undecided && startsQuietly
         #expect(center.asked == (isQuiet ? 1 : 0))
@@ -676,14 +579,14 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [(0, 30), (34, 30), (50, 14), (64, 0), (70, 0)])
     func otherNotificationsKeepTheirPlace(numberOfOthers: Int, expected: Int) async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         for index in 0..<numberOfOthers {
             try await center.add(UNNotificationRequest(identifier: "other \(index)", content: UNNotificationContent(), trigger: nil))
         }
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
-        try await scheduler.register([task("a", count: 100), task("b", count: 100)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", count: 100), task("b", count: 100)], as: .main, revision: 1)
         for _ in 0..<2 {
             await reminders.update()
             #expect(center.requests.count == numberOfOthers + expected)
@@ -693,12 +596,12 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func appCanChangeAndLeaveOutReminders() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let scheduler = makeScheduler()
         let reminders = TaskReminders(wholeDayTime: "10:30", limit: 2)
         reminders.start(for: scheduler, with: center, constraint: QuietStandard())
         let wholeDay = TaskDefinition(id: "a", title: "Title", schedule: .daily(ending: .after(occurrences: 5)), reminder: .atStart)
-        try await scheduler.register([task("muted"), wholeDay], as: Self.set, revision: 1)
+        try await scheduler.register([task("muted"), wholeDay], as: .main, revision: 1)
         await reminders.update()
         #expect(center.summary == ["01-04 10:30 Title!", "01-05 10:30 Title!"])
         // The app can't remove what the scheduler needs.
@@ -709,10 +612,10 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func refreshUpdatesTheReminders() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let scheduler = makeScheduler(backend)
-        try await scheduler.register([task("a")], as: Self.set, revision: 1)
+        try await scheduler.register([task("a")], as: .main, revision: 1)
         let other = makeScheduler(backend)
         let reminders = TaskReminders()
         reminders.start(for: other, with: center, constraint: nil)
@@ -736,12 +639,12 @@ struct TaskRemindersTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func changesOfTheAppReachScheduledReminders() async throws {
-        let center = try #require(center as? Center)
+        let center = try #require(center as? TestReminderCenter)
         let scheduler = makeScheduler()
         let reminders = TaskReminders()
         let standard = LinkStandard()
         reminders.start(for: scheduler, with: center, constraint: standard)
-        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", count: 1)], as: .main, revision: 1)
         await reminders.update()
         standard.link = "two"
         await reminders.update()
@@ -762,7 +665,7 @@ struct TaskRemindersTests {
     @Test(arguments: [(Calendar.Identifier.gregorian, 2027), (.buddhist, 2570), (.persian, 1405), (.japanese, 9)])
     func dateInTheCalendarOfTheUser(calendar: Calendar.Identifier, year: Int) async throws {
         let scheduler = makeScheduler()
-        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        try await scheduler.register([task("a", count: 1)], as: .main, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-04").first)
         let reminder = PlannedReminder(occurrence: occurrence, date: occurrence.start(in: Self.timeZone))
         let request = UNNotificationRequest(reminder, in: Self.timeZone, calendar: Calendar(identifier: calendar)) { _ in }

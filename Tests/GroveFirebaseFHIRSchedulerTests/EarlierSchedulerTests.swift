@@ -58,7 +58,7 @@ struct EarlierSchedulerTests {
         let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: phone.backend(for: user))
         let other = OtherScheduler()
         let tasks = [TaskDefinition(id: "bp", title: "Title", schedule: .daily(at: "09:00"), completionPolicy: .anytime)]
-        #expect(try await scheduler.register(tasks, as: "https://example.org/set", revision: 1, run: 1, from: other) == .done)
+        #expect(try await scheduler.register(tasks, as: .main, revision: 1, run: 1, from: other) == .done)
         #expect(other.numberOfImports == 1)
 
         // The server has accepted everything, so another device gets it.

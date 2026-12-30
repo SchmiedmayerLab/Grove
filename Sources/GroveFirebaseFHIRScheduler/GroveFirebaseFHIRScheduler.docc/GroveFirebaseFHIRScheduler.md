@@ -32,7 +32,7 @@ func userDidSignIn(userID: String, scheduler: FHIRScheduler) async throws {
     try await scheduler.connect(to: FirestoreSchedulerBackend(user: user))
     try await scheduler.register(
         [TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .daily(at: "09:00"), reminder: .atStart)],
-        as: "https://example.org/my-app/task-sets/main",
+        as: .main,
         revision: 1
     )
 }

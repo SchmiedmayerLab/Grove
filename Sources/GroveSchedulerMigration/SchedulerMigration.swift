@@ -41,7 +41,7 @@ package struct MovingEnrollment: Hashable, Sendable {
 ///
 /// try await migration.register(
 ///     [TaskDefinition(id: "bp", title: .init(localized: "Measure your blood pressure"), schedule: .weekly(on: .monday, at: "09:00"))],
-///     as: "https://example.org/my-app/task-sets/main",
+///     as: .main,
 ///     revision: 1,
 ///     renamed: ["blood-pressure": "bp"]
 /// )
@@ -115,7 +115,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
             return
         }
         do {
-            try await scheduler.importCompletions(from: movingTasks, for: set)
+            try await scheduler.importCompletions(from: movingTasks, for: FHIRScheduler.TaskSet(set))
         } catch {
             logger.error("A completion couldn't be imported. It is imported the next time the app starts: \(error)")
         }
@@ -145,7 +145,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     ///
     /// - Parameters:
     ///   - tasks: All tasks of the set, also those that have moved before.
-    ///   - set: The URI of the task set.
+    ///   - set: The name of the task set, which is `.main` for most apps.
     ///   - revision: A number that the app increases whenever something in the set changes, also if another task moves.
     ///   - run: How often the set has been started.
     ///   - renamed: The ids of tasks in the old scheduler that are called differently now, and their new ids.
@@ -156,7 +156,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     @discardableResult
     public func register(
         _ tasks: [TaskDefinition],
-        as set: String,
+        as set: FHIRScheduler.TaskSet,
         revision: Int,
         run: Int = 1,
         renamed: [String: String] = [:]
@@ -181,7 +181,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     ///   - preparation: The number from `FHIRScheduler.beginPreparing()`, if the tasks were prepared.
     package func register( // swiftlint:disable:this function_parameter_count
         _ tasks: [TaskDefinition],
-        as set: String,
+        as set: FHIRScheduler.TaskSet,
         revision: Int,
         run: Int,
         renamed: [String: String],
@@ -195,18 +195,19 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         }
         // An old id that is listed belongs to the task it was renamed to, also if a new task uses the same id.
         let newIDs = Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }).merging(renamed) { $1 }
-        try FHIRScheduler.TaskSetRevision(set: set, run: run, revision: revision).validate(tasks)
+        let uri = set.uri(in: scheduler.identifierSystem)
+        try FHIRScheduler.TaskSetRevision(set: uri, run: run, revision: revision).validate(tasks, in: scheduler.identifierSystem)
         let tasksOfThePast = tasks.filter { $0.isOver(before: enrollment?.start) }.map(\.id)
         let movingTasks = MovingTasks(
             scheduler: earlierScheduler,
-            set: set,
+            set: uri,
             newIDs: newIDs,
             enrollment: enrollment,
             triggers: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.triggers) }).filter { !$0.value.isEmpty },
             tasksOfThePast: tasksOfThePast,
             skipReason: skipReason
         )
-        self.movingTasks[set] = movingTasks
+        self.movingTasks[uri] = movingTasks
         return try await scheduler.register(
             tasks,
             as: set,

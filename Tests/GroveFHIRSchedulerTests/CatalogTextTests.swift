@@ -19,7 +19,7 @@ struct CatalogTextTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     private typealias Text = TaskDefinition.Text
 
-    private static let set = "https://example.org/my-app/task-sets/main"
+    private static let set = "https://example.org/my-app/tasks/task-sets/main"
     private static let english = "Measure your blood pressure"
 
     /// The app on one device. A later release of the app is another one with the same backend.
@@ -74,6 +74,24 @@ struct CatalogTextTests {
         #expect(catalog.text("Walk \(12_345) steps") == Text("Walk 12,345 steps", language: "en", translations: ["de": "12.345 Schritte gehen"]))
     }
 
+    /// Every language has its own rules. In Polish, 22 has the same form as 3, but 5 has another one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        (1, "Walk for 1 minute", "1 Minute gehen", "1 minuta marszu"),
+        (3, "Walk for 3 minutes", "3 Minuten gehen", "3 minuty marszu"),
+        (5, "Walk for 5 minutes", "5 Minuten gehen", "5 minut marszu"),
+        (22, "Walk for 22 minutes", "22 Minuten gehen", "22 minuty marszu")
+    ])
+    func pluralForms(minutes: Int, english: String, german: String, polish: String) throws {
+        let key = "Walk for %lld minutes"
+        let catalog = try StringCatalog(["fr": ["Other": "Autre"]], plurals: [
+            "en": [key: ["one": "Walk for %lld minute", "other": key]],
+            "de": [key: ["one": "%lld Minute gehen", "other": "%lld Minuten gehen"]],
+            "pl": [key: ["one": "%lld minuta marszu", "few": "%lld minuty marszu", "many": "%lld minut marszu", "other": "%lld minuty marszu"]]
+        ])
+        #expect(catalog.text("Walk for \(minutes) minutes") == Text(english, language: "en", translations: ["de": german, "pl": polish]))
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func otherCatalogsAndLanguages() throws {
@@ -104,14 +122,14 @@ struct CatalogTextTests {
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let first = try await Self.makeScheduler(backend)
         let old = try Self.catalog(german: "Blutdruck mesen").text("Measure your blood pressure")
-        try await first.register([Self.task(old, instructions: old)], as: Self.set, revision: 1)
+        try await first.register([Self.task(old, instructions: old)], as: .main, revision: 1)
         try await first.complete(try #require(first.occurrences(on: "2027-01-05").first))
         first.disconnect()
 
         let second = try await Self.makeScheduler(backend, today: "2027-01-06")
         #expect(second.occurrences(on: "2027-01-06").map(\.title) == [old])
         let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
-        #expect(try await second.register([Self.task(new, instructions: new)], as: Self.set, revision: 1) == .done)
+        #expect(try await second.register([Self.task(new, instructions: new)], as: .main, revision: 1) == .done)
         #expect(second.issues.isEmpty)
         let occurrences = second.occurrences(in: "2027-01-05"..."2027-01-06")
         #expect(occurrences.map(\.state) == [.done, .open])
@@ -131,12 +149,12 @@ struct CatalogTextTests {
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let first = try await Self.makeScheduler(backend)
         let old = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
-        try await first.register([Self.task(old)], as: Self.set, revision: 1)
+        try await first.register([Self.task(old)], as: .main, revision: 1)
         first.disconnect()
 
         let second = try await Self.makeScheduler(backend, today: "2027-01-06")
         let new = try Self.catalog(german: "Zweimal messen").text("Measure your blood pressure")
-        try await second.register([Self.task(new)], as: Self.set, revision: 2)
+        try await second.register([Self.task(new)], as: .main, revision: 2)
         let occurrences = second.occurrences(in: "2027-01-05"..."2027-01-06")
         #expect(occurrences.map(\.title) == [old, new])
         #expect(occurrences.map(\.version?.title) == [old, new])
@@ -151,14 +169,14 @@ struct CatalogTextTests {
         let new = try Self.catalog(german: "Zweimal messen").text("Measure your blood pressure")
         let first = await ManualServerBackend(server: server)
         let scheduler = try await Self.makeScheduler(first)
-        try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
+        try await scheduler.register([Self.task(old)], as: .main, revision: 1)
         try await scheduler.complete(try #require(scheduler.occurrences(on: "2027-01-05").first))
         await first.send()
 
         let second = await ManualServerBackend(server: server)
         let updated = try await Self.makeScheduler(second, today: "2027-01-06")
         await second.setOnline(false)
-        #expect(try await updated.register([Self.task(new)], as: Self.set, revision: revision, run: run) == .waiting)
+        #expect(try await updated.register([Self.task(new)], as: .main, revision: revision, run: run) == .waiting)
         #expect(updated.occurrences(in: "2027-01-05"..."2027-01-06").map(\.title) == [old, old])
         try await updated.complete(try #require(updated.occurrences(on: "2027-01-06").first))
         #expect(updated.occurrences(on: "2027-01-06").map(\.title) == [old])
@@ -172,12 +190,12 @@ struct CatalogTextTests {
         let scheduler = try await Self.makeScheduler(backend)
         let old = try Self.catalog(german: "Blutdruck mesen").text("Measure your blood pressure")
         let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
-        try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
+        try await scheduler.register([Self.task(old)], as: .main, revision: 1)
         await backend.send()
-        try await scheduler.register([Self.task(new)], as: Self.set, revision: 1)
+        try await scheduler.register([Self.task(new)], as: .main, revision: 1)
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [new])
         await backend.setOnline(false)
-        #expect(try await scheduler.register([], as: Self.set, revision: 2) == .waiting)
+        #expect(try await scheduler.register([], as: .main, revision: 2) == .waiting)
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [old])
     }
 
@@ -188,10 +206,10 @@ struct CatalogTextTests {
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
         let old = try Self.catalog(german: "Blutdruck mesen").text("Measure your blood pressure")
         let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
-        try await Self.makeScheduler(backend).register([Self.task(old)], as: Self.set, revision: 3)
+        try await Self.makeScheduler(backend).register([Self.task(old)], as: .main, revision: 3)
         // An older app has written a version that begins three days later.
         let other = OnDeviceSchedulerBackend(persistence: .inMemory)
-        try await Self.makeScheduler(other, today: "2027-01-08").register([Self.task("Late")], as: Self.set, revision: 2)
+        try await Self.makeScheduler(other, today: "2027-01-08").register([Self.task("Late")], as: .main, revision: 2)
         let late = try #require(try await other.catchUp().serviceRequests.first)
         _ = try await backend.save([.create(late)])
 
@@ -212,10 +230,10 @@ struct CatalogTextTests {
         let old = try Self.catalog(german: "Einmal messen").text("Measure your blood pressure")
         let new = try Self.catalog(german: "Zweimal messen").text("Measure your blood pressure")
         let schedule = TaskSchedule.daily(ending: .on("2027-01-06"))
-        try await Self.makeScheduler(backend).register([Self.task(old, schedule)], as: Self.set, revision: 1)
+        try await Self.makeScheduler(backend).register([Self.task(old, schedule)], as: .main, revision: 1)
         let scheduler = try await Self.makeScheduler(backend, today: "2027-01-08")
-        try await scheduler.end(Self.set, run: 1, on: "2027-01-08")
-        try await scheduler.register([Self.task(new, schedule)], as: Self.set, revision: 1)
+        try await scheduler.end(.main, run: 1, on: "2027-01-08")
+        try await scheduler.register([Self.task(new, schedule)], as: .main, revision: 1)
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [old])
     }
 
@@ -233,8 +251,8 @@ struct CatalogTextTests {
         ]
         for change in changes {
             let scheduler = try await Self.makeScheduler(OnDeviceSchedulerBackend(persistence: .inMemory))
-            try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
-            try await scheduler.register([change], as: Self.set, revision: 1)
+            try await scheduler.register([Self.task(old)], as: .main, revision: 1)
+            try await scheduler.register([change], as: .main, revision: 1)
             #expect(scheduler.issues == [.revisionNotIncreased(task: TaskIdentifier(system: scheduler.identifierSystem, value: "bp"), revision: 1)])
             #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [old])
         }
@@ -248,8 +266,8 @@ struct CatalogTextTests {
         let old = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
         let new = try Self.catalog(german: "Zweimal messen").text("Measure your blood pressure")
         let scheduler = try await Self.makeScheduler(backend)
-        try await scheduler.register([Self.task(new)], as: Self.set, revision: 2)
-        try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
+        try await scheduler.register([Self.task(new)], as: .main, revision: 2)
+        try await scheduler.register([Self.task(old)], as: .main, revision: 1)
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [new])
         #expect(scheduler.issues.isEmpty)
     }
@@ -263,18 +281,18 @@ struct CatalogTextTests {
         let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
         let scheduler = try await Self.makeScheduler(backend)
         var titles: [Text] { scheduler.occurrences(on: "2027-01-05").map(\.title) }
-        try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
-        try await scheduler.register([Self.task(new)], as: Self.set, revision: 1)
+        try await scheduler.register([Self.task(old)], as: .main, revision: 1)
+        try await scheduler.register([Self.task(new)], as: .main, revision: 1)
         #expect(titles == [new])
         // The task can't move to another set, so the text from there doesn't count.
-        try await scheduler.register([Self.task("Other")], as: "https://example.org/other", revision: 1)
+        try await scheduler.register([Self.task("Other")], as: .init("https://example.org/other"), revision: 1)
         #expect(titles == [new])
-        try await scheduler.register([Self.task(old)], as: "https://example.org/other", revision: 1)
+        try await scheduler.register([Self.task(old)], as: .init("https://example.org/other"), revision: 1)
         #expect(titles == [new])
         // The app doesn't use the catalog any more.
-        try await scheduler.register([Self.task(Text(Self.english, language: "en", translations: ["de": "Blutdruck mesen"]))], as: Self.set, revision: 1)
+        try await scheduler.register([Self.task(Text(Self.english, language: "en", translations: ["de": "Blutdruck mesen"]))], as: .main, revision: 1)
         #expect(titles == [old])
-        try await scheduler.register([Self.task(new)], as: Self.set, revision: 1)
+        try await scheduler.register([Self.task(new)], as: .main, revision: 1)
         #expect(titles == [new])
         // The next user hasn't registered anything yet.
         try await scheduler.connect(to: backend)
@@ -289,14 +307,14 @@ struct CatalogTextTests {
         let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
         let server = TestServer()
         let first = await ManualServerBackend(server: server)
-        try await Self.makeScheduler(first).register([Self.task(old)], as: Self.set, revision: 1)
+        try await Self.makeScheduler(first).register([Self.task(old)], as: .main, revision: 1)
         await first.send()
 
         let scheduler = FHIRScheduler(
             identifierSystem: "https://example.org/my-app/tasks",
             environment: FHIRScheduler.Environment(connectionTimeout: .milliseconds(50))
         )
-        #expect(try await scheduler.register([Self.task(new)], as: Self.set, revision: 1) == .waiting)
+        #expect(try await scheduler.register([Self.task(new)], as: .main, revision: 1) == .waiting)
         try await scheduler.connect(to: await ManualServerBackend(server: server))
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [new])
     }

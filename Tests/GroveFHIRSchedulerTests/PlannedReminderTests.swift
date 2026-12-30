@@ -30,7 +30,7 @@ struct PlannedReminderTests {
     ) async throws -> [String] {
         let environment = FHIRScheduler.Environment(now: { Self.now }, timeZone: { timeZone })
         let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: OnDeviceSchedulerBackend(persistence: .inMemory), environment: environment)
-        #expect(try await scheduler.register(tasks, as: "https://example.org/set", revision: 1) == .done)
+        #expect(try await scheduler.register(tasks, as: .main, revision: 1) == .done)
         for occurrence in completed.flatMap({ scheduler.occurrences(on: $0) }) {
             try await scheduler.complete(occurrence)
         }

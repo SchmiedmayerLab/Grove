@@ -23,7 +23,7 @@ import Testing
 struct StudyRegistrationTests {
     /// The current date on all devices.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private final class Today: Sendable {
+    final class Today: Sendable {
         private let date: Mutex<String>
 
         var now: Date {
@@ -43,7 +43,7 @@ struct StudyRegistrationTests {
     /// An app on one of the user's devices.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @MainActor
-    private struct App {
+    struct App {
         let backend: ManualServerBackend
         let scheduler: FHIRScheduler
 
@@ -588,6 +588,43 @@ struct StudyRegistrationTests {
         #expect(app.occurrences.isEmpty)
     }
 
+    /// A mistake in one schedule leaves the others as they are. As soon as a new revision has corrected it, its task is there.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func scheduleThatIsLeftOut() async throws {
+        let server = TestServer()
+        let today = Today("2027-01-05")
+        let (phone, tablet) = (try await App(server, today), try await App(server, today))
+        let participation = StudyParticipation(joinedOn: "2027-01-05")
+        let otherApp = try await App(TestServer(), today)
+        try await otherApp.start(study(), participation)
+        let expected = otherApp.occurrences
+        // The broken ones come first. One has a time that doesn't exist, and the other one follows something that isn't in the study.
+        let broken = try study { study in
+            try study.addArticle(3, ["en-US": ("Broken", nil)])
+            study.addSchedule(130, of: 3, .repeated(.daily(hour: 24)))
+            study.addSchedule(131, of: 3, .once(.event(.completedTask(componentId: TestStudy.uuid(9)), offsetInDays: 1)))
+            study.schedules.reverse()
+        }
+        for app in [phone, tablet] {
+            try await app.start(broken, participation)
+            #expect(app.occurrences == expected)
+        }
+
+        today.set("2027-01-08")
+        let corrected = try study(revision: 2) { study in
+            try study.addArticle(3, ["en-US": ("Corrected", nil)])
+            study.addSchedule(130, of: 3, .repeated(.weekly(weekday: nil, hour: 9)))
+        }
+        try await phone.start(corrected, participation)
+        #expect(phone.occurrences.filter { !$0.hasPrefix("1 130") } == expected)
+        #expect(phone.occurrences.first { $0.hasPrefix("1 130") } == "1 130 2027-01-12 open")
+        // A device that doesn't have the new revision yet must not end the task that it can't express.
+        await tablet.update()
+        try await tablet.start(broken, participation)
+        #expect(tablet.occurrences == phone.occurrences)
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func removedComponent() async throws {
@@ -619,7 +656,7 @@ struct StudyRegistrationTests {
         let study = try study()
         try await app.start(study, participation)
         let own = TaskDefinition(id: "own", title: "Title", schedule: .daily(), component: TestStudy.uuid(1).canonicalURL)
-        try await app.scheduler.register([own], as: "https://example.org/set", revision: 1)
+        try await app.scheduler.register([own], as: .main, revision: 1)
         let occurrences = app.scheduler.occurrences(on: "2027-01-05")
         func components() -> [StudyDefinition.Component.ID?] {
             occurrences.map { study.studyDefinition.component(for: $0, in: participation)?.id }
@@ -637,6 +674,41 @@ struct StudyRegistrationTests {
         #expect(components() == [nil, TestStudy.uuid(1)])
         participation.rejoin(on: "2027-01-09", .startOver)
         #expect(components() == [nil, nil])
+    }
+
+    /// Other platforms and apps rely on these codes, for example to choose an icon.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func storedCategories() async throws {
+        let app = try await App(TestServer(), Today("2027-01-05"))
+        var study = TestStudy()
+        try study.addArticle(1, ["en-US": ("Article", nil)])
+        try study.addQuestionnaire(2, ["en-US": ("Questionnaire", nil)])
+        let activeTask = StudyDefinition.CustomActiveTaskComponent.ActiveTask(identifier: "org.example.ecg", title: [.enUS: "ECG"])
+        study.components.append(.customActiveTask(.init(id: TestStudy.uuid(3), activeTask: activeTask)))
+        let scheduler = "https://grovealliance.org/fhir/scheduler/CodeSystem/grove-scheduler-task-category"
+        var expected = [
+            "Article": "\(scheduler) article",
+            "Questionnaire": "\(scheduler) questionnaire",
+            "ECG": "https://grovealliance.org/fhir/study/CodeSystem/active-task org.example.ecg"
+        ]
+        #if canImport(Darwin)
+        study.components.append(.timedWalkingTest(.init(id: TestStudy.uuid(4), test: .sixMinuteWalkTest)))
+        study.components.append(.timedWalkingTest(.init(id: TestStudy.uuid(5), test: .twelveMinuteRunTest)))
+        expected["Six-Minute Walk Test"] = "\(scheduler) walking-test"
+        expected["12-Minute Run Test"] = "\(scheduler) running-test"
+        #endif
+        for number in 1...study.components.count {
+            study.addSchedule(100 + number, of: number, .repeated(.daily(hour: 9)))
+        }
+        try await app.start(study.bundle(), StudyParticipation(joinedOn: "2027-01-05"))
+        let versions = try await app.backend.catchUp().serviceRequests
+        let categories = versions.map { version in
+            let codings = version.category?.flatMap { $0.coding ?? [] } ?? []
+            let texts = codings.map { "\($0.system?.value?.url.absoluteString ?? "") \($0.code?.value?.string ?? "")" }
+            return (version.code?.text?.value?.string ?? "", texts.joined(separator: ", "))
+        }
+        #expect(Dictionary(categories) { $0 + ", " + $1 } == expected)
     }
 
     /// It stays the same task. What the user has done still says what it was.

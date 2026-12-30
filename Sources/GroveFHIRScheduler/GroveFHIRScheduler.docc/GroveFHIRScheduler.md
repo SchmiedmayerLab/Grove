@@ -41,7 +41,7 @@ let bloodPressure = TaskDefinition(
     completionPolicy: .sameDay
 )
 
-try await scheduler.register([bloodPressure], as: "https://example.org/my-app/task-sets/main", revision: 1)
+try await scheduler.register([bloodPressure], as: .main, revision: 1)
 ```
 
 The title comes from the string catalog of your app, in all its languages. A text from somewhere else, for example from a server, brings its translations along, see ``TaskDefinition/Text``.

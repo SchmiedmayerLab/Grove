@@ -22,7 +22,7 @@ import Testing
 @available(iOS 18, macOS 15, watchOS 11, *)
 @MainActor
 final class Device {
-    static let set = "https://example.org/my-app/task-sets/main"
+    static let set = "https://example.org/my-app/tasks/task-sets/main"
 
     let old: Scheduler
     let new: FHIRScheduler
@@ -109,7 +109,7 @@ final class Device {
 
     @discardableResult
     func migrate(_ tasks: TaskDefinition..., renamed: [String: String] = [:], revision: Int = 1) async throws -> FHIRScheduler.TaskSetStatus {
-        try await migration.register(tasks, as: Self.set, revision: revision, renamed: renamed)
+        try await migration.register(tasks, as: .main, revision: revision, renamed: renamed)
     }
 
     private func describe(_ task: String, _ date: LocalDate, _ time: LocalTime?, isDone: Bool) -> String {

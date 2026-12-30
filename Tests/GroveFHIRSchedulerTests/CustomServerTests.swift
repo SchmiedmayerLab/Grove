@@ -73,7 +73,6 @@ struct CustomServerTests {
         case isOnline
     }
 
-    private static let set = "https://example.org/set"
     @available(iOS 18, macOS 15, watchOS 11, *)
     private static let today = LocalDate(.now)
 
@@ -88,7 +87,7 @@ struct CustomServerTests {
     @MainActor
     private static func register(_ revision: Int, with scheduler: FHIRScheduler) async throws {
         let task = TaskDefinition(id: "a", title: TaskDefinition.Text("\(revision)"), schedule: .daily(at: "09:00"), completionPolicy: .anytime)
-        while try await scheduler.register([task], as: set, revision: revision) != .done {
+        while try await scheduler.register([task], as: .main, revision: revision) != .done {
             try await _Concurrency.Task.sleep(for: .milliseconds(5))
         }
         try await confirm(scheduler)
@@ -224,7 +223,7 @@ struct CustomServerTests {
         try await Self.register(1, with: scheduler)
         let other = Self.scheduler(await second.backend())
         first.connection.lose(requests: 100, of: "POST")
-        #expect(try await scheduler.end(Self.set, run: 1, on: Self.today) == .done)
+        #expect(try await scheduler.end(.main, run: 1, on: Self.today) == .done)
         try await Self.register(2, with: other)
         #expect(await summary(of: server).filter { $0.hasSuffix(" active") }.count == 1)
         #expect(await scheduler.refresh())

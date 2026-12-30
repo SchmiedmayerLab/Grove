@@ -452,6 +452,17 @@ A [draft of the FHIR guide](https://github.com/SchmiedmayerLab/grove-fhir/pull/1
 
 *Rejected:* waiting until the guide is reviewed. Nobody has stored data in this format yet, so a change doesn't need a migration now.
 
+### D58: Task sets have a type of their own
+
+An app names a task set with `FHIRScheduler.TaskSet`, and not with a text. It writes each name in one place only, so that a typo can't create a second set. The tasks would then belong to the wrong one, and a task can't move.
+
+`TaskSet.main` is for the app's own tasks. Its name comes from the `system` of the app's task identifiers, which every app has to choose anyway, and which is already the same on all platforms.
+
+*Rejected:*
+
+- Making the name from the app's bundle identifier. It is often a different one on Android, in a watch app and in test builds, so the same tasks would belong to different sets. It also isn't a URI, and would need a domain.
+- Using `main` if an app doesn't name a set. `register([task], revision: 1)` looks as if it added a task, but it ends all others.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -513,7 +524,6 @@ Q6 has been decided and became D19, Q7 became D35 and [Studies](studies.md), Q9 
 
 ## To be tested before the format is final
 
-- What the scheduler writes, with the official FHIR validator and the final profiles. The examples of a task, its next version and a completion pass with the [draft of the guide](https://github.com/SchmiedmayerLab/grove-fhir/pull/129).
+- What the scheduler writes, with the official FHIR validator and the final profiles. With the [draft of the guide](https://github.com/SchmiedmayerLab/grove-fhir/pull/129), 17 resources pass: all kinds of tasks, and tasks that were changed, ended, completed, skipped and undone.
 - An import of `GroveScheduler` data of real users. Data that the released version of My Heart Counts has created in the simulator [was imported correctly](migration.md#before-my-heart-counts-can-switch).
 - Whether scheduled notifications without a time zone move along when the user travels.
-- Whether Swift and Kotlin agree on local times that don't exist or exist twice.

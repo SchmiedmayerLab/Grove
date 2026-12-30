@@ -118,7 +118,7 @@ struct FollowUpMigrationTests {
         func migrate(_ others: [TaskDefinition] = [], firstDueOn date: LocalDate) async throws {
             let ecg = TaskSchedule.once(at: "12:00", starting: .after([.init(task: "first", days: days), .init(task: "ecg", days: days)]))
             let tasks = [TaskDefinition("first", .once(on: date, at: "12:00")), TaskDefinition("ecg", ecg)]
-            #expect(try await device.migration.register(tasks + others, as: Device.set, revision: 1) == .done)
+            #expect(try await device.migration.register(tasks + others, as: .main, revision: 1) == .done)
         }
     }
 
@@ -239,7 +239,7 @@ struct FollowUpMigrationTests {
         let triggers = TaskSchedule.Start.after([.init(task: "first", days: 5), .init(task: "ecg", days: 5)])
         let status = try await participant.device.migration.register(
             [TaskDefinition("first", .once(on: today.adding(days: -4), at: "12:00")), TaskDefinition("ecg", .once(at: "12:00", starting: triggers))],
-            as: Device.set,
+            as: .main,
             revision: 1,
             run: 1,
             renamed: [:],
@@ -484,12 +484,12 @@ struct FollowUpMigrationTests {
         if movesLater {
             for _ in 0..<2 {
                 let device = Device(backend, persistence: .onDisk(directory: directory))
-                try await device.migration.register(tasks, as: Device.set, revision: 1)
+                try await device.migration.register(tasks, as: .main, revision: 1)
             }
         }
         let device = Device(backend, persistence: .onDisk(directory: directory))
         let ecg = TaskDefinition("ecg", .once(at: "12:00", starting: .after([.init(task: "walk", days: 5), .init(task: "ecg", days: 5)])))
-        try await device.migration.register(tasks + [ecg], as: Device.set, revision: 2)
+        try await device.migration.register(tasks + [ecg], as: .main, revision: 2)
         #expect(device.newOccurrences.contains { $0.hasPrefix("ecg") })
         #expect(!device.newOccurrences.contains { $0.hasPrefix("ecg") && $0.hasSuffix("done") })
     }

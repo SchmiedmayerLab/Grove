@@ -24,8 +24,6 @@ struct FollowUpTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @MainActor
     private final class Device {
-        static let set = "https://example.org/my-app/task-sets/main"
-
         let clock: FHIRSchedulerTests.Clock
         let scheduler: FHIRScheduler
 
@@ -45,7 +43,7 @@ struct FollowUpTests {
         }
 
         func register(_ tasks: TaskDefinition..., revision: Int = 1) async throws {
-            try await scheduler.register(tasks, as: Self.set, revision: revision)
+            try await scheduler.register(tasks, as: .main, revision: revision)
         }
 
         func occurrence(_ task: String, _ day: Int) throws -> TaskOccurrence {

@@ -66,7 +66,7 @@ extension FHIRScheduler {
     func register(
         _ study: StudyBundle,
         for participation: StudyParticipation,
-        with register: (StudyTasks, StudyTasks.Enrollment, _ set: String, StudyRun) async throws -> TaskSetStatus
+        with register: (StudyTasks, StudyTasks.Enrollment, _ set: TaskSet, StudyRun) async throws -> TaskSetStatus
     ) async throws -> TaskSetStatus {
         let set = StudyTasks.set(of: study.id)
         let periods = participation.periods
@@ -96,7 +96,13 @@ extension FHIRScheduler {
         switch result {
         case .success(let tasks):
             for (schedule, omission) in tasks.omissions {
-                logger.notice("The schedule \(schedule) of the study \(study.id) is left out: \(String(describing: omission))")
+                let message = "The schedule \(schedule) of the study \(study.id) is left out: \(omission)"
+                #if canImport(Darwin)
+                // Nothing in it is about the user, and the system would otherwise hide it.
+                logger.notice("\(message, privacy: .public)")
+                #else
+                logger.notice("\(message)")
+                #endif
             }
             return try await register(tasks, enrollment, set, StudyRun(number: periods.count, endedRuns: endedRuns, preparation: preparation))
         case .failure(let error):

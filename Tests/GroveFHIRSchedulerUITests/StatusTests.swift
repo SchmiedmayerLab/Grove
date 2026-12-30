@@ -38,7 +38,7 @@ struct StatusTests {
     ) async throws -> TaskOccurrence {
         let schedule = TaskSchedule.once(on: day, at: "09:00", lasting: duration)
         let task = TaskDefinition(id: "bp", title: "Title", schedule: schedule, completionPolicy: policy)
-        try await scheduler.register([task], as: "https://example.org/set", revision: 1)
+        try await scheduler.register([task], as: .main, revision: 1)
         return try #require(scheduler.occurrences(on: day).first)
     }
 
@@ -122,7 +122,7 @@ struct StatusTests {
         let scheduler = Self.scheduler(at: "09:10")
         try await scheduler.complete(try await Self.occurrence(.anytime, in: scheduler))
         let moved = TaskDefinition(id: "bp", title: "Title", schedule: .once(on: Self.day, at: "14:00"), completionPolicy: .anytime)
-        try await scheduler.register([moved], as: "https://example.org/set", revision: 2)
+        try await scheduler.register([moved], as: .main, revision: 2)
         let occurrences = scheduler.occurrences(on: Self.day)
         let statuses = occurrences.map { TaskTile.Status(of: $0, at: $0.start(in: Self.timeZone), in: Self.timeZone) }
         #expect(statuses == [.done(canBeUndone: false), .open(isAllowedNow: true)])

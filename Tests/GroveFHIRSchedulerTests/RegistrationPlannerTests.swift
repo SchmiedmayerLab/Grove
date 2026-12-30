@@ -526,7 +526,7 @@ struct RegistrationPlannerTests {
         try device.register([Device.definition("v1")], revision: 1)
         let plan = try device.plan([Device.definition("v2")], revision: 2, set: "https://example.org/other")
         #expect(plan.units.isEmpty)
-        #expect(plan.issues == [.otherTaskSet(task: Device.task, set: Device.set)])
+        #expect(plan.issues == [.otherTaskSet(task: Device.task, set: FHIRScheduler.TaskSet(Device.set))])
         #expect(try device.plan([], revision: 2, set: "https://example.org/other").units.isEmpty)
     }
 

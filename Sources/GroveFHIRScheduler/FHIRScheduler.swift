@@ -25,7 +25,7 @@ public import Observation
 ///
 /// try await scheduler.register(
 ///     [TaskDefinition(id: "bp", title: .init(localized: "Measure your blood pressure"), schedule: .weekly(on: .monday, at: "09:00"))],
-///     as: "https://example.org/my-app/task-sets/main",
+///     as: .main,
 ///     revision: 1
 /// )
 ///
@@ -50,6 +50,7 @@ public import Observation
 /// - ``refresh()``
 ///
 /// ### Registering tasks
+/// - ``TaskSet``
 /// - ``register(_:as:revision:run:)``
 /// - ``end(_:run:on:)``
 ///
@@ -78,7 +79,7 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
         ///
         /// The scheduler makes the changes by itself as soon as it can.
         case waiting
-        /// The changes won't be made, because the user signed out or a later call for the same task set replaced this one.
+        /// The user signed out, or a later call for the same task set replaced this one. Changes that aren't stored yet won't be made.
         case cancelled
     }
 
@@ -562,14 +563,15 @@ extension FHIRScheduler {
     /// Registers all tasks of a task set.
     ///
     /// An app registers its complete task set whenever it starts. The scheduler stores new tasks, creates a new version of tasks that have changed,
-    /// and ends tasks that aren't part of the set any more. Changes apply from the beginning of the current day.
+    /// and ends tasks that aren't part of the set any more. Changes apply from the beginning of the current day. To add single tasks at any time, give each of
+    /// them a set of its own.
     ///
     /// Before anything is written, the scheduler catches up with the server. If the server can't be reached, this returns
     /// ``TaskSetStatus/waiting``, and the tasks are registered as soon as it has caught up. A later call for the same set replaces one that is waiting.
     ///
     /// - Parameters:
     ///   - tasks: All tasks of the set.
-    ///   - set: The URI of the task set, such as `https://example.org/my-app/task-sets/main`.
+    ///   - set: The name of the task set, which is ``TaskSet/main`` for most apps.
     ///   - revision: A number that the app increases whenever something in the set changes. The same number has to mean the same tasks on all
     ///     devices and platforms. Texts from a string catalog are the exception, see ``TaskDefinition/Text/init(localized:)``.
     ///   - run: How often the set has been started. It is 1, unless the set was ended with ``end(_:run:on:)`` and starts again.
@@ -577,7 +579,7 @@ extension FHIRScheduler {
     /// - Throws: ``FHIRScheduler/InvalidTaskSet`` if the set or one of its tasks isn't valid, or an error if the tasks couldn't be stored on this device. The scheduler
     ///     then tries to store them again by itself.
     @discardableResult
-    public func register(_ tasks: [TaskDefinition], as set: String, revision: Int, run: Int = 1) async throws -> TaskSetStatus {
+    public func register(_ tasks: [TaskDefinition], as set: TaskSet, revision: Int, run: Int = 1) async throws -> TaskSetStatus {
         try await register(tasks, as: set, revision: revision, run: run, from: nil)
     }
 
@@ -593,9 +595,10 @@ extension FHIRScheduler {
     ///
     /// - Parameters:
     ///   - preparation: The number from ``beginPreparing()``.
-    ///   - set: The URI of the task set.
+    ///   - set: The name of the task set.
     /// - Returns: `false` if the user has signed out since then, or if a call that began later has already registered or ended the set.
-    package func endPreparing(_ preparation: Int, of set: String) -> Bool {
+    package func endPreparing(_ preparation: Int, of set: TaskSet) -> Bool {
+        let set = set.uri(in: identifierSystem)
         guard preparation > lastDiscardedPreparation, preparation > lastPreparations[set] ?? 0 else {
             return false
         }
@@ -620,15 +623,16 @@ extension FHIRScheduler {
     @discardableResult
     package func register(
         _ tasks: [TaskDefinition],
-        as set: String,
+        as set: TaskSet,
         revision: Int,
         run: Int,
         afterEnding endedRuns: [EndedRun] = [],
         preparation: Int? = nil,
         from earlierScheduler: (any EarlierScheduler)?
     ) async throws -> TaskSetStatus {
+        let set = set.uri(in: identifierSystem)
         let revision = TaskSetRevision(set: set, run: run, revision: revision)
-        try revision.validate(tasks)
+        try revision.validate(tasks, in: identifierSystem)
         overtakePreparations(of: set, by: preparation)
         cancelRegistrations(of: set)
         moveEnds(to: endedRuns, in: set)
@@ -652,7 +656,8 @@ extension FHIRScheduler {
     ///
     /// An import that is waiting or running already reads everything again before it ends, so this has no effect then.
     @discardableResult
-    package func importCompletions(from earlierScheduler: any EarlierScheduler, for set: String) async throws -> TaskSetStatus {
+    package func importCompletions(from earlierScheduler: any EarlierScheduler, for set: TaskSet) async throws -> TaskSetStatus {
+        let set = set.uri(in: identifierSystem)
         guard !waitingOperations.contains(where: { $0.set == set && $0.isImport }) else {
             return .waiting
         }
@@ -668,27 +673,28 @@ extension FHIRScheduler {
     /// first, beginning with the lowest one, because another device can have added tasks to them in the meantime.
     ///
     /// - Parameters:
-    ///   - set: The URI of the task set.
+    ///   - set: The name of the task set.
     ///   - run: The run that ends.
     ///   - date: The date on which the user stopped taking part. From this date on, the tasks don't apply any more.
     /// - Returns: Whether the changes were made.
     /// - Throws: ``FHIRScheduler/InvalidTaskSet`` if the set isn't valid, or an error if the changes couldn't be stored on this device. The scheduler then tries to
     ///     store them again by itself.
     @discardableResult
-    public func end(_ set: String, run: Int, on date: LocalDate) async throws -> TaskSetStatus {
+    public func end(_ set: TaskSet, run: Int, on date: LocalDate) async throws -> TaskSetStatus {
         try await end(set, runs: [EndedRun(run: run, date: date)])
     }
 
     /// Ends several runs of a task set, the first one first.
     ///
     /// - Parameters:
-    ///   - set: The URI of the task set.
+    ///   - set: The name of the task set.
     ///   - runs: The runs.
     ///   - preparation: The number from ``beginPreparing()``, if ``endPreparing(_:of:)`` has allowed this.
     @discardableResult
-    package func end(_ set: String, runs: [EndedRun], preparation: Int? = nil) async throws -> TaskSetStatus {
+    package func end(_ set: TaskSet, runs: [EndedRun], preparation: Int? = nil) async throws -> TaskSetStatus {
+        let set = set.uri(in: identifierSystem)
         for run in runs {
-            try TaskSetRevision(set: set, run: run.run, revision: nil).validate([])
+            try TaskSetRevision(set: set, run: run.run, revision: nil).validate([], in: identifierSystem)
         }
         overtakePreparations(of: set, by: preparation)
         if let run = registeredTasks[set]?.revision.run, runs.contains(where: { $0.run == run }) {

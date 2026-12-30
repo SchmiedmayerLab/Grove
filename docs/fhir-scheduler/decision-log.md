@@ -241,6 +241,7 @@ The other 12 assumptions were confirmed together, as they were written.
 | **L120** | Does Grove get a backend for a custom server now? | A finished one · A small one for the tests (recommended) | Only a small one for the tests, as a proof of concept. The finished one follows when an app needs it. | [D56](decisions.md#d56-the-backend-for-a-custom-server-waits-for-the-first-app-that-needs-one) |
 | **L121** | Is the FHIR guide for the scheduler written before the questions about the study guide are answered? | Draft it now (recommended) · Wait for the answers | Draft it now, in `grove-fhir`. | [Q3](decisions.md#open-questions) |
 | **L122** | The draft of the guide has shown that the format of the start extension isn't allowed. Is it changed here right away? | Now · After the guide has been reviewed | Now. | [D57](decisions.md#d57-the-format-follows-the-guide) |
+| **L123** | How does an app name a task set? | As a text · With a type of its own (recommended) | With a type of its own. A ready name for the app's own tasks would be good, but not every app has a domain. It now comes from the system of the app's identifiers. | [D58](decisions.md#d58-task-sets-have-a-type-of-their-own) |
 
 ## Left open on purpose
 

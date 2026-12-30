@@ -388,7 +388,7 @@ struct SchedulerMigrationTests {
         }
         // The other one can still move in a later release.
         let device = Device(backend, persistence: .onDisk(directory: directory))
-        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
+        try await device.migration.register(Self.bpAndWalk, as: .main, revision: 2)
         #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
     }
 
@@ -400,13 +400,13 @@ struct SchedulerMigrationTests {
         let backend = await ManualServerBackend(server: server)
         do {
             let device = try makeDeviceWithTwoTasks(backend, persistence: .onDisk(directory: directory))
-            #expect(try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1) == .done)
+            #expect(try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1) == .done)
             #expect(!device.new.pendingChanges.isEmpty)
         }
         do {
             // The server can be reached, but it hasn't confirmed anything yet.
             let device = Device(backend, persistence: .onDisk(directory: directory))
-            _ = try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+            _ = try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1)
             #expect(!device.new.pendingChanges.isEmpty)
             #expect(try device.oldEvents.isEmpty)
             #expect(try device.old.queryAllOutcomes().count == 2)
@@ -415,7 +415,7 @@ struct SchedulerMigrationTests {
         await backend.setOnline(false)
         do {
             let device = Device(backend, persistence: .onDisk(directory: directory))
-            #expect(try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1) == .waiting)
+            #expect(try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1) == .waiting)
             #expect(try device.old.queryAllOutcomes().count == 2)
             // This happens without another call as soon as the server answers.
             await backend.setOnline(true)
@@ -434,7 +434,7 @@ struct SchedulerMigrationTests {
         do {
             let device = try makeDeviceWithTwoTasks(backend, persistence: .onDisk(directory: directory))
             let event = try #require(try device.old.queryEvents(for: Device.date(0)..<Device.date(1)).first { $0.task.id == "bp" })
-            try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+            try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1)
             await backend.send()
             device.new.disconnect()
             try event.complete(ignoreCompletionPolicy: true)
@@ -443,7 +443,7 @@ struct SchedulerMigrationTests {
         let occurrences = ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00 done", "walk 0 09:00"]
         do {
             let device = Device(backend, persistence: .onDisk(directory: directory))
-            try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+            try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1)
             #expect(device.newOccurrences == occurrences)
             // The server can still refuse the completion, which has to be read once more then.
             #expect(device.new.pendingChanges.count == 1)
@@ -453,7 +453,7 @@ struct SchedulerMigrationTests {
             device.new.disconnect()
         }
         let device = Device(backend, persistence: .onDisk(directory: directory))
-        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+        try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1)
         #expect(device.newOccurrences == occurrences)
         #expect(try device.old.queryAllTasks().isEmpty)
     }
@@ -481,7 +481,7 @@ struct SchedulerMigrationTests {
             }
             #expect(try await device.migration.register(
                 Self.bpAndWalk,
-                as: Device.set,
+                as: .main,
                 revision: 1,
                 run: 1,
                 renamed: [:],
@@ -525,7 +525,7 @@ struct SchedulerMigrationTests {
                 tasks[index].appliesFromEarliestDay = true
             }
             for _ in 0..<2 {
-                #expect(try await device.migration.register(tasks, as: Device.set, revision: 1) == .done)
+                #expect(try await device.migration.register(tasks, as: .main, revision: 1) == .done)
                 #expect(device.newOccurrences.filter { !$0.hasPrefix("bp") } == ["walk 0 09:00"])
                 #expect(device.newOccurrences.count == 11)
             }
@@ -545,7 +545,7 @@ struct SchedulerMigrationTests {
             tasks[index].earliestDay = device.today.adding(days: -9)
             tasks[index].appliesFromEarliestDay = true
         }
-        #expect(try await device.migration.register(tasks, as: Device.set, revision: 1) == .done)
+        #expect(try await device.migration.register(tasks, as: .main, revision: 1) == .done)
         // If the user already had it before, it stays open.
         #expect(device.newOccurrences.filter { $0.hasPrefix("survey") } == (day == -1 ? [] : ["survey -5 09:00"]))
     }
@@ -576,7 +576,7 @@ struct SchedulerMigrationTests {
         }
         _ = try await device.migration.register(
             tasks,
-            as: Device.set,
+            as: .main,
             revision: 1,
             run: 1,
             renamed: [:],
@@ -605,7 +605,7 @@ struct SchedulerMigrationTests {
                 movedTasks.delete(id, lastDoneAt: .now)
             }
         }
-        #expect(try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1) == .done)
+        #expect(try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1) == .done)
         #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
         // A screen can show the tasks now, so they are only deleted at the next start.
         #expect(try device.old.queryAllTasks().count == 2)
@@ -659,7 +659,7 @@ struct SchedulerMigrationTests {
         task.appliesFromEarliestDay = true
         #expect(try await device.migration.register(
             [task],
-            as: Device.set,
+            as: .main,
             revision: 1,
             run: 1,
             renamed: [:],
@@ -691,7 +691,7 @@ struct SchedulerMigrationTests {
         try device.createOldTask(since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
         _ = try await device.migration.register(
             [TaskDefinition("bp-2", .daily(at: "09:00"))],
-            as: Device.set,
+            as: .main,
             revision: 1,
             run: 2,
             renamed: ["bp": "bp-2"],
@@ -729,7 +729,7 @@ struct SchedulerMigrationTests {
         }
         #expect(try await device.migration.register(
             tasks,
-            as: Device.set,
+            as: .main,
             revision: 1,
             run: 2,
             renamed: ["bp": "bp-2"],
@@ -757,7 +757,7 @@ struct SchedulerMigrationTests {
         // The app still registers the task there, but it stays hidden.
         try device.createOldTask("bp", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
         #expect(try device.oldEvents.isEmpty)
-        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
+        try await device.migration.register(Self.bpAndWalk, as: .main, revision: 2)
         #expect(device.newOccurrences == ["bp 0 09:00", "walk 0 09:00"])
     }
 
@@ -771,7 +771,7 @@ struct SchedulerMigrationTests {
         await server.refuse { if case .create = $0 { true } else { false } }
         let backend = await ManualServerBackend(server: server)
         let device = try makeDeviceWithTwoTasks(backend)
-        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+        try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1)
         try await eventually {
             await backend.send()
             return try device.oldEvents.count == 4 && !device.new.issues.isEmpty
@@ -780,7 +780,7 @@ struct SchedulerMigrationTests {
         await server.refuse(nil)
         let other = await ManualServerBackend(server: server)
         try await device.new.connect(to: other)
-        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+        try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1)
         #expect(try device.oldEvents.isEmpty)
         #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
     }
@@ -813,9 +813,9 @@ struct SchedulerMigrationTests {
     func rejectedRegistrationHasNoEffect() async throws {
         let device = try makeDeviceWithTwoTasks(OnDeviceSchedulerBackend(persistence: .inMemory))
         let event = try #require(try device.old.queryEvents(for: Device.date(0)..<Device.date(1)).first { $0.task.id == "bp" })
-        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+        try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1)
         await #expect(throws: FHIRScheduler.InvalidTaskSet.self) {
-            try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1, run: 0, renamed: ["bp": "walk"])
+            try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1, run: 0, renamed: ["bp": "walk"])
         }
         try event.complete(ignoreCompletionPolicy: true)
         await eventually { device.newOccurrences.contains("bp 0 09:00 done") }
@@ -827,7 +827,7 @@ struct SchedulerMigrationTests {
     func goingBackToTheOldScheduler() async throws {
         let device = try makeDeviceWithTwoTasks(OnDeviceSchedulerBackend(persistence: .inMemory))
         let events = try device.oldEvents
-        try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
+        try await device.migration.register(Self.bpAndWalk, as: .main, revision: 1)
         #expect(try device.oldEvents.isEmpty)
         try device.old.showMovedTasksAgain()
         #expect(try Set(device.oldEvents) == Set(events))

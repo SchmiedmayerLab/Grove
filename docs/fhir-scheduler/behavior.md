@@ -31,7 +31,7 @@ let bloodPressure = TaskDefinition(
     reminder: .atStart
 )
 
-try await scheduler.register([bloodPressure], as: "https://example.org/my-app/task-sets/main", revision: 4)
+try await scheduler.register([bloodPressure], as: .main, revision: 4)
 ```
 
 ```swift
@@ -54,8 +54,11 @@ Anything the scheduler reports, such as an unsupported resource or a refused cha
 ## Registering tasks
 
 An app registers its complete task set whenever it starts.
-It passes an identifier for the set and a revision, which is a whole number that it increases whenever something in the set changes.
-For the tasks of a study, both are [the same in every app](studies.md#names-and-numbers).
+It passes the name of the set and a revision, which is a whole number that it increases whenever something in the set changes.
+
+The list is complete: a task of the set that isn't in it ends. Tasks of other sets stay as they are. So each part of an app that changes independently has a set of its own.
+Most apps only need `TaskSet.main` ([D58](decisions.md#d58-task-sets-have-a-type-of-their-own)) and a set for each study.
+For the tasks of a study, the name and the revision are [the same in every app](studies.md#names-and-numbers).
 
 All apps that register the same set share one count, also across platforms.
 The same revision has to mean the same tasks with the same content on iOS and on Android.
@@ -225,8 +228,8 @@ When a participant leaves a study, all of its tasks have to end, although the st
 The scheduler offers two functions for this ([D48](decisions.md#d48-a-task-set-that-is-resumed-has-a-new-run)). [Studies](studies.md#registering) explains when a study uses them.
 
 ```swift
-try await scheduler.end("https://example.org/my-app/task-sets/main", run: 1, on: lastDate)
-try await scheduler.register(tasks, as: "https://example.org/my-app/task-sets/main", revision: 4, run: 2)
+try await scheduler.end(.main, run: 1, on: lastDate)
+try await scheduler.register(tasks, as: .main, revision: 4, run: 2)
 ```
 
 **Ending a set** ends all versions with the status `active` of all tasks that belong to it, whatever their revision is.
@@ -263,7 +266,7 @@ Completing writes one `Task`, see [Data format](data-format.md#a-completion-task
 2. If the completion policy doesn't allow it, the app gets an error.
 3. Otherwise, a completion is written. This is also possible for a skipped or failed occurrence, which is then done. Tasks that follow it [keep their day](occurrences.md#when-a-trigger-happens).
 
-The completion points to the version that the user saw, also if the task has changed since then (D3). If the text of another version was shown because the right one was missing, it is that one. Whether it is allowed now depends on the current version.
+The completion points to the version that the user saw, also if the task has changed since then (D3). If the text of another version was shown because the right one was missing, it is that one. Whether it is allowed now depends on the current version. If that one doesn't have the occurrence any more, the version that the user saw decides.
 
 The completion counts right away. The scheduler doesn't wait for the server. Whether some servers need to accept a completion first is an open question ([Q1](decisions.md#open-questions)).
 

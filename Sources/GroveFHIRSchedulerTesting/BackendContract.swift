@@ -249,16 +249,15 @@ extension BackendContract {
         func task(_ title: String) -> TaskDefinition {
             TaskDefinition(id: "bp", title: TaskDefinition.Text(title), schedule: .daily(at: "09:00"), completionPolicy: .anytime)
         }
-        let set = "https://example.org/set"
         let today = LocalDate(.now)
         let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: backend)
-        #expect(try await scheduler.register([task("One")], as: set, revision: 1) == .done)
+        #expect(try await scheduler.register([task("One")], as: .main, revision: 1) == .done)
         #expect(scheduler.occurrences(on: today).map(\.title.text) == ["One"])
         // A server has to confirm the first registration before the next one can run.
         while !scheduler.pendingChanges.isEmpty {
             try await _Concurrency.Task.sleep(for: .milliseconds(5))
         }
-        #expect(try await scheduler.register([task("Two")], as: set, revision: 2) == .done)
+        #expect(try await scheduler.register([task("Two")], as: .main, revision: 2) == .done)
         let occurrence = try #require(scheduler.occurrences(on: today).first)
         #expect(occurrence.title.text == "Two")
         let result = Reference(reference: "QuestionnaireResponse/1")
@@ -270,7 +269,7 @@ extension BackendContract {
             try await _Concurrency.Task.sleep(for: .milliseconds(5))
         }
         #expect(await scheduler.refresh())
-        #expect(try await scheduler.end(set, run: 1, on: today) == .done)
+        #expect(try await scheduler.end(.main, run: 1, on: today) == .done)
         #expect(scheduler.occurrences(on: today).isEmpty)
         #expect(scheduler.issues.isEmpty)
         scheduler.disconnect()

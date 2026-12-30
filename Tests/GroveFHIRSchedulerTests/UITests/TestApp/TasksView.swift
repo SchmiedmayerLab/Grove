@@ -87,7 +87,7 @@ struct TasksView: View {
             TaskDefinition(id: "blood-pressure", title: "Blood Pressure", category: .measurement, schedule: .daily()),
             TaskDefinition(id: "weight", title: "Weight", category: .measurement, schedule: .daily())
         ]
-        try await scheduler.register(tasks, as: "https://example.org/test-app/task-sets/main", revision: revision)
+        try await scheduler.register(tasks, as: .main, revision: revision)
     }
 
     private func registerReminder() async throws {
@@ -101,7 +101,7 @@ struct TasksView: View {
             completionPolicy: .anytime,
             reminder: .at(LocalTime(date))
         )
-        try await scheduler.register([task], as: "https://example.org/test-app/task-sets/reminder", revision: revision)
+        try await scheduler.register([task], as: .init("https://example.org/test-app/task-sets/reminder"), revision: revision)
     }
 }
 

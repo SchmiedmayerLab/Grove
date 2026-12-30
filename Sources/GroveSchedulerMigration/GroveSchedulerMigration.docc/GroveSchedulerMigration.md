@@ -36,7 +36,7 @@ Connect the new scheduler when the user is signed in. Then register your tasks w
 try await scheduler.connect(to: backend)
 try await migration.register(
     [TaskDefinition(id: "bp", title: .init(localized: "Measure your blood pressure"), schedule: .daily(at: "09:00"), reminder: .atStart)],
-    as: "https://example.org/my-app/task-sets/main",
+    as: .main,
     revision: 1,
     renamed: ["blood-pressure": "bp"]
 )

@@ -20,6 +20,8 @@ struct TestStudy {
 
     static let id = uuid(0xAB)
 
+    /// An app can have several studies.
+    var id = Self.id
     var revision: UInt = 1
     var components: [StudyDefinition.Component] = []
     var schedules: [Schedule] = []
@@ -88,7 +90,7 @@ struct TestStudy {
         let definition = StudyDefinition(
             studyRevision: revision,
             metadata: .init(
-                id: Self.id,
+                id: id,
                 title: [.enUS: "Study"],
                 explanationText: [:],
                 shortExplanationText: [:],

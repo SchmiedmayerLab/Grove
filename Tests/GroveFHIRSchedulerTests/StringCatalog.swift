@@ -20,17 +20,36 @@ struct StringCatalog: ~Copyable {
     ///
     /// - Parameters:
     ///   - languages: The texts by their key, for each language. A text that isn't translated is missing, as in a compiled catalog.
+    ///   - plurals: The plural forms of texts that contain one whole number, by their key, for each language. A form has a name such as `one` or `other`.
     ///   - table: The name of the catalog.
     ///   - developmentLanguage: The language of the texts in the code.
-    init(_ languages: [String: [String: String]], table: String = "Localizable", developmentLanguage: String? = "en") throws {
+    init(
+        _ languages: [String: [String: String]],
+        plurals: [String: [String: [String: String]]] = [:],
+        table: String = "Localizable",
+        developmentLanguage: String? = "en"
+    ) throws {
         for (language, texts) in languages {
-            let folder = directory.appendingPathComponent(language + ".lproj", isDirectory: true)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try PropertyListEncoder().encode(texts).write(to: folder.appendingPathComponent(table + ".strings", isDirectory: false))
+            try PropertyListEncoder().encode(texts).write(to: try file(table + ".strings", for: language))
+        }
+        for (language, texts) in plurals {
+            let entries = texts.mapValues { forms in
+                let rule = ["NSStringFormatSpecTypeKey": "NSStringPluralRuleType", "NSStringFormatValueTypeKey": "lld"]
+                return ["NSStringLocalizedFormatKey": "%#@value@", "value": forms.merging(rule) { $1 }] as [String: Any]
+            }
+            let data = try PropertyListSerialization.data(fromPropertyList: entries, format: .xml, options: 0)
+            try data.write(to: try file(table + ".stringsdict", for: language))
         }
         var info = ["CFBundleIdentifier": "org.example.\(UUID().uuidString)"]
         info["CFBundleDevelopmentRegion"] = developmentLanguage
         try PropertyListEncoder().encode(info).write(to: directory.appendingPathComponent("Info.plist", isDirectory: false))
+    }
+
+    /// Where a file of a language is. Creates the folder of the language.
+    private func file(_ name: String, for language: String) throws -> URL {
+        let folder = directory.appendingPathComponent(language + ".lproj", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent(name, isDirectory: false)
     }
 
     func text(_ key: String.LocalizationValue, table: String? = nil) -> TaskDefinition.Text {

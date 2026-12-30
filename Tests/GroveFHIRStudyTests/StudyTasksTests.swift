@@ -67,7 +67,7 @@ struct StudyTasksTests {
             "study.schedule": "abcdef00-0000-4000-8000-000000000002"
         ])
         #expect(tasks.revision == 1_000_050)
-        #expect(StudyTasks.set(of: TestStudy.id) == "https://grovealliance.org/fhir/study/task-sets/abcdef00-0000-4000-8000-0000000000ab")
+        #expect(StudyTasks.set(of: TestStudy.id) == .init("https://grovealliance.org/fhir/study/task-sets/abcdef00-0000-4000-8000-0000000000ab"))
         #expect(tasks.newIDs == [
             "studyComponentTask.ABCDEF00-0000-4000-8000-0000000000AB.ABCDEF00-0000-4000-8000-000000000001.ABCDEF00-0000-4000-8000-000000000002":
                 tasks.definitions[0].id,
