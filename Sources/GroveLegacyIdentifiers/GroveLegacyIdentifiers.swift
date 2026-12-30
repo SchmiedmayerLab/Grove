@@ -27,6 +27,7 @@
 /// - ``LegacyStorageKeyPrefix``
 /// - ``LegacyStudyTaskIdentifiers``
 /// - ``FrozenKeyTags``
+/// - ``LegacySceneStorageKey``
 ///
 /// ### Diagnostics
 /// - ``LegacyIdentifierReport``
