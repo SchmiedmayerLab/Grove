@@ -94,6 +94,10 @@ extension Schedule {
             return false // needs to be repetitive and have a interval hint
         }
 
+        if case .allDayNotification(weekday: nil) = notificationMatchingHint, [.monthly, .yearly].contains(recurrence.frequency) {
+            return false // the hint has no day or month, so the trigger would fire every day
+        }
+
         if now > start {
             return true // if we are past the start date, it is definitely possible
         }
