@@ -61,7 +61,7 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | Backend [on the device](backends.md#on-the-device), on disk or in memory | implemented, on top of the store in `GroveFHIRStore` |
 | [Firebase backend](backends.md#firebase) with its security rules | implemented in `GroveFirebaseFHIRScheduler`, and tested with the Firestore emulator and a real Firebase project |
 | [Backend for a custom server](backends.md#custom-server-planned) | planned. The tests have a small one, together with a small server. |
-| [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS. On macOS and watchOS, there are reminders, but no refresh in the background. |
+| [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS, and tried on an iPhone, where [the refresh came late](behavior.md#refreshing-in-the-background). On macOS and watchOS, there are reminders, but no refresh in the background. |
 | Texts from an app's [string catalog](behavior.md#texts-from-a-string-catalog) | implemented |
 | [Migration](migration.md) from `GroveScheduler` | implemented in `GroveSchedulerMigration`, and tested with the old scheduler's own database |
 | User interface | A list for one day and a tile for one task, in `GroveFHIRSchedulerUI`. Apps [build the rest themselves](decisions.md#possible-later-changes) in the first version. |

@@ -50,6 +50,8 @@ public import UserNotifications
 ///
 /// The scheduler has to be a part of the app's `Configuration` then. The system doesn't accept a refresh from a module that is loaded later.
 ///
+/// The system decides when it refreshes the app. This can be many hours later than the scheduler has asked for, for example in the morning after a night.
+///
 /// iOS only keeps one request for such a refresh per app. If your app has its own, don't add the identifier above, and call ``FHIRScheduler/refresh()``
 /// when it runs. An app that also uses the module `GroveScheduler` removes the identifier of that module, `$(PRODUCT_BUNDLE_IDENTIFIER).scheduler.refresh`.
 ///

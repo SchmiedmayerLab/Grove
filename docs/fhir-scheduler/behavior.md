@@ -343,6 +343,9 @@ The system can stop the refresh early. The reminders are therefore updated with 
 
 On iOS, the scheduler asks to be woken up an hour before the next reminder, so that it knows whether the user has already done the task on another device. It asks for at least one refresh per day and at most one per hour. The system decides whether and when this really happens.
 
+This can be many hours later. In a test with a real iPhone in December 2026, the scheduler had asked for a refresh from about 21:00 on. The app was new and had only been opened twice, and the iPhone wasn't connected to power. iOS didn't run the app during the night, so reminders arrived for tasks that were already done on another device. At 10:45, iOS started the app in the background. Within a second, it had the completions of the night, and it removed the reminders that were no longer needed.
+Apple names what it takes into account, such as how the app is used, the battery, and how often the app has already run on that day. So an app must not depend on a refresh at a certain time.
+
 iOS only keeps one request for such a refresh per app. An app that has its own calls the scheduler's refresh function when it runs, and doesn't turn on the scheduler's.
 
 A device that hasn't refreshed can remind the user of something they already did on another device. This is accepted for now.
