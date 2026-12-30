@@ -35,7 +35,7 @@ Connect the new scheduler when the user is signed in. Then register your tasks w
 ```swift
 try await scheduler.connect(to: backend)
 try await migration.register(
-    [TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .daily(at: "09:00"), reminder: .atStart)],
+    [TaskDefinition(id: "bp", title: .init(localized: "Measure your blood pressure"), schedule: .daily(at: "09:00"), reminder: .atStart)],
     as: "https://example.org/my-app/task-sets/main",
     revision: 1,
     renamed: ["blood-pressure": "bp"]
@@ -48,17 +48,21 @@ For the tasks of a study, the module `GroveFHIRStudy` calls this function with t
 
 You can let your tasks move one after another, in different releases of the app. Increase the revision whenever another one moves, and always register all tasks that have moved so far.
 
+### What to change in your code
+
+- **Titles and instructions:** `title: "Measure your blood pressure"` isn't looked up in your string catalog any more. Use `title: .init(localized: "Measure your blood pressure")`.
+- **Revision:** increase it whenever you change, add or remove a task. Otherwise, a changed task usually stays as it was, which is only reported in `FHIRScheduler.issues`. A task that you have added can disappear again without a message, because a device with an older release of your app ends it. If you only correct a text in your string catalog, you don't have to.
+- **Completion policy:** `.sameDay` is stricter in the new scheduler, and it is the default. It only allows the day on which a task is due, but the old scheduler always allowed other days too. Use `.anytime` or `.afterStart` for tasks that the user can still do later, also for missed ones.
+
 ### What the user sees
 
 - **Completed tasks** stay completed. If the time of a task has changed, a completion counts for the nearest time on the same day.
 - **Missed tasks** go back to the last time that the schedule of the task has changed. The new scheduler only knows the current schedule, so it can't say what was missed before.
 - **Tasks that are due once** stay visible until the user does them.
 
-The completion policy `.sameDay` is stricter in the new scheduler. It only allows the day on which a task is due, but the old scheduler always allowed other days too. Use `.anytime` or `.afterStart` for tasks that the user can still do later, also for missed ones.
-
 The old titles and instructions, and values that your app has attached to tasks or outcomes, don't move.
 
-- Important: These values are deleted together with the old tasks, see <doc:#The-old-data>. If your app needs them, for example a measurement that it has stored with an outcome, read them before you call `register` for the first time. Simple values of a task can go into the `values` of its new definition.
+- Important: These values are deleted together with the old tasks, see <doc:#The-old-data>. If your app needs them, for example a measurement that it has stored with an outcome, read them before you call `register` for the first time. Values of a task can go into the `userInfo` of its new definition.
 
 ### Skipped tasks
 

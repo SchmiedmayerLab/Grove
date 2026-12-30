@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
 
 # Migration from `GroveScheduler`
 
-This document describes how existing data moves to the new scheduler, and what is different for apps that switch.
+This document describes how existing data moves to the new scheduler. [Comparison with `GroveScheduler`](comparison.md) describes what is different for apps that switch.
 For the terms used here, see the [overview](README.md#terms).
 
 The module `GroveSchedulerMigration` implements it. For the tasks of a study, `GroveFHIRStudy` [adds what is needed](studies.md#moving-from-studymanager).
@@ -118,7 +118,7 @@ Months that the old scheduler skipped, because they have no 31st, are a differen
 
 If the schedule has no due date from then on, the task applies from its last due date. It needs an occurrence, or it isn't stored, and its completions can't be imported. This one can show up as missed although it wasn't due in the old scheduler.
 
-A task that is due once applies from its start date, so it stays visible until the user does it. Whether they still can depends on the completion policy: `sameDay` only allows the day itself, but always allowed other days [in the old scheduler](#what-is-different).
+A task that is due once applies from its start date, so it stays visible until the user does it. Whether they still can depends on the completion policy: `sameDay` only allows the day itself, but always allowed other days [in the old scheduler](comparison.md#dates-and-times).
 
 For a task that follows others, see [below](#tasks-that-follow-others).
 
@@ -246,34 +246,7 @@ These rules are tested with random histories, in which the app is closed at diff
 
 ## What is different
 
-| Topic | `GroveScheduler` | New scheduler |
-|---|---|---|
-| Storage | SwiftData on the device | FHIR resources in an exchangeable backend |
-| `Task` | a Swift class for the definition | `ServiceRequest` in FHIR, a small Swift type in apps |
-| `Outcome` | one per event, can't be undone | a FHIR `Task`, several are possible, can be undone |
-| Identity of an occurrence | exact start `Date` | local date and time |
-| Changed task | applies from that moment on, so earlier occurrences of the day stay as they were | applies to the whole current day |
-| Texts | `String.LocalizationValue` | stored translations, or the app's string catalog |
-| Schedules | anything `Calendar.RecurrenceRule` can express | the [supported schedules](occurrences.md#supported-schedules) |
-| Every N hours | any N | several times a day, if N divides 24 |
-| Day 29, 30 or 31 in a shorter month | the month is skipped | last day of the month |
-| Every year on 29 February | 1 March in other years | 28 February in other years |
-| Reminder of a task with a time | breaks through a Focus if the app is allowed to | a normal notification. The app can change it with `TaskRemindersConstraint`. |
-| Start of the week | depends on the user's region | Monday |
-| Completion policy `sameDay` | doesn't restrict anything, because it only checks that today is today | only on the day of the occurrence |
-| Completion policy `sameDayAfterStart` | from the start on, without an end, for the same reason | from the start until the end of that date |
-| A study changes the day of a one-time task that depends on the enrollment or another event | participants whose task already has a day keep it | the task moves for everyone, see [The start date](behavior.md#the-start-date) |
-
-These features of `GroveScheduler` don't have an equivalent yet:
-
-| Feature | State |
-|---|---|
-| Queries with SwiftData predicates, and tags | not planned, [D53](decisions.md#d53-apps-filter-occurrences-with-their-own-code) |
-| Values attached to an outcome, also after completing it | possible later, [D51](decisions.md#d51-a-completion-refers-to-its-result) |
-| Creating or changing a single task at any time | open question [Q8](decisions.md#open-questions) |
-| Grouping reminders together or under a custom name | not planned, [D28](decisions.md#d28-reminders-are-grouped-by-task) |
-| Repeating notifications, which never run out | possible later, see [How many reminders](behavior.md#how-many-reminders) |
-| Completing something although the policy doesn't allow it | not planned |
+[Comparison with `GroveScheduler`](comparison.md) lists everything that is gone, different or new, and [what is easy to miss](comparison.md#when-an-app-switches) when an app switches.
 
 Reminder identifiers must not start with `<bundle id>.scheduler.notification`, because the old scheduler removes all pending notifications with that prefix.
 

@@ -253,7 +253,7 @@ The days between two runs aren't covered by any version, so nothing was missed o
 
 ### Planned or open
 
-- **Tasks that aren't part of a set**, for example reminders that users create themselves, don't fit the rules above, because every device would need to know the same set ([Q8](decisions.md#open-questions)).
+- **Tasks that users create themselves**, such as their own reminders, can't be part of a set that every device registers. Each one can have a set of its own, but this isn't complete yet ([Q8](decisions.md#open-questions)).
 
 ## Completing an occurrence
 

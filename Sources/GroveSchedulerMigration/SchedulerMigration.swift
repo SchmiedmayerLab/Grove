@@ -40,7 +40,7 @@ package struct MovingEnrollment: Hashable, Sendable {
 /// @Environment(SchedulerMigration.self) private var migration
 ///
 /// try await migration.register(
-///     [TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .weekly(on: .monday, at: "09:00"))],
+///     [TaskDefinition(id: "bp", title: .init(localized: "Measure your blood pressure"), schedule: .weekly(on: .monday, at: "09:00"))],
 ///     as: "https://example.org/my-app/task-sets/main",
 ///     revision: 1,
 ///     renamed: ["blood-pressure": "bp"]

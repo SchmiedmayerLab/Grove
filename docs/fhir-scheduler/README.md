@@ -76,7 +76,8 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | [Behavior](behavior.md) | What happens when an app registers, completes or undoes a task? How do reminders, texts and accounts work? |
 | [Studies](studies.md) | Which tasks does a study have, and what do all platforms have to do in the same way? |
 | [Backends](backends.md) | What must a storage backend do, and what may it leave out? |
-| [Migration](migration.md) | How does data move over from `GroveScheduler`, and what is different? |
+| [Migration](migration.md) | How does data move over from `GroveScheduler`? |
+| [Comparison with `GroveScheduler`](comparison.md) | What can both do, and what is gone, different or new? |
 | [Decisions and open questions](decisions.md) | Why was it designed this way, what was rejected, and what is still undecided? |
 | [Decision log](decision-log.md) | Who was asked what, when, and what was chosen? |
 
