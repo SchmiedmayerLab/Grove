@@ -97,6 +97,7 @@ public actor FirestoreSchedulerBackend: FHIRScheduler.Backend {
     private let unconfirmedCalls: Result<UnconfirmedCalls, any Error>
     private let subscribers = BackendSubscribers()
     private let events: AsyncStream<Event>.Continuation
+    private let timeLimit: Duration
 
     private var store = ResourceStore()
     private var generation = 0
@@ -164,13 +165,22 @@ public actor FirestoreSchedulerBackend: FHIRScheduler.Backend {
         self.init(user: user, subject: subject, database: database, directory: nil)
     }
 
-    /// - Parameter directory: The directory for the list of unconfirmed calls.
-    init(user: DocumentReference, subject: String? = nil, database: String = "(default)", directory: URL?) {
+    /// - Parameters:
+    ///   - directory: The directory for the list of unconfirmed calls.
+    ///   - timeLimit: How long to wait for an answer of the server.
+    init(
+        user: DocumentReference,
+        subject: String? = nil,
+        database: String = "(default)",
+        directory: URL?,
+        timeLimit: Duration = .seconds(20)
+    ) {
         // Every app and database has its own queue of unsent writes, so each of them needs its own list. Firestore doesn't tell the name of a database.
         let app = user.firestore.app
         precondition(Firestore.firestore(app: app, database: database) === user.firestore, "The document isn't in the database '\(database)'.")
         self.user = user
         self.subject = subject ?? "Patient/\(user.documentID)"
+        self.timeLimit = timeLimit
         self.unconfirmedCalls = Result {
             try UnconfirmedCalls(user: "\(app.name)/\(app.options.projectID ?? "")/\(database)/\(user.path)", directory: directory)
         }
@@ -368,8 +378,8 @@ extension FirestoreSchedulerBackend {
             timeout?.cancel()
         }
         try await waitForEvent { event in
-            timeout = Task { [events] in
-                try await Task.sleep(for: .seconds(20))
+            timeout = Task { [events, timeLimit] in
+                try await Task.sleep(for: timeLimit)
                 events.yield(.reached(event, Disconnected(reason: "Firestore hasn't answered in time.")))
             }
             ask(event)
