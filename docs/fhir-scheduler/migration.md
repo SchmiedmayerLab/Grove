@@ -51,7 +51,7 @@ The migration works per task, because an app can move its tasks at different tim
 An app registers its task set with the migration instead of the scheduler, every time it starts:
 
 ```swift
-try await migration.register(tasks, as: "https://example.org/my-app/task-sets/main", revision: 4, renamed: ["blood-pressure": "bp"])
+try await migration.register(tasks, as: .main, revision: 4, renamed: ["blood-pressure": "bp"])
 ```
 
 A task moves if the old scheduler has one with the same id, or with an old id that the app lists. An old id that is listed belongs to the listed task, also if a new task of the same set uses the same id. A task of another set must not use an old id of a different task.
@@ -107,7 +107,7 @@ Some apps let their tasks start on the current day whenever they are launched, w
 If two devices have different start dates, the first one that is stored applies.
 
 This is only for tasks without a start date that the app knows. A study calculates the [start dates](behavior.md#the-start-date) of its tasks from the enrollment, also when they move to the new scheduler.
-In regions where weeks start on Sunday, such a task can move to the other week if it is due every 2 weeks on a Sunday. This follows from [D21](decisions.md#d21-weeks-start-on-monday).
+In regions where weeks start on Sunday, such a task can move to the other week if it is due every 2 weeks and either is due on a Sunday or starts on one. This follows from [D21](decisions.md#d21-weeks-start-on-monday).
 
 ### The first day
 

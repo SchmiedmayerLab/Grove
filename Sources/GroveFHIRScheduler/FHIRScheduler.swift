@@ -897,7 +897,7 @@ extension FHIRScheduler {
     /// Makes the changes that an operation needs.
     private func perform(_ operation: Operation, with connection: Connection) async throws -> Outcome {
         if case .importCompletions(let earlierScheduler) = operation.kind {
-            return try await importCompletions(from: earlierScheduler, with: connection)
+            return try await importCompletions(from: earlierScheduler, for: operation.set, with: connection)
         }
         let plan = try plan(for: operation, with: connection)
         for issue in plan.issues where taskSetIssues[operation.set]?.contains(issue) != true {
@@ -918,7 +918,11 @@ extension FHIRScheduler {
     /// Stores the completions of another scheduler that aren't stored yet.
     ///
     /// The user can complete something there while this runs, so it looks again after storing until there is nothing new.
-    private func importCompletions(from earlierScheduler: any EarlierScheduler, with connection: Connection) async throws -> Outcome {
+    private func importCompletions(
+        from earlierScheduler: any EarlierScheduler,
+        for set: String,
+        with connection: Connection
+    ) async throws -> Outcome {
         var attempted: Set<String> = []
         while true {
             let date = environment.now()
@@ -929,12 +933,14 @@ extension FHIRScheduler {
                 today: LocalDate(date, in: timeZone),
                 now: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)
             )
-            let missing = planner.resources(for: try earlierScheduler.completions(for: connection.backend.subject), in: state)
+            let tasks = state.registeredTasks(system: identifierSystem, set: set)
+            let completions = try earlierScheduler.completions(for: connection.backend.subject).filter { tasks.contains($0.task) }
+            let missing = planner.resources(for: completions, in: state)
             let resources = missing.filter { attempted.insert($0.id?.value?.string ?? "").inserted }
             guard !resources.isEmpty else {
                 // Something that the server has refused is still missing. The other scheduler has to keep it then.
                 let isConfirmed = missing.isEmpty && isCaughtUp && pendingChanges.isEmpty
-                try earlierScheduler.didImport(state.recordIDs, of: state.registeredTasks(system: identifierSystem), isConfirmed: isConfirmed)
+                try earlierScheduler.didImport(state.recordIDs, of: tasks, isConfirmed: isConfirmed)
                 return .complete
             }
             // Servers limit how much can be stored at once.
@@ -959,7 +965,7 @@ extension FHIRScheduler {
         )
         return switch operation.kind {
         case let .register(tasks, revision, earlierScheduler):
-            planner.plan(registering: try adapt(tasks, from: earlierScheduler, today: planner.today), as: revision, in: state)
+            planner.plan(registering: try adapt(tasks, of: operation.set, from: earlierScheduler, today: planner.today), as: revision, in: state)
         case let .end(run, date):
             planner.plan(ending: operation.set, run: run, on: date, in: state)
         case .importCompletions:
@@ -968,11 +974,16 @@ extension FHIRScheduler {
     }
 
     /// Adds what the user already had to the tasks that aren't stored yet.
-    private func adapt(_ tasks: [TaskDefinition], from earlierScheduler: (any EarlierScheduler)?, today: LocalDate) throws -> [TaskDefinition] {
+    private func adapt(
+        _ tasks: [TaskDefinition],
+        of set: String,
+        from earlierScheduler: (any EarlierScheduler)?,
+        today: LocalDate
+    ) throws -> [TaskDefinition] {
         guard let earlierScheduler else {
             return tasks
         }
-        let registered = state.registeredTasks(system: identifierSystem)
+        let registered = state.registeredTasks(system: identifierSystem, set: set)
         return try tasks.map { registered.contains($0.id) ? $0 : try earlierScheduler.adapt($0, today: today) }
     }
 

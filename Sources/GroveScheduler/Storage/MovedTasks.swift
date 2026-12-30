@@ -139,7 +139,8 @@ package struct MovedTasks: Codable, Hashable, Sendable {
     /// Forgets everything about what the user has done, because it was deleted on purpose. The tasks stay hidden.
     mutating func removeOutcomes() {
         moves = moves.mapValues { move in
-            Move(newID: move.newID, set: move.set, enrollment: move.enrollment, date: move.date, hiddenSince: move.hiddenSince)
+            // When they moved says something about the last user, and not about the next one.
+            Move(newID: move.newID, set: move.set, enrollment: move.enrollment, date: nil, hiddenSince: move.hiddenSince)
         }
         lastDeletedOutcomes = [:]
     }

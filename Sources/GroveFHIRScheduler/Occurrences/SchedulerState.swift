@@ -173,7 +173,9 @@ struct SchedulerState: Sendable {
                 report(reference, reason: resource.reason)
             }
         default:
-            report(reference, reason: resource.reason)
+            if json["status"]?.text != RequestStatus.enteredInError.rawValue {
+                report(reference, reason: resource.reason)
+            }
         }
     }
 
@@ -226,9 +228,12 @@ extension SchedulerState {
             .sorted { $0.id < $1.id }
     }
 
-    /// The ids of all tasks with an identifier system that have at least one version.
-    func registeredTasks(system: String) -> Set<String> {
-        Set(histories.lazy.filter { $0.key.system == system && !$0.value.versions.isEmpty }.map(\.key.value))
+    /// The ids of all tasks with an identifier system that have at least one version, and don't belong to another task set.
+    func registeredTasks(system: String, set: String) -> Set<String> {
+        let tasks = histories.filter { task, history in
+            task.system == system && !history.versions.isEmpty && StoredTask(history).set ?? set == set
+        }
+        return Set(tasks.keys.map(\.value))
     }
 
     /// The occurrence with an id, if there is one.
