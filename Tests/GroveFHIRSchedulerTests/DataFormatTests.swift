@@ -179,6 +179,34 @@ struct DataFormatTests {
         #expect(record.completion?.completedAt == (try Date("2027-01-04T08:12:05Z", strategy: .iso8601)))
     }
 
+    /// A skipped occurrence has the same fields as the completion in the document, but no output.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    @MainActor
+    func writesASkippedOccurrence() async throws {
+        let now = try Date("2027-01-04T08:12:05Z", strategy: .iso8601)
+        let timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let backend = ControllableBackend("Patient/example")
+        let environment = FHIRScheduler.Environment(now: { now }, timeZone: { timeZone })
+        let scheduler = FHIRScheduler(identifierSystem: Self.task.system, backend: backend, environment: environment)
+        try await scheduler.setTasks([TaskDefinition(id: Self.task.value, title: "Title", schedule: .daily(at: "09:00"))], of: .main, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-04").first)
+        try await scheduler.skip(occurrence, reason: CodeableConcept(text: "No cuff"))
+        guard case .skip(let resource) = await backend.saved.last?.first else {
+            Issue.record("The skip isn't stored.")
+            return
+        }
+        let id = try #require(resource.id?.value?.string)
+        #expect(UUID(uuidString: id)?.uuidString.lowercased() == id)
+        var expected = try Self.example("completion")
+        expected["id"] = .string(id)
+        expected["status"] = .string("cancelled")
+        expected["statusReason"] = .object(["text": .string("No cuff")])
+        expected["output"] = nil
+        expected["focus"]?["reference"] = .string("ServiceRequest/\(occurrence.shownVersionID)")
+        #expect(try LosslessJSONValue(encoding: resource) == expected)
+    }
+
     // MARK: Schedules
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -276,7 +304,8 @@ struct DataFormatTests {
         for (schedule, text) in expected {
             #expect(try json(schedule) == LosslessJSONValue(parsing: Data(text.utf8)))
         }
-        #expect([TaskDefinition.Category.questionnaire, .measurement, .medication].map(\.code) == ["questionnaire", "measurement", "medication"])
+        let categories = [TaskDefinition.Category.questionnaire, .measurement, .medication, .article, .walkingTest, .runningTest]
+        #expect(categories.map(\.code) == ["questionnaire", "measurement", "medication", "article", "walking-test", "running-test"])
     }
 
     /// FHIRModels writes the seconds of a time that wasn't read from text with the digits of the device's region, for example in Arabic.
@@ -446,6 +475,8 @@ struct DataFormatTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func unsupportedExtensions() throws {
+        let mark = #"{"url": "set", "valueUri": "urn:x"}, {"url": "run", "valuePositiveInt": 1}, {"url": "revision", "valueUnsignedInt": 1}"#
+        let version = #"{"url": "version", "valueId": "a"}"#
         let extensions = [
             #"{"url": "@registration", "extension": [{"url": "run", "valuePositiveInt": 1}]}"#,
             #"{"url": "@ended-by", "extension": [{"url": "set", "valueUri": "https://example.org"}]}"#,
@@ -456,6 +487,10 @@ struct DataFormatTests {
             #"{"url": "@reminder", "valueBoolean": false}"#,
             #"{"url": "@reminder", "valueBoolean": true}, {"url": "@reminder", "valueTime": "10:00:00"}"#,
             #"{"url": "@completion-policy", "valueCode": "during"}, {"url": "@completion-policy", "valueCode": "anytime"}"#,
+            // Marks without a version or with two of them, and a mark that appears twice.
+            #"{"url": "@registration", "extension": [\#(mark)]}"#,
+            #"{"url": "@registration", "extension": [\#(mark), {"url": "version", "valueId": "a"}, {"url": "version", "valueId": "a"}]}"#,
+            #"{"url": "@registration", "extension": [\#(mark), \#(version)]}, {"url": "@registration", "extension": [\#(mark), \#(version)]}"#,
             // A mark without a revision, with a set that needs escaping, and one that ends a revision that can't be read.
             #"{"url": "@registration", "extension": [{"url": "set", "valueUri": "urn:x"}, {"url": "run", "valuePositiveInt": 1}, {"url": "version", "valueId": "a"}]}"#,
             #"{"url": "@ended-by", "extension": [{"url": "set", "valueUri": "urn:ä"}, {"url": "run", "valuePositiveInt": 1}]}"#,
@@ -565,6 +600,33 @@ struct DataFormatTests {
         }
     }
 
+    /// Something else is stored where only the tasks should be. The app hears of it, and the tasks still work.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func resourcesOfOtherTypesAreReported() throws {
+        var store = ResourceStore()
+        store.load(try Self.example("version"))
+        store.load(try LosslessJSONValue(parsing: Data(#"{"resourceType": "Observation", "id": "a", "status": "final", "code": {"text": "x"}}"#.utf8)))
+        // A server can take back a mistake.
+        store.load(try LosslessJSONValue(parsing: Data(#"{"resourceType": "Observation", "id": "b", "status": "entered-in-error", "code": {"text": "x"}}"#.utf8)))
+        let state = SchedulerState(store.snapshot(generation: 0))
+        #expect(state.unsupported.map(\.reference) == ["Observation/a"])
+        #expect(state.occurrences(in: "2026-01-05"..."2026-01-05").count == 1)
+    }
+
+    /// A server can add codes of its own, or a category that is only a text.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        (#"[{"coding": [{"code": "x"}, {"system": "urn:a"}, {"system": "urn:a", "code": "y"}, {"system": "urn:b", "code": "z"}]}]"#, "y"),
+        (#"[{"text": "x"}, {"coding": [{"system": "urn:a", "code": "y"}]}, {"coding": [{"system": "urn:b", "code": "z"}]}]"#, "y"),
+        (#"[{"text": "x"}, {"coding": [{"code": "x"}]}]"#, nil)
+    ])
+    func firstCompleteCategoryCounts(category: String, code: String?) throws {
+        var json = try Self.example("version")
+        json["category"] = try LosslessJSONValue(parsing: Data(category.utf8))
+        #expect(try TaskVersion(Self.decode(json)).category == code.map { TaskDefinition.Category(system: "urn:a", code: $0) })
+    }
+
     // MARK: Values of the app
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -614,6 +676,11 @@ struct DataFormatTests {
             pair(["url": .string("key"), "valueString": .string("empty")]),
             pair(["url": .string("key"), "valueString": .string("known")], ["url": .string("value"), "valueInteger": .number("2")])
         ])
+        // FHIR lets a field say only why it is empty. This is neither an empty text nor a zero.
+        for (part, type) in [("value", "String"), ("value", "Integer"), ("value", "Decimal"), ("value", "Boolean"), ("json", "String")] {
+            let empty = pair(["url": .string("key"), "valueString": .string(part + type)], ["url": .string(part), "_value\(type)": .object(["id": .string("x")])])
+            json["extension"] = .array((json["extension"]?.elements ?? []) + [empty])
+        }
         let version = try TaskVersion(Self.decode(json))
         #expect(version.userInfo == ["known": 1])
         var store = ResourceStore()

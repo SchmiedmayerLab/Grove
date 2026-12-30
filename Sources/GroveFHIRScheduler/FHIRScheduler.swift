@@ -79,7 +79,7 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
         ///
         /// The scheduler makes the changes by itself as soon as it can.
         case waiting
-        /// The user signed out, or a later call for the same task set replaced this one. Changes that aren't stored yet won't be made.
+        /// No more changes are made, because the user signed out or a later call for the same task set replaced this one. Some can have been stored already.
         case cancelled
     }
 

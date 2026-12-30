@@ -14,41 +14,6 @@ import GroveFHIRSchedulerTesting
 import Testing
 
 
-/// Keeps everything in memory, but can't store completions while it is broken.
-@available(iOS 18, macOS 15, watchOS 11, *)
-private actor BreakableBackend: FHIRScheduler.Backend {
-    struct Failure: Error {}
-
-    private let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
-    private var isBroken = false
-    private(set) var numberOfFailures = 0
-
-    nonisolated var subject: String {
-        backend.subject
-    }
-
-    nonisolated var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
-        backend.updates
-    }
-
-    func setBroken(_ isBroken: Bool) {
-        self.isBroken = isBroken
-    }
-
-    func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
-        guard !isBroken || changes.allSatisfy({ $0.reference.hasPrefix("ServiceRequest/") }) else {
-            numberOfFailures += 1
-            throw Failure()
-        }
-        return try await backend.save(changes)
-    }
-
-    func catchUp() async throws -> FHIRScheduler.Snapshot {
-        try await backend.catchUp()
-    }
-}
-
-
 /// What is left in the old scheduler when the app is started again. It always uses the current time, so all dates are relative to today.
 @Suite(.timeLimit(.minutes(5)))
 @MainActor
@@ -105,7 +70,7 @@ struct OldDataAtTheNextStartTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func completionsThatCannotBeStoredRightAway() async throws {
-        let backend = BreakableBackend()
+        let backend = BreakableBackend(isBroken: false)
         do {
             let device = try makeDevice(backend)
             let events = try device.old.queryEvents(for: Device.date(0)..<Device.date(2)).filter { event in
@@ -171,26 +136,24 @@ struct OldDataAtTheNextStartTests {
         #expect(try device.old.queryAllTasks().isEmpty)
     }
 
-    /// The study removes the ECG right after it has moved, but it is still on a screen. What the user does there is imported, and the old data stays.
+    /// The app removes the ECG right after it has moved, but it is still on a screen. What the user does there is imported, and the old data stays.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatIsRemovedRightAfterItHasMoved() async throws {
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
-        let expected = ["walk -4 done", "bp -1 open", "bp 0 open", "ecg 1 done"]
-        for start in 0..<3 {
-            let device = try start == 0 ? makeDevice(backend) : Device(backend, persistence: .onDisk(directory: directory))
-            let tasks = tasks(on: device.today)
-            if start == 0 {
-                let event = try #require(try device.old.queryEvents(for: Device.date(1)..<Device.date(2)).first { $0.task.id == "ecg" })
-                #expect(try await device.migration.setTasks(tasks, of: .main, revision: 1) == .done)
-                #expect(try await device.migration.setTasks(tasks.filter { $0.id != "ecg" }, of: .main, revision: 2) == .done)
-                try event.complete(ignoreCompletionPolicy: true)
-                try device.old.context.save()
-                device.new.disconnect()
-                continue
-            }
-            #expect(try await device.migration.setTasks(tasks.filter { $0.id != "ecg" }, of: .main, revision: 2) == .done)
-            #expect(occurrences(on: device) == expected)
+        do {
+            let device = try makeDevice(backend)
+            let event = try #require(try device.old.queryEvents(for: Device.date(1)..<Device.date(2)).first { $0.task.id == "ecg" })
+            #expect(try await device.migration.setTasks(tasks(on: device.today), of: .main, revision: 1) == .done)
+            #expect(try await device.migration.setTasks(tasks(on: device.today).filter { $0.id != "ecg" }, of: .main, revision: 2) == .done)
+            try event.complete(ignoreCompletionPolicy: true)
+            try device.old.context.save()
+            device.new.disconnect()
+        }
+        for start in 1...2 {
+            let device = Device(backend, persistence: .onDisk(directory: directory))
+            #expect(try await device.migration.setTasks(tasks(on: device.today).filter { $0.id != "ecg" }, of: .main, revision: 2) == .done)
+            #expect(occurrences(on: device) == ["walk -4 done", "bp -1 open", "bp 0 open", "ecg 1 done"], "start \(start)")
             #expect(try device.old.queryAllTasks().map(\.id) == ["ecg"])
             #expect(try device.oldEvents.isEmpty)
             #expect(try device.migration.unimportedOutcomes().isEmpty)

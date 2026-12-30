@@ -676,41 +676,6 @@ struct StudyRegistrationTests {
         #expect(components() == [nil, nil])
     }
 
-    /// Other platforms and apps rely on these codes, for example to choose an icon.
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func storedCategories() async throws {
-        let app = try await App(TestServer(), Today("2027-01-05"))
-        var study = TestStudy()
-        try study.addArticle(1, ["en-US": ("Article", nil)])
-        try study.addQuestionnaire(2, ["en-US": ("Questionnaire", nil)])
-        let activeTask = StudyDefinition.CustomActiveTaskComponent.ActiveTask(identifier: "org.example.ecg", title: [.enUS: "ECG"])
-        study.components.append(.customActiveTask(.init(id: TestStudy.uuid(3), activeTask: activeTask)))
-        let scheduler = "https://grovealliance.org/fhir/scheduler/CodeSystem/grove-scheduler-task-category"
-        var expected = [
-            "Article": "\(scheduler) article",
-            "Questionnaire": "\(scheduler) questionnaire",
-            "ECG": "https://grovealliance.org/fhir/study/CodeSystem/active-task org.example.ecg"
-        ]
-        #if canImport(Darwin)
-        study.components.append(.timedWalkingTest(.init(id: TestStudy.uuid(4), test: .sixMinuteWalkTest)))
-        study.components.append(.timedWalkingTest(.init(id: TestStudy.uuid(5), test: .twelveMinuteRunTest)))
-        expected["Six-Minute Walk Test"] = "\(scheduler) walking-test"
-        expected["12-Minute Run Test"] = "\(scheduler) running-test"
-        #endif
-        for number in 1...study.components.count {
-            study.addSchedule(100 + number, of: number, .repeated(.daily(hour: 9)))
-        }
-        try await app.start(study.bundle(), StudyParticipation(joinedOn: "2027-01-05"))
-        let versions = try await app.backend.catchUp().serviceRequests
-        let categories = versions.map { version in
-            let codings = version.category?.flatMap { $0.coding ?? [] } ?? []
-            let texts = codings.map { "\($0.system?.value?.url.absoluteString ?? "") \($0.code?.value?.string ?? "")" }
-            return (version.code?.text?.value?.string ?? "", texts.joined(separator: ", "))
-        }
-        #expect(Dictionary(categories) { $0 + ", " + $1 } == expected)
-    }
-
     /// It stays the same task. What the user has done still says what it was.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

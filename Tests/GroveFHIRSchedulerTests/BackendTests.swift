@@ -108,46 +108,39 @@ struct BackendTests {
         #expect(store.json(of: "Task/c") == (try LosslessJSONValue(parsing: Data(expectedCompletion.utf8))))
     }
 
-    /// A newer app or a server has written fields that this one doesn't know. Ending or undoing something keeps them in the database (B6).
+    // MARK: Databases
+
+    /// The database keeps what FHIRModels doesn't know, also if a version ends or a completion is undone (B6).
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func unknownFieldsAreKeptInTheDatabase() async throws {
         let fixture = Fixture(kind: .onDisk)
         let backend = fixture.makeBackend()
+        var expected = ResourceStore()
         var resources = [
             try LosslessJSONValue(encoding: BackendContract.version("a")),
             try LosslessJSONValue(encoding: BackendContract.version("b")),
             try LosslessJSONValue(encoding: BackendContract.completion("c"))
         ]
-        let unknown = try LosslessJSONValue(parsing: Data(#"{"list": [1.50, null, {}], "text": "ä"}"#.utf8))
-        let unknownExtension = LosslessJSONValue.object(["url": .string("https://example.org/future"), "future": unknown])
         for index in resources.indices {
-            resources[index]["future"] = unknown
-            resources[index]["extension"] = .array((resources[index]["extension"]?.elements ?? []) + [unknownExtension])
+            resources[index]["future"] = try LosslessJSONValue(parsing: Data(#"{"list": [1.50, null, {}], "text": "ä"}"#.utf8))
+            expected.load(resources[index])
         }
-        let original = resources
-        let file = try await backend.persistence.get()
-        try await FHIRStore(file).update { transaction in
-            try transaction.save(original.map { try FHIRStore.Resource(json: $0.canonicalBytes()) })
+        try await FHIRStore(backend.persistence.get()).update { [resources] transaction in
+            try transaction.save(resources.map { try FHIRStore.Resource(json: $0.canonicalBytes()) })
         }
-        _ = try await backend.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change)])
-        _ = try await backend.save([.void(serviceRequest: "b", revision: BackendContract.revision, change: BackendContract.change)])
-        _ = try await backend.save([.undo(task: "c", at: "2027-01-05T10:00:00+01:00")])
-        let stored = try await FHIRStore(file).resources(changedAfter: 0).map { try LosslessJSONValue(parsing: $0.json) }
-        #expect(stored.map { $0["status"]?.text } == ["revoked", "entered-in-error", "entered-in-error"])
-        for (var changed, original) in zip(stored, original) {
-            // These are the only fields that may change.
-            changed["status"] = original["status"]
-            changed["lastModified"] = original["lastModified"]
-            changed["extension"] = .array(Array(changed["extension"]?.elements.prefix(2) ?? []))
-            if original["occurrenceTiming"] != nil {
-                changed["occurrenceTiming"]?["repeat"]?["boundsPeriod"]?["end"] = nil
-            }
-            #expect(changed == original)
-        }
+        let changes: [FHIRScheduler.Change] = [
+            .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change),
+            .void(serviceRequest: "b", revision: BackendContract.revision, change: BackendContract.change),
+            .undo(task: "c", at: "2027-01-05T10:00:00+01:00")
+        ]
+        _ = try await backend.save(changes)
+        // `unknownFieldsAreKept` checks these rules.
+        try expected.apply(changes)
+        let stored = try await FHIRStore(.file(fixture.file)).resources(changedAfter: 0)
+        #expect(Set(try stored.map { try LosslessJSONValue(parsing: $0.json).canonicalBytes() }) == Set(expected.allResources.map { $0.canonicalBytes() }))
+        #expect(stored.count == 3)
     }
-
-    // MARK: Databases
 
     /// Everything in the database is a FHIR resource (R1).
     @available(iOS 18, macOS 15, watchOS 11, *)

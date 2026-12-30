@@ -157,24 +157,23 @@ struct FHIRSchedulerTests {
         #expect(scheduler.occurrence(during.id)?.state == .open)
     }
 
-    /// The user still sees an occurrence of the version before. When they may complete it depends on the current version, and the rest on what they saw.
+    /// The user still sees an occurrence of the version before.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test(arguments: [(TaskDefinition.CompletionPolicy.during, TaskDefinition.CompletionPolicy.anytime), (.anytime, .during)])
-    func currentPolicyDecides(seenPolicy: TaskDefinition.CompletionPolicy, currentPolicy: TaskDefinition.CompletionPolicy) async throws {
+    @Test
+    func completionPolicyOfTheCurrentVersionCounts() async throws {
         let scheduler = Self.makeScheduler(try Clock("2027-01-05T08:00:00Z"), backend: OnDeviceSchedulerBackend(persistence: .inMemory))
-        let schedule = TaskSchedule.daily(at: "09:00", lasting: .minutes(30))
-        try await scheduler.setTasks([Self.task("bp", schedule, policy: seenPolicy)], of: .main, revision: 1)
-        let seen = try #require(scheduler.occurrences(on: "2027-01-05").first)
-        try await scheduler.setTasks([Self.task("bp", schedule, policy: currentPolicy)], of: .main, revision: 2)
-        if currentPolicy == .anytime {
-            let completion = try await scheduler.complete(seen)
-            #expect(completion.resource.focus?.serviceRequestID == seen.version?.id)
-        } else {
-            await #expect(throws: FHIRScheduler.CompletionError.notAllowedNow) {
-                try await scheduler.complete(seen)
-            }
+        func occurrence(_ policy: TaskDefinition.CompletionPolicy, revision: Int) async throws -> TaskOccurrence {
+            try await scheduler.setTasks([Self.task("bp", .daily(at: "09:00", lasting: .minutes(30)), policy: policy)], of: .main, revision: revision)
+            return try #require(scheduler.occurrences(on: "2027-01-05").first)
         }
-        #expect(scheduler.occurrence(seen.id)?.state == (currentPolicy == .anytime ? .done : .open))
+        let first = try await occurrence(.anytime, revision: 1)
+        let second = try await occurrence(.during, revision: 2)
+        await #expect(throws: FHIRScheduler.CompletionError.notAllowedNow) {
+            try await scheduler.complete(first)
+        }
+        _ = try await occurrence(.anytime, revision: 3)
+        try await scheduler.complete(second)
+        #expect(scheduler.occurrence(second.id)?.state == .done)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -287,7 +286,7 @@ struct FHIRSchedulerTests {
             TaskDefinition(id: "x", title: "x", schedule: .daily(), userInfo: .init { $0["key", as: Double.self] = .infinity }),
             TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "not a uri"),
             TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "https://example.org/q|1 0"),
-            TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "https://example.org/größe"),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "https://example.org/ä"),
             TaskDefinition(id: "x", title: "x", instructions: "", schedule: .daily()),
             Self.task(title: TaskDefinition.Text("x", translations: ["de": ""])), Self.task(title: TaskDefinition.Text("x", translations: ["": "y"])),
             Self.task(title: TaskDefinition.Text("x", language: "en_US")), Self.task(title: TaskDefinition.Text("x", language: "")),
@@ -543,6 +542,28 @@ struct FHIRSchedulerTests {
         #expect(second.scheduler.issues.isEmpty)
     }
 
+    /// Both devices skip the occurrence while they are offline. If one skip stayed, the occurrence wouldn't be open again.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func undoingTakesBackTheSkipsOfAllDevices() async throws {
+        let server = TestServer()
+        let clock = try Clock("2027-01-05T09:00:00Z")
+        let first = await Device(server, clock)
+        let second = await Device(server, clock)
+        try await first.register()
+        await eventually { second.states == [.open] }
+        try await first.scheduler.skip(first.occurrence)
+        try await second.scheduler.skip(second.occurrence)
+        await first.backend.send()
+        await second.backend.send()
+        try await eventually { try second.occurrence.skips.count == 2 }
+        try await second.scheduler.undoSkipping(second.occurrence)
+        #expect(second.states == [.open])
+        await second.backend.send()
+        await eventually { first.states == [.open] }
+        #expect((first.scheduler.issues + second.scheduler.issues).isEmpty)
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func viewsLearnAboutChangesFromOtherDevices() async throws {
@@ -638,6 +659,29 @@ struct FHIRSchedulerTests {
             return
         }
         #expect(changes == [.complete(completion.resource)])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true])
+    func refusedSkipIsReported(isUndone: Bool) async throws {
+        let server = TestServer()
+        let device = await Device(server, try Clock("2027-01-05T09:00:00Z"))
+        try await device.register()
+        try await device.scheduler.skip(device.occurrence)
+        let id = try #require(device.occurrence.skips.first?.id)
+        if isUndone {
+            await device.backend.send()
+            try await device.scheduler.undoSkipping(device.occurrence)
+        }
+        #expect(device.states == [isUndone ? .open : .skipped])
+        await server.refuse { $0.reference.hasPrefix("Task/") }
+        await device.backend.send()
+        await eventually { device.states == [isUndone ? .skipped : .open] && !device.scheduler.issues.isEmpty }
+        guard case .refused(let changes, _) = device.scheduler.issues.first else {
+            Issue.record("The refused change isn't reported.")
+            return
+        }
+        #expect(changes.map(\.fingerprint) == ["\(isUndone ? "undo" : "skip") Task/\(id)"])
     }
 
     // MARK: Leaving and joining again

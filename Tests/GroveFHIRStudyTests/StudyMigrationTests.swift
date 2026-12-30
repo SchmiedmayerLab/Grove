@@ -40,39 +40,6 @@ private actor TestStandard: Standard, HealthKitConstraint {
 }
 
 
-/// Keeps everything in memory, but can't store any completions until it is repaired.
-@available(iOS 18, macOS 15, watchOS 11, *)
-private actor BackendWithoutCompletions: FHIRScheduler.Backend {
-    struct Failure: Error {}
-
-    private let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
-    private var isBroken = true
-
-    nonisolated var subject: String {
-        backend.subject
-    }
-
-    nonisolated var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
-        backend.updates
-    }
-
-    func repair() {
-        isBroken = false
-    }
-
-    func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
-        guard !isBroken || changes.allSatisfy({ $0.reference.hasPrefix("ServiceRequest/") }) else {
-            throw Failure()
-        }
-        return try await backend.save(changes)
-    }
-
-    func catchUp() async throws -> FHIRScheduler.Snapshot {
-        try await backend.catchUp()
-    }
-}
-
-
 /// Users who have taken part in a study with `StudyManager`. It always uses the current time, so all dates are relative to today.
 @Suite(.serialized, .timeLimit(.minutes(5)))
 @MainActor
@@ -306,17 +273,17 @@ struct StudyMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func userLeavesBeforeTheImportWorks() async throws {
-        let backend = BackendWithoutCompletions()
+        let backend = BreakableBackend(isBroken: true)
         let device = Device(backend)
         let study = try study()
         try await device.manager.enroll(in: study, enrollmentDate: Device.date(-18))
         try device.completeOldEvents(110)
         var participation = StudyParticipation(joinedOn: device.today.adding(days: -18))
-        await #expect(throws: BackendWithoutCompletions.Failure.self) {
+        await #expect(throws: BreakableBackend.Failure.self) {
             try await device.migration.register(study, for: participation)
         }
         #expect(!device.newOccurrences().isEmpty)
-        await backend.repair()
+        await backend.setBroken(false)
         participation.leave(on: device.today)
         #expect(try await device.migration.register(study, for: participation) == .done)
         await device.new.refresh()

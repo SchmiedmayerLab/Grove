@@ -409,7 +409,7 @@ This happens at most once for each revision, so releases with different texts do
 ## Accounts
 
 A scheduler shows the data of one user at a time.
-Everything that waits belongs to the user for whom it was started. If the user signs out in the meantime, the call fails or is cancelled, unless its change was already stored. It never continues with the data of the next user (B8).
+Everything that waits belongs to the user for whom it was started. If the user signs out in the meantime, the call fails or is cancelled. What was stored before that stays with this user. It never continues with the data of the next user (B8).
 The same applies to an occurrence that is still on the screen. Two users can have the same task at the same time, so the scheduler checks whose occurrence it is.
 
 - **Signing in** connects the scheduler to that user's data. This is finished when their tasks are there, so an app can show them right after it. It doesn't wait for the server if there is data on the device. It also ends if the data can't be read ([L65](decision-log.md)). If the user signs out in the meantime, it fails, so that the app doesn't go on and register their tasks for the next user. The data of the user before is gone as soon as it starts.

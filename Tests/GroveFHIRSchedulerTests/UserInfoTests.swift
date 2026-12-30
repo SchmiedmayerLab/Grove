@@ -147,13 +147,13 @@ struct UserInfoTests {
         (1_234_567_890_123_456, "json valueString 1234567890123456"),
         (3.0, "valueInteger 3"), (2.5, "valueDecimal 2.5"), (0.123456789012345, "valueDecimal 0.123456789012345"),
         (.decimal(Decimal(string: "0.1234567890123456") ?? 0), "json valueString 0.1234567890123456"),
+        // Swift's `Decimal` can't hold these.
+        (.json("1e400"), "json valueString 1e400"), (.json("-1e-400"), "json valueString -1e-400"),
+        (.json("0.\(String(repeating: "7", count: 45))"), "json valueString 0.\(String(repeating: "7", count: 45))"),
         (true, "valueBoolean true"), (false, "valueBoolean false"),
         (.json(#" { "b" : [ 1, null ], "a/ä" : "x" } "#), #"json valueString {"a/ä":"x","b":[1,null]}"#),
         // This isn't more than a simple value either.
-        (.json(#""cuff""#), "valueString cuff"), (.json("3.0"), "valueInteger 3"), (.json("null"), "json valueString null"),
-        // `Decimal` can't hold these. They must not be rounded, or become zero.
-        (.json("1e400"), "json valueString 1e400"), (.json("-1e-400"), "json valueString -1e-400"),
-        (.json("0.777777777777777777777777777777777777777777777"), "json valueString 0.777777777777777777777777777777777777777777777")
+        (.json(#""cuff""#), "valueString cuff"), (.json("3.0"), "valueInteger 3"), (.json("null"), "json valueString null")
     ] as [(TaskDefinition.Value, String)])
     func storedForm(value: TaskDefinition.Value, form: String) throws {
         #expect(try Self.storedForm(of: value) == form)
