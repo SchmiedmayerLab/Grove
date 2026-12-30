@@ -31,6 +31,14 @@ struct FirestoreSchedulerBackendTests {
         }
     }
 
+    /// All devices and platforms have to use the same reference to the user, because the ids of the tasks depend on it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func defaultSubject() throws {
+        let user = try Device().firestore.document("users/1234")
+        #expect(FirestoreSchedulerBackend(user: user).subject == "Patient/1234")
+    }
+
     /// Waits until an update has what a test is looking for.
     @available(iOS 18, macOS 15, watchOS 11, *)
     private func update<Result>(

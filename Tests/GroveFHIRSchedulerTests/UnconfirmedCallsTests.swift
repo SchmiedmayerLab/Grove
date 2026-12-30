@@ -51,6 +51,15 @@ struct UnconfirmedCallsTests {
         try FileManager.default.removeItem(at: directory)
     }
 
+    /// With another name, an app wouldn't find its list after an update, and wouldn't report that a call was refused.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(.enabled(if: Bundle.main.bundleIdentifier != nil, "The place depends on the bundle identifier of the app."))
+    func defaultPlace() throws {
+        let app = try #require(Bundle.main.bundleIdentifier)
+        let expected = URL.applicationSupportDirectory.path + "/\(app)/FHIRTasks/Unconfirmed/2d711642b726b04401627ca9fbac32f5"
+        #expect(try UnconfirmedCalls(user: "x").directory.path == expected)
+    }
+
     /// Whether a call had its effect is decided by the status, because a resource can have changed again in the meantime.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

@@ -34,6 +34,64 @@ struct SecurityRulesTests {
         }
     }
 
+    /// Only the owner can change tasks that are already stored, and only as the scheduler does. The documentation has these rules for the path of a user.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func usersOnlyChangeTheirOwnTasks() async throws {
+        let owner = "owner-\(UUID().uuidString)"
+        func version(status: String, title: String = "Title", end: String = "") -> String {
+            #"""
+            {
+                "resourceType": {"stringValue": "ServiceRequest"}, "id": {"stringValue": "a"}, "status": {"stringValue": "\#(status)"},
+                "code": {"mapValue": {"fields": {"text": {"stringValue": "\#(title)"}}}},
+                "occurrenceTiming": {"mapValue": {"fields": {"repeat": {"mapValue": {"fields": {"boundsPeriod": {"mapValue": {"fields": {
+                    "start": {"stringValue": "2027-01-04"}\#(end)
+                }}}}}}}}}
+            }
+            """#
+        }
+        func completion(status: String, time: String = "2027-01-05T09:00:00Z") -> String {
+            #"""
+            {
+                "resourceType": {"stringValue": "Task"}, "id": {"stringValue": "c"}, "status": {"stringValue": "\#(status)"},
+                "lastModified": {"stringValue": "\#(time)"}
+            }
+            """#
+        }
+        let end = #", "end": {"stringValue": "2027-02-01"}"#
+        // What is stored, what nobody may do, and what only the owner may do.
+        let documents = [
+            (
+                path: "schedulerServiceRequests/a",
+                stored: version(status: "active"),
+                forbidden: version(status: "active", title: "Other"),
+                allowed: version(status: "revoked", end: end)
+            ),
+            (
+                path: "schedulerTasks/c",
+                stored: completion(status: "completed"),
+                forbidden: completion(status: "cancelled"),
+                allowed: completion(status: "entered-in-error", time: "2027-01-06T09:00:00Z")
+            )
+        ]
+        for document in documents {
+            let path = "users/\(owner)/\(document.path)"
+            try #require(try await FirestoreEmulator.send("PATCH", fields: document.stored, to: path, as: owner) == 200)
+            for user in [nil, "stranger", owner] {
+                let name = user == owner ? "the owner" : user ?? "nobody"
+                let forbidden = try await FirestoreEmulator.send("PATCH", fields: document.forbidden, to: path, as: user)
+                #expect(forbidden == 403, "\(name) changes something else in \(document.path)")
+                let allowed = try await FirestoreEmulator.send("PATCH", fields: document.allowed, to: path, as: user)
+                #expect(allowed == (user == owner ? 200 : 403), "\(name) changes \(document.path)")
+            }
+            // Firestore can send a write twice, but only for its own user.
+            for user in [nil, "stranger", owner] {
+                let repeated = try await FirestoreEmulator.send("PATCH", fields: document.allowed, to: path, as: user)
+                #expect(repeated == (user == owner ? 200 : 403), "\(user ?? "nobody") changes \(document.path) again")
+            }
+        }
+    }
+
     /// Only the owner of a document can read and write the tasks. The other tests use a path that needs no account.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

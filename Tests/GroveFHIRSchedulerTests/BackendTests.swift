@@ -126,6 +126,21 @@ struct BackendTests {
         #expect(try stored.last?.decoded(as: ModelsR4.Task.self) == completion)
     }
 
+    /// The names that an app gets without any settings. With others, it wouldn't find the data that it has already stored.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(.enabled(if: Bundle.main.bundleIdentifier != nil, "The place depends on the bundle identifier of the app."))
+    func defaultPlace() async throws {
+        let app = try #require(Bundle.main.bundleIdentifier)
+        for backend in [OnDeviceSchedulerBackend(), OnDeviceSchedulerBackend(persistence: .onDisk)] {
+            #expect(backend.subject == "Patient/local")
+            guard case .file(let file) = try await backend.persistence.get() else {
+                Issue.record("The data is only in memory.")
+                return
+            }
+            #expect(file.path == URL.applicationSupportDirectory.path + "/\(app)/FHIRTasks/bd88792c2199f56459ef2da7cd6f00c7.sqlite")
+        }
+    }
+
     /// A caller that doesn't wait any more, such as a view that has disappeared, doesn't make the data look unreadable.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: Kind.allCases)

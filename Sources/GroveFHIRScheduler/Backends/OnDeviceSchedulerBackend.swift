@@ -35,7 +35,8 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
 
     nonisolated public let subject: String
 
-    private let persistence: Result<FHIRStore.Persistence, any Error>
+    /// Where the data is kept, or why there is no place for it.
+    let persistence: Result<FHIRStore.Persistence, any Error>
     private let subscribers = BackendSubscribers()
     /// Makes sure that one operation has finished before the next one begins.
     private let operationsLock = AsyncSemaphore()

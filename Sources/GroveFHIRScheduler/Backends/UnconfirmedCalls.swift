@@ -64,7 +64,8 @@ package struct UnconfirmedCalls: Sendable {
         }
     }
 
-    private let directory: URL
+    /// Where the calls of the user are.
+    let directory: URL
 
     /// Opens the list of a user. Every call has its own file, so that two backends of the same user can't damage each other's list.
     ///

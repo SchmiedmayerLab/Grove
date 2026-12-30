@@ -173,6 +173,51 @@ struct StudyRegistrationTests {
         #expect(app.occurrences == expected)
     }
 
+    /// The ECGs of the new enrollment only follow each other, also if another device doesn't know yet that the user has started over.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func followUpsAfterStartingOver() async throws {
+        let server = TestServer()
+        let today = Today("2027-01-05")
+        let (phone, tablet) = (try await App(server, today), try await App(server, today))
+        let study = try study { study in
+            try study.addArticle(3, ["en-US": ("ECG", nil)])
+            study.addSchedule(130, of: 3, .once(.event(.enrollment)))
+            study.addSchedule(131, of: 3, .once(.event(.completedTask(componentId: TestStudy.uuid(3)), offsetInDays: 5)))
+        }
+        func ecgs(_ app: App) -> [String] {
+            app.occurrences.filter { $0.contains(" 130 ") || $0.contains(" 131 ") }
+        }
+        let old = StudyParticipation(joinedOn: "2027-01-05")
+        try await phone.start(study, old)
+        try await tablet.start(study, old)
+        try await phone.complete(130, on: "2027-01-05")
+        #expect(ecgs(phone) == ["1 130 2027-01-05 done", "1 131 2027-01-10 open"])
+        await tablet.update()
+
+        today.set("2027-03-05")
+        var new = old
+        new.rejoin(on: "2027-03-05", .startOver)
+        try await phone.start(study, new)
+        // The ECG that the user did in January doesn't lead to one in the new enrollment.
+        #expect(ecgs(phone) == ["1 130 2027-01-05 done", "1 131 2027-01-10 open", "2 130 2027-03-05 open"])
+        // Neither does one that this device still adds to the earlier enrollment.
+        try await tablet.complete(131, on: "2027-01-10")
+        await phone.update()
+        let earlier = ["1 130 2027-01-05 done", "1 131 2027-01-10 done"]
+        #expect(ecgs(phone) == earlier + ["2 130 2027-03-05 open"])
+
+        try await phone.complete(130, on: "2027-03-05")
+        #expect(ecgs(phone) == earlier + ["2 130 2027-03-05 done", "2 131 2027-03-10 open"])
+        try await tablet.start(study, new)
+        #expect(ecgs(tablet) == ecgs(phone))
+        today.set("2027-03-10")
+        try await tablet.complete(131, on: "2027-03-10")
+        await phone.update()
+        #expect(ecgs(phone) == earlier + ["2 130 2027-03-05 done", "2 131 2027-03-10 done", "2 131 2027-03-15 open"])
+        #expect(ecgs(tablet) == ecgs(phone))
+    }
+
     /// The app is closed before it has ended the earlier enrollment, and another device doesn't know yet that it is over.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
