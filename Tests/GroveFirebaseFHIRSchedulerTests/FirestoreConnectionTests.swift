@@ -23,7 +23,7 @@ private actor Proxy {
         case works
         /// The connections stay open, but nothing arrives any more.
         case hangs
-        /// The server receives everything, but its answers don't arrive.
+        /// The server receives everything, but its answers don't arrive. Only ``Proxy/reconnect()`` may end this.
         case losesAnswers
     }
 
@@ -105,12 +105,16 @@ private actor Proxy {
         self.mode = mode
     }
 
-    /// Ends all connections. Firestore opens new ones.
-    func closeConnections() {
+    /// Ends all connections and works again. Firestore opens new ones.
+    ///
+    /// This has to be one step. If a connection passed on an answer after it has lost another one, Firestore would take it for the lost one and end the
+    /// process. A real connection never does this.
+    func reconnect() {
         for connection in connections {
             connection.cancel()
         }
         connections = []
+        mode = .works
     }
 
     deinit {
@@ -148,8 +152,7 @@ struct FirestoreConnectionTests {
         func setOnline(_ isOnline: Bool) async throws {
             self.isOnline = isOnline
             if isOnline {
-                await proxy.change(to: .works)
-                await proxy.closeConnections()
+                await proxy.reconnect()
             } else {
                 numberOfBreaks += 1
                 await proxy.change(to: numberOfBreaks.isMultiple(of: 2) ? .hangs : .losesAnswers)
@@ -222,8 +225,7 @@ struct FirestoreConnectionTests {
             break
         }
         #expect(try await backend.save([]).unconfirmed == ["ServiceRequest/a", "ServiceRequest/b", "Task/c", "Task/d"])
-        await proxy.change(to: .works)
-        await proxy.closeConnections()
+        await proxy.reconnect()
         for await update in updates {
             if case .snapshot(let snapshot) = update, snapshot.unconfirmed.isEmpty, BackendContract.summary(snapshot) == expected {
                 break
