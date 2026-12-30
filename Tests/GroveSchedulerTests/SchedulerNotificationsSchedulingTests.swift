@@ -321,11 +321,13 @@ struct SchedulerNotificationsSchedulingTests {
             notificationTime: midnight
         ).task
 
+        let now = setup.range.lowerBound
         var recorder = NotificationCenterRecorder()
         let unscheduledEvents = try await setup.schedulerNotifications.addNotificationRequests(
             for: [task],
             using: setup.scheduler,
-            in: setup.range,
+            // Two weeks, so that there is only one monthly occurrence. Four weeks can have two if the clocks change in between.
+            in: now..<now.addingTimeInterval(14 * 24 * 60 * 60),
             limit: 64
         ) { try recorder.add($0) }
 
