@@ -87,7 +87,7 @@ struct CustomServerTests {
     @MainActor
     private static func register(_ revision: Int, with scheduler: FHIRScheduler) async throws {
         let task = TaskDefinition(id: "a", title: TaskDefinition.Text("\(revision)"), schedule: .daily(at: "09:00"), completionPolicy: .anytime)
-        while try await scheduler.register([task], as: .main, revision: revision) != .done {
+        while try await scheduler.setTasks([task], of: .main, revision: revision) != .done {
             try await _Concurrency.Task.sleep(for: .milliseconds(5))
         }
         try await confirm(scheduler)

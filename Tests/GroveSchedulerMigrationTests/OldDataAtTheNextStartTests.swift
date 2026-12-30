@@ -112,7 +112,7 @@ struct OldDataAtTheNextStartTests {
                 event.task.id == "ecg" || event.occurrence.start < Device.date(1)
             }
             #expect(events.map(\.task.id) == ["bp", "ecg"])
-            #expect(try await device.migration.register(tasks(on: device.today), as: .main, revision: 1) == .done)
+            #expect(try await device.migration.setTasks(tasks(on: device.today), of: .main, revision: 1) == .done)
             await backend.setBroken(true)
             for event in events {
                 try event.complete(ignoreCompletionPolicy: true)
@@ -131,7 +131,7 @@ struct OldDataAtTheNextStartTests {
         await backend.setBroken(false)
         for start in 1...2 {
             let device = Device(backend, persistence: .onDisk(directory: directory))
-            #expect(try await device.migration.register(tasks(on: device.today), as: .main, revision: 1) == .done)
+            #expect(try await device.migration.setTasks(tasks(on: device.today), of: .main, revision: 1) == .done)
             #expect(occurrences(on: device) == ["walk -4 done", "bp -1 open", "bp 0 done", "ecg 1 done", "ecg 5 open"])
             #expect(try device.old.queryAllTasks().isEmpty, "start \(start)")
         }
@@ -147,7 +147,7 @@ struct OldDataAtTheNextStartTests {
         do {
             let device = try makeDevice(backend)
             let event = try #require(try device.old.queryEvents(for: Device.date(1)..<Device.date(2)).first { $0.task.id == "ecg" })
-            #expect(try await device.migration.register(tasks(on: device.today), as: .main, revision: 1) == .done)
+            #expect(try await device.migration.setTasks(tasks(on: device.today), of: .main, revision: 1) == .done)
             // Nothing can replace a directory that isn't empty.
             let content = try Data(contentsOf: record)
             try FileManager.default.removeItem(at: record)
@@ -166,7 +166,7 @@ struct OldDataAtTheNextStartTests {
             try device.old.context.save()
         }
         let device = Device(backend, persistence: .onDisk(directory: directory))
-        #expect(try await device.migration.register(tasks(on: device.today), as: .main, revision: 1) == .done)
+        #expect(try await device.migration.setTasks(tasks(on: device.today), of: .main, revision: 1) == .done)
         #expect(occurrences(on: device) == expected)
         #expect(try device.old.queryAllTasks().isEmpty)
     }
@@ -182,14 +182,14 @@ struct OldDataAtTheNextStartTests {
             let tasks = tasks(on: device.today)
             if start == 0 {
                 let event = try #require(try device.old.queryEvents(for: Device.date(1)..<Device.date(2)).first { $0.task.id == "ecg" })
-                #expect(try await device.migration.register(tasks, as: .main, revision: 1) == .done)
-                #expect(try await device.migration.register(tasks.filter { $0.id != "ecg" }, as: .main, revision: 2) == .done)
+                #expect(try await device.migration.setTasks(tasks, of: .main, revision: 1) == .done)
+                #expect(try await device.migration.setTasks(tasks.filter { $0.id != "ecg" }, of: .main, revision: 2) == .done)
                 try event.complete(ignoreCompletionPolicy: true)
                 try device.old.context.save()
                 device.new.disconnect()
                 continue
             }
-            #expect(try await device.migration.register(tasks.filter { $0.id != "ecg" }, as: .main, revision: 2) == .done)
+            #expect(try await device.migration.setTasks(tasks.filter { $0.id != "ecg" }, of: .main, revision: 2) == .done)
             #expect(occurrences(on: device) == expected)
             #expect(try device.old.queryAllTasks().map(\.id) == ["ecg"])
             #expect(try device.oldEvents.isEmpty)
@@ -211,7 +211,7 @@ struct OldDataAtTheNextStartTests {
         do {
             let device = Device(backend, persistence: .onDisk(directory: directory))
             await #expect(throws: (any Error).self) {
-                try await device.migration.register(tasks(on: device.today), as: .main, revision: 1)
+                try await device.migration.setTasks(tasks(on: device.today), of: .main, revision: 1)
             }
             #expect(occurrences(on: device).isEmpty)
             device.new.disconnect()
@@ -220,7 +220,7 @@ struct OldDataAtTheNextStartTests {
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         }
         let device = Device(backend, persistence: .onDisk(directory: directory))
-        #expect(try await device.migration.register(tasks(on: device.today), as: .main, revision: 1) == .done)
+        #expect(try await device.migration.setTasks(tasks(on: device.today), of: .main, revision: 1) == .done)
         #expect(occurrences(on: device) == ["walk -4 done", "bp -1 open", "bp 0 open", "ecg 1 open"])
     }
 
@@ -236,10 +236,10 @@ struct OldDataAtTheNextStartTests {
             // The user has done this one before its time, so the old scheduler has deleted its outcome, and the import restores it.
             try createNextECG(after: 0, at: Device.date(0), on: device)
             try device.old.context.save()
-            #expect(try await device.migration.register(tasks(on: device.today), as: .main, revision: 1) == .done)
+            #expect(try await device.migration.setTasks(tasks(on: device.today), of: .main, revision: 1) == .done)
             if isStartedAgain {
                 device = Device(backend, persistence: .onDisk(directory: directory))
-                #expect(try await device.migration.register(tasks(on: device.today), as: .main, revision: 1) == .done)
+                #expect(try await device.migration.setTasks(tasks(on: device.today), of: .main, revision: 1) == .done)
                 #expect(try device.old.queryAllTasks().isEmpty)
             }
             #expect(occurrences(on: device) == ["walk -4 done", "bp -1 open", "bp 0 open", "ecg 1 done", "ecg 5 open"])
@@ -255,7 +255,7 @@ struct OldDataAtTheNextStartTests {
         // An old part of the app still registers its tasks there, but the user doesn't see them twice.
         try device.createOldTask("bp", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
         #expect(try device.oldEvents.isEmpty)
-        #expect(try await device.migration.register(tasks(on: device.today), as: .main, revision: 1) == .done)
+        #expect(try await device.migration.setTasks(tasks(on: device.today), of: .main, revision: 1) == .done)
         #expect(occurrences(on: device) == ["bp 0 open"])
     }
 

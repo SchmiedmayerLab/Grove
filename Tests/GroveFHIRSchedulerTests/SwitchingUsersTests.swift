@@ -54,7 +54,7 @@ struct SwitchingUsersTests {
         let (first, second) = (ControllableBackend("Patient/1"), ControllableBackend("Patient/2"))
         let scheduler = try Self.makeScheduler(first)
         let status = try await Self.interrupt(scheduler, of: first, next: isNextUserSignedIn ? second : nil) {
-            try await scheduler.register([Self.task("a"), Self.task("b")], as: .main, revision: 1)
+            try await scheduler.setTasks([Self.task("a"), Self.task("b")], of: .main, revision: 1)
         }
         #expect(status == .cancelled)
         // The first task was being stored already, but the second one wasn't.
@@ -70,7 +70,7 @@ struct SwitchingUsersTests {
     func importStops(isNextUserSignedIn: Bool) async throws {
         let (first, second) = (ControllableBackend("Patient/1"), ControllableBackend("Patient/2"))
         let scheduler = try Self.makeScheduler(first)
-        try await scheduler.register([Self.task("bp")], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task("bp")], of: .main, revision: 1)
         let firstDate: LocalDate = "2026-01-01"
         let other = EarlierSchedulerTests.OtherScheduler((0..<150).map { firstDate.adding(days: $0) })
         let status = try await Self.interrupt(scheduler, of: first, next: isNextUserSignedIn ? second : nil) {

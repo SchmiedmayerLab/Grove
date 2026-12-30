@@ -38,9 +38,9 @@ struct OldTasksSection: View {
             }
             Button("Move Medication") {
                 Swift::Task {
-                    try await migration.register(
+                    try await migration.setTasks(
                         [TaskDefinition(id: "medicine", title: "Medicine", schedule: .daily())],
-                        as: .init("https://example.org/test-app/task-sets/moved"),
+                        of: .init("https://example.org/test-app/task-sets/moved"),
                         revision: 1,
                         renamed: ["medication": "medicine"]
                     )

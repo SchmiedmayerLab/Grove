@@ -49,7 +49,7 @@ struct ForeignResourcesTests {
         #expect(resource.reason.contains("'Observation'"))
         #expect(scheduler.occurrences(on: "2027-01-05").count == 1)
         let task = TaskDefinition(id: "b", title: "B", schedule: .daily())
-        #expect(try await scheduler.register([task], as: .main, revision: 1) == .done)
+        #expect(try await scheduler.setTasks([task], of: .main, revision: 1) == .done)
     }
 
     /// A mark that isn't complete or appears twice doesn't say who has written the version.

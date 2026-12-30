@@ -175,11 +175,11 @@ struct RandomUserTests {
             if movesLater, walk != .afterCheckInAndECG {
                 for _ in 0..<2 {
                     device = Device(backend, persistence: .onDisk(directory: directory))
-                    try await device.migration.register(user.tasks.dropLast(), as: .main, revision: 1)
+                    try await device.migration.setTasks(user.tasks.dropLast(), of: .main, revision: 1)
                 }
                 device = Device(backend, persistence: .onDisk(directory: directory))
             }
-            try await device.migration.register(user.tasks, as: .main, revision: 2)
+            try await device.migration.setTasks(user.tasks, of: .main, revision: 2)
             let completions = device.new.occurrences(in: device.today.adding(days: -100)...device.today.adding(days: 100))
                 .filter { $0.id.task.value == "ecg" }
                 .flatMap(\.completions)

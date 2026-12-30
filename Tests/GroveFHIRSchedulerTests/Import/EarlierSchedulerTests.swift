@@ -153,11 +153,11 @@ struct EarlierSchedulerTests {
     func tasksMoveWithTheirCompletions() async throws {
         let scheduler = try Self.makeScheduler(OnDeviceSchedulerBackend(persistence: .inMemory))
         let other = OtherScheduler(["2027-01-01", "2027-01-03"])
-        #expect(try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other) == .done)
+        #expect(try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other) == .done)
         // The task applies from 2 January on, but a completion from before is shown too.
         #expect(Self.states(scheduler) == [.done, .open, .done, .open, .open])
         #expect(other.imports == [["bp"]])
-        #expect(try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other) == .done)
+        #expect(try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other) == .done)
         #expect(Self.states(scheduler) == [.done, .open, .done, .open, .open])
         #expect(other.imports == [["bp"], ["bp"]])
         // The other scheduler is only asked about tasks that aren't stored.
@@ -172,7 +172,7 @@ struct EarlierSchedulerTests {
         await backend.setOnline(false)
         let scheduler = try Self.makeScheduler(backend)
         let other = OtherScheduler(["2027-01-03"])
-        #expect(try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other) == .waiting)
+        #expect(try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other) == .waiting)
         #expect(other.numberOfAdaptations == 0)
         #expect(other.imports.isEmpty)
         await backend.setOnline(true)
@@ -188,10 +188,10 @@ struct EarlierSchedulerTests {
         let scheduler = try Self.makeScheduler(nil)
         scheduler.startConnecting(to: first)
         let other = OtherScheduler(["2027-01-03"])
-        #expect(try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other) == .waiting)
+        #expect(try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other) == .waiting)
         scheduler.disconnect()
         try await scheduler.connect(to: ControllableBackend("Patient/b"))
-        try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other)
+        try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other)
         #expect(Set(other.users) == ["Patient/b"])
         #expect(await first.saved.isEmpty)
     }
@@ -204,14 +204,14 @@ struct EarlierSchedulerTests {
         let backend = await ManualServerBackend(server: server)
         let scheduler = try Self.makeScheduler(backend)
         let other = OtherScheduler(["2027-01-03"])
-        #expect(try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other) == .done)
+        #expect(try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other) == .done)
         #expect(scheduler.pendingChanges.count == 2)
         #expect(Self.states(scheduler) == [.open, .done, .open, .open])
         #expect(other.imports == [["bp"]])
         // The other scheduler must not delete anything before the server has it.
         #expect(other.results == ["1 waiting"])
         await backend.send()
-        try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other)
+        try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other)
         #expect(other.results == ["1 waiting", "1 confirmed"])
     }
 
@@ -221,7 +221,7 @@ struct EarlierSchedulerTests {
         let scheduler = try Self.makeScheduler(OnDeviceSchedulerBackend(persistence: .inMemory))
         let other = OtherScheduler(["2027-01-02"])
         other.laterDates = ["2027-01-03", "2027-01-04"]
-        try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other)
+        try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other)
         #expect(Self.states(scheduler) == [.done, .done, .done, .open])
         #expect(other.imports.count == 1)
 
@@ -238,7 +238,7 @@ struct EarlierSchedulerTests {
         let other = OtherScheduler(["2027-01-03"])
         other.fails = true
         await #expect(throws: OtherScheduler.Failure.self) {
-            try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other)
+            try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other)
         }
         #expect(await backend.saved.isEmpty)
         other.fails = false
@@ -254,7 +254,7 @@ struct EarlierSchedulerTests {
         let scheduler = try Self.makeScheduler(backend)
         let other = OtherScheduler(["2027-01-03"])
         await #expect(throws: ControllableBackend.Failure.self) {
-            try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other)
+            try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other)
         }
         #expect(other.imports.isEmpty)
         await backend.setFailsToSave { _ in false }
@@ -269,7 +269,7 @@ struct EarlierSchedulerTests {
         await backend.setRefuses { $0.contains { if case .complete = $0 { true } else { false } } }
         let scheduler = try Self.makeScheduler(backend)
         let other = OtherScheduler(["2027-01-03"])
-        #expect(try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other) == .done)
+        #expect(try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other) == .done)
         #expect(other.imports == [["bp"]])
         await eventually { !scheduler.issues.isEmpty }
         // The other scheduler has to keep what isn't stored, although nothing is waiting for the server any more.
@@ -285,7 +285,7 @@ struct EarlierSchedulerTests {
         let scheduler = try Self.makeScheduler(backend)
         let first: LocalDate = "2026-01-01"
         let other = OtherScheduler((0..<250).map { first.adding(days: $0) })
-        try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other)
+        try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other)
         #expect(await backend.saved.map(\.count) == [1, 100, 100, 50])
         #expect(scheduler.occurrences(in: "2026-01-01"..."2026-12-31").count { $0.state == .done } == 250)
     }
@@ -298,13 +298,13 @@ struct EarlierSchedulerTests {
         let other = OtherScheduler(["2027-01-03"])
         other.fails = true
         await #expect(throws: OtherScheduler.Failure.self) {
-            try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other)
+            try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other)
         }
-        #expect(try await scheduler.register(Self.tasks, as: .main, revision: 1) == .done)
+        #expect(try await scheduler.setTasks(Self.tasks, of: .main, revision: 1) == .done)
         #expect(Self.states(scheduler) == [.open])
 
         await #expect(throws: OtherScheduler.Failure.self) {
-            try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other)
+            try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other)
         }
         #expect(try await scheduler.end(.main, run: 1, on: "2027-01-05") == .done)
         #expect(Self.states(scheduler).isEmpty)
@@ -320,12 +320,12 @@ struct EarlierSchedulerTests {
             let backend = await ManualServerBackend(server: server)
             devices.append((backend, try Self.makeScheduler(backend)))
         }
-        try await devices[0].scheduler.register(Self.tasks, as: .main, revision: 1)
+        try await devices[0].scheduler.setTasks(Self.tasks, of: .main, revision: 1)
         await devices[0].backend.send()
         let first = OtherScheduler(["2027-01-02", "2027-01-03"])
         let second = OtherScheduler(["2027-01-02", "2027-01-03", "2027-01-04"])
-        try await devices[1].scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: second)
-        try await devices[0].scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: first)
+        try await devices[1].scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: second)
+        try await devices[0].scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: first)
         await devices[0].backend.send()
         // The server refuses the call of the second device, because it contains completions that are there already.
         await devices[1].backend.send()
@@ -346,7 +346,7 @@ struct EarlierSchedulerTests {
         let scheduler = try Self.makeScheduler(OvertakenBackend(backend, server: server))
         let first: LocalDate = "2026-06-01"
         let other = OtherScheduler((0..<150).map { first.adding(days: $0) })
-        try await scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other)
+        try await scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other)
         await eventually {
             await backend.send()
             return scheduler.pendingChanges.isEmpty && scheduler.recordIDs.count == 150
@@ -362,7 +362,7 @@ struct EarlierSchedulerTests {
         await backend.hold()
         let scheduler = try Self.makeScheduler(backend)
         let other = OtherScheduler(["2027-01-03"])
-        async let status = scheduler.register(Self.tasks, as: .main, revision: 1, run: 1, from: other)
+        async let status = scheduler.setTasks(Self.tasks, of: .main, revision: 1, run: 1, from: other)
         await eventually { await backend.numberOfHeldCalls == 1 }
         let outdated = OtherScheduler([])
         #expect(try await scheduler.importCompletions(from: outdated, for: .main) == .waiting)

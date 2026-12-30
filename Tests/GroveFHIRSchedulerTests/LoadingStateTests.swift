@@ -84,7 +84,7 @@ struct LoadingStateTests {
     @Test
     func completionWithoutItsTask() async throws {
         let stored = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: OnDeviceSchedulerBackend(subject: "Patient/1", persistence: .inMemory))
-        try await stored.register([TaskDefinition(id: "a", title: "Title", schedule: .daily())], as: .main, revision: 1)
+        try await stored.setTasks([TaskDefinition(id: "a", title: "Title", schedule: .daily())], of: .main, revision: 1)
         let completion = try await stored.complete(#require(stored.occurrences(on: LocalDate(.now)).first))
         let (stream, updates) = AsyncStream.makeStream(of: FHIRScheduler.BackendUpdate.self)
         let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks")
@@ -100,7 +100,7 @@ struct LoadingStateTests {
     func storedTasks() async throws {
         let stored = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: OnDeviceSchedulerBackend(subject: "Patient/1", persistence: .inMemory))
         let task = TaskDefinition(id: "a", title: "Title", schedule: .once(on: LocalDate(.now).adding(days: 1)))
-        try await stored.register([task], as: .main, revision: 1)
+        try await stored.setTasks([task], of: .main, revision: 1)
         let version = try #require(stored.occurrences(on: LocalDate(.now).adding(days: 1)).first?.version)
         let (stream, updates) = AsyncStream.makeStream(of: FHIRScheduler.BackendUpdate.self)
         let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks")

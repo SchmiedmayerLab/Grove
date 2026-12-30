@@ -39,7 +39,7 @@ struct ReminderUpdateTests {
         }
 
         func register(_ tasks: [TaskDefinition], revision: Int = 1) async throws {
-            #expect(try await scheduler.register(tasks, as: .main, revision: revision) == .done)
+            #expect(try await scheduler.setTasks(tasks, of: .main, revision: revision) == .done)
             await reminders.update()
         }
     }

@@ -82,7 +82,7 @@ package enum SeveralDevices {
             case 2, 3:
                 newest += Int.random(in: 0...1, using: &random)
                 let revision = Int.random(in: max(newest - 1, 1)...newest, using: &random)
-                let status = try await phone.scheduler.register(Self.tasks(in: revision), as: .main, revision: revision)
+                let status = try await phone.scheduler.setTasks(Self.tasks(in: revision), of: .main, revision: revision)
                 log.append("\(index) registers \(revision): \(status)")
             case 4, 5, 6:
                 guard let occurrence = phone.scheduler.occurrences(on: today).randomElement(using: &random) else {
@@ -118,7 +118,7 @@ package enum SeveralDevices {
         for _ in 0..<2 {
             for phone in phones {
                 let tasks = Self.tasks(in: newest)
-                while try await phone.scheduler.register(tasks, as: .main, revision: newest) != .done || !phone.scheduler.pendingChanges.isEmpty {
+                while try await phone.scheduler.setTasks(tasks, of: .main, revision: newest) != .done || !phone.scheduler.pendingChanges.isEmpty {
                     try await _Concurrency.Task.sleep(for: .milliseconds(20))
                 }
             }

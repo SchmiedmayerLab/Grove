@@ -109,7 +109,7 @@ final class Device {
 
     @discardableResult
     func migrate(_ tasks: TaskDefinition..., renamed: [String: String] = [:], revision: Int = 1) async throws -> FHIRScheduler.TaskSetStatus {
-        try await migration.register(tasks, as: .main, revision: revision, renamed: renamed)
+        try await migration.setTasks(tasks, of: .main, revision: revision, renamed: renamed)
     }
 
     private func describe(_ task: String, _ date: LocalDate, _ time: LocalTime?, isDone: Bool) -> String {

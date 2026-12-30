@@ -69,7 +69,7 @@ struct FHIRSchedulerConnectionTests {
     @Test
     func tasksAreThereWhenConnectingHasFinished() async throws {
         let backend = ControllableBackend()
-        try await Self.makeScheduler(backend).register([Self.task()], as: .main, revision: 1)
+        try await Self.makeScheduler(backend).setTasks([Self.task()], of: .main, revision: 1)
         let scheduler = try Self.makeScheduler()
         try await scheduler.connect(to: backend)
         #expect(scheduler.isConnected)
@@ -127,7 +127,7 @@ struct FHIRSchedulerConnectionTests {
         let scheduler = try Self.makeScheduler()
         let signIn = Task {
             try await scheduler.connect(to: first)
-            _ = try await scheduler.register([Self.task()], as: .main, revision: 1)
+            _ = try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         }
         await settle()
         scheduler.disconnect()
@@ -146,7 +146,7 @@ struct FHIRSchedulerConnectionTests {
         let first = ControllableBackend("Patient/1")
         let second = ControllableBackend("Patient/2")
         let scheduler = try Self.makeScheduler(first)
-        try await scheduler.register([Self.task(), Self.task("other")], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task(), Self.task("other")], of: .main, revision: 1)
         let occurrences = scheduler.occurrences(on: "2027-01-05")
         let done = try #require(occurrences.first)
         let open = try #require(occurrences.last)
@@ -161,7 +161,7 @@ struct FHIRSchedulerConnectionTests {
         ]
         await settle()
         try await scheduler.connect(to: second)
-        try await scheduler.register([Self.task(), Self.task("other")], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task(), Self.task("other")], of: .main, revision: 1)
         try await scheduler.complete(try #require(scheduler.occurrence(done.id)))
         await first.release()
         for call in waitingCalls {
@@ -190,11 +190,11 @@ struct FHIRSchedulerConnectionTests {
     @Test
     func occurrenceOfTheFirstUserDoesNotChangeTheSecondUsersData() async throws {
         let scheduler = try Self.makeScheduler(ControllableBackend("Patient/1"))
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         let second = ControllableBackend("Patient/2")
         try await scheduler.connect(to: second)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         await #expect(throws: FHIRScheduler.CompletionError.unknownOccurrence) {
             try await scheduler.complete(occurrence, result: Reference(reference: "Observation/1"))
         }
@@ -211,10 +211,10 @@ struct FHIRSchedulerConnectionTests {
     @Test
     func referencesOfUsersAreComparedCharacterByCharacter() async throws {
         let scheduler = try Self.makeScheduler(ControllableBackend("Patient/caf\u{E9}"))
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         try await scheduler.connect(to: ControllableBackend("Patient/cafe\u{301}"))
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         await #expect(throws: FHIRScheduler.CompletionError.unknownOccurrence) {
             try await scheduler.complete(occurrence)
         }
@@ -226,7 +226,7 @@ struct FHIRSchedulerConnectionTests {
     func completionPointsToTheVersionThatWasShownInstead() async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let shown = try #require(scheduler.occurrences(on: "2027-01-05").first)
         var json = try LosslessJSONValue(encoding: TaskOccurrence.Completion(of: shown, by: "Patient/x", at: .now, in: .gmt, result: nil).resource)
         json["focus"]?["reference"] = .string("ServiceRequest/missing")
@@ -245,7 +245,7 @@ struct FHIRSchedulerConnectionTests {
     func undoingStopsWhenTheUserSignsOut() async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         for result in ["Observation/1", "Observation/2"] {
             try await scheduler.complete(occurrence, result: Reference(reference: FHIRPrimitive(FHIRString(result))))
@@ -268,7 +268,7 @@ struct FHIRSchedulerConnectionTests {
     func completionNeverPointsToAnInvalidID() async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let shown = try #require(scheduler.occurrences(on: "2027-01-05").first)
         let first = try await scheduler.complete(shown, result: Reference(reference: "Observation/1"))
         let other = ControllableBackend()
@@ -288,17 +288,17 @@ struct FHIRSchedulerConnectionTests {
     func hangingBackendDoesNotBlockTheNextUser() async throws {
         let first = ControllableBackend("Patient/1")
         let scheduler = try Self.makeScheduler(first)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         await first.hold()
         let calls = [
             Task { _ = try? await scheduler.complete(occurrence) },
-            Task { _ = try? await scheduler.register([Self.task(title: "2")], as: .main, revision: 2) }
+            Task { _ = try? await scheduler.setTasks([Self.task(title: "2")], of: .main, revision: 2) }
         ]
         await eventually { await first.numberOfHeldCalls == 2 }
         scheduler.disconnect()
         try await scheduler.connect(to: ControllableBackend("Patient/2"))
-        #expect(try await scheduler.register([Self.task()], as: .main, revision: 1) == .done)
+        #expect(try await scheduler.setTasks([Self.task()], of: .main, revision: 1) == .done)
         #expect(await scheduler.refresh())
         try await scheduler.complete(try #require(scheduler.occurrences(on: "2027-01-05").first))
         await first.release()
@@ -316,8 +316,8 @@ struct FHIRSchedulerConnectionTests {
         // The snapshots of the first backend have higher numbers, so the numbers alone don't help.
         let first = ControllableBackend("Patient/1", generation: 100)
         let scheduler = try Self.makeScheduler(first)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
-        try await scheduler.register([Self.task(title: "Changed")], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
+        try await scheduler.setTasks([Self.task(title: "Changed")], of: .main, revision: 1)
         #expect(!scheduler.issues.isEmpty)
         await first.hold()
         let refresh = Task { await scheduler.refresh() }
@@ -338,9 +338,9 @@ struct FHIRSchedulerConnectionTests {
     func signingOutForgetsTheTaskSets() async throws {
         let first = ControllableBackend("Patient/1")
         let scheduler = try Self.makeScheduler(first)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         await first.setOnline(false)
-        #expect(try await scheduler.register([Self.task("waiting")], as: .init("https://example.org/waiting"), revision: 1) == .waiting)
+        #expect(try await scheduler.setTasks([Self.task("waiting")], of: .init("https://example.org/waiting"), revision: 1) == .waiting)
         scheduler.disconnect()
         await eventually { first.numberOfOpenStreams.withLock { $0 } == 0 }
         let second = ControllableBackend("Patient/2")
@@ -359,9 +359,9 @@ struct FHIRSchedulerConnectionTests {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
         await backend.hold()
-        let first = Task { try await scheduler.register([Self.task(title: "1")], as: .main, revision: 1) }
+        let first = Task { try await scheduler.setTasks([Self.task(title: "1")], of: .main, revision: 1) }
         await eventually { await backend.numberOfHeldCalls > 0 }
-        let second = Task { try await scheduler.register([Self.task(title: "2")], as: .main, revision: 2) }
+        let second = Task { try await scheduler.setTasks([Self.task(title: "2")], of: .main, revision: 2) }
         await settle()
         await backend.release()
         #expect(try await first.value == .cancelled)
@@ -370,7 +370,7 @@ struct FHIRSchedulerConnectionTests {
         #expect(await backend.saved.count == 1)
 
         await backend.hold()
-        let third = Task { try await scheduler.register([Self.task(title: "3")], as: .main, revision: 3) }
+        let third = Task { try await scheduler.setTasks([Self.task(title: "3")], of: .main, revision: 3) }
         await eventually { await backend.numberOfHeldCalls > 0 }
         scheduler.disconnect()
         await backend.release()
@@ -383,7 +383,7 @@ struct FHIRSchedulerConnectionTests {
     func nothingIsWrittenBeforeTheStoredDataIsKnown() async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         await backend.setOnline(false)
         scheduler.startConnecting(to: backend)
@@ -403,7 +403,7 @@ struct FHIRSchedulerConnectionTests {
         do {
             let scheduler = try Self.makeScheduler(backend)
             released = scheduler
-            try await scheduler.register([Self.task()], as: .main, revision: 1)
+            try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         }
         await eventually { released == nil }
         await eventually { backend.numberOfOpenStreams.withLock { $0 } == 0 }
@@ -418,7 +418,7 @@ struct FHIRSchedulerConnectionTests {
         let backend = ControllableBackend()
         await backend.setOnline(false)
         let scheduler = try Self.makeScheduler(backend)
-        #expect(try await scheduler.register([Self.task()], as: .main, revision: 1) == .waiting)
+        #expect(try await scheduler.setTasks([Self.task()], of: .main, revision: 1) == .waiting)
         await backend.loseConnection()
         await eventually { scheduler.issues == [.disconnected(reason: "Lost")] }
         #expect(!scheduler.isConnected)
@@ -442,7 +442,7 @@ struct FHIRSchedulerConnectionTests {
         let scheduler = try Self.makeScheduler(backend)
         #expect(await scheduler.refresh())
         await backend.hold(onlySaves: true)
-        let registration = Task { try await scheduler.register([Self.task()], as: .main, revision: 1) }
+        let registration = Task { try await scheduler.setTasks([Self.task()], of: .main, revision: 1) }
         await eventually { await backend.numberOfHeldCalls == 1 }
         let numberOfCatchUps = await backend.numberOfCatchUps
         await backend.loseConnection()
@@ -486,7 +486,7 @@ struct FHIRSchedulerConnectionTests {
         await eventually { await first.numberOfHeldCalls == 1 }
         try await scheduler.connect(to: second)
         await second.hold(onlySaves: true)
-        let registration = Task { try await scheduler.register([Self.task()], as: .main, revision: 1) }
+        let registration = Task { try await scheduler.setTasks([Self.task()], of: .main, revision: 1) }
         await eventually { await second.numberOfHeldCalls == 1 }
         let numberOfCatchUps = await second.numberOfCatchUps
         await second.loseConnection()
@@ -542,7 +542,7 @@ struct FHIRSchedulerConnectionTests {
         await backend.setFailsToSave { _ in true }
         let scheduler = try Self.makeScheduler(backend)
         await #expect(throws: ControllableBackend.Failure.self) {
-            try await scheduler.register([Self.task()], as: .main, revision: 1)
+            try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         }
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
         await backend.setFailsToSave { _ in false }
@@ -556,7 +556,7 @@ struct FHIRSchedulerConnectionTests {
         let backend = ControllableBackend()
         await backend.setFailsToSave { _ in true }
         let scheduler = try Self.makeScheduler(backend, retryDelay: .seconds(100))
-        _ = try? await scheduler.register([Self.task()], as: .main, revision: 1)
+        _ = try? await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         await backend.loseConnection()
         await backend.publish()
         await settle()
@@ -583,9 +583,9 @@ struct FHIRSchedulerConnectionTests {
         }
         let scheduler = try Self.makeScheduler(backend, retryDelay: .seconds(100))
         await #expect(throws: ControllableBackend.Failure.self) {
-            try await scheduler.register([Self.task("broken")], as: .init("https://example.org/broken"), revision: 1)
+            try await scheduler.setTasks([Self.task("broken")], of: .init("https://example.org/broken"), revision: 1)
         }
-        #expect(try await scheduler.register([Self.task()], as: .main, revision: 1) == .done)
+        #expect(try await scheduler.setTasks([Self.task()], of: .main, revision: 1) == .done)
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.id.task.value) == ["bp"])
     }
 
@@ -594,7 +594,7 @@ struct FHIRSchedulerConnectionTests {
     func completionThatCannotBeStoredIsThrown() async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         await backend.setFailsToSave { _ in true }
         await #expect(throws: ControllableBackend.Failure.self) {
@@ -614,7 +614,7 @@ struct FHIRSchedulerConnectionTests {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend, retryDelay: .seconds(100))
         await backend.hold()
-        let caller = Task { try await scheduler.register([Self.task()], as: .main, revision: 1) }
+        let caller = Task { try await scheduler.setTasks([Self.task()], of: .main, revision: 1) }
         await eventually { await backend.numberOfHeldCalls > 0 }
         caller.cancel()
         await backend.release()
@@ -631,11 +631,11 @@ struct FHIRSchedulerConnectionTests {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend, retryDelay: .seconds(100))
         await backend.hold(onlySaves: true)
-        let first = Task { try await scheduler.register([Self.task("a"), Self.task("b")], as: .main, revision: 1) }
+        let first = Task { try await scheduler.setTasks([Self.task("a"), Self.task("b")], of: .main, revision: 1) }
         await eventually { await backend.numberOfHeldCalls > 0 }
         // The first call is storing its tasks. The connection to the server is lost, and the app registers another set.
         await backend.setOnline(false)
-        let second = Task { try await scheduler.register([Self.task("c")], as: .init("https://example.org/other"), revision: 1) }
+        let second = Task { try await scheduler.setTasks([Self.task("c")], of: .init("https://example.org/other"), revision: 1) }
         await settle()
         await backend.release()
         #expect(try await first.value == .done)
@@ -649,14 +649,14 @@ struct FHIRSchedulerConnectionTests {
     func nextRunWaitsIfTheServerNeverAllowsTheEndOfTheLastOne() async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend, now: "2027-01-05T09:00:00Z")
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         await backend.setRefuses { changes in
             changes.contains {
                 if case .void(_, let revision, _) = $0 { revision.revision == nil } else { false }
             }
         }
         _ = try await scheduler.end(.main, run: 1, on: "2027-01-05")
-        #expect(try await scheduler.register([Self.task(title: "2")], as: .main, revision: 1, run: 2) == .waiting)
+        #expect(try await scheduler.setTasks([Self.task(title: "2")], of: .main, revision: 1, run: 2) == .waiting)
         await eventually { !scheduler.issues.isEmpty }
         await settle()
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == ["Title"])
@@ -665,8 +665,8 @@ struct FHIRSchedulerConnectionTests {
         await backend.publish()
         await settle()
         #expect(await backend.numberOfCatchUps == numberOfCatchUps)
-        #expect(try await scheduler.register([Self.task("other")], as: .init("https://example.org/other"), revision: 1) == .done)
-        #expect(try await scheduler.register([Self.task(title: "2")], as: .main, revision: 1, run: 2) == .waiting)
+        #expect(try await scheduler.setTasks([Self.task("other")], of: .init("https://example.org/other"), revision: 1) == .done)
+        #expect(try await scheduler.setTasks([Self.task(title: "2")], of: .main, revision: 1, run: 2) == .waiting)
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == ["Title", "Title"])
         // Another device, which the server allows to do so, ends the first run. Now nothing is in the way of the second one.
         let version = try #require(scheduler.occurrences(on: "2027-01-05").first { $0.id.task.value == "bp" }?.version)
@@ -682,13 +682,13 @@ struct FHIRSchedulerConnectionTests {
     func refusedRemovalDoesNotKeepARunFromEnding() async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         await backend.setRefuses { changes in
             changes.contains {
                 if case .void(_, let revision, _) = $0 { revision.revision != nil } else { false }
             }
         }
-        try await scheduler.register([], as: .main, revision: 2)
+        try await scheduler.setTasks([], of: .main, revision: 2)
         await eventually { !scheduler.issues.isEmpty }
         #expect(scheduler.occurrences(on: "2027-01-05").count == 1)
         #expect(try await scheduler.end(.main, run: 1, on: "2027-01-05") == .done)
@@ -701,11 +701,11 @@ struct FHIRSchedulerConnectionTests {
     func callsThatOverlapSayThatTheyAreDone() async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         for run in 2..<12 {
             await backend.hold()
             async let end = scheduler.end(.main, run: run - 1, on: "2027-01-05")
-            async let start = scheduler.register([Self.task()], as: .main, revision: 1, run: run)
+            async let start = scheduler.setTasks([Self.task()], of: .main, revision: 1, run: run)
             await eventually { await backend.numberOfHeldCalls > 0 }
             await backend.release()
             #expect(try await [end, start] == [.done, .done])
@@ -718,7 +718,7 @@ struct FHIRSchedulerConnectionTests {
         let backend = ControllableBackend()
         await backend.setOnline(false)
         let scheduler = try Self.makeScheduler(backend, retryDelay: .seconds(100))
-        #expect(try await scheduler.register([Self.task()], as: .main, revision: 1, run: 2) == .waiting)
+        #expect(try await scheduler.setTasks([Self.task()], of: .main, revision: 1, run: 2) == .waiting)
         #expect(try await scheduler.end(.main, run: 1, on: "2027-01-05") == .waiting)
         await backend.setOnline(true)
         #expect(await scheduler.refresh())
@@ -732,7 +732,7 @@ struct FHIRSchedulerConnectionTests {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
         try await scheduler.end(.main, run: 1, on: "2027-01-03")
-        try await scheduler.register([Self.task()], as: .main, revision: 1, run: 2)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1, run: 2)
         #expect(await backend.saved.count == 1)
         // A version of the first run arrives late, and changes of this device are refused at the same time.
         let id = RegistrationPlanner.versionID(
@@ -757,7 +757,7 @@ struct FHIRSchedulerConnectionTests {
     @Test
     func resultsThatOnlyHaveAnIdentifier() async throws {
         let scheduler = try Self.makeScheduler(OnDeviceSchedulerBackend(persistence: .inMemory))
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         let results = ["1", "2"].map { TaskIdentifier(system: "https://example.org/results", value: $0) }.map { Reference(identifier: $0.fhirIdentifier) }
         for result in results + results {
@@ -780,7 +780,7 @@ struct FHIRSchedulerConnectionTests {
     func occurrenceThatAServerClosedCanBeCompleted(status: String, state: TaskOccurrence.State) async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         let json = #"""
         {
@@ -805,7 +805,7 @@ struct FHIRSchedulerConnectionTests {
     func undoingDependsOnTheCurrentState() async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         try await scheduler.complete(occurrence)
         let shown = try #require(scheduler.occurrence(occurrence.id))
@@ -826,7 +826,7 @@ struct FHIRSchedulerConnectionTests {
     func refusedCompletionThatIsStoredIsIgnored() async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend)
-        try await scheduler.register([Self.task()], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task()], of: .main, revision: 1)
         let completion = try await scheduler.complete(try #require(scheduler.occurrences(on: "2027-01-05").first))
         await backend.refuse([.complete(completion.resource)])
         await backend.publish()
@@ -843,7 +843,7 @@ struct FHIRSchedulerConnectionTests {
     func timeZoneOfTheDevice(timeZone: String, today: String, authoredOn: String) async throws {
         let backend = ControllableBackend()
         let scheduler = try Self.makeScheduler(backend, now: "2027-01-04T20:00:00Z", timeZone: timeZone)
-        try await scheduler.register([Self.task(policy: .sameDay)], as: .main, revision: 1)
+        try await scheduler.setTasks([Self.task(policy: .sameDay)], of: .main, revision: 1)
         let occurrences = scheduler.occurrences(in: "2027-01-01"..."2027-01-06")
         let occurrence = try #require(occurrences.first)
         #expect(occurrence.date.description == today)

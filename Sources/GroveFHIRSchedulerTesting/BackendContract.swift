@@ -251,13 +251,13 @@ extension BackendContract {
         }
         let today = LocalDate(.now)
         let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: backend)
-        #expect(try await scheduler.register([task("One")], as: .main, revision: 1) == .done)
+        #expect(try await scheduler.setTasks([task("One")], of: .main, revision: 1) == .done)
         #expect(scheduler.occurrences(on: today).map(\.title.text) == ["One"])
         // A server has to confirm the first registration before the next one can run.
         while !scheduler.pendingChanges.isEmpty {
             try await _Concurrency.Task.sleep(for: .milliseconds(5))
         }
-        #expect(try await scheduler.register([task("Two")], as: .main, revision: 2) == .done)
+        #expect(try await scheduler.setTasks([task("Two")], of: .main, revision: 2) == .done)
         let occurrence = try #require(scheduler.occurrences(on: today).first)
         #expect(occurrence.title.text == "Two")
         let result = Reference(reference: "QuestionnaireResponse/1")

@@ -461,7 +461,15 @@ An app names a task set with `FHIRScheduler.TaskSet`, and not with a text. It wr
 *Rejected:*
 
 - Making the name from the app's bundle identifier. It is often a different one on Android, in a watch app and in test builds, so the same tasks would belong to different sets. It also isn't a URI, and would need a domain.
-- Using `main` if an app doesn't name a set. `register([task], revision: 1)` looks as if it added a task, but it ends all others.
+- Using `main` if an app doesn't name a set. `setTasks([task], revision: 1)` doesn't show that it only replaces the tasks of one set.
+
+### D59: The function that takes all tasks is called `setTasks`
+
+`setTasks(_:of:revision:)` replaces the tasks of a set, as `setNotificationCategories(_:)` does for notifications in iOS. The documentation says first that a missing task ends.
+
+*Rejected:* `register`, its first name. It sounds as if it added tasks, and `register([walk], …)` would have ended all others. A study is still registered with `register(_:for:)`, because it always contains all of its tasks.
+
+These documents still call it "registering a task set" when it is about the rules, and the note on a version is the [registration mark](data-format.md#registration-mark).
 
 ## Possible later changes
 

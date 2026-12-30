@@ -10,8 +10,8 @@
 extension FHIRScheduler {
     /// The name of a list of tasks that one part of an app manages, such as the app's own tasks or those of a study.
     ///
-    /// An app registers all tasks of a set together, with ``FHIRScheduler/register(_:as:revision:run:)``. The scheduler ends the tasks that aren't in the list any
-    /// more, and leaves those of other sets alone. Every set has its own revision, and can be ended and started again on its own.
+    /// An app always sets all tasks of a set together, with ``FHIRScheduler/setTasks(_:of:revision:run:)``. The new list replaces the old one: a task that isn't
+    /// in it ends. Tasks of other sets stay as they are. Every set has its own revision, and can be ended and started again on its own.
     ///
     /// Most apps only need ``main``. Give each part that changes independently a set of its own, and write its name in one place only:
     ///

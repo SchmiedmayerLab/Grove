@@ -31,7 +31,7 @@ class ExampleDelegate: GroveAppDelegate {
 }
 ```
 
-Describe the tasks with ``TaskDefinition``, and register all of them whenever the app starts:
+Describe the tasks with ``TaskDefinition``, and set all of them whenever the app starts:
 
 ```swift
 let bloodPressure = TaskDefinition(
@@ -41,8 +41,10 @@ let bloodPressure = TaskDefinition(
     completionPolicy: .sameDay
 )
 
-try await scheduler.register([bloodPressure], as: .main, revision: 1)
+try await scheduler.setTasks([bloodPressure], of: .main, revision: 1)
 ```
+
+> Important: ``FHIRScheduler/setTasks(_:of:revision:run:)`` always replaces the whole list. To add a task, pass it together with all others, and increase the revision. A task that is missing from the list ends.
 
 The title comes from the string catalog of your app, in all its languages. A text from somewhere else, for example from a server, brings its translations along, see ``TaskDefinition/Text``.
 

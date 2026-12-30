@@ -30,13 +30,13 @@ iOS only keeps one request for a refresh in the background per app. So only allo
 
 ### Move the tasks
 
-Connect the new scheduler when the user is signed in. Then register your tasks with the migration instead of the scheduler, every time the app starts:
+Connect the new scheduler when the user is signed in. Then set all of your tasks with the migration instead of the scheduler, every time the app starts:
 
 ```swift
 try await scheduler.connect(to: backend)
-try await migration.register(
+try await migration.setTasks(
     [TaskDefinition(id: "bp", title: .init(localized: "Measure your blood pressure"), schedule: .daily(at: "09:00"), reminder: .atStart)],
-    as: .main,
+    of: .main,
     revision: 1,
     renamed: ["blood-pressure": "bp"]
 )
@@ -88,7 +88,7 @@ The next time that your app starts, the migration deletes the tasks that have mo
 
 Tasks that you haven't moved yet stay in the old scheduler. So do outcomes that couldn't be imported, for example because your app doesn't have their task any more. ``SchedulerMigration/unimportedOutcomes()`` returns them. When you don't need the old scheduler any more, delete the rest with ``SchedulerMigration/deleteEarlierData()``.
 
-The old scheduler doesn't know whose data it contains. Everything moves to the user who is signed in when you call `register`. If different people can sign in on a device, delete the old data when someone signs out, before you disconnect the scheduler. Otherwise, the next user gets everything that hasn't been deleted yet:
+The old scheduler doesn't know whose data it contains. Everything moves to the user who is signed in when you call `setTasks`. If different people can sign in on a device, delete the old data when someone signs out, before you disconnect the scheduler. Otherwise, the next user gets everything that hasn't been deleted yet:
 
 ```swift
 let isEverythingStored = try migration.unimportedOutcomes().isEmpty && scheduler.pendingChanges.isEmpty

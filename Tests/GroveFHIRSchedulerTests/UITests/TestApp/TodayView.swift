@@ -69,6 +69,6 @@ struct TodayView: View {
             ),
             TaskDefinition(id: "soon", title: "Soon", schedule: .daily(at: soon), completionPolicy: .sameDayAfterStart)
         ]
-        try await scheduler.register(tasks, as: .init("https://example.org/test-app/task-sets/today"), revision: 1)
+        try await scheduler.setTasks(tasks, of: .init("https://example.org/test-app/task-sets/today"), revision: 1)
     }
 }

@@ -27,7 +27,7 @@ extension FHIRScheduler {
         /// Everything that the server had when the scheduler connected is there.
         ///
         /// If there are no tasks now, the user has none, except for those that the app still has to register.
-        /// ``FHIRScheduler/register(_:as:revision:run:)`` returns ``FHIRScheduler/TaskSetStatus/waiting`` if they have to wait for the server.
+        /// ``FHIRScheduler/setTasks(_:of:revision:run:)`` returns ``FHIRScheduler/TaskSetStatus/waiting`` if they have to wait for the server.
         case loaded
     }
 

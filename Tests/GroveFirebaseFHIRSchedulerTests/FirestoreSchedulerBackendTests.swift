@@ -206,7 +206,7 @@ struct FirestoreSchedulerBackendTests {
         let environment = FHIRScheduler.Environment(retryDelay: { _ in .milliseconds(50) })
         let scheduler = FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: device.backend(for: user), environment: environment)
         let task = TaskDefinition(id: "a", title: "Title", schedule: .daily(), completionPolicy: .anytime)
-        #expect(try await scheduler.register([task], as: .main, revision: 1) == .done)
+        #expect(try await scheduler.setTasks([task], of: .main, revision: 1) == .done)
         while !scheduler.pendingChanges.isEmpty {
             try await _Concurrency.Task.sleep(for: .milliseconds(5))
         }

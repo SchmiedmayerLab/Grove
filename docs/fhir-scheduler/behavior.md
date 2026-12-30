@@ -31,7 +31,7 @@ let bloodPressure = TaskDefinition(
     reminder: .atStart
 )
 
-try await scheduler.register([bloodPressure], as: .main, revision: 4)
+try await scheduler.setTasks([bloodPressure], of: .main, revision: 4)
 ```
 
 ```swift
@@ -56,7 +56,10 @@ Anything the scheduler reports, such as an unsupported resource or a refused cha
 An app registers its complete task set whenever it starts.
 It passes the name of the set and a revision, which is a whole number that it increases whenever something in the set changes.
 
-The list is complete: a task of the set that isn't in it ends. Tasks of other sets stay as they are. So each part of an app that changes independently has a set of its own.
+> [!IMPORTANT]
+> `setTasks` replaces the whole list. A task of the set that isn't in the new list ends, also if the app only wanted to add another one. An empty list ends all of them.
+
+What the user has done always stays, and so do unchanged tasks and those of other sets. Each part of an app that changes independently therefore has a set of its own.
 Most apps only need `TaskSet.main` ([D58](decisions.md#d58-task-sets-have-a-type-of-their-own)) and a set for each study.
 For the tasks of a study, the name and the revision are [the same in every app](studies.md#names-and-numbers).
 
@@ -76,7 +79,7 @@ In the following, a revision is newer than another one if its run is higher, or 
 Registering first asks the backend to catch up with the server (R11).
 It also waits until the server has confirmed or refused all earlier changes that this device made to versions. Otherwise, the device could decide based on a version that another device has already replaced.
 
-If the server can't be reached, `register` returns and says that the tasks are waiting, and the scheduler registers them as soon as it has caught up.
+If the server can't be reached, `setTasks` returns and says that the tasks are waiting, and the scheduler registers them as soon as it has caught up.
 It waits for the backend's next snapshot, and also tries again by itself, with a delay that grows with every failure. The same happens if changes couldn't be stored on the device.
 A later registration of the same set replaces one that is waiting.
 On a device that has never reached the server for this user, no registered tasks appear until then. On all other devices, the stored ones are shown.
@@ -229,7 +232,7 @@ The scheduler offers two functions for this ([D48](decisions.md#d48-a-task-set-t
 
 ```swift
 try await scheduler.end(.main, run: 1, on: lastDate)
-try await scheduler.register(tasks, as: .main, revision: 4, run: 2)
+try await scheduler.setTasks(tasks, of: .main, revision: 4, run: 2)
 ```
 
 **Ending a set** ends all versions with the status `active` of all tasks that belong to it, whatever their revision is.

@@ -484,7 +484,7 @@ struct StudyRegistrationTests {
             try await app.scheduler.end(set, run: 0, on: "2027-01-05")
         }
         await #expect(throws: FHIRScheduler.InvalidTaskSet.self) {
-            try await app.scheduler.register([], as: set, revision: -1)
+            try await app.scheduler.setTasks([], of: set, revision: -1)
         }
         #expect(try await call.value == .done)
         #expect(!app.occurrences.isEmpty)
@@ -656,7 +656,7 @@ struct StudyRegistrationTests {
         let study = try study()
         try await app.start(study, participation)
         let own = TaskDefinition(id: "own", title: "Title", schedule: .daily(), component: TestStudy.uuid(1).canonicalURL)
-        try await app.scheduler.register([own], as: .main, revision: 1)
+        try await app.scheduler.setTasks([own], of: .main, revision: 1)
         let occurrences = app.scheduler.occurrences(on: "2027-01-05")
         func components() -> [StudyDefinition.Component.ID?] {
             occurrences.map { study.studyDefinition.component(for: $0, in: participation)?.id }

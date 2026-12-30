@@ -236,7 +236,7 @@ extension SimulatedWorld {
         }
     }
 
-    /// Registers the device's revision of the tasks. This does the same as ``FHIRScheduler/register(_:as:revision:run:)`` when it is online.
+    /// Registers the device's revision of the tasks. This does the same as ``FHIRScheduler/setTasks(_:of:revision:run:)`` when it is online.
     ///
     /// - Parameter limit: The number of calls that still reach the server before the connection is lost.
     mutating func register(on device: Int, limit: Int? = nil) throws {

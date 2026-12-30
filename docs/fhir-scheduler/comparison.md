@@ -26,7 +26,7 @@ These differences are easy to miss, because the code still compiles, or because 
 2. **The app increases the revision** when it changes, adds or removes a task. The old scheduler noticed changes by itself. If the revision stays the same, a changed task usually keeps its old content, which is only reported in `FHIRScheduler.issues`. An added or removed task still takes effect, but a device with an older release of the app can end the added one again, for all devices. See [Registering tasks](behavior.md#registering-tasks). Texts from a string catalog are the exception.
 3. **The policy `sameDay` restricts something now.** It is the default in both schedulers. In the old one, it only checks that today is today, so every occurrence can be completed on every day. In the new one, an occurrence can only be completed on its date. An app that wants to allow more uses `anytime` or `afterStart`.
 4. **A change applies to the whole current day.** If a task moves from 8:00 to 14:00 at noon, the open occurrence at 8:00 is gone. If the user has already done it, they see it as done, and the one at 14:00 as open.
-5. **Removing a task from a set ends it.** In the old scheduler, a task stays until the app deletes it.
+5. **`setTasks` replaces all tasks of a set.** `createOrUpdateTask` only adds or changes one, and a task stays until the app deletes it. In the new scheduler, a task that isn't in the list ends.
 6. **An app must not call `disconnect()` before it connects**, for example when it starts. This removes all reminders, also those that the user hasn't seen yet.
 
 ## Tasks that can't be expressed any more

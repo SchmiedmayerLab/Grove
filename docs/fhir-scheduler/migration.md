@@ -51,7 +51,7 @@ The migration works per task, because an app can move its tasks at different tim
 An app registers its task set with the migration instead of the scheduler, every time it starts:
 
 ```swift
-try await migration.register(tasks, as: .main, revision: 4, renamed: ["blood-pressure": "bp"])
+try await migration.setTasks(tasks, of: .main, revision: 4, renamed: ["blood-pressure": "bp"])
 ```
 
 A task moves if the old scheduler has one with the same id, or with an old id that the app lists. An old id that is listed belongs to the listed task, also if a new task of the same set uses the same id. A task of another set must not use an old id of a different task.

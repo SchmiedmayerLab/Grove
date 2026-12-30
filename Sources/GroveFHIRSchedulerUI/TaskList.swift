@@ -161,7 +161,7 @@ private struct NoTasks: View {
                 ),
                 TaskDefinition(id: "walk", title: "Go for a walk", schedule: .daily())
             ]
-            _ = try? await scheduler.register(tasks, as: .main, revision: 1)
+            _ = try? await scheduler.setTasks(tasks, of: .main, revision: 1)
         }
 }
 #endif

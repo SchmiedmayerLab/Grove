@@ -35,7 +35,7 @@ struct SkippingTests {
             TaskDefinition(id: "walk", title: "Walk", schedule: .daily()),
             TaskDefinition(id: "bp", title: "Blood pressure", schedule: .daily(at: "09:00"))
         ]
-        try await scheduler.register(tasks, as: .main, revision: 1)
+        try await scheduler.setTasks(tasks, of: .main, revision: 1)
         let reason = CodeableConcept(coding: [Coding(code: "no-cuff", system: "https://example.org/my-app/reasons")], text: "No cuff")
         for occurrence in scheduler.occurrences(on: "2027-01-05") {
             let isTimed = occurrence.time != nil

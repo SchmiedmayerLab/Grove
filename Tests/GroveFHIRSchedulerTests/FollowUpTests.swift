@@ -43,7 +43,7 @@ struct FollowUpTests {
         }
 
         func register(_ tasks: TaskDefinition..., revision: Int = 1) async throws {
-            try await scheduler.register(tasks, as: .main, revision: revision)
+            try await scheduler.setTasks(tasks, of: .main, revision: revision)
         }
 
         func occurrence(_ task: String, _ day: Int) throws -> TaskOccurrence {

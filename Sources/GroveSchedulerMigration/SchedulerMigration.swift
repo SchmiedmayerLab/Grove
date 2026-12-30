@@ -39,9 +39,9 @@ package struct MovingEnrollment: Hashable, Sendable {
 /// ```swift
 /// @Environment(SchedulerMigration.self) private var migration
 ///
-/// try await migration.register(
+/// try await migration.setTasks(
 ///     [TaskDefinition(id: "bp", title: .init(localized: "Measure your blood pressure"), schedule: .weekly(on: .monday, at: "09:00"))],
-///     as: .main,
+///     of: .main,
 ///     revision: 1,
 ///     renamed: ["blood-pressure": "bp"]
 /// )
@@ -57,7 +57,7 @@ package struct MovingEnrollment: Hashable, Sendable {
 /// - ``init(skipReason:)``
 ///
 /// ### Moving tasks
-/// - ``register(_:as:revision:run:renamed:)``
+/// - ``setTasks(_:of:revision:run:renamed:)``
 ///
 /// ### Data that stays in the old scheduler
 /// - ``unimportedOutcomes()``
@@ -121,9 +121,11 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         }
     }
 
-    /// Registers all tasks of a task set, and moves those that the old scheduler has.
+    /// Sets all tasks of a task set, and moves those that the old scheduler has.
     ///
-    /// Call this instead of `FHIRScheduler.register(_:as:revision:run:)` whenever the app starts, as long as there can be users whose data hasn't moved. It does
+    /// - Important: Always pass the **complete** list. A task of the set that isn't in the list ends, also if it has moved before.
+    ///
+    /// Call this instead of `FHIRScheduler.setTasks(_:of:revision:run:)` whenever the app starts, as long as there can be users whose data hasn't moved. It does
     /// the same for tasks that the old scheduler doesn't have.
     ///
     /// A task moves if the old scheduler has a task with the same id, or with one of the ids in `renamed`:
@@ -151,19 +153,19 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     ///   - renamed: The ids of tasks in the old scheduler that are called differently now, and their new ids.
     /// - Returns: Whether the tasks were registered and everything was imported.
     /// - Throws: `FHIRScheduler.InvalidTaskSet` if the set or one of its tasks isn't valid, or an error if the old data couldn't be read or the new data couldn't be stored.
-    ///     Nothing is lost then, and the scheduler tries again by itself. If the old data can never be read again, register the tasks with
-    ///     `FHIRScheduler.register(_:as:revision:run:)` instead.
+    ///     Nothing is lost then, and the scheduler tries again by itself. If the old data can never be read again, set the tasks with
+    ///     `FHIRScheduler.setTasks(_:of:revision:run:)` instead.
     @discardableResult
-    public func register(
+    public func setTasks(
         _ tasks: [TaskDefinition],
-        as set: FHIRScheduler.TaskSet,
+        of set: FHIRScheduler.TaskSet,
         revision: Int,
         run: Int = 1,
         renamed: [String: String] = [:]
     ) async throws -> FHIRScheduler.TaskSetStatus {
-        try await register(
+        try await setTasks(
             tasks,
-            as: set,
+            of: set,
             revision: revision,
             run: run,
             renamed: renamed,
@@ -173,15 +175,15 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
         )
     }
 
-    /// Registers all tasks of a task set, and moves those that the old scheduler has, but not everything that is in there.
+    /// Sets all tasks of a task set, and moves those that the old scheduler has, but not everything that is in there.
     ///
     /// - Parameters:
     ///   - enrollment: The enrollment that the tasks belong to, if they are the ones of a study.
     ///   - endedRuns: Earlier runs of the set that end before that, the first one first.
     ///   - preparation: The number from `FHIRScheduler.beginPreparing()`, if the tasks were prepared.
-    package func register( // swiftlint:disable:this function_parameter_count
+    package func setTasks( // swiftlint:disable:this function_parameter_count
         _ tasks: [TaskDefinition],
-        as set: FHIRScheduler.TaskSet,
+        of set: FHIRScheduler.TaskSet,
         revision: Int,
         run: Int,
         renamed: [String: String],
@@ -208,9 +210,9 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
             skipReason: skipReason
         )
         self.movingTasks[uri] = movingTasks
-        return try await scheduler.register(
+        return try await scheduler.setTasks(
             tasks,
-            as: set,
+            of: set,
             revision: revision,
             run: run,
             afterEnding: endedRuns,

@@ -23,9 +23,9 @@ public import Observation
 /// ```swift
 /// let scheduler = FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDeviceSchedulerBackend())
 ///
-/// try await scheduler.register(
+/// try await scheduler.setTasks(
 ///     [TaskDefinition(id: "bp", title: .init(localized: "Measure your blood pressure"), schedule: .weekly(on: .monday, at: "09:00"))],
-///     as: .main,
+///     of: .main,
 ///     revision: 1
 /// )
 ///
@@ -49,9 +49,9 @@ public import Observation
 /// - ``pendingChanges``
 /// - ``refresh()``
 ///
-/// ### Registering tasks
+/// ### Setting the tasks
 /// - ``TaskSet``
-/// - ``register(_:as:revision:run:)``
+/// - ``setTasks(_:of:revision:run:)``
 /// - ``end(_:run:on:)``
 ///
 /// ### Showing and completing tasks
@@ -560,17 +560,31 @@ extension FHIRScheduler {
         operation.isImport ? isCaughtUp : isReadyForOperations
     }
 
-    /// Registers all tasks of a task set.
+    /// Sets all tasks of a task set.
     ///
-    /// An app registers its complete task set whenever it starts. The scheduler stores new tasks, creates a new version of tasks that have changed,
-    /// and ends tasks that aren't part of the set any more. Changes apply from the beginning of the current day. To add single tasks at any time, give each of
-    /// them a set of its own.
+    /// - Important: Always pass the **complete** list. A task of the set that isn't in the list ends, also if you only wanted to add another one. An empty list
+    ///     ends all of them.
+    ///
+    /// ```swift
+    /// try await scheduler.setTasks([bloodPressure, weight], of: .main, revision: 1)
+    ///
+    /// // Adds a walk. The other two stay as they are.
+    /// try await scheduler.setTasks([bloodPressure, weight, walk], of: .main, revision: 2)
+    ///
+    /// // Wrong: this ends the blood pressure and the weight.
+    /// try await scheduler.setTasks([walk], of: .main, revision: 2)
+    /// ```
+    ///
+    /// Call this whenever the app starts, also if nothing has changed. The scheduler stores new tasks, creates a new version of those that have changed, and
+    /// ends those that are missing. All other tasks stay as they are, and what the user has done always stays. Changes apply from the beginning of the current day.
+    ///
+    /// Tasks of other sets aren't affected. To add single tasks at any time, for example those that a user creates, give each of them a set of its own.
     ///
     /// Before anything is written, the scheduler catches up with the server. If the server can't be reached, this returns
     /// ``TaskSetStatus/waiting``, and the tasks are registered as soon as it has caught up. A later call for the same set replaces one that is waiting.
     ///
     /// - Parameters:
-    ///   - tasks: All tasks of the set.
+    ///   - tasks: All tasks of the set, and not only the new ones.
     ///   - set: The name of the task set, which is ``TaskSet/main`` for most apps.
     ///   - revision: A number that the app increases whenever something in the set changes. The same number has to mean the same tasks on all
     ///     devices and platforms. Texts from a string catalog are the exception, see ``TaskDefinition/Text/init(localized:)``.
@@ -579,8 +593,8 @@ extension FHIRScheduler {
     /// - Throws: ``FHIRScheduler/InvalidTaskSet`` if the set or one of its tasks isn't valid, or an error if the tasks couldn't be stored on this device. The scheduler
     ///     then tries to store them again by itself.
     @discardableResult
-    public func register(_ tasks: [TaskDefinition], as set: TaskSet, revision: Int, run: Int = 1) async throws -> TaskSetStatus {
-        try await register(tasks, as: set, revision: revision, run: run, from: nil)
+    public func setTasks(_ tasks: [TaskDefinition], of set: TaskSet, revision: Int, run: Int = 1) async throws -> TaskSetStatus {
+        try await setTasks(tasks, of: set, revision: revision, run: run, from: nil)
     }
 
     /// Has to be called before the tasks of a set are prepared, for example by reading files, if they are registered afterwards.
@@ -613,7 +627,7 @@ extension FHIRScheduler {
         }
     }
 
-    /// Registers all tasks of a task set, and imports what another scheduler has recorded for them.
+    /// Sets all tasks of a task set, and imports what another scheduler has recorded for them.
     ///
     /// - Parameters:
     ///   - endedRuns: Earlier runs of the set that end before that, the first one first.
@@ -621,9 +635,9 @@ extension FHIRScheduler {
     ///   - earlierScheduler: The other scheduler, or `nil` if there is none. The import runs right after the tasks were registered, also if that
     ///     happens later.
     @discardableResult
-    package func register(
+    package func setTasks(
         _ tasks: [TaskDefinition],
-        as set: TaskSet,
+        of set: TaskSet,
         revision: Int,
         run: Int,
         afterEnding endedRuns: [EndedRun] = [],
@@ -667,7 +681,7 @@ extension FHIRScheduler {
 
     /// Ends all tasks of a task set, for example when a participant leaves a study.
     ///
-    /// Completions stay. To start the set again, call ``register(_:as:revision:run:)`` with the next run.
+    /// Completions stay. To start the set again, call ``setTasks(_:of:revision:run:)`` with the next run.
     ///
     /// Every device that learns that a run was ended has to call this, also if the set has already been started again. It then ends the earlier runs
     /// first, beginning with the lowest one, because another device can have added tasks to them in the meantime.

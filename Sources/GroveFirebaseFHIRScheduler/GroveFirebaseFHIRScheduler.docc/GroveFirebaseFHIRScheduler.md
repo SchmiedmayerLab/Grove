@@ -30,9 +30,9 @@ import GroveFirebaseFHIRScheduler
 func userDidSignIn(userID: String, scheduler: FHIRScheduler) async throws {
     let user = Firestore.firestore().collection("users").document(userID)
     try await scheduler.connect(to: FirestoreSchedulerBackend(user: user))
-    try await scheduler.register(
+    try await scheduler.setTasks(
         [TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .daily(at: "09:00"), reminder: .atStart)],
-        as: .main,
+        of: .main,
         revision: 1
     )
 }

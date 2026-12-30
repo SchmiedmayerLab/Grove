@@ -48,9 +48,9 @@ extension FHIRScheduler {
     @discardableResult
     public func register(_ study: StudyBundle, for participation: StudyParticipation) async throws -> TaskSetStatus {
         try await register(study, for: participation) { tasks, _, set, run in
-            try await self.register(
+            try await self.setTasks(
                 tasks.definitions,
-                as: set,
+                of: set,
                 revision: tasks.revision,
                 run: run.number,
                 afterEnding: run.endedRuns,
