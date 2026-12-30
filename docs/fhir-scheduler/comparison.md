@@ -92,7 +92,7 @@ These still work, although they look different:
 |---|---|---|
 | Schedules | anything `Calendar.RecurrenceRule` can express | the [supported schedules](occurrences.md#supported-schedules) |
 | Travelling | A repeating task with a time stays in the time zone in which it was stored. 9:00 in Berlin is 3:00 in New York, until the app registers the task again. A task that takes the whole day can be shown a day or two too early further west. | always the local time of the device |
-| Days before a task was registered | shown too, if the task starts earlier | not shown ([D24](decisions.md#d24-a-new-task-has-no-occurrences-in-the-past)). A task that is due once on a date that is already over isn't stored, and nothing is reported. An app can pass an earlier `firstDay`. |
+| Days before a task was registered | shown too, if the task starts earlier and the app also asks for a day from the registration on | not shown ([D24](decisions.md#d24-a-new-task-has-no-occurrences-in-the-past)). A task that is due once on a date that is already over isn't stored, and nothing is reported. An app can pass an earlier `firstDay`. |
 | Day 29, 30 or 31 in a shorter month | the month is skipped | last day of the month |
 | Every year on 29 February | 1 March in other years | 28 February in other years |
 | Start of the week | depends on the user's region | Monday |
@@ -129,7 +129,7 @@ These still work, although they look different:
 | When the user takes part | stored by `StudyManager` | [stored by the app](studies.md#when-a-user-takes-part) |
 | Leaving a study, or a study that loses a component | deletes the tasks with everything the user did | ends the tasks. What the user did stays. |
 | A study changes the day of a one-time task that depends on the enrollment or another event | participants whose task already has a day keep it | the task moves for everyone, see [The start date](behavior.md#the-start-date) |
-| The user does something again before the task that follows it is due | The task moves to the later day. | The task comes twice, see [D36](decisions.md#d36-every-trigger-leads-to-a-follow-up). |
+| The user does something again before the task that follows it is due | The task moves to the later day. | The task comes twice, unless both lead to the same day, see [D36](decisions.md#d36-every-trigger-leads-to-a-follow-up). |
 | A task after the enrollment or another event, without a time in the study | due at the time of day at which the event happened | takes the whole day |
 | What the user has to do for a task | stored with the task, as `studyScheduledTaskAction` | looked up in the current version of the study, with `component(for:in:)`. It is `nil` if the study doesn't have the component any more, and the app then hides the open task. |
 | `activation` | the day on which the study was set up on a device, so these tasks come again after the app was installed again | the same as the enrollment |
@@ -169,8 +169,8 @@ The views were kept simple on purpose, so that the rest can be decided when an a
 | **Undoing** | A completion can be taken back. |
 | **Skipping** | The user or a study can skip an occurrence, with a reason, and take that back. A server can also close one as failed. |
 | **Results** | A completion refers to its results, such as questionnaire answers. |
-| **Tasks that follow others** | "3 days after the walking test" works without a study too. Skipping the walking test counts as well, and undoing it takes the open follow-up back. |
-| **Task sets** | Tasks that an app doesn't register any more end by themselves. A set can be ended and resumed. Starting over is only possible with a study. |
+| **Tasks that follow others** | "3 days after the walking test" works without a study too. Skipping the walking test counts as well, and undoing it takes the open follow-up back, unless something else leads to it too. |
+| **Task sets** | Tasks that an app leaves out of a set end by themselves the next time it registers that set. A whole set can be ended and resumed. Starting over is only possible with a study. |
 | **Start of a schedule** | A task can start on the day on which it is registered, on a certain date, or on one that only counts for the first version. |
 | **State for the user interface** | An app can tell whether there is nothing to do or the tasks couldn't be loaded, which changes haven't been sent yet, and what went wrong. |
 | **Views** | `TaskTile` completes a task without any code and lets the user undo that. It shows errors and says whether something was missed, skipped or not done. A list without a date moves on to the next day. |

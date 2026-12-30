@@ -63,7 +63,7 @@ extension OccurrenceRecord {
             throw UnsupportedFormat("There is no user.")
         }
         guard let authoredOn = task.authoredOn?.value?.pointInTime, let lastModified = task.lastModified?.value?.pointInTime else {
-            throw UnsupportedFormat("The authoring date or the date of the last change is missing, or has no time or no UTC offset.")
+            throw UnsupportedFormat("The authoring date or the date of the last change is missing, has no time or UTC offset, or is a leap second.")
         }
         guard authoredOn <= lastModified else {
             throw UnsupportedFormat("The resource was changed before it was written.")
@@ -88,7 +88,7 @@ extension OccurrenceRecord {
         // A server doesn't always know when the user skipped an occurrence.
         guard let dateTime = (task.executionPeriod?.end ?? task.authoredOn)?.value,
               let pointInTime = dateTime.pointInTime, let day = LocalDate(dateTime.date) else {
-            throw UnsupportedFormat("The time at which the occurrence was done or skipped has no time or no UTC offset.")
+            throw UnsupportedFormat("The time at which the occurrence was done or skipped has no time or no UTC offset, or is a leap second.")
         }
         return (pointInTime, day)
     }
@@ -97,7 +97,7 @@ extension OccurrenceRecord {
         switch task.status.value {
         case .completed:
             guard let completedAt = task.executionPeriod?.end?.value?.pointInTime else {
-                throw UnsupportedFormat("The time of the completion is missing, or has no UTC offset.")
+                throw UnsupportedFormat("The time of the completion is missing, has no UTC offset, or is a leap second.")
             }
             let results: [Reference] = task.output?.compactMap { output in
                 if case .reference(let reference) = output.value { reference } else { nil }

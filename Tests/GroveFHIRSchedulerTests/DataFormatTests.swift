@@ -552,14 +552,17 @@ struct DataFormatTests {
 
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [
-        ("2027-01-04T09:12:05+01:00", "2027-01-04T08:12:05Z"), ("2027-01-04T00:30:00-05:30", "2027-01-04T06:00:00Z"), ("2027-01-04T09:12:05Z", "2027-01-04T09:12:05Z")
+        ("2027-01-04T09:12:05+01:00", "2027-01-04T08:12:05Z"), ("2027-01-04T00:30:00-05:30", "2027-01-04T06:00:00Z"), ("2027-01-04T09:12:05Z", "2027-01-04T09:12:05Z"),
+        // FHIRModels calculates another second if there are more than 17 digits.
+        ("2027-01-04T09:12:59.00000000000000000Z", "2027-01-04T09:12:59Z"), ("2027-01-04T09:12:59.000999999999999999999Z", "2027-01-04T09:12:59Z")
     ])
     func pointInTime(text: String, expected: String) throws {
         #expect(try DateTime(text).pointInTime?.date == Date(expected, strategy: .iso8601))
         let withoutTime: DateTime = "2027-01-04"
         #expect(withoutTime.pointInTime == nil)
-        let leapSecond: DateTime = "2016-12-31T23:59:60Z"
-        #expect(leapSecond.pointInTime == nil)
+        for leapSecond in ["2016-12-31T23:59:60Z", "2016-12-31T23:59:60.000000000000000000Z"] {
+            #expect(try DateTime(leapSecond).pointInTime == nil)
+        }
     }
 
     // MARK: Values of the app

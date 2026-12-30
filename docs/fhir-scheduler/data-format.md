@@ -148,7 +148,7 @@ The names of the extensions, code systems and codes can still change until the f
 
 | Extension | Where | Value | Without it |
 |---|---|---|---|
-| `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date | The active period's start is used. |
+| `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date. A schedule with triggers never has one. | The active period's start is used, unless there are triggers. |
 | `grove-scheduler-trigger` | `occurrenceTiming.repeat`, once for each [trigger](occurrences.md#relative-schedules) | `task` (`Identifier`) and `days` (`unsignedInt`): the task that this one follows, and the number of days in between | The task doesn't follow another one. |
 | `grove-scheduler-registration` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`) and `version` (`id`): the [registration mark](#registration-mark) | The version was written by someone else. |
 | `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`, optional) and `change` (`id`): the task set, its run and the revision that ended this version, and an id of the change that did this. Without a revision, the [whole run was ended](behavior.md#ending-and-resuming-a-task-set). For a late version that is only cleaned up, it is the newer revision that made it late, see [What happens to each task](behavior.md#what-happens-to-each-task). | The version has the status `active`, or it was ended by someone else. |

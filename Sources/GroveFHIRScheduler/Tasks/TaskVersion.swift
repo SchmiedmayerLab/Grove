@@ -104,7 +104,7 @@ extension TaskVersion {
             throw UnsupportedFormat("There is no subject.")
         }
         guard serviceRequest.authoredOn?.value?.pointInTime != nil else {
-            throw UnsupportedFormat("The authoring date has no time or no UTC offset.")
+            throw UnsupportedFormat("The authoring date has no time or no UTC offset, or is a leap second.")
         }
         guard case .timing(let timing) = serviceRequest.occurrence else {
             throw UnsupportedFormat("There is no schedule.")

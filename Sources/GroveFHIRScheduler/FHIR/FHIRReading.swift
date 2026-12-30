@@ -88,14 +88,31 @@ extension LocalTime {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
+extension FHIRTime {
+    /// The second in whole milliseconds. Further digits are cut off.
+    fileprivate var millisecondsOfMinute: Int64 {
+        var second = second
+        // FHIRModels reads a wrong second if there are more than 17 digits after the point.
+        if let text = originalSecondsString, text.utf8.count > 20, let firstDigits = Decimal(string: String(text.prefix(6))) {
+            second = firstDigits
+        }
+        return ((second * 1000).roundedDown as NSDecimalNumber).int64Value
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
 extension DateTime {
     /// The point in time, or `nil` if this has no complete date, no time or no UTC offset. Many platforms can't read a leap second, so it is `nil` too.
     var pointInTime: PointInTime? {
-        guard let day = LocalDate(date), let time, time.second < 60, let timeZone else {
+        guard let day = LocalDate(date), let time, let timeZone else {
+            return nil
+        }
+        let milliseconds = time.millisecondsOfMinute
+        guard milliseconds < 60_000 else {
             return nil
         }
         let seconds = Int64(time.hour) * 3600 + Int64(time.minute) * 60 - Int64(timeZone.secondsFromGMT())
-        let milliseconds = ((time.second * 1000).roundedDown as NSDecimalNumber).int64Value
         return PointInTime(milliseconds: (day.dayNumber * 86_400 + seconds) * 1000 + milliseconds)
     }
 }

@@ -1755,5 +1755,32 @@
     ],
     "occurrences": [],
     "reported": ["ServiceRequest/a"]
+  },
+  {
+    "name": "completion-in-a-leap-second-with-many-digits-is-reported",
+    "from": "2027-01-01", "to": "2027-01-31",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "w", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "walk"}], "status": "active", "intent": "order", "code": {"text": "walk"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"count": 1, "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start", "valueDate": "2027-01-10"}], "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "s", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "survey"}], "status": "active", "intent": "order", "code": {"text": "survey"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"count": 1, "timeOfDay": ["09:00:00"], "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-trigger", "extension": [{"url": "task", "valueIdentifier": {"system": "https://example.org/my-app/tasks", "value": "walk"}}, {"url": "days", "valueUnsignedInt": 3}]}], "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t1", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-01-10"}]}], "focus": {"reference": "ServiceRequest/w", "identifier": {"system": "https://example.org/my-app/tasks", "value": "walk"}}, "status": "completed", "intent": "order", "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-01-12T23:59:60.000000000000000000Z"}, "authoredOn": "2027-01-12T23:59:60.000000000000000000Z", "lastModified": "2027-01-12T23:59:60.000000000000000000Z"}
+    ],
+    "occurrences": [
+      {"date": "2027-01-10", "state": "open", "version": "w"}
+    ],
+    "reported": ["Task/t1"]
+  },
+  {
+    "name": "completion-with-many-digits-after-the-second-counts",
+    "from": "2027-01-01", "to": "2027-01-31",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "w", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "walk"}], "status": "active", "intent": "order", "code": {"text": "walk"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"count": 1, "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start", "valueDate": "2027-01-10"}], "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "s", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "survey"}], "status": "active", "intent": "order", "code": {"text": "survey"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"count": 1, "timeOfDay": ["09:00:00"], "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-trigger", "extension": [{"url": "task", "valueIdentifier": {"system": "https://example.org/my-app/tasks", "value": "walk"}}, {"url": "days", "valueUnsignedInt": 3}]}], "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t1", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-01-10"}]}], "focus": {"reference": "ServiceRequest/w", "identifier": {"system": "https://example.org/my-app/tasks", "value": "walk"}}, "status": "completed", "intent": "order", "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-01-12T10:00:05Z"}, "authoredOn": "2027-01-12T10:00:05Z", "lastModified": "2027-01-12T10:00:20.000000000000000000Z"}
+    ],
+    "occurrences": [
+      {"date": "2027-01-10", "state": "done", "version": "w"},
+      {"date": "2027-01-15", "time": "09:00:00", "state": "open", "version": "s"}
+    ],
+    "reported": []
   }
 ]
