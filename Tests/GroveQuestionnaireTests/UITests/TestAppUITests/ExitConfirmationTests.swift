@@ -66,7 +66,8 @@ final class ExitConfirmationTests: TestAppUITests, @unchecked Sendable {
 
         XCTAssert(questionnaire.tap(questionnaire.closeButton) { questionnaire.exitOption(.submitAnswers).exists })
         XCTAssert(questionnaire.exitOption(.discardAnswers).exists)
-        questionnaire.tap(questionnaire.exitOption(.submitAnswers)) { !questionnaire.isShowingExitConfirmation }
+        questionnaire.keepAnswering()
+        questionnaire.close(choosing: .submitAnswers)
 
         // the answers go straight to the app, without the completion page this example enables
         XCTAssert(questionnaire.waitUntilDismissed())
