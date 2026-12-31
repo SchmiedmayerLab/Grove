@@ -535,7 +535,7 @@ extension QuestionnaireSheetNavigator.Question {
 
     /// Focuses `editor` behind its answer and returns the answer.
     ///
-    /// An empty text field reads as its placeholder, as does one that holds the placeholder as its answer. Such a field
+    /// An empty text field can read as its placeholder, as one that holds the placeholder as its answer does. Such a field
     /// is told apart by a digit typed behind the answer, which shows what precedes it, and deleted again.
     private func focusedAnswer(of editor: XCUIElement, file: StaticString, line: UInt) -> String? {
         var held: String?
@@ -566,9 +566,10 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("The field of question '\(linkId)' did not take a digit; it holds '\(editor.valueIfPresent ?? "nothing")'.", file: file, line: line)
             return nil
         }
-        // Either way the field reads as the placeholder again once the digit is gone.
+        // The field reads as before once the digit is gone; an empty one being edited can also read as nothing.
         editor.typeText(XCUIKeyboardKey.delete.rawValue)
-        guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent == placeholder }) else {
+        let readings: Set = answer.isEmpty ? ["", placeholder] : [placeholder]
+        guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent.map(readings.contains) ?? false }) else {
             XCTFail(
                 "The field of question '\(linkId)' did not take the deletion of the digit, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
                 file: file,
@@ -589,20 +590,21 @@ extension QuestionnaireSheetNavigator.Question {
         guard let editor = freeTextField(file: file, line: line), let answer = focusedAnswer(of: editor, file: file, line: line) else {
             return
         }
-        // An empty text field reads as its placeholder, and so does an answer that is only partly deleted when the
-        // placeholder begins it. Such an answer is deleted down to a shorter part of the placeholder first.
+        // An empty text field reads as nothing or as its placeholder, as an answer that is only partly deleted can when
+        // the placeholder begins it. Such an answer is deleted down to a shorter part of the placeholder first.
         let placeholder = editor.elementType == .textField ? editor.placeholderValue ?? "" : ""
-        var steps = [(deletions: answer.count, reading: placeholder)]
+        let empty: Set = ["", placeholder]
+        var steps = [(deletions: answer.count, readings: empty)]
         if !placeholder.isEmpty, answer.hasPrefix(placeholder) {
             guard placeholder.count > 1 else {
                 XCTFail("The answer of question '\(linkId)' begins with its one-character placeholder, so nothing shows whether it was deleted.", file: file, line: line)
                 return
             }
-            steps = [(answer.count - placeholder.count + 1, String(placeholder.dropLast())), (placeholder.count - 1, placeholder)]
+            steps = [(answer.count - placeholder.count + 1, [String(placeholder.dropLast())]), (placeholder.count - 1, empty)]
         }
         for step in steps where step.deletions > 0 {
             editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: step.deletions))
-            guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent == step.reading }) else {
+            guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent.map(step.readings.contains) == true }) else {
                 XCTFail(
                     "The free-text field for question '\(linkId)' was not emptied, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
                     file: file,
@@ -612,7 +614,12 @@ extension QuestionnaireSheetNavigator.Question {
             }
         }
         navigator.dismissKeyboard()
-        XCTAssertEqual(editor.valueIfPresent, placeholder, "The free-text field for question '\(linkId)' did not stay empty.", file: file, line: line)
+        XCTAssert(
+            editor.valueIfPresent.map(empty.contains) ?? false,
+            "The free-text field for question '\(linkId)' did not stay empty, it holds '\(editor.valueIfPresent ?? "nothing")'.",
+            file: file,
+            line: line
+        )
     }
 
     /// Enters `value` into a numeric question that is drawn as a field.
