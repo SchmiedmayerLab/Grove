@@ -13,8 +13,10 @@ import Testing
 
 
 /// The work of an enablement evaluation is at most a constant times the steps it counts. Each worst case of the reviews
-/// is evaluated at two sizes, with an engine that gives true for every expression: the steps grow with the size, and the processor time stays within the budget of the
-/// expression performance tests, eight ProMotion frames, for each 100,000 steps.
+/// is evaluated at two sizes, with an engine that gives true for every expression. Twice the size is about twice the
+/// steps and less than three times the processor time, and the processor time stays within the budget of the expression
+/// performance tests, eight ProMotion frames, for each 10,000 steps: a step took up to 3 µs in a debug build on the
+/// runner.
 @Suite(.timeLimit(.minutes(2)))
 struct EnablementWorkTests {
     private typealias JSONObject = [String: Any]
@@ -129,7 +131,8 @@ struct EnablementWorkTests {
         // Twice the size is about twice the steps.
         #expect(Double(large.steps) / Double(small.steps) > 1.8)
         #expect(Double(large.steps) / Double(small.steps) < 2.2)
-        let budget = ExpressionPerformanceTests.frame * 8 * large.steps / 100_000
+        #expect(large.time < small.time * 3, "\(small.steps) steps took \(small.time), \(large.steps) steps \(large.time)")
+        let budget = ExpressionPerformanceTests.frame * 8 * large.steps / 10_000
         #expect(large.time < budget, "\(large.steps) steps took \(large.time)")
     }
 }
