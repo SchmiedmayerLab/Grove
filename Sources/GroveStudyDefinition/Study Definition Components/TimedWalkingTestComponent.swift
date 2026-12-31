@@ -61,6 +61,28 @@ extension StudyDefinition {
 #if canImport(Darwin)
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TimedWalkingTestConfiguration {
+    /// Writes a small whole number of minutes in words, and all others with digits.
+    private struct MinutesFormatStyle: FormatStyle {
+        var locale: Locale
+
+        func locale(_ locale: Locale) -> Self {
+            MinutesFormatStyle(locale: locale)
+        }
+
+        func format(_ minutes: Double) -> String {
+            let formatter = NumberFormatter()
+            formatter.locale = locale
+            if minutes.rounded() == minutes, minutes <= 10 {
+                formatter.numberStyle = .spellOut
+            } else {
+                formatter.numberStyle = .decimal
+                formatter.minimumFractionDigits = 0
+                formatter.maximumFractionDigits = 1
+            }
+            return (formatter.string(from: NSNumber(value: minutes)) ?? String(format: "%.1f", minutes)).capitalized(with: locale)
+        }
+    }
+
     /// A textual description of the Timed Walking Test, localized for the current locale.
     public var displayTitle: LocalizedStringResource {
         displayTitle(in: .autoupdatingCurrent)
@@ -68,29 +90,15 @@ extension TimedWalkingTestConfiguration {
 
     /// A textual description of the Timed Walking Test, localized for the specified locale.
     ///
-    /// The locale is applied to the embedded duration (number formatting and capitalization) as well as
-    /// to the string resource itself; the formatters are per-call since they're locale-dependent.
+    /// The number of minutes is written for the locale of the resource, and changes with it if it is set to another one. This also applies if the string
+    /// catalog has no text in its language.
     public func displayTitle(in locale: Locale) -> LocalizedStringResource {
-        let durationInMin = duration.totalSeconds / 60
-        let durationText: String
-        if durationInMin.rounded() == durationInMin, durationInMin <= 10 { // whole number of minutes
-            let fmt = NumberFormatter()
-            fmt.numberStyle = .spellOut
-            fmt.locale = locale
-            durationText = fmt.string(from: NSNumber(value: Int(durationInMin))) ?? "\(Int(durationInMin))"
-        } else {
-            let fmt = NumberFormatter()
-            fmt.numberStyle = .decimal
-            fmt.minimumFractionDigits = 0
-            fmt.maximumFractionDigits = 1
-            fmt.locale = locale
-            durationText = fmt.string(from: NSNumber(value: durationInMin)) ?? String(format: "%.1f", durationInMin)
-        }
+        let minutes = duration.totalSeconds / 60
         var title: LocalizedStringResource = switch kind {
         case .walking:
-            LocalizedStringResource("\(durationText.capitalized(with: locale))-Minute Walk Test", bundle: .module)
+            LocalizedStringResource("\(minutes, format: MinutesFormatStyle(locale: locale))-Minute Walk Test", bundle: .module)
         case .running:
-            LocalizedStringResource("\(durationText.capitalized(with: locale))-Minute Run Test", bundle: .module)
+            LocalizedStringResource("\(minutes, format: MinutesFormatStyle(locale: locale))-Minute Run Test", bundle: .module)
         }
         title.locale = locale
         return title

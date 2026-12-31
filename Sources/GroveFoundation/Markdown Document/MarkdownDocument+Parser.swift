@@ -159,7 +159,8 @@ extension MarkdownDocument.Parser {
         consumeLine()
         while let key = try? parseIdentifier() {
             try expectAndConsume(":")
-            consume(while: { $0.isWhitespace && !$0.isNewline })
+            // Other platforms have to read the same value, and don't agree on which characters are white space.
+            consume(while: { $0 == " " || $0 == "\t" })
             guard let value = currentLine else {
                 try emitError(.eof)
             }

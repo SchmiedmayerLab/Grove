@@ -70,7 +70,7 @@ DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-$PWD/.derivedData}"
 PACKAGE_CACHE_PATH="${PACKAGE_CACHE_PATH:-${RUNNER_TEMP:-$PWD}/.packageCache}"
 mkdir -p "$PACKAGE_CACHE_PATH"
 
-PACKAGES="FHIRModelsExtensions Grove GroveAccessGuard GroveAccount GroveBluetooth GroveChat GroveConsent GroveContact GroveDevices GroveFHIR GroveFileFormats GroveFirebase GroveFoundation GroveHealthKit GroveHealthKitFHIR GroveLLM GroveLegacyIdentifiers GroveLicense GroveLocation GroveNetworking GroveNotifications GroveOnboarding GroveQuestionnaire GroveScheduler GroveSensorKit GroveSensorKitFHIR GroveSpeech GroveStorage GroveStudy GroveViews ThreadLocal XCTHealthKit RuntimeAssertions XCTestExtensions"
+PACKAGES="FHIRModelsExtensions Grove GroveAccessGuard GroveAccount GroveBluetooth GroveChat GroveConsent GroveContact GroveDevices GroveFHIR GroveFHIRScheduler GroveFileFormats GroveFirebase GroveFoundation GroveHealthKit GroveHealthKitFHIR GroveLLM GroveLegacyIdentifiers GroveLicense GroveLocation GroveNetworking GroveNotifications GroveOnboarding GroveQuestionnaire GroveScheduler GroveSensorKit GroveSensorKitFHIR GroveSpeech GroveStorage GroveStudy GroveViews ThreadLocal XCTHealthKit RuntimeAssertions XCTestExtensions"
 
 test_targets_for() {
   python3 - "$1" "$2" <<'PY'
@@ -111,6 +111,7 @@ platforms_for() { case "$1" in
     GroveContact) echo "iOS" ;;
     GroveDevices) echo "iOS macOS macCatalyst visionOS" ;;
     GroveFHIR) echo "iOS macOS" ;;
+    GroveFHIRScheduler) echo "iOS macOS watchOS" ;;
     GroveFileFormats) echo "iOS watchOS visionOS tvOS macOS" ;;
     GroveFirebase) echo "iOS" ;;
     GroveFoundation) echo "iOS macOS macCatalyst watchOS visionOS tvOS" ;;
@@ -178,6 +179,24 @@ for rt, devs in json.load(sys.stdin)["devices"].items():
   fi
   xcrun simctl bootstatus "$udid" -b
   return 0
+}
+
+# Runs a test command, inside the Firestore emulator if the package's UI tests have a Firebase configuration.
+# Unit tests that need the emulator find it in the environment, and are skipped if it isn't there.
+with_firestore_emulator() { # <package> <command...>
+  local uidir="Tests/${1}Tests/UITests"
+  shift
+  if [ ! -f "$uidir/firebase.json" ]; then
+    "$@"
+  elif command -v firebase >/dev/null || [ -n "${GITHUB_ACTIONS:-}" ]; then
+    # The emulator writes its logs into the current directory. xcodebuild hands variables with this prefix to the tests, without the prefix.
+    ( root="$PWD"; cd "$uidir" \
+      && firebase emulators:exec --only firestore \
+        "cd $(printf '%q' "$root") && TEST_RUNNER_FIRESTORE_EMULATOR_HOST=\$FIRESTORE_EMULATOR_HOST $(printf '%q ' "$@")" )
+  else
+    echo "::warning::firebase-tools isn't installed, so the tests that need the Firestore emulator are skipped."
+    "$@"
+  fi
 }
 
 run() { # <package> <platform> [mode: "ui"]
@@ -268,7 +287,7 @@ run() { # <package> <platform> [mode: "ui"]
       part_path="$RUNNER_TEMP/$part"
     fi
     rm -rf "$part" "$part_path"
-    xcodebuild test \
+    with_firestore_emulator "$1" xcodebuild test \
       -scheme Grove-Tests \
       -testPlan "$1" \
       -only-testing:"$tt" \

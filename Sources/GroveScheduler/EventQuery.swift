@@ -54,6 +54,8 @@ public struct EventQuery {
     fileprivate final class Storage {
         var viewUpdate: UInt64 = 0
         @ObservationIgnored var cancelable: AnyCancellable?
+        // periphery:ignore - holding it keeps the subscription alive
+        @ObservationIgnored var movedTasksCancelable: AnyCancellable?
 
         @ObservationIgnored var fetchedEvents: [Event] = []
         @ObservationIgnored var fetchedIdentifiers: Set<PersistentIdentifier> = []
@@ -140,6 +142,12 @@ extension EventQuery: DynamicProperty {
             do {
                 storage.cancelable = try scheduler.sinkDidSavePublisher { [storage] _ in
                     storage.viewUpdate &+= 1
+                }
+                storage.movedTasksCancelable = scheduler.movedTasksDidChange.sink { [storage] in
+                    // It is only sent on the main actor.
+                    MainActor.assumeIsolated {
+                        storage.viewUpdate &+= 1
+                    }
                 }
             } catch {
                 binding.fetchError = error

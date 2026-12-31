@@ -219,7 +219,10 @@ extension FirestoreDataStorageTests {
         let documentsURL = try XCTUnwrap(
             URL(string: "http://localhost:8080/v1/projects/grovefirebaseuitests/databases/(default)/documents/")
         )
-        let (data, response) = try await URLSession.shared.data(from: documentsURL)
+        // The security rules don't apply to the owner. They only allow listing the documents of a known collection.
+        var request = URLRequest(url: documentsURL)
+        request.addValue("Bearer owner", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
 
         guard let urlResponse = response as? HTTPURLResponse,
               200...299 ~= urlResponse.statusCode else {

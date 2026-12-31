@@ -47,6 +47,9 @@
             reference = "container:Tests/TestPlans/GroveFHIR.xctestplan">
          </TestPlanReference>
          <TestPlanReference
+            reference = "container:Tests/TestPlans/GroveFHIRScheduler.xctestplan">
+         </TestPlanReference>
+         <TestPlanReference
             reference = "container:Tests/TestPlans/GroveFileFormats.xctestplan">
          </TestPlanReference>
          <TestPlanReference

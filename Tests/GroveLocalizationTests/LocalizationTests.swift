@@ -144,6 +144,15 @@ struct LocalizationTests {
         #expect(LocalizationKey(locale: .init(identifier: "en-GB"))?.description == "en-GB")
         #expect(LocalizationKey(locale: .init(identifier: "en-DE"))?.description == "en-DE")
         #expect(LocalizationKey(locale: .init(identifier: "es_DE"))?.description == "es-DE")
+        // The script is only written if it isn't the usual one.
+        for (identifier, description) in [
+            "zh-Hant-TW": "zh-TW", "zh-HK": "zh-HK", "zh-Hans-HK": "zh-Hans-HK", "zh_CN": "zh-CN", "sr-RS": "sr-RS", "sr-Latn-RS": "sr-Latn-RS",
+            "pa-PK": "pa-PK", "pt-BR": "pt-BR"
+        ] {
+            let key = LocalizationKey(locale: Locale(identifier: identifier))
+            #expect(key?.description == description)
+            #expect(key.flatMap { LocalizationKey($0.description) } == key)
+        }
     }
     
     @Test

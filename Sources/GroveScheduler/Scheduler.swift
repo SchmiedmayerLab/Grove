@@ -73,6 +73,9 @@ import SwiftUI
 /// ### Query Events
 /// - ``queryEvents(for:predicate:)``
 ///
+/// ### Going back from another scheduler
+/// - ``showMovedTasksAgain()``
+///
 /// ### Permanently delete a Task version
 /// - ``deleteTasks(_:)-(Collection<Task>)``
 /// - ``deleteTasks(_:)-(Task...)``
@@ -190,6 +193,18 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
     /// Observer closures that are called in response to new ``Outcome``s being added to the Scheduler.
     /// - Note: the `UUID` only serves as a means of identifying the individual closures, so that we can remove them upon termination
     private var outcomeObservers: [UUID: @MainActor (Outcome) -> Void] = [:]
+    /// The tasks that another scheduler shows now.
+    package private(set) var movedTasks = MovedTasks()
+    /// The ids of the tasks that had moved before the app was started. They haven't had any events since then that a screen could still show.
+    package private(set) var tasksMovedBeforeStart: Set<String> = []
+    /// Whether there is a record of moved tasks that couldn't be read when the app started.
+    private var hasUnreadableMovedTasks = false
+    private let movedTasksSubject = PassthroughSubject<Void, Never>()
+    /// Sends a value when ``movedTasks`` changes, which changes nothing in the database.
+    var movedTasksDidChange: some Publisher<Void, Never> {
+        movedTasksSubject
+    }
+
     /// Creates a new Scheduler, using on-disk persistence.
     nonisolated public convenience init() {
         self.init(persistence: .onDisk)
@@ -208,6 +223,12 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
                 // option that leaves the user's data recoverable on a later launch.
                 _container = .failure(DataError.invalidContainer(SchedulerStorageUnavailableError()))
                 return
+            }
+            do {
+                movedTasks = try MovedTasks(in: directory)
+                tasksMovedBeforeStart = movedTasks.ids
+            } catch {
+                hasUnreadableMovedTasks = true
             }
             let iOS26MigrationFlagUrl = directory.appending(component: Self.didPerformIOS26MigrationFlagFilename)
             if fileManager.itemExists(at: persistentStorageUrl) {
@@ -690,6 +711,7 @@ extension Scheduler {
     /// - Returns: The list of events that occurred in the given date `range` for tasks that fulfill the provided `taskPredicate` returned as a list that is sorted by the events
     ///     ``Event/occurrence`` in ascending order.
     public func queryEvents(for range: Range<Date>, predicate taskPredicate: Predicate<Task> = .true) throws -> [Event] {
+        let taskPredicate = withoutMovedTasks(taskPredicate)
         let tasks = try queryTasks(for: range, predicate: taskPredicate)
         let outcomes = try queryOutcomes(for: range, predicate: taskPredicate)
         return assembleEvents(for: range, tasks: tasks, outcomes: outcomes)
@@ -713,6 +735,9 @@ extension Scheduler {
     /// Query all upcoming events for a specific task version, in a specific time period.
     public func queryEvents(for task: Task, in range: Range<Date>) throws -> [Event] {
         let taskId = task.id
+        guard !movedTasks.ids.contains(taskId) else {
+            return []
+        }
         let outcomes = try queryOutcomes(for: range, predicate: #Predicate { $0.id == taskId })
         return assembleEvents(for: range, tasks: CollectionOfOne(task), outcomes: outcomes)
     }
@@ -817,6 +842,7 @@ extension Scheduler {
     }
 
     func queryEventsAnchor(for range: Range<Date>, predicate taskPredicate: Predicate<Task> = .true) throws -> Set<PersistentIdentifier> {
+        let taskPredicate = withoutMovedTasks(taskPredicate)
         let taskIdentifier = try queryTaskIdentifiers(with: Task.inRangePredicate(for: range), combineWith: taskPredicate)
         let outcomeIdentifiers = try queryOutcomeIdentifiers(for: range, predicate: taskPredicate)
 
@@ -878,7 +904,7 @@ extension Scheduler {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Scheduler {
     func hasTasksWithNotifications(for range: PartialRangeFrom<Date>) throws -> Bool {
-        let rangePredicate = Task.inPartialRangeFromPredicate(for: range)
+        let rangePredicate = withoutMovedTasks(Task.inPartialRangeFromPredicate(for: range))
         var descriptor = FetchDescriptor<Task>(
             predicate: #Predicate { task in
                 rangePredicate.evaluate(task) && task.scheduleNotifications
@@ -950,6 +976,73 @@ extension Scheduler {
             }
         )
         return try Set(context.fetchIdentifiers(descriptor))
+    }
+}
+
+
+// MARK: Moved Tasks
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension Scheduler {
+    /// Shows all tasks again that have moved to another scheduler.
+    ///
+    /// This scheduler leaves out tasks that were moved with `GroveSchedulerMigration`, in all later versions of the app. If a release has to go back to this
+    /// scheduler, call this when the app starts, register the tasks here again, and don't move them.
+    ///
+    /// - Important: Moved tasks are deleted the next time that the app starts, together with what the user has done. This only shows what is still there. An app
+    ///     can still get them with ``queryTasks(for:predicate:sortBy:fetchLimit:prefetchOutcomes:)-(ClosedRange<Date>,_,_,_,_)`` until then, and must not keep them.
+    public func showMovedTasksAgain() throws {
+        try updateMovedTasks { $0.removeAll() }
+    }
+
+    /// Changes which tasks another scheduler shows, and updates the events and the notifications of this one.
+    ///
+    /// - Returns: The new record.
+    /// - Throws: An error if this can't be stored, or if the existing record can't be read. Nothing changes then.
+    @discardableResult
+    package func updateMovedTasks(_ update: (inout MovedTasks) -> Void = { _ in }) throws -> MovedTasks {
+        var updated = movedTasks
+        if hasUnreadableMovedTasks, case .onDisk(let directory) = persistence {
+            updated = try MovedTasks(in: directory)
+        }
+        update(&updated)
+        if updated != movedTasks, case .onDisk(let directory) = persistence {
+            try updated.write(to: directory)
+        }
+        hasUnreadableMovedTasks = false
+        let hasSameTasks = updated.ids == movedTasks.ids
+        movedTasks = updated
+        tasksMovedBeforeStart.formIntersection(updated.ids)
+        if !hasSameTasks {
+            movedTasksSubject.send()
+            manuallyScheduleNotificationRefresh()
+        }
+        return updated
+    }
+
+    /// Deletes everything that this scheduler has recorded. Moved tasks stay hidden, also if the app registers them again.
+    package func deleteAllData() throws {
+        try deleteAllVersions(of: context.fetch(FetchDescriptor<Task>(predicate: #Predicate { $0.previousVersion == nil })))
+        try updateMovedTasks { $0.removeOutcomes() }
+    }
+
+    /// Deletes tasks with all of their versions and outcomes, and saves this right away.
+    ///
+    /// - Parameter tasks: The first version of each task.
+    package func deleteAllVersions(of tasks: [Task]) throws {
+        try deleteTasks(tasks)
+        try context.save()
+    }
+
+    /// Lets a predicate leave out moved tasks. It stays as it is if nothing has moved.
+    private func withoutMovedTasks(_ predicate: Predicate<Task>) -> Predicate<Task> {
+        let moved = Array(movedTasks.ids)
+        guard !moved.isEmpty else {
+            return predicate
+        }
+        return #Predicate { task in
+            !moved.contains(task.id) && predicate.evaluate(task)
+        }
     }
 }
 

@@ -42,6 +42,12 @@
             "value" : "Unexpected error occurred!"
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha producido un error inesperado."
+          }
+        },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",

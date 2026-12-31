@@ -12,5 +12,5 @@ import SwiftSyntaxMacros
 
 @main
 struct GroveSchedulerMacros: CompilerPlugin {
-    var providingMacros: [any Macro.Type] = [UserStorageEntryMacro.self]
+    var providingMacros: [any Macro.Type] = [UserInfoEntryMacro.self, UserStorageEntryMacro.self]
 }

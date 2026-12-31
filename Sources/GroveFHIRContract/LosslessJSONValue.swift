@@ -42,7 +42,7 @@ private struct ExactNumber: Equatable {
 /// guide's reference comparator decides over code points: strings compare scalar by scalar, so canonically equivalent
 /// spellings such as `U+00E9` and `e U+0301` are different content, and nothing is normalized. The parser refuses a
 /// member name with a scalar above U+007F, as `grove-canonical-json-v0` does, so `String` keys compare bytewise and it
-/// refuses exactly the duplicates the guide's reference parser refuses.
+/// refuses exactly the duplicates the guide's reference parser refuses. A document that isn't FHIR can allow any name.
 package indirect enum LosslessJSONValue: Equatable, Sendable {
     case object([String: LosslessJSONValue])
     case array([LosslessJSONValue])
@@ -71,13 +71,15 @@ extension LosslessJSONValue {
         ]
 
         let bytes: Span<UInt8>
+        let allowsAnyMemberName: Bool
         var index = 0
 
         var isAtEnd: Bool { index >= bytes.count }
 
         @_lifetime(copy bytes)
-        init(_ bytes: Span<UInt8>) {
+        init(_ bytes: Span<UInt8>, allowsAnyMemberName: Bool) {
             self.bytes = bytes
+            self.allowsAnyMemberName = allowsAnyMemberName
         }
 
         mutating func skipWhitespace() {
@@ -125,7 +127,7 @@ extension LosslessJSONValue {
                     throw .invalidJSON
                 }
                 let key = try string()
-                guard key.utf8.allSatisfy({ $0 < 0x80 }) else {
+                guard allowsAnyMemberName || key.utf8.allSatisfy({ $0 < 0x80 }) else {
                     throw .nonASCIIMemberName
                 }
                 skipWhitespace()
@@ -325,11 +327,15 @@ extension LosslessJSONValue {
         }
     }
 
-    package init(parsing data: Data) throws(ParseError) {
+    /// - Parameters:
+    ///   - data: The document.
+    ///   - allowsAnyMemberName: Whether the names of members can contain scalars above U+007F. An object still can't have two names that Unicode considers the
+    ///       same, such as `U+00E9` and `e U+0301`.
+    package init(parsing data: Data, allowsAnyMemberName: Bool = false) throws(ParseError) {
         guard !data.starts(with: [0xEF, 0xBB, 0xBF]) else {
             throw .byteOrderMark
         }
-        var parser = Parser(data.span)
+        var parser = Parser(data.span, allowsAnyMemberName: allowsAnyMemberName)
         let value = try parser.value()
         parser.skipWhitespace()
         guard parser.isAtEnd else {
@@ -349,7 +355,7 @@ extension LosslessJSONValue {
     /// Whether `kept`, the FHIR model's encoding of what it decoded from this document, states the same content: the
     /// same members, elements and scalars, with numbers compared by their exact value, as the model rewrites a decimal
     /// lexeme such as `72.0` but must not round a value or rewrite any other scalar.
-    func isKept(as kept: LosslessJSONValue) -> Bool {
+    package func isKept(as kept: LosslessJSONValue) -> Bool {
         matches(kept) { given, kept in
             given == kept || ExactNumber(given).map { $0 == ExactNumber(kept) } ?? false
         }
@@ -360,7 +366,10 @@ extension LosslessJSONValue {
         switch (self, other) {
         case let (.object(lhs), .object(rhs)):
             lhs.count == rhs.count && lhs.allSatisfy { name, value in
-                rhs[name].map { value.matches($0, numbers: sameNumber) } ?? false
+                // A dictionary also finds a name with other scalars that Unicode considers the same.
+                rhs.index(forKey: name).map { index in
+                    rhs[index].key.utf8.elementsEqual(name.utf8) && value.matches(rhs[index].value, numbers: sameNumber)
+                } ?? false
             }
         case let (.array(lhs), .array(rhs)):
             lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { $0.matches($1, numbers: sameNumber) }

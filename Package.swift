@@ -161,6 +161,8 @@ var dependencies: [Package.Dependency] = [
     // `.upToNextMinor` intentionally admits only compatible 0.9.x fixes; lowered watchOS 8 builds still
     // exclude FHIRModels as documented above.
     .package(url: "https://github.com/apple/FHIRModels.git", .upToNextMinor(from: "0.9.4")),
+    // Uses the SQLite of the system, so building on Linux needs the package libsqlite3-dev.
+    .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.1"),
     .package(url: "https://github.com/PhoneNumberKit/PhoneNumberKit.git", from: "5.0.0"),
     .package(url: "https://github.com/apple/swift-algorithms.git", from: "1.2.1"),
     .package(url: "https://github.com/apple/swift-async-algorithms.git", from: "1.1.3"),
@@ -239,6 +241,10 @@ var products: [Product] = [
     .library(name: "GroveFHIR", targets: ["GroveFHIR"]),
     .library(name: "GroveFHIRMockPatients", targets: ["GroveFHIRMockPatients"]),
     .library(name: "GroveProviderFHIR", targets: ["GroveProviderFHIR"]),
+    // MARK: GroveFHIRScheduler
+    .library(name: "GroveFHIRScheduler", targets: ["GroveFHIRScheduler"]),
+    .library(name: "GroveFHIRSchedulerUI", targets: ["GroveFHIRSchedulerUI"]),
+    .library(name: "GroveFHIRStudy", targets: ["GroveFHIRStudy"]),
     // MARK: GroveFileFormats
     .library(name: "EDFFormat", targets: ["EDFFormat"]),
     // MARK: GroveFoundation
@@ -311,6 +317,7 @@ var products: [Product] = [
 #if canImport(Darwin)
 products += [
     // MARK: GroveScheduler
+    .library(name: "GroveSchedulerMigration", targets: ["GroveSchedulerMigration"]),
     .library(name: "GroveSchedulerUI", targets: ["GroveSchedulerUI"]),
     // MARK: GroveStudy
     .library(name: "GroveStudy", targets: ["GroveStudy"]),
@@ -319,7 +326,8 @@ products += [
     .library(name: "GroveFirebaseConfiguration", targets: ["GroveFirebaseConfiguration"]),
     .library(name: "GroveFirestore", targets: ["GroveFirestore"]),
     .library(name: "GroveFirebaseStorage", targets: ["GroveFirebaseStorage"]),
-    .library(name: "GroveFirebaseAccountStorage", targets: ["GroveFirebaseAccountStorage"])
+    .library(name: "GroveFirebaseAccountStorage", targets: ["GroveFirebaseAccountStorage"]),
+    .library(name: "GroveFirebaseFHIRScheduler", targets: ["GroveFirebaseFHIRScheduler"])
 ]
 #endif
 
@@ -854,6 +862,145 @@ var targets: [Target] = [
             "GroveHealthKitFHIR"
         ],
         exclude: testTargetExcludes("GroveFHIRTests", additional: ["UITests"]),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    // MARK: GroveFHIRStore
+    // It isn't a product, because only the scheduler uses it so far.
+    .target(
+        name: "GroveFHIRStore",
+        dependencies: [
+            .product(name: "GRDB", package: "GRDB.swift"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveFHIRStoreTests",
+        dependencies: [
+            .target(name: "GroveFHIRStore"),
+            .product(name: "GRDB", package: "GRDB.swift"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    // MARK: GroveFHIRScheduler
+    .target(
+        name: "GroveFHIRScheduler",
+        dependencies: [
+            .target(name: "Grove"),
+            .target(name: "GroveFoundation"),
+            .target(name: "GroveLocalization"),
+            .target(
+                name: "GroveNotifications",
+                condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS])
+            ),
+            .target(name: "GroveFHIRContract"),
+            .target(name: "GroveFHIRStore"),
+            .target(name: "FHIRModelsExtensions"),
+            .target(name: "GroveSchedulerMacros"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
+            .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
+        ],
+        exclude: targetExcludes("GroveFHIRScheduler"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .target(
+        name: "GroveFHIRSchedulerUI",
+        dependencies: [
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveViews")
+        ],
+        exclude: targetExcludes("GroveFHIRSchedulerUI"),
+        resources: [
+            .process("Resources")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    // Checks that every backend has to pass. It isn't a product, because apps can't write their own backends yet.
+    .target(
+        name: "GroveFHIRSchedulerTesting",
+        dependencies: [
+            .target(name: "GroveFHIRScheduler"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveFHIRSchedulerTests",
+        dependencies: [
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveFHIRSchedulerTesting"),
+            .target(name: "GroveFHIRContract"),
+            .target(name: "GroveFHIRStore"),
+            .target(name: "GroveLocalization"),
+            .target(
+                name: "GroveNotifications",
+                condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS])
+            ),
+            .target(name: "GroveTesting"),
+            .product(name: "GRDB", package: "GRDB.swift"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
+        exclude: testTargetExcludes("GroveFHIRSchedulerTests", additional: ["UITests"]),
+        resources: [
+            .process("Resources")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveFHIRSchedulerUITests",
+        dependencies: [
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveFHIRSchedulerUI"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .target(
+        name: "GroveFHIRStudy",
+        dependencies: { () -> [Target.Dependency] in
+            var deps: [Target.Dependency] = [
+                .target(name: "GroveFHIRScheduler"),
+                .target(name: "GroveFoundation"),
+                .target(name: "GroveScheduler"),
+                .target(name: "GroveStudyDefinition")
+            ]
+            #if canImport(Darwin)
+            deps.append(.target(name: "GroveSchedulerMigration"))
+            #endif
+            return deps
+        }(),
+        exclude: targetExcludes("GroveFHIRStudy"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveFHIRStudyTests",
+        dependencies: { () -> [Target.Dependency] in
+            var deps: [Target.Dependency] = [
+                .target(name: "GroveFHIRScheduler"),
+                .target(name: "GroveFHIRSchedulerTesting"),
+                .target(name: "GroveFHIRStudy"),
+                .target(name: "GroveScheduler"),
+                .target(name: "GroveStudyDefinition")
+            ]
+            #if canImport(Darwin)
+            deps += [
+                .target(name: "GroveSchedulerMigration"),
+                .target(name: "GroveStudy"),
+                .target(name: "GroveTesting")
+            ]
+            #endif
+            return deps
+        }(),
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
@@ -1518,6 +1665,16 @@ var targets: [Target] = [
         plugins: [] + defaultPlugins
     ),
     // MARK: GroveScheduler
+    .macro(
+        name: "GroveSchedulerMacros",
+        dependencies: [
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftDiagnostics", package: "swift-syntax")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     .target(
         name: "GroveScheduler",
         dependencies: { () -> [Target.Dependency] in
@@ -1840,17 +1997,6 @@ var targets: [Target] = [
 #if canImport(Darwin)
 targets += [
     // MARK: GroveScheduler
-    .macro(
-        name: "GroveSchedulerMacros",
-        dependencies: [
-            .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
-            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-            .product(name: "SwiftDiagnostics", package: "swift-syntax")
-        ],
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    // MARK: GroveScheduler
     .target(
         name: "GroveSchedulerUI",
         dependencies: [
@@ -1860,6 +2006,32 @@ targets += [
         exclude: targetExcludes("GroveSchedulerUI"),
         resources: [
             .process("Resources")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    // MARK: GroveScheduler
+    .target(
+        name: "GroveSchedulerMigration",
+        dependencies: [
+            .target(name: "Grove"),
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveScheduler"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
+        exclude: targetExcludes("GroveSchedulerMigration"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveSchedulerMigrationTests",
+        dependencies: [
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveFHIRSchedulerTesting"),
+            .target(name: "GroveScheduler"),
+            .target(name: "GroveSchedulerMigration"),
+            .target(name: "GroveTesting"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
@@ -2005,6 +2177,22 @@ targets += [
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
+    .target(
+        name: "GroveFirebaseFHIRScheduler",
+        dependencies: [
+            .product(
+                name: "FirebaseFirestore",
+                package: "firebase-ios-sdk",
+                condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS])
+            ),
+            .target(name: "GroveFoundation"),
+            .target(name: "GroveFHIRContract"),
+            .target(name: "GroveFHIRScheduler")
+        ],
+        exclude: targetExcludes("GroveFirebaseFHIRScheduler"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     .testTarget(
         name: "GroveFirebaseTests",
         dependencies: [
@@ -2013,6 +2201,23 @@ targets += [
             .target(name: "GroveFirestore")
         ],
         exclude: testTargetExcludes("GroveFirebaseTests", additional: ["UITests"]),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveFirebaseFHIRSchedulerTests",
+        dependencies: [
+            .product(
+                name: "FirebaseFirestore",
+                package: "firebase-ios-sdk",
+                condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS])
+            ),
+            .target(name: "GroveFHIRContract"),
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveFHIRSchedulerTesting"),
+            .target(name: "GroveFirebaseFHIRScheduler"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     )

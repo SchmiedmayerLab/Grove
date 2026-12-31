@@ -70,10 +70,7 @@ public final class StudyManager: Module, EnvironmentAccessible, Sendable {
     }()
     
     /// The prefix used for GroveScheduler Tasks created for study component schedules.
-    ///
-    /// Deliberately carries no vendor name: this is a primary key in the scheduler store, and every
-    /// outcome a participant records hangs off a row keyed by it.
-    static let studyComponentTaskIdPrefix = "studyComponentTask."
+    static let studyComponentTaskIdPrefix = StudyDefinition.schedulerTaskIDPrefix
     
     /// The schema of the database the ``StudyManager`` stores its enrollments in.
     nonisolated static var modelSchema: Schema {
@@ -633,7 +630,7 @@ extension StudyManager {
     }
     
     private func taskId(for schedule: StudyDefinition.ComponentSchedule, in studyBundle: StudyBundle) -> String {
-        "\(taskIdPrefix(for: studyBundle)).\(schedule.componentId).\(schedule.id)"
+        studyBundle.studyDefinition.schedulerTaskID(of: schedule)
     }
     
     // MARK: Study Enrollment

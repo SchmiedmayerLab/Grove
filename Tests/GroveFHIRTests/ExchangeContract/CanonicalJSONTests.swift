@@ -32,6 +32,16 @@ struct CanonicalJSONTests {
         }
     }
 
+    @Test("A document that isn't FHIR can allow any member name")
+    func anyMemberName() throws {
+        let value = try LosslessJSONValue(parsing: Data(#"{"\u00e9":1,"b":{"\u212a":2}}"#.utf8), allowsAnyMemberName: true)
+        #expect(value == .object(["\u{E9}": .number("1"), "b": .object(["\u{212A}": .number("2")])]))
+        #expect(String(decoding: value.canonicalBytes(), as: UTF8.self) == "{\"b\":{\"\u{212A}\":2},\"\u{E9}\":1}")
+        // Unicode considers these names the same, but they aren't.
+        #expect(try value != LosslessJSONValue(parsing: Data(#"{"e\u0301":1,"b":{"\u212a":2}}"#.utf8), allowsAnyMemberName: true))
+        #expect(try value != LosslessJSONValue(parsing: Data(#"{"\u00e9":1,"b":{"K":2}}"#.utf8), allowsAnyMemberName: true))
+    }
+
     @Test("A repeated member name is refused, whatever its value and however it is spelled")
     func duplicateMembers() {
         for text in [#"{"a":1,"a":1}"#, #"{"a":1,"a":2}"#, #"{"a":1,"\u0061":2}"#] {

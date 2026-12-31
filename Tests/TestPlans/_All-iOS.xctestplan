@@ -39,6 +39,34 @@
       }
     },
     {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveFHIRSchedulerTests",
+        "name": "GroveFHIRSchedulerTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveFHIRSchedulerUITests",
+        "name": "GroveFHIRSchedulerUITests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveFHIRStoreTests",
+        "name": "GroveFHIRStoreTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveFHIRStudyTests",
+        "name": "GroveFHIRStudyTests"
+      }
+    },
+    {
       "target" : {
         "containerPath" : "container:",
         "identifier" : "GroveHealthKitFHIRTests",
@@ -106,6 +134,13 @@
         "containerPath": "container:",
         "identifier": "GroveFHIRTests",
         "name": "GroveFHIRTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveFirebaseFHIRSchedulerTests",
+        "name": "GroveFirebaseFHIRSchedulerTests"
       }
     },
     {
@@ -197,6 +232,13 @@
         "containerPath": "container:",
         "identifier": "GroveQuestionnaireTests",
         "name": "GroveQuestionnaireTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveSchedulerMigrationTests",
+        "name": "GroveSchedulerMigrationTests"
       }
     },
     {

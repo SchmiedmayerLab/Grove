@@ -24,12 +24,16 @@ builder:
         - GroveFHIRContract
         - GroveFHIRMockPatients
         - GroveProviderFHIR
+        - GroveFHIRScheduler
+        - GroveFHIRSchedulerUI
+        - GroveFHIRStudy
         - EDFFormat
         - GroveFirebaseAccount
         - GroveFirebaseConfiguration
         - GroveFirestore
         - GroveFirebaseStorage
         - GroveFirebaseAccountStorage
+        - GroveFirebaseFHIRScheduler
         - GroveFoundation
         - GroveLocalization
         - ThreadLocal
@@ -77,5 +81,6 @@ builder:
         - RuntimeAssertionsTesting
         - XCTestApp
         - XCTestExtensions
+        - GroveSchedulerMigration
         - GroveSchedulerUI
         - GroveStudy

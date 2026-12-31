@@ -56,7 +56,10 @@ public import Foundation
 @available(iOS 18, macOS 15, watchOS 11, *)
 public struct Schedule: Sendable {
     /// The start date (inclusive).
-    private var startDate: Date
+    ///
+    /// For an event that takes the whole day, this is midnight in the time zone in which the device was when the task was created. ``start`` moves it to
+    /// midnight in the current time zone, which can be on the day before.
+    package private(set) var startDate: Date
     /// The duration of a single occurrence.
     ///
     /// We need a separate storage container as SwiftData cannot store values of type `Swift.Duration`.

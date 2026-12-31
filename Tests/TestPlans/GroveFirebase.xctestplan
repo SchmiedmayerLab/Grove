@@ -35,6 +35,11 @@
         "containerPath" : "container:",
         "identifier" : "GroveFirebaseAccountStorage",
         "name" : "GroveFirebaseAccountStorage"
+      },
+      {
+        "containerPath" : "container:",
+        "identifier" : "GroveFirebaseFHIRScheduler",
+        "name" : "GroveFirebaseFHIRScheduler"
       }
     ]
     }
@@ -45,6 +50,13 @@
           "containerPath" : "container:",
           "identifier" : "GroveFirebaseTests",
           "name" : "GroveFirebaseTests"
+        }
+      },
+      {
+        "target" : {
+          "containerPath" : "container:",
+          "identifier" : "GroveFirebaseFHIRSchedulerTests",
+          "name" : "GroveFirebaseFHIRSchedulerTests"
         }
       }
   ],

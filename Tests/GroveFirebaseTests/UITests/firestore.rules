@@ -1,0 +1,113 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isUser(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // MARK: FHIR scheduler
+
+    // The rules that the documentation of GroveFirebaseFHIRScheduler tells apps to use.
+    function schedulerCreates(resourceType, status, id) {
+      return request.resource.data.resourceType == resourceType
+        && request.resource.data.id == id
+        && request.resource.data.status == status;
+    }
+
+    // The user has done an occurrence, or has skipped it.
+    function schedulerCreatesTask(id) {
+      return schedulerCreates('Task', 'completed', id) || schedulerCreates('Task', 'cancelled', id);
+    }
+
+    // Firestore sends a write again if the connection breaks before the answer arrives. The repeated write changes nothing.
+    function schedulerRepeatsWrite() {
+      return request.resource.data == resource.data;
+    }
+
+    function schedulerChangesOnly(before, after, fields) {
+      return after.diff(before).affectedKeys().hasOnly(fields);
+    }
+
+    function schedulerAddsEndedBy(before, after) {
+      return after == before
+        || (after.size() == before.size() + 1
+          && (before.size() == 0 || after[0:before.size()] == before)
+          && after[before.size()].url == 'https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-ended-by');
+    }
+
+    function schedulerChangesOnlyLastDay(before, after) {
+      return schedulerChangesOnly(before, after, ['repeat'])
+        && schedulerChangesOnly(before.repeat, after.repeat, ['boundsPeriod'])
+        && schedulerChangesOnly(before.repeat.boundsPeriod, after.repeat.boundsPeriod, ['end'])
+        && after.repeat.boundsPeriod.end is string;
+    }
+
+    function schedulerEndsVersion(before, after) {
+      return before.status == 'active'
+        && schedulerChangesOnly(before, after, ['status', 'occurrenceTiming', 'extension'])
+        && schedulerAddsEndedBy(before.get('extension', []), after.get('extension', []))
+        && (after.status == 'revoked' && schedulerChangesOnlyLastDay(before.occurrenceTiming, after.occurrenceTiming)
+          || after.status == 'entered-in-error' && after.occurrenceTiming == before.occurrenceTiming);
+    }
+
+    function schedulerUndoesTask(before, after) {
+      return before.status in ['completed', 'cancelled']
+        && after.status == 'entered-in-error'
+        && after.lastModified is string
+        && schedulerChangesOnly(before, after, ['status', 'lastModified']);
+    }
+
+    match /users/{userId}/schedulerServiceRequests/{id} {
+      allow read: if isUser(userId);
+      allow create: if isUser(userId) && schedulerCreates('ServiceRequest', 'active', id);
+      allow update: if isUser(userId) && (schedulerRepeatsWrite() || schedulerEndsVersion(resource.data, request.resource.data));
+    }
+
+    match /users/{userId}/schedulerTasks/{id} {
+      allow read: if isUser(userId);
+      allow create: if isUser(userId) && schedulerCreatesTask(id);
+      allow update: if isUser(userId) && (schedulerRepeatsWrite() || schedulerUndoesTask(resource.data, request.resource.data));
+    }
+
+    // MARK: Other tests
+
+    // The general rules for the data of a user, as the documentation of GroveFirebaseFHIRScheduler describes them.
+    match /users/{userId} {
+      allow read, write: if isUser(userId);
+    }
+
+    match /users/{userId}/{collectionName}/{document=**} {
+      allow read, write: if isUser(userId)
+        && !(collectionName in ['schedulerServiceRequests', 'schedulerTasks']);
+    }
+
+    // The emulator tests of the scheduler run without an account. The names of their users say what they may do, and a server can lock them out.
+    function isReadable(userId) {
+      return !userId.matches('unreadable.*') && !exists(/databases/$(database)/documents/testUsers/$(userId));
+    }
+
+    match /testUsers/{userId}/schedulerServiceRequests/{id} {
+      allow read: if isReadable(userId);
+      allow create: if schedulerCreates('ServiceRequest', 'active', id) && !userId.matches('readonly.*');
+      allow update: if schedulerRepeatsWrite() || schedulerEndsVersion(resource.data, request.resource.data);
+    }
+
+    match /testUsers/{userId}/schedulerTasks/{id} {
+      allow read: if isReadable(userId);
+      allow create: if schedulerCreatesTask(id) && !userId.matches('readonly.*');
+      allow update: if schedulerRepeatsWrite() || schedulerUndoesTask(resource.data, request.resource.data);
+    }
+
+    match /Test/{id} {
+      allow read, write: if true;
+    }
+  }
+}

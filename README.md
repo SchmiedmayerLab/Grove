@@ -177,6 +177,9 @@ You can learn more about modules in the [`Module`](Sources/Grove/Grove.docc/Modu
 
 For more information, see the [Grove documentation catalog](Sources/Grove/Grove.docc/Grove.md).
 
+Design documents describe parts of Grove whose data or behavior has to stay compatible across platforms and versions.
+Read them before you change those parts: [FHIR scheduler](docs/fhir-scheduler/README.md) (not implemented yet).
+
 ## Contributing
 
 Contributions to this project are welcome. Please make sure to read the [contribution guide](Sources/Grove/Grove.docc/Contributing-Guide.md), the [contribution guidelines](https://github.com/SchmiedmayerLab/.github/blob/main/CONTRIBUTING.md) and the [contributor covenant code of conduct](https://github.com/SchmiedmayerLab/.github/blob/main/CODE_OF_CONDUCT.md) first. You can find a list of contributors in the [CONTRIBUTORS.md](CONTRIBUTORS.md) file.
