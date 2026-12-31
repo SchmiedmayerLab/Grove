@@ -221,10 +221,16 @@ package struct EnablementPlacement: Sendable {
         try budget.spend()
         let candidates = byItem[question]
         let preceding = try Self.count(of: candidates, before: occurrence, budget: &budget)
+        // Reading the candidate found is a step.
         if preceding > 0 {
+            try budget.spend()
             return candidates[preceding - 1]
         }
         let following = try Self.count(of: candidates, before: occurrences[occurrence].end, budget: &budget)
-        return following < candidates.count ? candidates[following] : nil
+        guard following < candidates.count else {
+            return nil
+        }
+        try budget.spend()
+        return candidates[following]
     }
 }

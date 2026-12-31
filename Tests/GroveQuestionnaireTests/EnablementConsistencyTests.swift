@@ -474,6 +474,29 @@ struct EnablementConsistencyTests {
         #expect(writes > evaluates)
     }
 
+    /// Each reported condition result looks up its source's answers, which is a step of the work left after the evaluation.
+    @Test
+    func reportedConditionResultsAreWork() throws {
+        let condition: JSONObject = ["question": "q", "operator": "exists", "answerBoolean": true]
+        let rules = PairEnableWhenRules(definitions: [
+            Self.item("q", "string"),
+            Self.item("other", "string", adding: ["enableWhen": Array(repeating: condition, count: 5), "enableBehavior": "any"])
+        ])
+        func occurrences(_ steps: Int) -> PairOccurrences {
+            PairOccurrences(
+                rules: rules.compiled,
+                layout: PairLayout(rules),
+                response: [],
+                budget: .init(steps: steps),
+                reportsConditions: true,
+                expression: nil
+            )
+        }
+        let evaluates = try #require((1...1_000).first { !occurrences($0).isTruncated })
+        #expect(throws: EnablementLimit.steps) { try occurrences(evaluates + 4).writtenPaths() }
+        #expect(try occurrences(evaluates + 5).writtenPaths().problems.isEmpty)
+    }
+
     /// Each question of a long chain depends on the one before it; the chain is a cycle once the first depends on the last.
     @Test(arguments: [false, true])
     func longChainsAreCheckedForCycles(isClosed: Bool) throws {

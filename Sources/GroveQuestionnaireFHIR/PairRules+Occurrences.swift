@@ -178,8 +178,9 @@ struct PairOccurrences {
         records[occurrence].answers
     }
 
-    /// The paths of the answers that count, by occurrence, and why parts of the response do not count. Each component and
-    /// each answer written is a step of the work left after the evaluation.
+    /// The paths of the answers that count, by occurrence, and the problems met while reading the answers. Each component
+    /// and each answer written is a step of the work left after the evaluation, and so is each reported condition result,
+    /// which looks up the answers of its source.
     func writtenPaths() throws(EnablementLimit) -> (answers: [[String]], problems: [QuestionnaireEnablement.AnswerProblem]) {
         var budget = remaining
         var answers: [[String]] = []
@@ -196,6 +197,9 @@ struct PairOccurrences {
                 written.append("\(text).answer[\(answer)]")
             }
             answers.append(written)
+        }
+        for results in conditions {
+            try budget.spend(steps: results.count)
         }
         var written: [QuestionnaireEnablement.AnswerProblem] = []
         for problem in problems {

@@ -83,11 +83,12 @@ struct PairEnablementTests {
         answers: [JSONObject],
         status: String = "completed",
         evaluatesExpressions: Bool = true,
-        including extra: Set<ValidationIssue.Code> = []
+        including extra: Set<ValidationIssue.Code> = [],
+        extensions: [JSONObject] = []
     ) throws -> [String] {
         let questionnaire = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: [
             "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/enablement", "version": "1.0.0",
-            "status": "active", "language": "en-US", "item": items
+            "status": "active", "language": "en-US", "item": items, "extension": extensions
         ] as JSONObject))
         let response = try JSONDecoder().decode(ModelsR4.QuestionnaireResponse.self, from: JSONSerialization.data(withJSONObject: [
             "resourceType": "QuestionnaireResponse", "status": status, "language": "en-US", "authored": "2026-08-29T16:00:00Z",
@@ -130,6 +131,93 @@ struct PairEnablementTests {
         #expect(try Self.issues(items, answers: answers).sorted() == [
             "enableWhenEvaluation QuestionnaireResponse.item", "expressionEvaluation QuestionnaireResponse.item"
         ])
+    }
+
+    /// Only an enableWhenExpression reads a primitive element without a value as present; a target constraint reads values
+    /// only, also through the same questionnaire-level variable.
+    @Test
+    func onlyEnablementReadsPrimitivesWithoutValue() throws {
+        let absent: JSONObject = ["extension": [["url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason", "valueCode": "unknown"]]]
+        let fhirPath = { (expression: String) -> JSONObject in ["language": "text/fhirpath", "expression": expression] }
+        let constraint: JSONObject = [
+            "url": "http://hl7.org/fhir/StructureDefinition/targetConstraint",
+            "extension": [
+                ["url": "key", "valueId": "required"],
+                ["url": "severity", "valueCode": "error"],
+                ["url": "human", "valueString": "Required is present"],
+                ["url": "expression", "valueExpression": fhirPath("%isRequired")]
+            ] as [JSONObject]
+        ]
+        let variable: JSONObject = [
+            "url": "http://hl7.org/fhir/StructureDefinition/variable",
+            "valueExpression": ["name": "isRequired", "language": "text/fhirpath", "expression": "%questionnaire.item.where(linkId = 'note').required.exists()"]
+        ]
+        var note = Self.item("note", "string", adding: Self.expression("%isRequired").merging(["_required": absent]) { $1 })
+        note["extension"] = (note["extension"] as? [JSONObject] ?? []) + [constraint]
+        let answers: [JSONObject] = [["linkId": "note", "answer": [["valueString": "text"]]]]
+        let issues = try Self.issues([note], answers: answers, including: [.targetConstraint], extensions: [variable])
+        #expect(issues.count == 1)
+        #expect(issues.allSatisfy { $0.hasPrefix("targetConstraint ") })
+    }
+
+    /// An item with `enableWhen` and an `enableWhenExpression` is decided by its expression, so without an engine its
+    /// enablement is unknown, also in a response in progress.
+    @Test
+    func anItemWithBothKindsOfConditionWaitsForItsExpression() throws {
+        let note = Self.item("note", "string", adding: Self.expression("true").merging([
+            "enableWhen": [["question": "flag", "operator": "=", "answerBoolean": true]]
+        ]) { $1 })
+        let answers: [JSONObject] = [
+            ["linkId": "flag", "answer": [["valueBoolean": false]]], ["linkId": "note", "answer": [["valueString": "text"]]]
+        ]
+        let issues = try Self.issues(
+            [Self.item("flag", "boolean"), note],
+            answers: answers,
+            status: "in-progress",
+            evaluatesExpressions: false,
+            including: [.expressionShape]
+        )
+        #expect(issues == ["expressionShape Questionnaire.item[1]"])
+    }
+
+    /// Items inside a further instance of a group that does not repeat have no occurrence, so their expression is not
+    /// evaluated there.
+    @Test
+    func expressionsInsideARepeatedInstanceAreNotEvaluated() throws {
+        let group = Self.item("group", "group", adding: ["item": [Self.item("note", "string", adding: Self.expression("1"))]])
+        let instance: JSONObject = ["linkId": "group", "item": [["linkId": "note", "answer": [["valueString": "text"]]]]]
+        #expect(try Self.issues([group], answers: [instance, instance]).sorted() == [
+            "enableWhenEvaluation QuestionnaireResponse.item[0].item", "expressionEvaluation QuestionnaireResponse.item[0].item"
+        ])
+    }
+
+    /// A question encloses the items beneath its answers as a group encloses its items.
+    @Test(arguments: [
+        ("closed", false, ["itemDisabled QuestionnaireResponse.item[1]"]),
+        ("closed", true, ["itemDisabled QuestionnaireResponse.item[1]", "itemDisabled QuestionnaireResponse.item[1].answer[0].item[0]"]),
+        ("open", false, ["enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item[1].answer[0].item"])
+    ])
+    func aQuestionEnclosesLikeAGroup(condition: String, isChildPresent: Bool, expected: [String]) throws {
+        let child = Self.item("child", "string", adding: ["required": true])
+        let parent = Self.item("parent", "integer", adding: ["enableWhen": [condition == "open" ? Self.open : Self.closed], "item": [child]])
+        var answer: JSONObject = ["valueInteger": 1]
+        if isChildPresent {
+            answer["item"] = [["linkId": "child", "answer": [["valueString": "text"]]]]
+        }
+        let answers: [JSONObject] = [Self.day, ["linkId": "parent", "answer": [answer]]]
+        #expect(try Self.issues([Self.item("day", "date"), parent], answers: answers).sorted() == expected)
+    }
+
+    /// Each of two sibling definitions with the same linkId has its own enablement; the response's item belongs to the first.
+    @Test
+    func siblingDefinitionsWithOneLinkIDAreSeparate() throws {
+        let items = [
+            Self.item("flag", "boolean"),
+            Self.item("q", "string", adding: ["enableWhen": [["question": "flag", "operator": "=", "answerBoolean": true]]]),
+            Self.item("q", "string")
+        ]
+        let answers: [JSONObject] = [["linkId": "flag", "answer": [["valueBoolean": false]]], ["linkId": "q", "answer": [["valueString": "text"]]]]
+        #expect(try Self.issues(items, answers: answers, evaluatesExpressions: false) == ["itemDisabled QuestionnaireResponse.item[1]"])
     }
 
     /// An empty result disables the item in a response in progress as well.
@@ -336,8 +424,9 @@ struct PairEnablementTests {
     /// Each further condition costs steps in each occurrence: its node while the dependencies are gathered and while it
     /// is evaluated, finding its source twice, looking at whether the source is evaluated, reading the source's state and
     /// the kept comparison, and reading its outcome for `all`. Finding an enclosing source is one step; finding a source
-    /// elsewhere is three: the enclosing item, fetching the source item's occurrences, and searching them.
-    @Test(arguments: [(enclosing: true, steps: 8), (enclosing: false, steps: 12)])
+    /// elsewhere is four: the enclosing item, fetching the source item's occurrences, searching them, and reading the one
+    /// found. The occurrences share one source, so the source's answers are read once, when the comparison is first made.
+    @Test(arguments: [(enclosing: true, steps: 8), (enclosing: false, steps: 14)])
     func everyLookupIsAStep(enclosing: Bool, steps: Int) throws {
         let count = 1_000
         let question = enclosing ? "pick" : "flag"
@@ -367,7 +456,7 @@ struct PairEnablementTests {
             }
             return range.lowerBound
         }
-        #expect(fewestSteps(conditions: 21) - fewestSteps(conditions: 20) == steps * count)
+        #expect(fewestSteps(conditions: 21) - fewestSteps(conditions: 20) == steps * count + 1)
     }
 
     /// An `=` stops at the first answer that equals the value, so it is one step for it.

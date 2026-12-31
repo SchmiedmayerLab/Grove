@@ -99,7 +99,7 @@ let hidden = evaluation.occurrences.filter { $0.reason == .conditionsNotMet }.ma
 ```
 
 It reads the JSON of the Questionnaire and of the answers, so a draft that is not valid FHIR yet can be analyzed too.
-Every condition that cannot be evaluated states its problems, `cycles` lists the items that depend on themselves, and `answerProblems` lists the parts of the answers that do not count.
+Every condition that cannot be evaluated states its problems, `cycles` lists the items that depend on themselves, and `answerProblems` lists the problems met while reading the answers, such as items in the wrong place or values that are not valid FHIR.
 Answers that place too many item instances, or that take too much work to evaluate, throw `tooManyOccurrences`.
 Beside a condition that cannot be evaluated, another one still decides when it holds with `any` or does not hold with `all`; otherwise it is unknown whether the conditions together hold.
 The rules are those of ``PairValidator``.

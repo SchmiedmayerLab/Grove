@@ -171,7 +171,8 @@ public struct QuestionnaireEnablement: Sendable {
         public let url: String?
     }
 
-    /// A part of the answers that does not count.
+    /// A problem met while reading the answers. The part it names does not count, except an invalid value of a fitting
+    /// type, which counts as an answer no condition can compare.
     public struct AnswerProblem: Sendable, Hashable {
         public enum Kind: Sendable, Hashable {
             /// No item with the linkId belongs in this place.
@@ -295,7 +296,7 @@ public struct QuestionnaireEnablement: Sendable {
     public struct Evaluation: Sendable {
         /// Every item instance, in document order. An item without a linkId has none.
         public let occurrences: [Occurrence]
-        /// The parts of the answers that do not count. In each list of items, the items the Questionnaire does not have there
+        /// The problems met while reading the answers. In each list of items, the items the Questionnaire does not have there
         /// come first, and the others follow in the order of the Questionnaire.
         public let answerProblems: [AnswerProblem]
 

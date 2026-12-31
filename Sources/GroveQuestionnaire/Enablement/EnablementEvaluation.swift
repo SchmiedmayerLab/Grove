@@ -277,7 +277,7 @@ package struct EnablementEvaluation: Sendable {
                     continue
                 }
                 let key = Comparison(item: placement.occurrences[index].item, node: position, source: source)
-                results.append(try compare(key, placement.occurrences[source].values, operation, expected, budget: &budget))
+                results.append(try compare(key, placement: placement, operation, expected, budget: &budget))
             case .expression:
                 // The expression of an item in a cycle still runs, so that its failure is known; the cycle decides.
                 let outcome = try expression(&budget).outcome
@@ -296,7 +296,7 @@ package struct EnablementEvaluation: Sendable {
 
     private mutating func compare(
         _ comparison: Comparison,
-        _ answers: [EnablementValue],
+        placement: EnablementPlacement,
         _ operation: EnablementOperator,
         _ expected: EnablementValue,
         budget: inout EnablementBudget
@@ -314,6 +314,9 @@ package struct EnablementEvaluation: Sendable {
         if let known = comparisons[comparison] {
             withAnswers = known
         } else {
+            // Reading the source's answers is a step.
+            try budget.spend()
+            let answers = placement.occurrences[comparison.source].values
             withAnswers = try EnablementValue.test(operation, expected: expected, answers: answers) { () throws(EnablementLimit) in
                 try budget.spend()
             }
