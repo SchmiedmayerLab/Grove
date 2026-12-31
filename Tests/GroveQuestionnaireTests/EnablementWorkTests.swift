@@ -1,0 +1,100 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+@testable import GroveQuestionnaire
+@testable import GroveQuestionnaireFHIR
+import Testing
+
+
+/// The work of an enablement evaluation is at most a constant times the steps it counts. Each worst case of the reviews
+/// is evaluated at two sizes: the steps grow with the size, and the processor time stays within the budget of the
+/// expression performance tests, eight ProMotion frames, for each 100,000 steps.
+@Suite(.timeLimit(.minutes(2)))
+struct EnablementWorkTests {
+    private typealias JSONObject = [String: Any]
+
+    /// A worst case: its definitions and response at a size.
+    struct WorstCase: CustomTestStringConvertible, Sendable {
+        let testDescription: String
+        let size: Int
+        let build: @Sendable (Int) -> (definitions: [Any], response: [Any])
+    }
+
+    static let worstCases: [WorstCase] = [
+        // Each source search walks all the groups above the question.
+        WorstCase(testDescription: "deep nesting", size: 1_000) { size in
+            var definition = item("q", "string", adding: ["enableWhen": [exists("flag")]])
+            var response: JSONObject = ["linkId": "q", "answer": [["valueString": "a"]]]
+            for level in (0..<size).reversed() {
+                definition = item("g\(level)", "group", adding: ["item": [definition]])
+                response = ["linkId": "g\(level)", "item": [response]]
+            }
+            return ([item("flag", "boolean"), definition], [["linkId": "flag", "answer": [["valueBoolean": true]]], response])
+        },
+        // Each question depends on the one before it.
+        WorstCase(testDescription: "wide siblings", size: 5_000) { size in
+            let definitions = (0..<size).map { index in
+                item("s\(index)", "string", adding: index == 0 ? [:] : ["enableWhen": [exists("s\(index - 1)")]])
+            }
+            let response = (0..<size).map { index -> JSONObject in ["linkId": "s\(index)", "answer": [["valueString": "a"]]] }
+            return (definitions, response)
+        },
+        // A child beneath each of many answers compares all of them with a value none has.
+        WorstCase(testDescription: "long answer lists", size: 20_000) { size in
+            let child = item("child", "string", adding: ["enableWhen": [["question": "pick", "operator": "!=", "answerInteger": -1]]])
+            let pick = item("pick", "integer", adding: ["repeats": true, "item": [child]])
+            return ([pick], [["linkId": "pick", "answer": (0..<size).map { ["valueInteger": $0] }]])
+        },
+        // A child beneath each of a thousand answers has many conditions on the same question.
+        WorstCase(testDescription: "many conditions on one source", size: 50) { size in
+            let child = item("child", "string", adding: ["enableWhen": Array(repeating: exists("pick"), count: size), "enableBehavior": "all"])
+            let pick = item("pick", "integer", adding: ["repeats": true, "item": [child]])
+            return ([pick], [["linkId": "pick", "answer": (0..<1_000).map { ["valueInteger": $0] }]])
+        }
+    ]
+
+    private static func item(_ linkID: String, _ type: String, adding members: JSONObject = [:]) -> JSONObject {
+        ["linkId": linkID, "type": type, "text": linkID].merging(members) { $1 }
+    }
+
+    private static func exists(_ question: String) -> JSONObject {
+        ["question": question, "operator": "exists", "answerBoolean": true]
+    }
+
+    @Test(arguments: worstCases)
+    func worstCasesStayWithinTheBound(_ worstCase: WorstCase) throws {
+        func evaluate(size: Int) throws -> (steps: Int, time: Swift.Duration) {
+            let (definitions, response) = worstCase.build(size)
+            let rules = PairEnableWhenRules(definitions: definitions)
+            let layout = PairLayout(rules)
+            var occurrences: PairOccurrences?
+            let time = try ExpressionPerformanceTests.processorTime {
+                let evaluated = PairOccurrences(
+                    rules: rules.compiled,
+                    layout: layout,
+                    response: response,
+                    reportsConditions: true,
+                    expression: nil
+                )
+                _ = try? evaluated.writtenPaths()
+                occurrences = evaluated
+            }
+            let evaluated = try #require(occurrences)
+            #expect(!evaluated.isTruncated)
+            return (evaluated.spentSteps, time)
+        }
+        let small = try evaluate(size: worstCase.size)
+        let large = try evaluate(size: 2 * worstCase.size)
+        // Twice the size is about twice the steps.
+        #expect(Double(large.steps) / Double(small.steps) > 1.8)
+        #expect(Double(large.steps) / Double(small.steps) < 2.2)
+        let budget = ExpressionPerformanceTests.frame * 8 * large.steps / 100_000
+        #expect(large.time < budget, "\(large.steps) steps took \(large.time)")
+    }
+}

@@ -23,7 +23,7 @@ struct ExpressionPerformanceTests {
     /// The sizes the budgets are set for: a long intake, and one four times as long, which may take four times as long.
     private static let sizes = [12, 48]
     /// A frame on a ProMotion display, the shortest the main thread gets between two renders.
-    private static let frame = Swift.Duration.milliseconds(1000.0 / 120)
+    static let frame = Swift.Duration.milliseconds(1000.0 / 120)
 
     /// The questionnaire, generated: `pages` pages of `questionsPerPage` yes/no questions each, plus a number, a
     /// nested pair of follow-ups, a score per page and one outcome.
@@ -132,7 +132,7 @@ struct ExpressionPerformanceTests {
 
     /// The time the calling thread spends computing in `work`. Wall time also counts the tests that run alongside, which can
     /// take several times as long as the work itself. All of the engine's work stays on the thread that asks.
-    private static func processorTime(of work: () -> Void) throws -> Swift.Duration {
+    static func processorTime(of work: () -> Void) throws -> Swift.Duration {
         func now() throws -> Swift.Duration {
             var time = timespec()
             try #require(clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time) == 0)

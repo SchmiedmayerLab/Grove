@@ -25,11 +25,18 @@ package struct EnablementBudget: Sendable {
 
     private var occurrences: Int
     private var steps: Int
+    private let initialSteps: Int
     private var conditionResults = 100_000
+
+    /// The steps spent so far.
+    package var spentSteps: Int {
+        initialSteps - steps
+    }
 
     package init(occurrences: Int = Self.maximumOccurrences, steps: Int = 10_000_000) {
         self.occurrences = occurrences
         self.steps = steps
+        self.initialSteps = steps
     }
 
     package mutating func spend(steps count: Int = 1) throws(EnablementLimit) {

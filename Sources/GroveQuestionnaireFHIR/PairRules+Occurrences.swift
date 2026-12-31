@@ -38,6 +38,11 @@ struct PairOccurrences {
     private var instances: [ItemPlace: [Int]] = [:]
     private var expressionResults: [ItemPlace: EnablementExpressionResult] = [:]
 
+    /// The steps the evaluation spent.
+    var spentSteps: Int {
+        remaining.spentSteps
+    }
+
     /// Whether the response exceeds a limit of the evaluation.
     var isTruncated: Bool {
         limit != nil
