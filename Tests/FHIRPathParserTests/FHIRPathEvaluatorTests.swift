@@ -284,7 +284,8 @@ struct FHIRPathEvaluatorTests {
         #expect(try evaluate("status = 'in-progress'", context: context) == [.boolean(true)])
     }
 
-    /// A primitive element with extensions and no value is an element: it exists, and it is no boolean.
+    /// A primitive element with extensions and no value is an element when the context reads them: it exists, and it is no
+    /// boolean. Otherwise navigation reads values only, and `null` in a list of primitives stays an element.
     @Test
     func navigatesPrimitivesWithoutValue() throws {
         let json = """
@@ -296,7 +297,10 @@ struct FHIRPathEvaluatorTests {
         }
         """
         let node = try FHIRPathNode(jsonData: Data(json.utf8))
-        let context = FHIRPathEvaluationContext(focus: [.object(node)], clock: Self.clock)
+        var context = FHIRPathEvaluationContext(focus: [.object(node)], clock: Self.clock)
+        #expect(try evaluate("readOnly.exists()", context: context) == [.boolean(false)])
+        #expect(try evaluate("code.count()", context: context) == [.integer(3)])
+        context.readsPrimitivesWithoutValue = true
         #expect(try evaluate("required", context: context) == [.boolean(true)])
         #expect(try evaluate("readOnly.exists()", context: context) == [.boolean(true)])
         #expect(try evaluate("readOnly.extension.count()", context: context) == [.integer(1)])

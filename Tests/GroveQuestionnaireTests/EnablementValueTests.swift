@@ -49,6 +49,13 @@ struct EnablementValueTests {
         #expect(EnablementTemporal(components, fraction: "", kind: kind) == nil)
     }
 
+    /// A leap second has no fraction in FHIR.
+    @Test
+    func aLeapSecondWithAFractionIsNoValue() {
+        #expect(EnablementTemporal(DateComponents(hour: 23, minute: 59, second: 60), fraction: "5", kind: .time) == nil)
+        #expect(EnablementTemporal(DateComponents(hour: 23, minute: 59, second: 60), fraction: "", kind: .time) != nil)
+    }
+
     @Test
     func aDayTheCalendarDoesNotHaveIsNoValue() {
         #expect(EnablementTemporal(DateComponents(year: 2026, month: 2, day: 29), fraction: "", kind: .date) == nil)

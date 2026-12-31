@@ -169,9 +169,33 @@ package enum EnablementValue: Sendable {
 
     /// The outcome of a condition over the answers of its question.
     ///
-    /// `!=` holds when no answer equals the value, so also without an answer; every other operator holds when
-    /// at least one answer satisfies it.
+    /// `exists` asks only whether there is an answer. `!=` holds when no answer equals the value, so also without an
+    /// answer; `=` and the ordered operators hold when at least one answer satisfies them.
     package static func test(_ operation: EnablementOperator, expected: Self, answers: [Self]) -> EnablementOutcome {
+        test(operation, expected: expected, answers: answers) { () throws(Never) in }
+    }
+
+    /// ``test(_:expected:answers:)``, calling `visit` before each answer it compares; it stops at the first answer that
+    /// decides.
+    package static func test<Failure: Error>(
+        _ operation: EnablementOperator,
+        expected: Self,
+        answers: [Self],
+        visit: () throws(Failure) -> Void
+    ) throws(Failure) -> EnablementOutcome {
+        /// Met if any answer meets `outcome`, unknown if none does and any is unknown, and otherwise not met.
+        func any(_ outcome: (Self) -> EnablementOutcome) throws(Failure) -> EnablementOutcome {
+            var result = EnablementOutcome.notMet
+            for answer in answers {
+                try visit()
+                switch outcome(answer) {
+                case .met: return .met
+                case .unknown: result = .unknown
+                case .notMet: break
+                }
+            }
+            return result
+        }
         switch operation {
         case .exists:
             guard case .boolean(let exists) = expected else {
@@ -179,21 +203,21 @@ package enum EnablementValue: Sendable {
             }
             return .init(answers.isEmpty != exists)
         case .equal:
-            return .any(answers.lazy.map { $0.equals(expected) })
+            return try any { $0.equals(expected) }
         case .notEqual:
-            return !.any(answers.lazy.map { $0.equals(expected) })
+            return !(try any { $0.equals(expected) })
         case .greaterThan, .lessThan, .greaterThanOrEqual, .lessThanOrEqual:
             guard expected.hasOrder else {
                 return .unknown
             }
-            return .any(answers.lazy.map { answer in
+            return try any { answer in
                 switch answer.order(comparedTo: expected) {
                 case .ordered(let order): .init(operation.holds(for: order))
                 case .unknown: .unknown
                 // Such as an open choice's free text, which is neither above nor below the number its condition states.
                 case .incomparable: .notMet
                 }
-            })
+            }
         }
     }
 

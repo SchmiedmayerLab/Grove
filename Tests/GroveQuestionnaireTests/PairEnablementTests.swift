@@ -82,7 +82,8 @@ struct PairEnablementTests {
         _ items: [JSONObject],
         answers: [JSONObject],
         status: String = "completed",
-        evaluatesExpressions: Bool = true
+        evaluatesExpressions: Bool = true,
+        including extra: Set<ValidationIssue.Code> = []
     ) throws -> [String] {
         let questionnaire = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: [
             "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/enablement", "version": "1.0.0",
@@ -93,9 +94,9 @@ struct PairEnablementTests {
             "questionnaire": "https://example.org/Questionnaire/enablement|1.0.0", "item": answers
         ] as JSONObject))
         let evaluator = evaluatesExpressions ? try PairExpressionEvaluator.fhirPath(questionnaire: questionnaire, response: response) : nil
-        let codes: Set<ValidationIssue.Code> = [
+        let codes: Set<ValidationIssue.Code> = extra.union([
             .itemDisabled, .requiredItem, .enableWhenEvaluation, .expressionEvaluation, .expressionEngineRequired
-        ]
+        ])
         return PairValidator(expressionEvaluator: evaluator).issues(questionnaire: questionnaire, response: response)
             .filter { codes.contains($0.code) }
             .map { "\($0.code) \($0.path)" }
@@ -144,7 +145,41 @@ struct PairEnablementTests {
     func anExpressionWithoutTextLeavesTheEnablementUnknown() throws {
         let malformed: JSONObject = ["extension": [["url": Self.enableWhenExpression, "valueExpression": ["language": "text/fhirpath"]]]]
         let items = [Self.item("note", "string", adding: malformed.merging(["required": true]) { $1 })]
-        #expect(try Self.issues(items, answers: [], evaluatesExpressions: false) == ["enableWhenEvaluation QuestionnaireResponse.item"])
+        for evaluatesExpressions in [false, true] {
+            #expect(try Self.issues(items, answers: [], evaluatesExpressions: evaluatesExpressions, including: [.expressionShape]).sorted() == [
+                "enableWhenEvaluation QuestionnaireResponse.item", "expressionShape Questionnaire.item[0].extension[0]"
+            ])
+        }
+    }
+
+    /// A failing expression is reported for a response in progress as well, which leaves open what is undecidable.
+    @Test
+    func aFailingExpressionIsReportedInProgress() throws {
+        let items = [Self.item("note", "string", adding: Self.expression("1"))]
+        let answers: [JSONObject] = [["linkId": "note", "answer": [["valueString": "text"]]]]
+        #expect(try Self.issues(items, answers: answers, status: "in-progress") == ["expressionEvaluation QuestionnaireResponse.item"])
+    }
+
+    /// An item whose enablement depends on itself is undecidable, also when its expression gives true.
+    @Test
+    func anExpressionInADependencyCycleIsUndecidable() throws {
+        let note = Self.item("note", "string", adding: Self.expression("true"))
+        let group = Self.item("group", "group", adding: ["enableWhen": [["question": "note", "operator": "exists", "answerBoolean": true]], "item": [note]])
+        let answered: JSONObject = ["linkId": "note", "answer": [["valueString": "text"]]]
+        #expect(try Self.issues([group], answers: [["linkId": "group", "item": [answered]]]) == [
+            "enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item[0].item"
+        ])
+        let first = Self.item("first", "string", adding: Self.expression("true").merging([
+            "enableWhen": [["question": "second", "operator": "exists", "answerBoolean": true]]
+        ]) { $1 })
+        let second = Self.item("second", "string", adding: ["enableWhen": [["question": "first", "operator": "exists", "answerBoolean": true]]])
+        let answers: [JSONObject] = [
+            ["linkId": "first", "answer": [["valueString": "a"]]], ["linkId": "second", "answer": [["valueString": "b"]]]
+        ]
+        #expect(try Self.issues([first, second], answers: answers, including: [.expressionShape]).sorted() == [
+            "enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item",
+            "expressionShape Questionnaire.item[0]"
+        ])
     }
 
     @Test
@@ -252,8 +287,40 @@ struct PairEnablementTests {
         func occurrences(steps: Int) -> PairOccurrences {
             PairOccurrences(rules: rules.compiled, layout: PairLayout(rules), response: response, budget: .init(steps: steps), expression: nil)
         }
-        #expect(occurrences(steps: 10 * count * count).reasons.dropFirst(2).allSatisfy { $0 == .ancestorDisabled })
+        let evaluated = occurrences(steps: 10 * count * count)
+        #expect(evaluated.limit == nil)
+        #expect(evaluated.reasons.count == count + 2)
+        #expect(evaluated.reasons.dropFirst(2).allSatisfy { $0 == .ancestorDisabled })
         #expect(occurrences(steps: count * count / 2).limit == .steps)
+    }
+
+    /// Every lookup of a kept comparison is a step, so many conditions that read the same answers exceed the steps.
+    @Test
+    func keptComparisonsAreSteps() throws {
+        let count = 1_000
+        let exists: JSONObject = ["question": "pick", "operator": "exists", "answerBoolean": true]
+        let child = Self.item("child", "string", adding: ["enableWhen": Array(repeating: exists, count: 20), "enableBehavior": "all"])
+        let rules = PairEnableWhenRules(definitions: [Self.item("pick", "integer", adding: ["repeats": true, "item": [child]])])
+        let response: [JSONObject] = [["linkId": "pick", "answer": (0..<count).map { ["valueInteger": $0] }]]
+        func occurrences(steps: Int) -> PairOccurrences {
+            PairOccurrences(rules: rules.compiled, layout: PairLayout(rules), response: response, budget: .init(steps: steps), expression: nil)
+        }
+        #expect(occurrences(steps: 200 * count).limit == nil)
+        #expect(occurrences(steps: 20 * count).limit == .steps)
+    }
+
+    /// An `=` stops at the first answer that equals the value, so it is one step for it.
+    @Test
+    func aComparisonStopsAtTheDecidingAnswer() throws {
+        let count = 10_000
+        let equal: JSONObject = ["question": "pick", "operator": "=", "answerInteger": 0]
+        let rules = PairEnableWhenRules(definitions: [
+            Self.item("pick", "integer", adding: ["repeats": true]),
+            Self.item("other", "string", adding: ["enableWhen": Array(repeating: equal, count: 201), "enableBehavior": "all"])
+        ])
+        let response: [JSONObject] = [["linkId": "pick", "answer": (0..<count).map { ["valueInteger": $0] }]]
+        let evaluated = PairOccurrences(rules: rules.compiled, layout: PairLayout(rules), response: response, budget: .init(steps: 20 * count), expression: nil)
+        #expect(evaluated.reasons == [.unconditional, .conditionsMet])
     }
 
     /// `exists` only asks whether there is an answer, so it is one step however many answers there are.
@@ -289,7 +356,7 @@ struct PairEnablementTests {
             layout: PairLayout(rules),
             response: [["linkId": "group"], ["linkId": "group"]] as [JSONObject]
         ) { _, path in
-            paths.append(path)
+            paths.append(path() ?? "")
             return .value(true)
         }
         #expect(evaluated.reasons == Array(repeating: .conditionsMet, count: 4))

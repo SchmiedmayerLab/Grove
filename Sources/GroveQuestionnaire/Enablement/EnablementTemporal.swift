@@ -207,7 +207,8 @@ extension EnablementTemporal {
         guard kind == .time || (!date.isEmpty && date[0] <= 9_999 && Self.isValidDate(date)),
               (0..<24).contains(components.hour ?? 0),
               (0..<60).contains(components.minute ?? 0),
-              (0...60).contains(components.second ?? 0) else {
+              (0...60).contains(components.second ?? 0),
+              components.second != 60 || fraction.isEmpty else {
             return nil
         }
         let isLeapSecond = components.second == 60

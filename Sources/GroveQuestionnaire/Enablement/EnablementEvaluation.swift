@@ -131,6 +131,26 @@ package struct EnablementEvaluation: Sendable {
         }
     }
 
+    /// Met if the outcome of any operand is, negated if asked, unknown if none is met and any is unknown, and otherwise not
+    /// met. Each operand read is a step; the first that is met decides.
+    private static func any(
+        of operands: [Int],
+        in results: [Result],
+        negated: Bool,
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) -> EnablementOutcome {
+        var outcome = EnablementOutcome.notMet
+        for operand in operands {
+            try budget.spend()
+            switch negated ? !results[operand].outcome : results[operand].outcome {
+            case .met: return .met
+            case .unknown: outcome = .unknown
+            case .notMet: break
+            }
+        }
+        return outcome
+    }
+
     /// Evaluates the occurrence after everything it depends on.
     ///
     /// The pending occurrences are kept in an array: one call per dependency overflows the stack of a background thread
@@ -261,11 +281,9 @@ package struct EnablementEvaluation: Sendable {
                 }
                 results.append(Result(outcome: try expression(&budget).outcome))
             case .all(let operands):
-                try budget.spend(steps: operands.count)
-                results.append(Result(outcome: .all(operands.lazy.map { results[$0].outcome })))
+                results.append(Result(outcome: !(try Self.any(of: operands, in: results, negated: true, budget: &budget))))
             case .any(let operands):
-                try budget.spend(steps: operands.count)
-                results.append(Result(outcome: .any(operands.lazy.map { results[$0].outcome })))
+                results.append(Result(outcome: try Self.any(of: operands, in: results, negated: false, budget: &budget)))
             }
         }
         if reportsConditions {
@@ -281,6 +299,8 @@ package struct EnablementEvaluation: Sendable {
         _ expected: EnablementValue,
         budget: inout EnablementBudget
     ) throws(EnablementLimit) -> Result {
+        // Reading the source's state and the kept outcome is a step.
+        try budget.spend()
         let state = reasons[comparison.source].state
         // The answers of a disabled question count as absent, since a response omits it.
         let withoutAnswers = EnablementValue.test(operation, expected: expected, answers: [])
@@ -291,9 +311,9 @@ package struct EnablementEvaluation: Sendable {
         if let known = comparisons[comparison] {
             withAnswers = known
         } else {
-            // `exists` only asks whether there is an answer.
-            try budget.spend(steps: operation == .exists ? 1 : answers.count)
-            withAnswers = EnablementValue.test(operation, expected: expected, answers: answers)
+            withAnswers = try EnablementValue.test(operation, expected: expected, answers: answers) { () throws(EnablementLimit) in
+                try budget.spend()
+            }
             comparisons[comparison] = withAnswers
         }
         // While the question's own state is unknown, the outcome is known when it does not depend on that state.

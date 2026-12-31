@@ -12,16 +12,20 @@ import GroveQuestionnaire
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension PairRules {
-    /// The result of an item's `enableWhenExpression` at a path.
+    /// The result of an item's `enableWhenExpression` at the path `path` writes; the path is written only for an evaluation.
     static func expressionResult(
         of item: PairEnableWhenRules.Item,
-        at path: String,
+        at path: () -> String?,
         using evaluator: PairExpressionEvaluator?
     ) -> EnablementExpressionResult {
         guard let linkID = item.linkID, case .text(let expression) = item.expression else {
             return .failed(reason: nil)
         }
         guard let evaluator else {
+            return .unavailable
+        }
+        guard let path = path() else {
+            // Beyond the budget; the evaluation ends.
             return .unavailable
         }
         do {

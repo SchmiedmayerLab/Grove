@@ -236,9 +236,17 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
             questionnaireDescendants: questionnaireDescendants
         )
         return PairExpressionEvaluator(scopedEvaluation: { expression, _, scope in
-            let context = try self.evaluationContext(scope: scope, state: state, clock: state.clock)
+            // Only an enableWhenExpression, the one expression of an item scope here, tells a boolean element without
+            // a value from an empty result.
+            let isEnablement = if case .item = scope { true } else { false }
+            let context = try self.evaluationContext(
+                scope: scope,
+                state: state,
+                clock: state.clock,
+                readsPrimitivesWithoutValue: isEnablement
+            )
             let parsed = try self.expressions.expression(expression)
-            if case .item = scope {
+            if isEnablement {
                 return try Self.enablement(from: parsed.evaluate(context: context))
             }
             return switch try parsed.evaluateBoolean(context: context) {
@@ -318,7 +326,8 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
     private func evaluationContext(
         scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
         state: ResponseState?,
-        clock: FHIRPathClock
+        clock: FHIRPathClock,
+        readsPrimitivesWithoutValue: Bool = false
     ) throws -> FHIRPathEvaluationContext {
         var constants: [String: [FHIRPathValue]] = [:]
         constants["questionnaire"] = [.object(questionnaireNode)]
@@ -336,10 +345,14 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
             clock: clock
         )
         context.descendants = state?.descendants ?? questionnaireDescendants
+        context.readsPrimitivesWithoutValue = readsPrimitivesWithoutValue
         // `variable`s may reference earlier variables and the response. A questionnaire-level one reads the
         // same response for every expression, so a state evaluates it once; an item-level one is visible
         // only to the item that declares it and that item's descendants, and reads the declaring item.
-        let globals = try state?.globals { try evaluateVariables(in: context) } ?? evaluateVariables(in: context)
+        // The kept questionnaire-level variables are read with values only.
+        let globals = try readsPrimitivesWithoutValue
+            ? evaluateVariables(in: context)
+            : state?.globals { try evaluateVariables(in: context) } ?? evaluateVariables(in: context)
         context.constants.merge(globals) { _, global in global }
         for variable in variables {
             guard case let .item(declaring, covered) = variable.scope, let taskId = scope.taskId, covered.contains(taskId) else {

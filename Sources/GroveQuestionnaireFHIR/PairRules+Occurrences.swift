@@ -28,11 +28,10 @@ struct PairOccurrences {
     private(set) var reasons: [EnablementEvaluation.Reason] = []
     /// The results of the conditions of each occurrence, if they are reported.
     private(set) var conditions: [[EnablementEvaluation.Result]] = []
-    /// Why parts of the response do not count.
-    private(set) var answerProblems: [QuestionnaireEnablement.AnswerProblem] = []
     /// The limit the response exceeds, so that nothing is known about it.
     private(set) var limit: EnablementLimit?
     private var paths = PairPaths()
+    private var problems: [PairAnswers.Problem] = []
     private var records: [PairAnswers.Record] = []
     private var instances: [ItemPlace: [Int]] = [:]
     private var expressionResults: [ItemPlace: EnablementExpressionResult] = [:]
@@ -42,18 +41,24 @@ struct PairOccurrences {
         limit != nil
     }
 
+    /// Why parts of the response do not count; their paths are written when this is read.
+    var answerProblems: [QuestionnaireEnablement.AnswerProblem] {
+        problems.map { .init(path: paths.text(of: $0.path), kind: $0.kind) }
+    }
+
     /// - parameters:
     ///   - response: The `item` list of the response.
     ///   - budget: The work the evaluation may do; beyond it, nothing is evaluated and ``limit`` is set.
     ///   - reportsConditions: Whether ``conditions`` is filled, which only a report of the conditions needs.
-    ///   - expression: The result of an item's `enableWhenExpression` at a path; without it, every expression is unavailable.
+    ///   - expression: The result of an item's `enableWhenExpression`, given the item and a way to write the path of its
+    ///     instance, which is `nil` beyond the budget; without it, every expression is unavailable.
     init(
         rules: EnablementRules,
         layout: PairLayout,
         response: Any?,
         budget: EnablementBudget = .init(),
         reportsConditions: Bool = false,
-        expression: ((Int, String) -> EnablementExpressionResult)?
+        expression: ((Int, () -> String?) -> EnablementExpressionResult)?
     ) {
         var budget = budget
         var answers = PairAnswers(layout: layout)
@@ -74,12 +79,23 @@ struct PairOccurrences {
                 guard let expression else {
                     return .unavailable
                 }
+                try budget.spend()
                 let key = itemPlace(of: index)
                 if let known = results[key] {
                     return known
                 }
-                let container = try containerPath(of: key.place, layout: layout, budget: &budget)
-                let result = expression(key.item, "\(container).\(layout.items[key.item].linkID ?? "")")
+                var exceeded: EnablementLimit?
+                let result = expression(key.item) {
+                    do throws(EnablementLimit) {
+                        return try "\(containerPath(of: key.place, layout: layout, budget: &budget)).\(layout.items[key.item].linkID ?? "")"
+                    } catch {
+                        exceeded = error
+                        return nil
+                    }
+                }
+                if let exceeded {
+                    throw exceeded
+                }
                 results[key] = result
                 return result
             }
@@ -89,7 +105,7 @@ struct PairOccurrences {
             for index in occurrences.indices {
                 instances[itemPlace(of: index), default: []].append(index)
             }
-            answerProblems = answers.problems.map { .init(path: answers.paths.text(of: $0.path), kind: $0.kind) }
+            problems = answers.problems
         } catch {
             limit = error
         }
@@ -132,9 +148,7 @@ struct PairOccurrences {
             let answers = records[parent].answers
             components.append(place.answerIndex.map { $0 < answers.count ? ".answer[\(answers[$0])].item" : ".answer.item" } ?? ".item")
             if let path = records[parent].path {
-                let held = paths.components(of: path)
-                try budget.spend(steps: held.count)
-                return (held + components.reversed()).joined()
+                return try (paths.components(of: path, budget: &budget) + components.reversed()).joined()
             }
             components.append(Self.omittedComponent(of: layout.items[occurrences[parent].item].linkID ?? ""))
             place = itemPlace(of: parent).place

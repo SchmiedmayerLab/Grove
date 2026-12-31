@@ -100,6 +100,9 @@ public struct FHIRPathEvaluationContext: Sendable {
     public var clock: FHIRPathClock
     /// Where `%constant.descendants()` is kept between evaluations over the same constants, when the caller has one.
     package var descendants: FHIRPathDescendantsCache?
+    /// Whether navigation also reaches a primitive element that has extensions and no value, which FHIR JSON writes only
+    /// as `_name`. Such an element is an object without a value. Off, navigation reads values only.
+    package var readsPrimitivesWithoutValue = false
 
     public init(focus: [FHIRPathValue] = [], constants: [String: [FHIRPathValue]] = [:], clock: FHIRPathClock) {
         self.focus = focus

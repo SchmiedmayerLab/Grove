@@ -128,7 +128,7 @@ public indirect enum FHIRPathNode: Hashable, Sendable {
 
     /// The elements FHIRPath navigates to for a name: like ``children(named:)``, and also a primitive element that has
     /// extensions but no value, which FHIR JSON writes only as `_name`. Such an element is an object without a value.
-    public func elements(named name: String) -> [FHIRPathNode] {
+    package func elements(named name: String) -> [FHIRPathNode] {
         guard case .object(let members) = self else {
             return []
         }
