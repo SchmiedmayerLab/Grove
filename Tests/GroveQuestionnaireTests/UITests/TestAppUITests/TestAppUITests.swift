@@ -234,6 +234,18 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
 
     /// Walks back to the front page and checks that `title` filed exactly one response there.
     @MainActor
+    /// Waits for the software keyboard on screen, which these tests need, and fails without it.
+    ///
+    /// The simulator parks it below the screen while a hardware keyboard is connected.
+    @discardableResult
+    func waitForSoftwareKeyboard(file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        let screen = app.windows.firstMatch.frame
+        let isShown = waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { keyboard.exists && screen.intersects(keyboard.frame) }
+        XCTAssert(isShown, "The software keyboard is not on screen; turn off the simulator's hardware keyboard.", file: file, line: line)
+        return isShown
+    }
+
     func assertResponseWasCollected(from title: String, count: Int = 1) {
         returnToRootPage()
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["Completed, \(count)"].exists })

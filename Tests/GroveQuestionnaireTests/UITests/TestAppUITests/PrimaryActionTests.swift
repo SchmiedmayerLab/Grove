@@ -68,10 +68,8 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
 
         XCTAssert(questionnaire.tap(field) { field.hasKeyboardFocus })
         let keyboard = app.keyboards.firstMatch
-        let screenBottom = app.windows.firstMatch.frame.maxY
-        // With a hardware keyboard attached, the software one is parked below the screen.
-        guard waitUntil(timeout: 3, { keyboard.exists && keyboard.frame.minY < screenBottom }) else {
-            throw XCTSkip("A hardware keyboard is attached; there is no keyboard to cover the button.")
+        guard waitForSoftwareKeyboard() else {
+            return
         }
         XCTAssert(waitUntil(timeout: 3) { keyboard.frame.minY < restingFrame.minY }, "the keyboard covers the button")
         XCTAssertEqual(button.frame, restingFrame, "which stays where it was")
@@ -134,8 +132,9 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         questionnaire.scrollDown()
         XCTAssertFalse(questionnaire.question("q1").option("Not at all").isHittable)
 
-        questionnaire.tapPrimaryAction { questionnaire.question("q1").blockingMark.exists }
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("q1").option("Not at all").isHittable })
+        // The page itself has to bring the first question back; reading its mark would scroll there.
+        questionnaire.tapPrimaryAction { questionnaire.question("q1").option("Not at all").isHittable }
+        XCTAssert(questionnaire.question("q1").blockingMark.exists)
         // every question that blocks is marked, not only the one that was scrolled to
         XCTAssert(questionnaire.question("q2").isMarkedAsBlocking)
         XCTAssertFalse(questionnaire.isAtCompletionPage)

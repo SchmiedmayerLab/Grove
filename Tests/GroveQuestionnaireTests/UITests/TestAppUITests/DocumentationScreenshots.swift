@@ -106,14 +106,18 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         // The canvas takes strokes once the editor has selected a region to draw.
         let region = app.buttons["AnnotationRegion:Pain"]
         XCTAssert(waitUntil(timeout: 10) { region.exists && region.isSelected })
+        XCTAssert(canvas.waitUntilSettled(timeout: 10))
         // A cross over the left knee.
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.45))
             .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.55)))
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.45))
             .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.55)))
+        // PencilKit reports a stroke late on a slow simulator; Undo can take back the second stroke once both are in.
+        let undo = app.buttons["Undo"]
+        XCTAssert(waitUntil(timeout: 20) { app.buttons["Done"].exists && undo.exists && undo.isEnabled })
         sleep(1)
         capture("AnnotateImage")
-        app.buttons["Done"].firstMatch.tap()
+        XCTAssert(questionnaire.tap(app.buttons["Done"].firstMatch) { !canvas.exists })
         questionnaire.closeDiscardingAnswers()
         startExample("Stopwatch")
         XCTAssert(questionnaire.question("t0").waitUntilAsked())

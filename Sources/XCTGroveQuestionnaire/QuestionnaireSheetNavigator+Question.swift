@@ -309,7 +309,7 @@ extension QuestionnaireSheetNavigator.Question {
         select(value ? "Yes" : "No", timeout: timeout, file: file, line: line)
     }
 
-    /// Picks `title` out of a drop-down question.
+    /// Picks `title` out of a drop-down question, unless it is already chosen.
     public func chooseFromMenu(
         _ title: String,
         timeout: TimeInterval = QuestionnaireSheetNavigator.defaultTimeout,
@@ -320,6 +320,10 @@ extension QuestionnaireSheetNavigator.Question {
         let dropDown = element.buttons.firstMatch
         guard waitUntil(timeout: timeout, { dropDown.exists }) else {
             XCTFail("Question '\(linkId)' has no drop-down.", file: file, line: line)
+            return
+        }
+        // Nothing to choose, and a tap beside the menu could not be told from one on the item.
+        guard dropDown.valueIfPresent != title else {
             return
         }
         // The menu is presented above the questionnaire rather than inside the question's card.
@@ -497,7 +501,8 @@ extension QuestionnaireSheetNavigator.Question {
         guard let written = focusedAnswer(of: editor, file: file, line: line) else {
             return nil
         }
-        let readsLikePlaceholder = editor.elementType == .textField && written + text == editor.placeholderValue
+        // An answer already there reads differently from the placeholder, so only an empty field needs two parts.
+        let readsLikePlaceholder = written.isEmpty && editor.elementType == .textField && text == editor.placeholderValue
         guard !readsLikePlaceholder || text.count > 1 else {
             XCTFail("'\(text)' is the one-character placeholder of question '\(linkId)', so nothing shows whether it was typed.", file: file, line: line)
             return nil

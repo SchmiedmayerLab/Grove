@@ -50,6 +50,13 @@ final class ValidationTests: TestAppUITests, @unchecked Sendable {
         XCTAssertEqual(questionnaire.question("website").fieldValue, "Your answer!")
         questionnaire.question("website").clearText()
         XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
+
+        // A last character that completes the placeholder behind an answer already there.
+        questionnaire.question("website").enterText("Your answe")
+        questionnaire.question("website").enterText("r")
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("website").showsText(Self.notAWebAddress) })
+        questionnaire.question("website").clearText()
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
     }
 
 
