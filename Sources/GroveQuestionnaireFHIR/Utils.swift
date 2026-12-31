@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import FHIRModelsExtensions
 import Foundation
 import GroveQuestionnaire
 import ModelsR4
@@ -68,10 +69,10 @@ extension FHIRTime {
 
     /// The time of day of `components`, with its fraction of a second.
     init(timeOf components: DateComponents) {
-        self.init(
+        self = FHIRTime(
             hour: UInt8(clamping: components.hour ?? 0),
             minute: UInt8(clamping: components.minute ?? 0),
             second: Decimal(components.second ?? 0) + Decimal(components.nanosecond ?? 0) / 1_000_000_000
-        )
+        ).withASCIISeconds()
     }
 }

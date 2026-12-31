@@ -16,18 +16,18 @@ extension Observation {
         // Preserve each endpoint's offset through the repeated DST hour.
         let startZone = timeZone.fixedOffset(at: startDate)
         if startDate == endDate {
-            effective = .dateTime(FHIRPrimitive(try DateTime(date: startDate, timeZone: startZone)))
+            effective = .dateTime(FHIRPrimitive(try DateTime(date: startDate, timeZone: startZone).withASCIISeconds()))
         } else {
             let endZone = timeZone.fixedOffset(at: endDate)
             effective = .period(Period(
-                end: FHIRPrimitive(try DateTime(date: endDate, timeZone: endZone)),
-                start: FHIRPrimitive(try DateTime(date: startDate, timeZone: startZone))
+                end: FHIRPrimitive(try DateTime(date: endDate, timeZone: endZone).withASCIISeconds()),
+                start: FHIRPrimitive(try DateTime(date: startDate, timeZone: startZone).withASCIISeconds())
             ))
         }
     }
     
     /// Sets the `Observation`'s issued date.
     public mutating func setIssued(on date: Date) throws {
-        issued = FHIRPrimitive(try Instant(date: date, timeZone: TimeZone.current.fixedOffset(at: date)))
+        issued = FHIRPrimitive(try Instant(date: date, timeZone: TimeZone.current.fixedOffset(at: date)).withASCIISeconds())
     }
 }
