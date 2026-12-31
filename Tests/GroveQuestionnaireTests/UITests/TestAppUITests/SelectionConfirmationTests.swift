@@ -51,7 +51,8 @@ final class SelectionConfirmationTests: TestAppUITests, @unchecked Sendable {
         let deadline = Date().addingTimeInterval(5)
         var movedOn = false
         repeat {
-            movedOn = !answered.exists || answered.frame.minY < before - 20
+            // One snapshot per check: the question can leave between two separate queries.
+            movedOn = (try? answered.snapshot()).map { $0.frame.minY < before - 20 } ?? true
         } while !movedOn && Date() < deadline
         XCTAssert(movedOn, "An answer to a single-choice question has to move the page on even when nothing animates.")
         XCTAssert(questionnaire.question("1.1").isSelected("Confused"))
