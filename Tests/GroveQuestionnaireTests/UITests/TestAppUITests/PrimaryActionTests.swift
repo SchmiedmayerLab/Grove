@@ -68,7 +68,7 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
 
         XCTAssert(questionnaire.tap(field) { field.hasKeyboardFocus })
         let keyboard = app.keyboards.firstMatch
-        guard waitForSoftwareKeyboard() else {
+        guard try waitForSoftwareKeyboard() else {
             return
         }
         XCTAssert(waitUntil(timeout: 3) { keyboard.frame.minY < restingFrame.minY }, "the keyboard covers the button")

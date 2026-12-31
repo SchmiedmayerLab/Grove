@@ -40,7 +40,7 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
         let window = app.windows.firstMatch
         XCTAssertTrue(waitUntil(timeout: 5) { window.frame.height > window.frame.width })
         let portrait = window.frame
-        XCTAssertTrue(waitForSoftwareKeyboard())
+        XCTAssertTrue(try waitForSoftwareKeyboard())
         app.typeText("https://example.org")
         // The keyboard hands the text over key by key, and is not done when `typeText` returns.
         XCTAssertTrue(waitUntil(timeout: 10) { editor.holds("https://example.org") })

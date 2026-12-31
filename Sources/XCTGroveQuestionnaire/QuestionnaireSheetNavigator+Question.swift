@@ -243,10 +243,12 @@ extension QuestionnaireSheetNavigator.Question {
             return
         }
         let selected = element.buttons.matching(label: "Option: \(title), Selected").firstMatch
-        // The page moves on after a selection, so the question can be out of view, or beneath the option's own questions.
+        // The page moves on after a selection, so the question can be beneath the option's own questions, or gone from the
+        // page together with the option. Its answer is not read then: reading it would scroll back, while a test may be
+        // watching the page move.
         XCTAssert(
             tap(option, timeout: timeout) {
-                !option.exists && (selected.exists || navigator.isTitled("Follow-Up: \(title)") || isSelected(title))
+                !option.exists && (selected.exists || navigator.isTitled("Follow-Up: \(title)") || !element.exists)
             },
             "Question '\(linkId)' did not select option '\(title)'.",
             file: file,
@@ -489,6 +491,12 @@ extension QuestionnaireSheetNavigator.Question {
         }
         // A field can write its answer anew once editing ends, as one for numbers does.
         XCTAssertEqual(editor.valueIfPresent, expected, "The field of question '\(linkId)' did not keep its answer.", file: file, line: line)
+        // An answer that reads like the placeholder reads the same once it is gone; the field is asked again.
+        guard editor.elementType == .textField, expected == editor.placeholderValue else {
+            return
+        }
+        XCTAssertEqual(focusedAnswer(of: editor, file: file, line: line), expected, "The field of question '\(linkId)' did not keep its answer.", file: file, line: line)
+        navigator.dismissKeyboard(file: file, line: line)
     }
 
     /// Types `text` into `editor`, after what it holds, and waits until it is all there.

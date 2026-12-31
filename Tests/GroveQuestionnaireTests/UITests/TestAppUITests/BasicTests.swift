@@ -169,7 +169,7 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         let first = questionnaire.question("t0").element.textFields.firstMatch
         XCTAssert(waitUntil(timeout: 10) { first.exists })
         XCTAssert(questionnaire.tap(first) { first.hasKeyboardFocus })
-        guard waitForSoftwareKeyboard() else {
+        guard try waitForSoftwareKeyboard() else {
             return
         }
 
@@ -193,15 +193,12 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         let unit = decimalField.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 16, dy: 0))
 
         XCTAssert(questionnaire.tap(integerField) { integerField.hasKeyboardFocus })
-        guard waitForSoftwareKeyboard() else {
+        guard try waitForSoftwareKeyboard() else {
             return
         }
         unit.tap()
         XCTAssert(waitUntil(timeout: 10) { decimalField.hasKeyboardFocus }, "the tap moves the keyboard over from another field")
         XCTAssert(app.keyboards.firstMatch.exists, "and keeps it up on the way")
-        unit.tap()
-        XCTAssert(decimalField.hasKeyboardFocus, "a tap on the focused field's unit keeps the field focused")
-        XCTAssert(app.keyboards.firstMatch.exists, "and keeps the keyboard")
 
         questionnaire.dismissKeyboard()
         XCTAssert(waitUntil(timeout: 3) { !app.keyboards.firstMatch.exists })

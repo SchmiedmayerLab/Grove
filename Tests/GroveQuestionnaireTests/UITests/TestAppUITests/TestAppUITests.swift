@@ -232,20 +232,28 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
         XCTAssert(waitUntil(timeout: 10) { rootBar.exists })
     }
 
-    /// Walks back to the front page and checks that `title` filed exactly one response there.
-    @MainActor
-    /// Waits for the software keyboard on screen, which these tests need, and fails without it.
+    /// Waits for the software keyboard, which these tests need.
     ///
-    /// The simulator parks it below the screen while a hardware keyboard is connected.
+    /// The simulator parks it below the screen while a hardware keyboard is connected; the test is skipped then. A keyboard
+    /// that does not come at all fails the test.
+    @MainActor
     @discardableResult
-    func waitForSoftwareKeyboard(file: StaticString = #filePath, line: UInt = #line) -> Bool {
+    func waitForSoftwareKeyboard(file: StaticString = #filePath, line: UInt = #line) throws -> Bool {
         let keyboard = app.keyboards.firstMatch
+        let isThere = waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { keyboard.exists }
+        XCTAssert(isThere, "No keyboard came up for the focused field.", file: file, line: line)
+        guard isThere else {
+            return false
+        }
         let screen = app.windows.firstMatch.frame
-        let isShown = waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { keyboard.exists && screen.intersects(keyboard.frame) }
-        XCTAssert(isShown, "The software keyboard is not on screen; turn off the simulator's hardware keyboard.", file: file, line: line)
-        return isShown
+        guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { screen.intersects(keyboard.frame) }) else {
+            throw XCTSkip("A hardware keyboard is connected; the software keyboard stays below the screen.")
+        }
+        return true
     }
 
+    /// Walks back to the front page and checks that `title` filed exactly one response there.
+    @MainActor
     func assertResponseWasCollected(from title: String, count: Int = 1) {
         returnToRootPage()
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["Completed, \(count)"].exists })

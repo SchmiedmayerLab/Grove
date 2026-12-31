@@ -338,11 +338,11 @@ extension QuestionnaireSheetNavigator {
 // MARK: Tapping
 
 extension QuestionnaireSheetNavigator {
-    /// Which page is in front: how many sheets and alerts there are, whether the completion page is up, and which questions
-    /// the frontmost page asks, or `nil` while the page cannot be read.
+    /// Which page is in front: how many sheets there are and which questions the frontmost page asks, or `nil` while the
+    /// page cannot be read.
     ///
     /// What a page says is left out, because it changes on a page that stays: a running stopwatch counts, and the primary
-    /// action reads `Submitting…` while the answers are handed over.
+    /// action reads `Submitting…` while the answers are handed over. An alert is no other page either.
     private var pageInFront: [String]? { // swiftlint:disable:this discouraged_optional_collection
         let sheets = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
         let count = sheets.count
@@ -350,7 +350,7 @@ extension QuestionnaireSheetNavigator {
         guard page != nil || count == 0 else {
             return nil
         }
-        return [String(count), String(app.alerts.count), String(isAtCompletionPage)] + (page?.taskIdentifiersWithin ?? [])
+        return [String(count)] + (page?.taskIdentifiersWithin ?? [])
     }
 
     /// Taps `element` once and waits for what the tap is meant to do.
@@ -382,6 +382,18 @@ extension QuestionnaireSheetNavigator {
         element.tapMiddle()
         return waitUntil(timeout: timeout) { pageInFront.map { $0 != before } == true }
     }
+
+    /// Taps `element`, which hands the answers over, and returns whether the sheet closed or the completion page came up.
+    ///
+    /// An alert, such as the one for a refused submission, is neither.
+    private func tapToHandOver(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        waitUntilPageIsAtRest()
+        let sheets = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
+        let sheetsBefore = sheets.count
+        let wasAtCompletionPage = isAtCompletionPage
+        element.tapMiddle()
+        return waitUntil(timeout: timeout) { sheets.count < sheetsBefore || (!wasAtCompletionPage && isAtCompletionPage) }
+    }
 }
 
 
@@ -390,8 +402,8 @@ extension QuestionnaireSheetNavigator {
 extension QuestionnaireSheetNavigator {
     /// Moves on to the next page, once the page reports itself ready.
     ///
-    /// This is the same tap on every page: whether the button reads `Continue` or `Submit` is a
-    /// fact about the page, not about the tap.
+    /// `Continue` has to bring another page to the front. `Submit` and `Done` have to close the page or show the
+    /// completion page; an alert, such as the one for a refused submission, fails.
     public func advance(
         timeout: TimeInterval = Self.defaultTimeout,
         file: StaticString = #filePath,
@@ -400,6 +412,15 @@ extension QuestionnaireSheetNavigator {
         dismissKeyboard()
         guard waitUntilReadiness(.ready, timeout: timeout) else {
             XCTFail("The page is not ready to advance; it reports '\(readiness?.rawValue ?? "nothing")'.", file: file, line: line)
+            return
+        }
+        guard offeredAction == .continue else {
+            XCTAssert(
+                tapToHandOver(primaryAction, timeout: timeout),
+                "Tapping the primary action did not close the page or show the completion page.",
+                file: file,
+                line: line
+            )
             return
         }
         XCTAssert(tapToChangePage(primaryAction, timeout: timeout), "Tapping the primary action did not change the page.", file: file, line: line)
@@ -499,7 +520,7 @@ extension QuestionnaireSheetNavigator {
             XCTFail("The questionnaire is not at its completion page.", file: file, line: line)
             return
         }
-        XCTAssert(tapToChangePage(primaryAction, timeout: timeout), "Tapping the completion page's button did nothing.", file: file, line: line)
+        XCTAssert(tapToHandOver(primaryAction, timeout: timeout), "Tapping the completion page's button did not close the questionnaire.", file: file, line: line)
     }
 }
 
