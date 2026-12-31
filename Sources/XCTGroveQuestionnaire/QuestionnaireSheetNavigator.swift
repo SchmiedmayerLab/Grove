@@ -448,6 +448,7 @@ extension QuestionnaireSheetNavigator {
     /// - Parameters:
     ///   - timeout: How long the tap gets to take effect, in seconds.
     ///   - hasTakenEffect: What the tap brings about on this page, such as a mark or an alert; evaluated again at every check.
+    ///     It has to be false before the tap.
     public func tapPrimaryAction(
         timeout: TimeInterval = Self.defaultTimeout,
         file: StaticString = #filePath,
@@ -455,6 +456,11 @@ extension QuestionnaireSheetNavigator {
         until hasTakenEffect: () -> Bool
     ) {
         dismissKeyboard()
+        // An effect that holds already, such as a mark from an earlier tap, cannot show that this tap arrived.
+        guard !hasTakenEffect() else {
+            XCTFail("The effect of tapping the primary action holds before the tap; name one that only the tap brings about.", file: file, line: line)
+            return
+        }
         let isIncomplete = readiness == .incomplete
         primaryAction.tapMiddle()
         XCTAssert(waitUntil(timeout: timeout, hasTakenEffect), "Tapping the primary action did not have its effect.", file: file, line: line)
