@@ -107,9 +107,9 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         startExample("Simple Number Entry")
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
 
-        try questionnaire.question("t0").enterNumber(5)
+        questionnaire.question("t0").enterNumber(5)
         XCTAssertFalse(questionnaire.isReadyToAdvance)
-        try questionnaire.question("t1").enterNumber(7)
+        questionnaire.question("t1").enterNumber(7)
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
         XCTAssertEqual(questionnaire.question("t0").fieldValue, "5")
         XCTAssertEqual(questionnaire.question("t1").fieldValue, "7")

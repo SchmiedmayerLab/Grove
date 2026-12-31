@@ -104,7 +104,7 @@ struct ChoiceRow<AccessoryIfSelected: View>: View {
         // row is a single button: the options come out tinted like links, and a tap on one of
         // them fires all of them, so choosing Yes immediately toggles No back off again.
         .buttonStyle(.plain)
-        // Not in the button's label, which is one element that leaves its content out: assistive technology would not reach a field there.
+        // Not in the button's label: there the field is listed beneath the option's button, without a name of its own.
         .overlayPreferenceValue(AccessoryBounds.self) { bounds in
             if showsAccessory, let bounds {
                 GeometryReader { geometry in

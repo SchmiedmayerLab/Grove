@@ -179,7 +179,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.tap(field) { field.hasKeyboardFocus })
         XCTAssert(questionnaire.question("t0").isSelected("Other"), "a tap into the field keeps the option selected")
 
-        try questionnaire.question("t0").enterOtherAnswer("Pistachio")
+        questionnaire.question("t0").enterOtherAnswer("Pistachio")
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
 
         questionnaire.question("t0").select("Mango")

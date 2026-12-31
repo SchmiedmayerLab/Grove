@@ -78,7 +78,7 @@ final class SleepCheckInTests: TestAppUITests, @unchecked Sendable {
         questionnaire.advance()
         XCTAssert(questionnaire.question("evening-drink").waitUntilAsked())
         questionnaire.question("evening-drink").select("Nothing")
-        try questionnaire.question("screen-minutes").enterNumber(30)
+        questionnaire.question("screen-minutes").enterNumber(30)
 
         questionnaire.submit()
         XCTAssert(questionnaire.waitUntilAtCompletionPage())

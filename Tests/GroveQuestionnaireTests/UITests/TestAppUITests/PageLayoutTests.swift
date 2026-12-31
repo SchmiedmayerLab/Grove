@@ -285,7 +285,7 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
 
         questionnaire.question("evening-drink").select("Nothing")
         XCTAssert(questionnaire.waitUntilProgress(0.8))
-        try questionnaire.question("screen-minutes").enterNumber(20)
+        questionnaire.question("screen-minutes").enterNumber(20)
         XCTAssert(questionnaire.waitUntilProgress(1))
         questionnaire.submit()
         XCTAssert(questionnaire.waitUntilAtCompletionPage())

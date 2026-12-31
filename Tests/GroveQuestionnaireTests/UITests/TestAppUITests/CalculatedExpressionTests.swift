@@ -21,7 +21,7 @@ final class CalculatedExpressionTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.question("glucose-mmol").waitUntilAsked())
         XCTAssertFalse(questionnaire.question("glucose-mg-dl").element.exists, "a hidden item is never rendered")
 
-        try questionnaire.question("glucose-mmol").enterNumber(5.5)
+        questionnaire.question("glucose-mmol").enterNumber(5.5)
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
         XCTAssertFalse(questionnaire.question("glucose-mg-dl").element.exists, "calculating its value does not reveal it")
         XCTAssertEqual(questionnaire.offeredAction, .submit)

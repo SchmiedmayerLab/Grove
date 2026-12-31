@@ -29,7 +29,7 @@ final class ExitConfirmationTests: TestAppUITests, @unchecked Sendable {
     @MainActor
     func testKeepAnsweringReturnsToThePageWithTheAnswersIntact() throws {
         launchAppAndStartExample("Simple Number Entry", in: .modelValues)
-        try questionnaire.question("t0").enterNumber(5)
+        questionnaire.question("t0").enterNumber(5)
 
         XCTAssert(questionnaire.tap(questionnaire.closeButton) { questionnaire.exitOption(.discardAnswers).exists })
         // a half-answered questionnaire has answers to lose, but none to hand off
@@ -45,7 +45,7 @@ final class ExitConfirmationTests: TestAppUITests, @unchecked Sendable {
     @MainActor
     func testDiscardingLeavesWithoutRecordingAnything() throws {
         launchAppAndStartExample("Simple Number Entry", in: .modelValues)
-        try questionnaire.question("t0").enterNumber(5)
+        questionnaire.question("t0").enterNumber(5)
 
         questionnaire.close(choosing: .discardAnswers)
         XCTAssert(questionnaire.waitUntilDismissed())

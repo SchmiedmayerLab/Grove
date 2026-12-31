@@ -338,11 +338,11 @@ extension QuestionnaireSheetNavigator {
 // MARK: Tapping
 
 extension QuestionnaireSheetNavigator {
-    /// What the frontmost page asks, says and offers, and how many sheets and alerts there are, or `nil` while the
-    /// page cannot be read.
+    /// Which page is in front: how many sheets and alerts there are, whether the completion page is up, and which questions
+    /// the frontmost page asks, or `nil` while the page cannot be read.
     ///
-    /// The questions' identifiers tell apart two pages that say the same. The texts inside buttons are left out: SwiftUI
-    /// lists a button's own text beneath the button at one moment and not at the next, with the page unchanged.
+    /// What a page says is left out, because it changes on a page that stays: a running stopwatch counts, and the primary
+    /// action reads `Submitting…` while the answers are handed over.
     private var pageInFront: [String]? { // swiftlint:disable:this discouraged_optional_collection
         let sheets = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
         let count = sheets.count
@@ -350,10 +350,7 @@ extension QuestionnaireSheetNavigator {
         guard page != nil || count == 0 else {
             return nil
         }
-        let action = primaryActionAsItStands
-        return [String(count), String(app.alerts.count), action?.label ?? "", action?.value as? String ?? ""]
-            + (page?.taskIdentifiersWithin ?? [])
-            + (page?.staticTextsOutsideButtons.map(\.label) ?? [])
+        return [String(count), String(app.alerts.count), String(isAtCompletionPage)] + (page?.taskIdentifiersWithin ?? [])
     }
 
     /// Taps `element` once and waits for what the tap is meant to do.
@@ -376,7 +373,7 @@ extension QuestionnaireSheetNavigator {
         return waitUntil(timeout: timeout, hasTakenEffect)
     }
 
-    /// Taps `element`, which leaves the page or changes what it says, and returns whether the page did.
+    /// Taps `element`, which leaves the page, and returns whether another page came to the front.
     private func tapToChangePage(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
         waitUntilPageIsAtRest()
         guard let before = pageInFront else {
@@ -563,7 +560,10 @@ extension QuestionnaireSheetNavigator {
         }
     }
 
-    /// Closes the questionnaire, answering the confirmation with `choice`.
+    /// Taps Close and answers the confirmation with `choice`.
+    ///
+    /// The questionnaire has to close after ``ExitChoice/discardAnswers``, close or show its completion page after
+    /// ``ExitChoice/submitAnswers``, and stay with the confirmation gone after ``ExitChoice/keepAnswering``.
     public func close(
         choosing choice: ExitChoice,
         timeout: TimeInterval = Self.defaultTimeout,
@@ -571,15 +571,28 @@ extension QuestionnaireSheetNavigator {
         line: UInt = #line
     ) {
         let option = exitOption(choice)
-        guard tap(closeButton, timeout: timeout, until: { option.exists }) else {
+        // A confirmation presented as a popover offers no Keep Answering; tapping away from it is the way back.
+        let isOffered = { option.exists || (choice == .keepAnswering && isShowingExitConfirmation) }
+        guard tap(closeButton, timeout: timeout, until: isOffered) else {
             XCTFail("The exit confirmation does not offer '\(choice.rawValue)'.", file: file, line: line)
             return
         }
-        guard choice != .discardAnswers else {
+        switch choice {
+        case .discardAnswers:
             discardAnswers(timeout: timeout, file: file, line: line)
-            return
+        case .keepAnswering:
+            keepAnswering(timeout: timeout, file: file, line: line)
+        case .submitAnswers:
+            // The confirmation goes before the answers are handed over, which closes the questionnaire or shows its completion page.
+            let sheets = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
+            let sheetsBefore = sheets.count
+            XCTAssert(
+                tap(option, timeout: timeout) { !option.exists && (sheets.count < sheetsBefore || isAtCompletionPage) },
+                "Submitting the answers did not close the questionnaire or show its completion page.",
+                file: file,
+                line: line
+            )
         }
-        XCTAssert(tap(option, timeout: timeout) { !option.exists }, "Tapping '\(choice.rawValue)' did nothing.", file: file, line: line)
     }
 
     /// Taps Discard in the confirmation, which has to close the questionnaire as well.

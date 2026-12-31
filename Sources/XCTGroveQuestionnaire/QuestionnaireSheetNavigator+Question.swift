@@ -349,7 +349,7 @@ extension QuestionnaireSheetNavigator.Question {
         labelled label: String = "Other",
         file: StaticString = #filePath,
         line: UInt = #line
-    ) throws {
+    ) {
         select(label, file: file, line: line)
         // The search field of an autocomplete question is a text field as well.
         let field = element.textFields["OtherAnswer"]
@@ -489,9 +489,11 @@ extension QuestionnaireSheetNavigator.Question {
 
     /// Types `text` into `editor`, after what it holds, and waits until it is all there.
     ///
+    /// An empty text field reads as its placeholder. An answer that reads like the placeholder is typed in two parts, so
+    /// that the first part, which is shorter, shows that the keystrokes arrive before the last one completes the answer.
+    ///
     /// - Returns: The whole answer that the field has to hold now, or `nil` if it does not.
     private func type(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) -> String? {
-        // An empty text field reads as its placeholder; a text view does not.
         var held: String?
         waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
             held = editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent
@@ -501,23 +503,31 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("The field of question '\(linkId)' is gone.", file: file, line: line)
             return nil
         }
-        guard editor.elementType != .textField || written + text != editor.placeholderValue else {
-            XCTFail("'\(text)' reads like the placeholder of question '\(linkId)', so nothing shows whether it was typed.", file: file, line: line)
+        let placeholder = editor.elementType == .textField ? editor.placeholderValue : nil
+        let readsLikePlaceholder = written + text == placeholder
+        guard !readsLikePlaceholder || written.count + text.count > 1 else {
+            XCTFail("'\(text)' is the one-character placeholder of question '\(linkId)', so nothing shows whether it was typed.", file: file, line: line)
             return nil
         }
         guard written.isEmpty ? focus(editor, file: file, line: line) : focusBehindText(of: editor, file: file, line: line) else {
             return nil
         }
-        editor.typeText(text)
-        // The keyboard hands the text over key by key, and is not done when `typeText` returns.
-        let isWritten = waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent == written + text }
-        XCTAssert(
-            isWritten,
-            "The field of question '\(linkId)' did not take '\(text)', it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
-            file: file,
-            line: line
-        )
-        return isWritten ? written + text : nil
+        let parts = readsLikePlaceholder && text.count > 1 ? [String(text.dropLast()), String(text.suffix(1))] : [text]
+        var expected = written
+        for part in parts {
+            editor.typeText(part)
+            expected += part
+            // The keyboard hands the text over key by key, and is not done when `typeText` returns.
+            guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent == expected }) else {
+                XCTFail(
+                    "The field of question '\(linkId)' did not take '\(text)', it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
+                    file: file,
+                    line: line
+                )
+                return nil
+            }
+        }
+        return expected
     }
 
     /// Empties a free-text question, so that the next ``enterText(_:file:line:)`` replaces the
@@ -526,26 +536,40 @@ extension QuestionnaireSheetNavigator.Question {
     /// Selecting the answer and deleting the selection takes a hardware keyboard the simulator
     /// may not have, and quietly deleted a single character when it did not; both editors are
     /// emptied a keystroke per character instead.
-    public func clearText(file: StaticString = #filePath, line: UInt = #line) throws {
+    public func clearText(file: StaticString = #filePath, line: UInt = #line) {
         guard let editor = freeTextField(file: file, line: line), focusBehindText(of: editor, file: file, line: line) else {
             return
         }
-        // An empty text field reads as its placeholder; a text view does not, and has no `textFieldValue`.
-        let written = { editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent }
         // Counted from the value as it stands, since an answer can read like the placeholder.
-        editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: editor.valueIfPresent?.count ?? 0))
-        XCTAssert(
-            waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { written()?.isEmpty == true },
-            "The free-text field for question '\(linkId)' was not emptied, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
-            file: file,
-            line: line
-        )
+        let answer = editor.valueIfPresent ?? ""
+        // An empty text field reads as its placeholder, and so does an answer that is only partly deleted when the
+        // placeholder begins it. Such an answer is deleted down to a shorter part of the placeholder first.
+        let placeholder = editor.elementType == .textField ? editor.placeholderValue ?? "" : ""
+        var steps = [(deletions: answer.count, reading: placeholder)]
+        if !placeholder.isEmpty, answer.count > placeholder.count, answer.hasPrefix(placeholder) {
+            guard placeholder.count > 1 else {
+                XCTFail("The answer of question '\(linkId)' begins with its one-character placeholder, so nothing shows whether it was deleted.", file: file, line: line)
+                return
+            }
+            steps = [(answer.count - placeholder.count + 1, String(placeholder.dropLast())), (placeholder.count - 1, placeholder)]
+        }
+        for step in steps {
+            editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: step.deletions))
+            guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent == step.reading }) else {
+                XCTFail(
+                    "The free-text field for question '\(linkId)' was not emptied, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
+                    file: file,
+                    line: line
+                )
+                return
+            }
+        }
         navigator.dismissKeyboard()
-        XCTAssertEqual(written(), "", "The free-text field for question '\(linkId)' did not stay empty.", file: file, line: line)
+        XCTAssertEqual(editor.valueIfPresent, placeholder, "The free-text field for question '\(linkId)' did not stay empty.", file: file, line: line)
     }
 
     /// Enters `value` into a numeric question that is drawn as a field.
-    public func enterNumber(_ value: Double, file: StaticString = #filePath, line: UInt = #line) throws {
+    public func enterNumber(_ value: Double, file: StaticString = #filePath, line: UInt = #line) {
         scrollIntoView()
         let field = element.textFields.firstMatch
         guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { field.exists }) else {
@@ -567,16 +591,28 @@ extension QuestionnaireSheetNavigator.Question {
         element.sliders.firstMatch.adjust(toNormalizedSliderPosition: position)
     }
 
-    /// Opens the question's file picker and takes the answer from `source`.
+    /// Opens the question's file picker and chooses `source`, which has to present the picker of that source.
+    ///
+    /// Only the photo library is checked by what it presents, the `Photos` view. The camera and the Files app cover the
+    /// questionnaire, so for them the question's file picker button has to stop being reachable.
     public func attachFile(from source: FileSource, file: StaticString = #filePath, line: UInt = #line) {
         scrollIntoView()
+        let button = element.buttons["FilePickerButton"]
         let option = app.buttons.matching(label: source.rawValue).firstMatch
         // The menu item exists from the moment the menu opens, but its label takes a moment to settle.
-        guard tap(element.buttons["FilePickerButton"], until: { option.exists }) else {
+        guard tap(button, until: { option.exists }) else {
             XCTFail("The file picker of question '\(linkId)' does not offer '\(source.rawValue)'.", file: file, line: line)
             return
         }
-        XCTAssert(navigator.tap(option) { !option.exists }, "Tapping '\(source.rawValue)' did nothing.", file: file, line: line)
+        let isPresented = {
+            source == .photoLibrary ? app.otherElements["Photos"].exists : !button.isHittable
+        }
+        XCTAssert(
+            navigator.tap(option) { !option.exists && isPresented() },
+            "Tapping '\(source.rawValue)' did not present its picker.",
+            file: file,
+            line: line
+        )
     }
 }
 
