@@ -870,7 +870,8 @@ var targets: [Target] = [
     .target(
         name: "GroveFHIRStore",
         dependencies: [
-            .product(name: "GRDB", package: "GRDB.swift")
+            .product(name: "GRDB", package: "GRDB.swift"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
@@ -879,7 +880,8 @@ var targets: [Target] = [
         name: "GroveFHIRStoreTests",
         dependencies: [
             .target(name: "GroveFHIRStore"),
-            .product(name: "GRDB", package: "GRDB.swift")
+            .product(name: "GRDB", package: "GRDB.swift"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins

@@ -155,19 +155,10 @@ package struct ResourceStore: Sendable {
 
     /// Creates a snapshot of all resources.
     package func snapshot(generation: Int, isCaughtUp: Bool = true, unconfirmed: Set<String> = []) -> FHIRScheduler.Snapshot {
-        FHIRScheduler.Snapshot(generation: generation, entries: entries.values, isCaughtUp: isCaughtUp, unconfirmed: unconfirmed)
-    }
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension FHIRScheduler.Snapshot {
-    /// Creates a snapshot of resources that are decoded already.
-    init(generation: Int, entries: some Sequence<ResourceStore.Entry>, isCaughtUp: Bool = true, unconfirmed: Set<String> = []) {
         var serviceRequests: [ServiceRequest] = []
         var tasks: [ModelsR4.Task] = []
-        var undecodable: [UndecodableResource] = []
-        for entry in entries {
+        var undecodable: [FHIRScheduler.Snapshot.UndecodableResource] = []
+        for entry in entries.values {
             switch entry.resource {
             case .serviceRequest(let serviceRequest):
                 serviceRequests.append(serviceRequest.resource)
@@ -177,7 +168,7 @@ extension FHIRScheduler.Snapshot {
                 undecodable.append(resource)
             }
         }
-        self.init(
+        return FHIRScheduler.Snapshot(
             generation: generation,
             serviceRequests: serviceRequests,
             tasks: tasks,

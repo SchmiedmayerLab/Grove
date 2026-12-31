@@ -8,17 +8,28 @@
 
 package import Foundation
 import GRDB
+package import ModelsR4
+import Synchronization
 
 
-/// Keeps FHIR resources in an SQLite database, in a file or in memory.
+/// Keeps FHIR R4 resources in an SQLite database, in a file or in memory.
 ///
-/// Every resource is stored as the JSON that it was given, and comes back exactly like that, including everything that isn't known here. The store
-/// has no rules for which resources can change: whoever uses it checks them in ``update(_:)``.
+/// ```swift
+/// let store = try FHIRStore(.file(url))
+/// store.cacheInMemory(Observation.self)
+/// try await store.update { transaction in
+///     try transaction.save(observations)
+/// }
+/// let observations = try await store.resources(Observation.self)
+/// ```
 ///
-/// Several stores can use the same file, also in different processes. No change gets lost then, but a store isn't told about the changes of
-/// another one. ``resources(changedAfter:types:)`` finds them.
+/// Everything in the store is valid FHIR. Data that FHIR has no field for belongs in an extension.
 ///
-/// If all resources of a type are needed often, ``keepInMemory(_:decodedBy:)`` avoids reading and decoding them every time.
+/// The store has no rules for which resources can change: whoever uses it checks them in ``update(_:)``.
+///
+/// Several stores can use the same file, also in different processes. No change gets lost then, and everybody who reads gets what is stored at that
+/// moment. But a store isn't told when another one stores something.
+@available(iOS 18, macOS 15, watchOS 11, *)
 package final class FHIRStore: Sendable {
     /// Where a store keeps the resources.
     package enum Persistence: Hashable, Sendable {
@@ -35,12 +46,27 @@ package final class FHIRStore: Sendable {
         }
     }
 
+    /// A resource can't be stored, or what is stored isn't a resource.
+    package struct InvalidResource: Error, CustomStringConvertible {
+        package let description: String
+    }
+
+    /// All resources of one type at one moment, already decoded.
+    struct Cache: Sendable {
+        /// The resources with their ids.
+        var resources: [String: any Resource] = [:]
+        /// The last change in the store at that moment, no matter which type of resource it was about.
+        var lastChange = 0
+    }
+
     /// The version of the table that this module creates. SQLite keeps it in the file.
     private static let format = 1
 
     private let queue: DatabaseQueue
     /// The file that was opened and its number in the file system, or `nil` if the resources are in memory.
     private let file: (url: URL, number: [String])?
+    /// The types that are kept in memory. A cache is never wrong, it can only be from an earlier moment.
+    private let caches = Mutex<[ResourceType: Cache]>([:])
 
     /// Whether the file is still where it was when the store was opened.
     ///
@@ -126,29 +152,51 @@ package final class FHIRStore: Sendable {
         return [.systemNumber, .systemFileNumber].compactMap { attributes[$0].map(String.init(describing:)) }
     }
 
-    /// The resources that were stored after a change, in the order in which they were stored.
+    /// Keeps all resources of a type in memory too, so that reading them is fast.
     ///
-    /// - Parameters:
-    ///   - change: The ``Resource/change`` of the last resource that is known already, or 0 for all resources.
-    ///   - types: The types of the resources, or nothing for all types.
-    package func resources(changedAfter change: Int, types: Set<String> = []) async throws -> [Resource] {
-        try await queue.read { database in
-            try Self.checkedFormat(of: database)
-            return try Transaction(database: database).resources(changedAfter: change, types: types)
+    /// They are stored in the database all the same, and nobody gets different results. Use this for types of which all resources are needed often,
+    /// because decoding them takes long. The store decodes a resource again only after it has changed, no matter who has changed it.
+    package func cacheInMemory(_ type: any Resource.Type) {
+        caches.withLock { caches in
+            caches[type.resourceType] = caches[type.resourceType] ?? Cache()
         }
+    }
+
+    // periphery:ignore - the scheduler reads two types at once
+    /// All resources of a type, in no particular order.
+    package func resources<R: Resource>(_ type: R.Type = R.self) async throws -> [R] {
+        try await read { try $0.resources(type) }
+    }
+
+    /// Reads resources of several types as they were at the same moment.
+    package func read<Result: Sendable>(_ body: @Sendable (Transaction) throws -> Result) async throws -> Result {
+        try takeOver(await queue.read { try self.run(body, in: $0) })
     }
 
     /// Reads and stores resources in one step.
     ///
     /// Nobody else can change something in the meantime, also not in another process.
     ///
-    /// - Parameter body: Reads what it needs to know, and stores resources. If it throws an error, nothing is stored.
+    /// - Parameter body: Reads what it needs to know, and stores resources. What it reads after that contains them. If it throws an error, nothing is
+    ///     stored.
     /// - Throws: The error of `body`, a `CancellationError`, or another error if the resources can't be stored. Nothing is stored in all of these cases.
     package func update<Result: Sendable>(_ body: @Sendable (Transaction) throws -> Result) async throws -> Result {
-        try await queue.write { database in
-            try Self.checkedFormat(of: database)
-            return try body(Transaction(database: database))
+        try takeOver(await queue.write { try self.run(body, in: $0) })
+    }
+
+    private func run<Result>(_ body: (Transaction) throws -> Result, in database: Database) throws -> (Result, [ResourceType: Cache]) {
+        try Self.checkedFormat(of: database)
+        let transaction = Transaction(database: database, caches: caches.withLock(\.self))
+        return (try body(transaction), transaction.caches)
+    }
+
+    /// Takes over what a transaction has read. This has to wait until it has succeeded, because it can contain what the transaction itself has stored.
+    private func takeOver<Result>(_ outcome: (result: Result, caches: [ResourceType: Cache])) -> Result {
+        caches.withLock { caches in
+            // A later transaction can have been faster.
+            caches.merge(outcome.caches) { $1.lastChange > $0.lastChange ? $1 : $0 }
         }
+        return outcome.result
     }
 
     /// Closes the store when everything that is running has finished.

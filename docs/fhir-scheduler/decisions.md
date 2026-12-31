@@ -473,7 +473,7 @@ These documents still call it "registering a task set" when it is about the rule
 
 ### D60: A backend delivers all resources, and the store keeps them in memory
 
-After every change, a backend gives the scheduler a snapshot with everything that is stored, and not only what somebody asks for. On the device, the store keeps the decoded resources in memory for this, and makes sure itself that they are up to date. See [why](backends.md#why-everything-is-also-in-memory).
+After every change, a backend gives the scheduler a snapshot with everything that is stored, and not only what somebody asks for. On the device, the store keeps all resources of the two types in memory for this, and makes sure itself that they are up to date. See [why](backends.md#why-everything-is-also-in-memory).
 
 *Rejected:*
 
@@ -481,6 +481,17 @@ After every change, a backend gives the scheduler a snapshot with everything tha
 - Reading everything from the database for every snapshot. Completing a task would take longer the more completions there are.
 - Sending only what has changed. The scheduler would have to put it together, and would keep wrong data after one missed change. After a missed snapshot, the next one corrects everything.
 - Loading only the dates that are shown. It isn't needed yet, and every backend would have to be able to do it.
+- Keeping only some resources of a type in memory, chosen by a filter. Whoever asks for all of them would still need the others.
+
+### D61: The store only contains valid FHIR
+
+`FHIRStore` takes and returns the types of FHIRModels, and never JSON. Whatever is stored can be read again, because `save` tries this first. If something can't be decoded all the same, reading it is an error.
+
+Backends whose data also comes from others, such as Firebase or a server, still work with JSON. FHIRModels leaves out what it doesn't know, so writing a resource back would delete it there.
+
+*Rejected:* JSON in and out of the store, which is how it was at first. On the device, nobody else writes, so there was nothing to preserve. It also needed code for resources that can't be decoded, which didn't exist.
+
+If the store ever contains a copy of what a server has, this comes up again. It can then be added: the table contains the JSON already.
 
 ## Possible later changes
 

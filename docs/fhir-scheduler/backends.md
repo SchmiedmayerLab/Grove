@@ -120,7 +120,7 @@ The only exception is the [migration](migration.md#steps), which passes up to 10
 
 **B6 can't be met by decoding and encoding.** FHIRModels drops fields that it doesn't know. To end a version or undo a completion, a backend changes only the listed fields in the stored JSON.
 
-**A backend has to check the stored JSON when it reads it,** because some mistakes can't be seen any more after decoding: unknown fields in a schedule, and [URIs](data-format.md#uris) that need escaping. Such a resource is `undecodable`. All backends in Grove share this check. Backends outside of Grove can't use it yet; it becomes public together with the [helper for custom servers](#custom-server-planned).
+**A backend has to check the stored JSON when it reads it,** because some mistakes can't be seen any more after decoding: unknown fields in a schedule, and [URIs](data-format.md#uris) that need escaping. Such a resource is `undecodable`. All backends in Grove whose data can come from somebody else share this check. The one on the device doesn't need it. Backends outside of Grove can't use it yet; it becomes public together with the [helper for custom servers](#custom-server-planned).
 
 **Calls without an effect.** A call can have no effect because another device was faster, or because the server refuses it.
 The backend reports every such call as `refused`, with its changes and the reason. The next snapshot shows what is really stored.
@@ -158,8 +158,27 @@ CREATE TABLE resource (
 );
 ```
 
-- **`json` is the whole resource**, exactly as it was given to the store. So everything that is stored is FHIR (R1), and fields that nobody knows are kept (B6). `type` and `id` are only there to find it.
+- **`json` is the whole resource.** So everything that is stored is FHIR (R1). `type` and `id` are only there to find it.
 - **`change` grows with everything that is stored**, and is never used twice. A resource that changes gets a new number. Whoever remembers the last number can ask for everything that is new.
+
+The store takes and returns the types of FHIRModels, and never JSON:
+
+```swift
+let store = try FHIRStore(.file(url))
+store.cacheInMemory(ServiceRequest.self)
+store.cacheInMemory(Task.self)
+
+let changed = try await store.update { transaction in
+    let old = try transaction.resource(ServiceRequest.self, id: "…")
+    // check the rules
+    try transaction.save(definitions)
+    try transaction.save(completions)
+    return try transaction.resources(Task.self)
+}
+let completions = try await store.resources(Task.self)
+```
+
+**Everything in the store is valid FHIR R4** ([D61](decisions.md#d61-the-store-only-contains-valid-fhir)). So there are no unknown fields that could get lost (B6), and everything can be decoded again. The types alone don't guarantee this: FHIRModels also writes a status without a value or a quantity that isn't a number, but can't read them. So `save` reads every resource back before it is stored, and throws an error if this fails.
 
 Every user has a database of their own ([D33](decisions.md#d33-the-data-on-the-device-is-in-an-sqlite-database)), whose name is a hash of the user's reference. Deleting the data of a user deletes the file.
 
@@ -167,7 +186,7 @@ What the store and the backend guarantee:
 
 - **`save` is one transaction** (B9). In it, the backend reads the resources that change, checks the rules, and stores the new ones. The rules decide with what is in the database, and not with what the scheduler has in memory. If the app ends in the middle, nothing of the call is stored.
 - **What can't be read is never treated as empty**, because that would overwrite the user's data. This applies to a file that can't be opened, for example because the device is locked, to a file that isn't a database, and to one from a newer version of the app. The backend reports it, leaves the contents as they are, and tries again later.
-- **A single damaged resource** doesn't keep the others from being used. It counts as a resource that can't be decoded, and is left as it is.
+- **A resource that isn't valid is an error too**, for example if the file was damaged. It isn't left out, because the scheduler would think that it is missing. Nothing can be stored until it can be read again.
 - **If the app deletes the file** without telling the backend, the backend starts again with an empty database. An app should use `deleteAllData()` instead, and never overwrite the file while the backend exists.
 - **If the device loses power** right after `save` returned, the change should still be there. SQLite waits until everything is on the disk, but doesn't empty the drive's own cache.
 
@@ -194,21 +213,18 @@ Some details that aren't obvious:
 
 ### Why everything is also in memory
 
-A snapshot contains all resources, and decoding them takes long. So the store keeps the `ServiceRequest`s and `Task`s in memory, already decoded (`FHIRStore.ResourcesInMemory`):
+A snapshot contains all resources, and decoding them takes long. So the store also keeps the `ServiceRequest`s and `Task`s in memory, already decoded. The backend turns this on with `cacheInMemory(_:)` and has nothing else to do with it.
 
-```swift
-let resources = store.keepInMemory(["ServiceRequest", "Task"]) { new in /* decodes them */ }
-let stored = try await resources.update { transaction in /* checks the rules, and stores the changes */ }
-let current = try await resources.all()
-```
+**A cache never changes what anybody gets.** Whoever reads gets what is stored at that moment, no matter who stored it: the store reads everything whose `change` is higher than the last one it has seen, and decodes only this.
+With 5,000 completions, reading and decoding everything took 0.4 seconds, and a `save` 7 milliseconds, in a build without optimization on a Mac.
 
-The backend has nothing to keep in sync. Whoever asks for the resources gets what is stored at that moment: the store reads everything whose `change` is higher than the last one it has seen, no matter who stored it, and decodes only this.
-With 5,000 completions, reading and decoding everything took 0.3 seconds, and a `save` 7 milliseconds, in a build without optimization on a Mac.
+Three details are important:
 
-Two details are important:
+- **What an update reads is only kept if the update succeeds.** It contains what the update itself has stored, and this is gone again if an error is thrown.
+- **`save` reads everything in the transaction that stores the changes.** If this failed afterwards, `save` would report an error although everything is stored.
+- **The definitions and the completions are read in one transaction.** Otherwise, another process could store something in between, and a snapshot could contain a completion of a version that isn't there.
 
-- **The rules decide with what is in the database**, and not with what is in memory, because another process can have changed it.
-- **What is new is read in the transaction that stores the changes.** If this failed afterwards, `save` would report an error although everything is stored.
+A cache for only some resources of a type, for example with a filter, wouldn't help: whoever asks for all of them still needs the others. If something has to be found by its contents, an index in the database is better.
 
 **Why a snapshot contains everything**, and not only the dates that somebody asks for:
 
@@ -223,10 +239,10 @@ Loading only some dates is worth it with tens of thousands of completions. Three
 
 The backend creates its own store, and nobody else gets it. It would be good if an app could pass one in, for example to keep its other resources in the same database. Tests could then also look at what is stored in memory. So far, they open the file of the backend with a second store, which only works on disk.
 
-Other resources in the same database are no problem any more: the backend only reads `ServiceRequest`s and `Task`s, and leaves the others as they are. What the backend shows is also up to date as soon as it asks the store. This is still missing:
+Other resources in the same database are no problem: the backend only reads `ServiceRequest`s and `Task`s, and leaves the others as they are. This is still missing:
 
 - **The store says when something has changed**, so that the backend asks. GRDB reports everything that is written through the same store, also if somebody else wrote it. This is easier than with [another process](#if-a-widget-has-to-write).
-- **Deleted resources leave the memory too.** The store can't delete a single resource so far. A resource that is missing has no `change`, so the function that deletes it has to tell `ResourcesInMemory`.
+- **Deleted resources leave the caches too.** The store can't delete a single resource so far. A resource that is missing has no `change`, so a cache doesn't notice it by itself.
 - **The backend only deletes and closes its own store.** `deleteAllData()` deletes the whole file, and after an error the backend closes the store.
 
 ### If a widget has to write

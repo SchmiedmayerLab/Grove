@@ -110,36 +110,32 @@ struct BackendTests {
 
     // MARK: Databases
 
-    /// The database keeps what FHIRModels doesn't know, also if a version ends or a completion is undone (B6).
+    /// The scheduler only changes its own fields. Everything else that FHIR allows stays, also if a version ends or a completion is undone (B6).
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
-    func unknownFieldsAreKeptInTheDatabase() async throws {
+    func otherFieldsAreKeptInTheDatabase() async throws {
         let fixture = Fixture(kind: .onDisk)
         let backend = fixture.makeBackend()
-        var expected = ResourceStore()
-        var resources = [
-            try LosslessJSONValue(encoding: BackendContract.version("a")),
-            try LosslessJSONValue(encoding: BackendContract.version("b")),
-            try LosslessJSONValue(encoding: BackendContract.completion("c"))
-        ]
-        for index in resources.indices {
-            resources[index]["future"] = try LosslessJSONValue(parsing: Data(#"{"list": [1.50, null, {}], "text": "ä"}"#.utf8))
-            expected.load(resources[index])
-        }
-        try await FHIRStore(backend.persistence.get()).update { [resources] transaction in
-            try transaction.save(resources.map { try FHIRStore.Resource(json: $0.canonicalBytes()) })
-        }
-        let changes: [FHIRScheduler.Change] = [
+        let other = Extension(url: "https://example.org/other", value: .dateTime("2027-01-04T08:00:00.25+05:30"))
+        var version = try BackendContract.version("a")
+        version.note = [Annotation(text: "Ask the doctor first.")]
+        version.extension = (version.extension ?? []) + [other]
+        var completion = try BackendContract.completion("c")
+        completion.priority = FHIRPrimitive(.urgent)
+        completion.extension?.append(other)
+        _ = try await backend.save([.create(version), .complete(completion)])
+        _ = try await backend.save([
             .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change),
-            .void(serviceRequest: "b", revision: BackendContract.revision, change: BackendContract.change),
             .undo(task: "c", at: "2027-01-05T10:00:00+01:00")
-        ]
-        _ = try await backend.save(changes)
-        // `unknownFieldsAreKept` checks these rules.
-        try expected.apply(changes)
-        let stored = try await FHIRStore(.file(fixture.file)).resources(changedAfter: 0)
-        #expect(Set(try stored.map { try LosslessJSONValue(parsing: $0.json).canonicalBytes() }) == Set(expected.allResources.map { $0.canonicalBytes() }))
-        #expect(stored.count == 3)
+        ])
+        let store = try FHIRStore(.file(fixture.file))
+        let ended = try #require(try await store.resources(ServiceRequest.self).first)
+        #expect(ended.status == .init(.revoked))
+        #expect(ended.note == version.note)
+        #expect(ended.extension?.dropLast() == version.extension?[...])
+        completion.status = .init(.enteredInError)
+        completion.lastModified = "2027-01-05T10:00:00+01:00"
+        #expect(try await store.resources(ModelsR4.Task.self) == [completion])
     }
 
     /// The database can contain other resources too. They aren't a mistake, and nothing happens to them.
@@ -148,12 +144,12 @@ struct BackendTests {
     func otherResourcesAreLeftAsTheyAre() async throws {
         let fixture = Fixture(kind: .onDisk)
         let backend = fixture.makeBackend()
-        let observation = try FHIRStore.Resource(json: Data(#"{"resourceType": "Observation", "id": "a", "status": "final"}"#.utf8))
+        let observation = Observation(code: CodeableConcept(text: "Blood pressure"), id: "a", status: FHIRPrimitive(.final))
         try await FHIRStore(backend.persistence.get()).update { try $0.save([observation]) }
         let snapshot = try await backend.save([.create(try BackendContract.version("a"))])
         #expect(BackendContract.summary(snapshot) == ["a active"])
         #expect(snapshot.undecodable.isEmpty)
-        #expect(try await FHIRStore(.file(fixture.file)).resources(changedAfter: 0, types: ["Observation"]).map(\.json) == [observation.json])
+        #expect(try await FHIRStore(.file(fixture.file)).resources() == [observation])
     }
 
     /// Everything in the database is a FHIR resource (R1).
@@ -166,10 +162,9 @@ struct BackendTests {
         _ = try await fixture.makeBackend().save([.create(version), .complete(completion)])
         // With another name, an app wouldn't find the data that it has already stored.
         #expect(try fixture.file.lastPathComponent == "1298cec420e0f9c1a2c9a69f21ca6784.sqlite")
-        let stored = try await FHIRStore(.file(fixture.file)).resources(changedAfter: 0)
-        #expect(stored.map(\.type) == ["ServiceRequest", "Task"])
-        #expect(try stored.first?.decoded(as: ServiceRequest.self) == version)
-        #expect(try stored.last?.decoded(as: ModelsR4.Task.self) == completion)
+        let store = try FHIRStore(.file(fixture.file))
+        #expect(try await store.resources() == [version])
+        #expect(try await store.resources() == [completion])
     }
 
     /// The names that an app gets without any settings. With others, it wouldn't find the data that it has already stored.
@@ -277,41 +272,28 @@ struct BackendTests {
         }
     }
 
-    /// One damaged resource doesn't keep the others from being used, and isn't overwritten.
+    /// Everything in the database should be valid. If it isn't, nothing is left out without a word, and nothing is overwritten.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
-    func damagedResourceIsLeftAsItIs() async throws {
+    func damagedResourceIsAnError() async throws {
         let fixture = Fixture(kind: .onDisk)
         _ = try await fixture.makeBackend().save([.create(try BackendContract.version("a")), .create(try BackendContract.version("b"))])
-        try fixture.execute("UPDATE resource SET json = '{\"resourceType\": ' WHERE id = 'a'")
+        try fixture.execute("UPDATE resource SET json = replace(json, 'active', 'other') WHERE id = 'a'")
         let backend = fixture.makeBackend()
-        let snapshot = try await backend.catchUp()
-        #expect(BackendContract.summary(snapshot) == ["b active"])
-        #expect(snapshot.undecodable.count == 1)
-        #expect(snapshot.undecodable.first?.reason.hasPrefix("ServiceRequest/a isn't JSON") == true)
+        await #expect(throws: FHIRStore.InvalidResource.self) {
+            _ = try await backend.catchUp()
+        }
         for change in [
             .create(try BackendContract.version("a")),
-            FHIRScheduler.Change.void(serviceRequest: "a", revision: BackendContract.revision, change: BackendContract.change)
+            .void(serviceRequest: "a", revision: BackendContract.revision, change: BackendContract.change),
+            FHIRScheduler.Change.create(try BackendContract.version("c"))
         ] {
-            #expect(try await backend.save([change]).undecodable == snapshot.undecodable)
+            await #expect(throws: FHIRStore.InvalidResource.self) {
+                _ = try await backend.save([change])
+            }
         }
-        #expect(BackendContract.summary(try await backend.save([.create(try BackendContract.version("c"))])) == ["b active", "c active"])
-        let stored = try await FHIRStore(.file(fixture.file)).resources(changedAfter: 0)
-        #expect(stored.first { $0.id == "a" }?.json == Data(#"{"resourceType": "#.utf8))
-    }
-
-    /// A change to a damaged resource must not replace another one.
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func damagedResourceWithTheIDOfAnotherOne() async throws {
-        let fixture = Fixture(kind: .onDisk)
-        let backend = fixture.makeBackend()
-        _ = try await backend.save([.create(try BackendContract.version("a")), .create(try BackendContract.version("b"))])
-        try fixture.execute("UPDATE resource SET json = replace(json, '\"id\":\"a\"', '\"id\":\"b\"') WHERE id = 'a'")
-        _ = try await backend.save([.void(serviceRequest: "a", revision: BackendContract.revision, change: BackendContract.change)])
-        let snapshot = try await fixture.makeBackend().catchUp()
-        #expect(BackendContract.summary(snapshot) == ["b active"])
-        #expect(snapshot.undecodable.count == 1)
+        try fixture.execute("UPDATE resource SET json = replace(json, 'other', 'active') WHERE id = 'a'")
+        #expect(BackendContract.summary(try await backend.catchUp()) == ["a active", "b active"])
     }
 
     /// Whoever listens gets everything that is new, also after the database was closed or couldn't be read.
