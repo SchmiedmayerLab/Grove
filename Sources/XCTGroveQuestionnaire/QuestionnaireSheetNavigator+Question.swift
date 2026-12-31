@@ -458,8 +458,9 @@ extension QuestionnaireSheetNavigator.Question {
     /// XCTest taps a text view at the start of its text. A key such as ⌘↓ does not correct that dependably: while the
     /// software keyboard is up, the first key of a hardware keyboard can hide it and move nothing.
     ///
-    /// An answer too long for its field ends beneath the fold, where the tap does not reach; what is typed or deleted
-    /// then differs from what the caller expects, and the caller fails.
+    /// An answer too long for its field ends beneath the fold, where the tap does not reach, and a tap on a word that the
+    /// spell checker marks selects that word; what is typed or deleted then differs from what the caller expects, and the
+    /// caller fails.
     private func focusBehindText(of editor: XCUIElement, file: StaticString, line: UInt) -> Bool {
         let focused = NSPredicate(format: "hasKeyboardFocus == YES")
         let action = navigator.primaryAction

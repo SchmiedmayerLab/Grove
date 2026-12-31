@@ -51,9 +51,10 @@ final class ValidationTests: TestAppUITests, @unchecked Sendable {
         questionnaire.question("website").clearText()
         XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
 
-        // A last character that completes the placeholder behind an answer already there.
-        questionnaire.question("website").enterText("Your answe")
-        questionnaire.question("website").enterText("r")
+        // Text that completes the placeholder behind an answer already there. The answer is a word spelled right: a tap on a
+        // word that the spell checker marks selects the word, and what is typed then replaces it.
+        questionnaire.question("website").enterText("Your")
+        questionnaire.question("website").enterText(" answer")
         XCTAssert(waitUntil(timeout: 10) { questionnaire.question("website").showsText(Self.notAWebAddress) })
         questionnaire.question("website").clearText()
         XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
