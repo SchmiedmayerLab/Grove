@@ -27,15 +27,19 @@ struct EnablementWorkTests {
     }
 
     static let worstCases: [WorstCase] = [
-        // Each source search walks all the groups above the question.
-        WorstCase(testDescription: "deep nesting", size: 1_000) { size in
+        // In each repetition of a group, a question beneath 30 more groups, the most the JSON of the public API nests,
+        // searches all groups above it for its source. The compilation of the rules recurses over the depth of the
+        // definitions, which the public API bounds by that nesting.
+        WorstCase(testDescription: "deep nesting", size: 500) { size in
             var definition = item("q", "string", adding: ["enableWhen": [exists("flag")]])
             var response: JSONObject = ["linkId": "q", "answer": [["valueString": "a"]]]
-            for level in (0..<size).reversed() {
+            for level in (0..<30).reversed() {
                 definition = item("g\(level)", "group", adding: ["item": [definition]])
                 response = ["linkId": "g\(level)", "item": [response]]
             }
-            return ([item("flag", "boolean"), definition], [["linkId": "flag", "answer": [["valueBoolean": true]]], response])
+            let round = item("round", "group", adding: ["repeats": true, "item": [definition]])
+            let rounds = Array(repeating: ["linkId": "round", "item": [response]] as JSONObject, count: size)
+            return ([item("flag", "boolean"), round], [["linkId": "flag", "answer": [["valueBoolean": true]]]] + rounds)
         },
         // Each question depends on the one before it.
         WorstCase(testDescription: "wide siblings", size: 5_000) { size in
