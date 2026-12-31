@@ -181,7 +181,7 @@ package struct EnablementEvaluation: Sendable {
                     continue
                 }
             }
-            let enclosing = enclosingReason(of: occurrence, rules: rules, placement: placement)
+            let enclosing = try enclosingReason(of: occurrence, rules: rules, placement: placement, budget: &budget)
             if reportsConditions || enclosing?.state != .disabled {
                 let own = try ownReason(
                     of: current,
@@ -206,7 +206,7 @@ package struct EnablementEvaluation: Sendable {
 
     /// Appends the enclosing occurrence and the sources of the conditions that are neither evaluated nor open. Every
     /// node of the item's condition is a step, also one that reads no question, and so is each look at whether an
-    /// occurrence is evaluated.
+    /// occurrence is evaluated or open.
     private func appendDependencies( // swiftlint:disable:this function_parameter_count
         of current: Int,
         item: EnablementRules.Item,
@@ -215,11 +215,8 @@ package struct EnablementEvaluation: Sendable {
         to pending: inout [Int],
         budget: inout EnablementBudget
     ) throws(EnablementLimit) {
-        if let parent = placement.occurrences[current].parent {
-            try budget.spend()
-            if !isEvaluated[parent], !open.contains(parent) {
-                pending.append(parent)
-            }
+        if let parent = placement.occurrences[current].parent, try awaits(parent, open: open, budget: &budget) {
+            pending.append(parent)
         }
         guard !item.isCyclic else {
             return
@@ -229,24 +226,24 @@ package struct EnablementEvaluation: Sendable {
             guard case let .comparison(question, _, _) = node else {
                 continue
             }
-            if let source = try placement.source(of: question, from: current, budget: &budget) {
-                try budget.spend()
-                if !isEvaluated[source], !open.contains(source) {
-                    pending.append(source)
-                }
+            if let source = try placement.source(of: question, from: current, budget: &budget), try awaits(source, open: open, budget: &budget) {
+                pending.append(source)
             }
         }
     }
 
-    /// Why the items enclosing the occurrence do not leave the decision to its own conditions; `nil` when they do.
+    /// Why the items enclosing the occurrence do not leave the decision to its own conditions; `nil` when they do. Reading
+    /// the enclosing occurrence's state is a step.
     private func enclosingReason(
         of occurrence: EnablementPlacement.Occurrence,
         rules: EnablementRules,
-        placement: EnablementPlacement
-    ) -> Reason? {
+        placement: EnablementPlacement,
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) -> Reason? {
         guard let parent = occurrence.parent else {
             return nil
         }
+        try budget.spend()
         let enclosing = placement.occurrences[parent]
         let state = reasons[parent].state
         if state == .disabled {
@@ -325,5 +322,18 @@ package struct EnablementEvaluation: Sendable {
         // While the question's own state is unknown, the outcome is known when it does not depend on that state.
         let isKnown = state == .enabled || withAnswers == withoutAnswers
         return Result(outcome: isKnown ? withAnswers : .unknown, source: comparison.source, readsAnswers: true)
+    }
+}
+
+
+extension EnablementEvaluation {
+    /// Whether the occurrence is neither evaluated nor open; each look is a step.
+    private func awaits(_ occurrence: Int, open: Set<Int>, budget: inout EnablementBudget) throws(EnablementLimit) -> Bool {
+        try budget.spend()
+        guard !isEvaluated[occurrence] else {
+            return false
+        }
+        try budget.spend()
+        return !open.contains(occurrence)
     }
 }

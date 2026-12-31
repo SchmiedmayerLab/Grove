@@ -27,9 +27,10 @@ extension EnablementOperator {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension EnablementValue {
     /// The value a condition compares the answers of `task` with, as the exported condition records it; `nil` when it is of
-    /// a type these answers do not have.
+    /// a type the task's kind never answers with.
     ///
-    /// The types are those the pair rules compare with each item type; a custom kind compares its own.
+    /// The types are those the pair rules compare with each item type; a custom kind compares its own. The options of a
+    /// choice are not consulted, so a text condition on a choice of codes is accepted.
     init?(
         _ value: Questionnaire.Condition.Value,
         comparedWithAnswersOf task: Questionnaire.Task

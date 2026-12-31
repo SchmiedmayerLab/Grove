@@ -9,8 +9,8 @@
 
 /// The items of a form with the conditions that decide which of them are enabled.
 ///
-/// The form and FHIR JSON each translate their items into these rules, so both decide alike. Items are named by their
-/// position in document order.
+/// FHIR JSON translates its items into these rules for pair validation and the public enablement API. Items are named by
+/// their position in document order.
 package struct EnablementRules: Sendable {
     /// A part of an item's condition. An operand is the position of another node of the same item, which precedes this one.
     package enum Node: Sendable {

@@ -333,18 +333,26 @@ struct PairEnablementTests {
         #expect(occurrences(steps: count * count / 2).limit == .steps)
     }
 
-    /// Each further condition costs eight steps in each occurrence: its node while the dependencies are gathered and
-    /// while it is evaluated, finding its source twice, looking at whether the source is evaluated, reading the source's
-    /// state and the kept comparison, and reading its outcome for `all`.
-    @Test
-    func everyLookupIsAStep() throws {
+    /// Each further condition costs steps in each occurrence: its node while the dependencies are gathered and while it
+    /// is evaluated, finding its source twice, looking at whether the source is evaluated, reading the source's state and
+    /// the kept comparison, and reading its outcome for `all`. Finding an enclosing source is one step; finding a source
+    /// elsewhere is three: the enclosing item, fetching the source item's occurrences, and searching them.
+    @Test(arguments: [(enclosing: true, steps: 8), (enclosing: false, steps: 12)])
+    func everyLookupIsAStep(enclosing: Bool, steps: Int) throws {
         let count = 1_000
-        let exists: JSONObject = ["question": "pick", "operator": "exists", "answerBoolean": true]
-        let response: [JSONObject] = [["linkId": "pick", "answer": (0..<count).map { ["valueInteger": $0] }]]
+        let question = enclosing ? "pick" : "flag"
+        let exists: JSONObject = ["question": question, "operator": "exists", "answerBoolean": true]
+        let response: [JSONObject] = [
+            ["linkId": "flag", "answer": [["valueBoolean": true]]],
+            ["linkId": "pick", "answer": (0..<count).map { ["valueInteger": $0] }]
+        ]
         /// The fewest steps that evaluate the response when the child has `conditions` conditions.
         func fewestSteps(conditions: Int) -> Int {
             let child = Self.item("child", "string", adding: ["enableWhen": Array(repeating: exists, count: conditions), "enableBehavior": "all"])
-            let rules = PairEnableWhenRules(definitions: [Self.item("pick", "integer", adding: ["repeats": true, "item": [child]])])
+            let rules = PairEnableWhenRules(definitions: [
+                Self.item("flag", "boolean"),
+                Self.item("pick", "integer", adding: ["repeats": true, "item": [child]])
+            ])
             var range = 1...(100 * conditions * count)
             while range.lowerBound < range.upperBound {
                 let middle = (range.lowerBound + range.upperBound) / 2
@@ -359,7 +367,7 @@ struct PairEnablementTests {
             }
             return range.lowerBound
         }
-        #expect(fewestSteps(conditions: 21) - fewestSteps(conditions: 20) == 8 * count)
+        #expect(fewestSteps(conditions: 21) - fewestSteps(conditions: 20) == steps * count)
     }
 
     /// An `=` stops at the first answer that equals the value, so it is one step for it.

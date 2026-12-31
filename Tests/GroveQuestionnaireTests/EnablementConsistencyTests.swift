@@ -455,21 +455,23 @@ struct EnablementConsistencyTests {
         #expect(try occurrences(1).writtenPaths().problems.isEmpty)
     }
 
-    /// Writing the paths of answers and problems spends the work the evaluation left, so the smallest budget that evaluates
-    /// the response leaves too little to write them.
-    @Test
-    func writingPathsIsWork() throws {
+    /// Writing the paths of answers, and those of problems, spends the work the evaluation left: the smallest budget that
+    /// evaluates the response leaves too little to write either.
+    @Test(arguments: [false, true])
+    func writingPathsIsWork(hasProblems: Bool) throws {
         let rules = PairEnableWhenRules(definitions: [Self.item("g", "group", adding: ["item": [Self.item("q", "string")]])])
-        let unknown: [FHIRJSONObject] = (0..<10).map { ["linkId": "other\($0)"] }
-        let response: [FHIRJSONObject] = [["linkId": "g", "item": [["linkId": "q", "answer": [["valueString": "a"]]]] + unknown]]
+        let question: FHIRJSONObject = hasProblems ? ["linkId": "q"] : ["linkId": "q", "answer": [["valueString": "a"]]]
+        let unknown: [FHIRJSONObject] = hasProblems ? (0..<10).map { ["linkId": "other\($0)"] } : []
+        let response: [FHIRJSONObject] = [["linkId": "g", "item": [question] + unknown]]
         func occurrences(_ steps: Int) -> PairOccurrences {
             PairOccurrences(rules: rules.compiled, layout: PairLayout(rules), response: response, budget: .init(steps: steps), expression: nil)
         }
         let written = try occurrences(1_000_000).writtenPaths()
-        #expect(written.answers == [[], ["QuestionnaireResponse.item[0].item[0].answer[0]"]])
-        #expect(written.problems.count == 10)
-        let smallest = try #require((1...1_000).first { !occurrences($0).isTruncated })
-        #expect(throws: EnablementLimit.steps) { try occurrences(smallest).writtenPaths() }
+        #expect(written.answers == [[], hasProblems ? [] : ["QuestionnaireResponse.item[0].item[0].answer[0]"]])
+        #expect(written.problems.count == (hasProblems ? 10 : 0))
+        let evaluates = try #require((1...1_000).first { !occurrences($0).isTruncated })
+        let writes = try #require((evaluates...10_000).first { (try? occurrences($0).writtenPaths()) != nil })
+        #expect(writes > evaluates)
     }
 
     /// Each question of a long chain depends on the one before it; the chain is a cycle once the first depends on the last.

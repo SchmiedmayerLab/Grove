@@ -217,7 +217,8 @@ package struct EnablementPlacement: Sendable {
             }
             ancestor = occurrences[index].parent
         }
-        // The occurrences beneath an item directly follow it.
+        // The occurrences beneath an item directly follow it. Fetching the item's occurrences is a step.
+        try budget.spend()
         let candidates = byItem[question]
         let preceding = try Self.count(of: candidates, before: occurrence, budget: &budget)
         if preceding > 0 {
