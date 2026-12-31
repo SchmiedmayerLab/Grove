@@ -274,11 +274,11 @@ struct BackendTests {
 
     /// Everything in the database should be valid. If it isn't, nothing is left out without a word, and nothing is overwritten.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func damagedResourceIsAnError() async throws {
+    @Test(arguments: [("active", "other"), (#""id":"a""#, #""id":"b""#)])
+    func damagedResourceIsAnError(text: String, damagedText: String) async throws {
         let fixture = Fixture(kind: .onDisk)
         _ = try await fixture.makeBackend().save([.create(try BackendContract.version("a")), .create(try BackendContract.version("b"))])
-        try fixture.execute("UPDATE resource SET json = replace(json, 'active', 'other') WHERE id = 'a'")
+        try fixture.execute("UPDATE resource SET json = replace(json, '\(text)', '\(damagedText)') WHERE id = 'a'")
         let backend = fixture.makeBackend()
         await #expect(throws: FHIRStore.InvalidResource.self) {
             _ = try await backend.catchUp()
@@ -292,7 +292,7 @@ struct BackendTests {
                 _ = try await backend.save([change])
             }
         }
-        try fixture.execute("UPDATE resource SET json = replace(json, 'other', 'active') WHERE id = 'a'")
+        try fixture.execute("UPDATE resource SET json = replace(json, '\(damagedText)', '\(text)') WHERE id = 'a'")
         #expect(BackendContract.summary(try await backend.catchUp()) == ["a active", "b active"])
     }
 

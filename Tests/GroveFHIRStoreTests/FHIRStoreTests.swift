@@ -338,7 +338,10 @@ struct FHIRStoreTests {
 
     /// Everything in the store should be valid. If it isn't, nobody should think that a resource is missing.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test(arguments: ["json = replace(json, 'final', 'other')", "json = replace(json, 'Steps', CAST(X'FF' AS TEXT))", "json = ''"])
+    @Test(arguments: [
+        "json = replace(json, 'final', 'other')", "json = replace(json, 'Steps', CAST(X'FF' AS TEXT))", "json = ''",
+        #"json = replace(json, '"id":"a"', '"id":"b"')"#
+    ])
     func damagedResourceIsAnError(change: String) async throws {
         let fixture = Fixture()
         let store = try fixture.open()
@@ -358,14 +361,17 @@ struct FHIRStoreTests {
 
     /// An app that ends every time it opens the file would be worse than one that reports an error.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func damagedTableIsAnError() async throws {
+    @Test(arguments: ["", "ALTER TABLE resource ADD COLUMN json TEXT"])
+    func damagedTableIsAnError(change: String) async throws {
         let fixture = Fixture()
         try await fixture.open().update { try $0.save([Self.patient("a")]) }
-        try fixture.execute("ALTER TABLE resource RENAME COLUMN json TO text")
+        try fixture.execute("ALTER TABLE resource RENAME COLUMN json TO text;" + change)
         let store = try fixture.open()
         await #expect(throws: (any Error).self) {
             _ = try await store.resources(Patient.self)
+        }
+        await #expect(throws: (any Error).self) {
+            _ = try await store.read { try $0.resource(Patient.self, id: "a") }
         }
         await #expect(throws: (any Error).self) {
             try await store.update { try $0.save([Self.patient("b")]) }

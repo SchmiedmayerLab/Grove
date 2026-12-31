@@ -37,8 +37,7 @@ extension FHIRStore {
 
         /// The resource with this type and id, or `nil` if there is none.
         package func resource<R: Resource>(_ type: R.Type = R.self, id: String) throws -> R? {
-            try Data.fetchOne(database, sql: "SELECT json FROM resource WHERE type = ? AND id = ?", arguments: [type.resourceType.rawValue, id])
-                .map { try decode(type, id: id, from: $0) }
+            try resources(type, where: "type = \(type.resourceType.rawValue) AND id = \(id)").first?.resource
         }
 
         /// All resources of a type, in no particular order.
@@ -78,19 +77,32 @@ extension FHIRStore {
         /// The resources of a type that were stored after a change, or all of them if the change is 0.
         private func resources<R: Resource>(_ type: R.Type, changedAfter change: Int) throws -> [(id: String, resource: R)] {
             // The `+` keeps SQLite from going through all resources of the type to find the few new ones.
-            let isNew: SQL = change == 0 ? "type = \(type.resourceType.rawValue)" : "change > \(change) AND +type = \(type.resourceType.rawValue)"
-            return try Array(SQLRequest<Row>(literal: "SELECT id, json FROM resource WHERE \(isNew)").fetchCursor(database).map { row in
-                let id: String = row[0]
-                return (id, try self.decode(type, id: id, from: row[1]))
+            try resources(
+                type,
+                where: change == 0 ? "type = \(type.resourceType.rawValue)" : "change > \(change) AND +type = \(type.resourceType.rawValue)"
+            )
+        }
+
+        private func resources<R: Resource>(_ type: R.Type, where condition: SQL) throws -> [(id: String, resource: R)] {
+            let rows = try SQLRequest<Row>(literal: "SELECT id, json FROM resource WHERE \(condition)").fetchCursor(database)
+            return try Array(rows.map { row in
+                let id = try row.decode(String.self, atIndex: 0)
+                return (id, try self.decode(type, id: id, from: row.decode(Data.self, atIndex: 1)))
             })
         }
 
         private func decode<R: Resource>(_ type: R.Type, id: String, from json: Data) throws -> R {
+            let resource: R
             do {
-                return try decoder.decode(type, from: json)
+                resource = try decoder.decode(type, from: json)
             } catch {
                 throw InvalidResource(description: "\(type.resourceType.rawValue)/\(id) isn't a valid resource: \(error)")
             }
+            // Whoever changes the resource and saves it would replace another one.
+            guard resource.id?.value?.string == id else {
+                throw InvalidResource(description: "\(type.resourceType.rawValue)/\(id) says that it has the id '\(resource.id?.value?.string ?? "")'.")
+            }
+            return resource
         }
     }
 }
