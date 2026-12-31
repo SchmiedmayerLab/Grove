@@ -29,8 +29,13 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         // ignores its own children so that VoiceOver reads "Confused, Not Selected" and not
         // the checkmark beside it.
         for (task, title) in [("1.1", "Confused"), ("1.2", "Obeys commands"), ("1.3", "Eye opening to verbal command")] {
-            let buttons = app.otherElements["Task:\(task)"].buttons
-            XCTAssert(tap(buttons["Option: \(title), Not Selected"]) { buttons["Option: \(title), Selected"].exists })
+            let card = app.otherElements["Task:\(task)"]
+            let buttons = card.buttons
+            // The page moves on after a selection and can take the card along before it is read.
+            XCTAssert(tap(buttons["Option: \(title), Not Selected"]) {
+                !buttons["Option: \(title), Not Selected"].exists && (buttons["Option: \(title), Selected"].exists || !card.exists)
+            })
+            XCTAssert(questionnaire.question(task).isSelected(title))
         }
 
         let primaryAction = app.buttons.matching(identifier: "PrimaryAction").allElementsBoundByIndex.last
@@ -207,5 +212,8 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(waitUntil(timeout: 3) { decimalField.hasKeyboardFocus }, "for the field beside it")
         app.typeText("7")
         XCTAssert(waitUntil(timeout: 10) { questionnaire.question("t1").fieldValue == "7" })
+        // The field writes its answer once editing ends.
+        questionnaire.dismissKeyboard()
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("t1").fieldValue == "7" }, "and keeps the answer once the keyboard has gone")
     }
 }

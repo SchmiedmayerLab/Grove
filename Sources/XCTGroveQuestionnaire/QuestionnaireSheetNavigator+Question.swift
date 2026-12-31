@@ -244,12 +244,12 @@ extension QuestionnaireSheetNavigator.Question {
         }
         let selected = element.buttons.matching(label: "Option: \(title), Selected").firstMatch
         // The page moves on after a selection, so the question can be beneath the option's own questions, or gone from the
-        // page together with the option. Its answer is not read then: reading it would scroll back, while a test may be
-        // watching the page move.
+        // page together with the option; its answer is read back then, which scrolls to it.
+        let tookEffect = tap(option, timeout: timeout) {
+            !option.exists && (selected.exists || navigator.isTitled("Follow-Up: \(title)") || !element.exists)
+        }
         XCTAssert(
-            tap(option, timeout: timeout) {
-                !option.exists && (selected.exists || navigator.isTitled("Follow-Up: \(title)") || !element.exists)
-            },
+            tookEffect && (selected.exists || navigator.isTitled("Follow-Up: \(title)") || isSelected(title)),
             "Question '\(linkId)' did not select option '\(title)'.",
             file: file,
             line: line

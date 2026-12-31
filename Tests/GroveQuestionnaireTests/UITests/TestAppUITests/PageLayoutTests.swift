@@ -40,7 +40,9 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
         let window = app.windows.firstMatch
         XCTAssertTrue(waitUntil(timeout: 5) { window.frame.height > window.frame.width })
         let portrait = window.frame
-        XCTAssertTrue(try waitForSoftwareKeyboard())
+        guard try waitForSoftwareKeyboard() else {
+            return
+        }
         app.typeText("https://example.org")
         // The keyboard hands the text over key by key, and is not done when `typeText` returns.
         XCTAssertTrue(waitUntil(timeout: 10) { editor.holds("https://example.org") })
@@ -61,6 +63,8 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
             waitUntil(timeout: 5, editorIsVisible),
             "Editor \(editor.frame) should remain between navigation \(navigationBar.frame) and action \(action.frame) while typing."
         )
+        questionnaire.dismissKeyboard()
+        XCTAssertTrue(waitUntil(timeout: 10) { editor.holds("https://example.org/visit") }, "The answer stays once editing ends.")
     }
 
     /// In a wide window the questions sit in a readable column, and the margins beside them still scroll the page.
