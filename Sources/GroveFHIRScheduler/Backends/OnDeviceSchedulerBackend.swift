@@ -20,6 +20,8 @@ import GroveFoundation
 /// extension of your app: a backend isn't told what another one stores.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
+    private typealias Resources = FHIRStore.ResourcesInMemory<ResourceStore.Entry>
+
     /// Where the data is kept.
     public enum Persistence: Hashable, Sendable {
         /// In an SQLite database in this directory, or in the app's Application Support directory if it is `nil`.
@@ -40,15 +42,11 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
     private let subscribers = BackendSubscribers()
     /// Makes sure that one operation has finished before the next one begins.
     private let operationsLock = AsyncSemaphore()
-    /// The database, once it has been opened.
-    private var store: FHIRStore?
-    /// What the database contains, already decoded.
-    private var resources = ResourceStore()
-    /// The number of the last change that is part of `resources`.
-    private var lastChange = 0
+    /// The database and what it contains, once it has been opened.
+    private var resources: Resources?
     private var generation = 0
-    /// The generation of the last snapshot that all open streams got.
-    private var sentGeneration = -1
+    /// The last change in the snapshot that all open streams got, or `nil` if they need a new one in any case.
+    private var sentChange: Int?
 
     nonisolated public var updates: AsyncStream<FHIRScheduler.BackendUpdate> {
         subscribers.makeStream {
@@ -84,26 +82,21 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
 
     public func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
         try await inOrder { backend in
-            let store = try backend.openStore()
-            let lastChange = backend.lastChange
-            let new: [FHIRStore.Resource]
+            let resources = try backend.openResources()
+            let stored: Resources.Contents
             do {
-                // The rules decide with what is stored now, and not with `resources`, because another process can have changed it.
-                new = try await store.update { transaction in
+                stored = try await resources.update { transaction in
+                    // The rules decide with what is in the database, and not with what is in memory, because another process can have changed it.
                     let updated = try ResourceStore.result(of: changes) { change in
                         try transaction.resource(change.resourceType, id: change.resourceID).map { try $0.checkedJSON() }
                     }
                     try transaction.save(updated.map { try FHIRStore.Resource(json: $0.canonicalBytes()) })
-                    return try transaction.resources(changedAfter: lastChange)
                 }
             } catch let refusal as ResourceStore.Refusal {
-                new = try await store.resources(changedAfter: lastChange)
+                stored = try await resources.all()
                 backend.subscribers.send(.refused(changes, reason: refusal.reason))
             }
-            // The changes are stored, so nothing may fail from here on.
-            await backend.load(new)
-            backend.generation += 1
-            return backend.sendSnapshot()
+            return backend.sendSnapshot(of: stored.values, lastChange: stored.lastChange)
         }
     }
 
@@ -114,11 +107,11 @@ public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
     /// Deletes all data of the user from the device.
     public func deleteAllData() async throws {
         try await inOrder { backend in
-            try backend.closeStore()
+            try backend.closeResources()
             if case .file(let file) = try backend.persistence.get() {
                 try FHIRStore.delete(file)
             }
-            backend.sendSnapshot()
+            backend.sendSnapshot(of: [], lastChange: 0)
         }
     }
 }
@@ -131,15 +124,11 @@ extension OnDeviceSchedulerBackend {
     /// - Returns: A snapshot, and whether the open streams just got it. They didn't if they know it already.
     private func readChanges() async throws -> (snapshot: FHIRScheduler.Snapshot, isSent: Bool) {
         try await inOrder { backend in
-            let new = try await backend.openStore().resources(changedAfter: backend.lastChange)
-            if !new.isEmpty {
-                await backend.load(new)
-                backend.generation += 1
+            let stored = try await backend.openResources().all()
+            guard stored.lastChange != backend.sentChange else {
+                return (FHIRScheduler.Snapshot(generation: backend.generation, entries: stored.values), false)
             }
-            guard backend.generation > backend.sentGeneration else {
-                return (backend.resources.snapshot(generation: backend.generation), false)
-            }
-            return (backend.sendSnapshot(), true)
+            return (backend.sendSnapshot(of: stored.values, lastChange: stored.lastChange), true)
         }
     }
 
@@ -159,7 +148,7 @@ extension OnDeviceSchedulerBackend {
             } catch {
                 // Some errors would stay as long as the file is open, for example if it could only be read when it was opened.
                 if case .file = try? persistence.get() {
-                    try? closeStore()
+                    try? closeResources()
                 }
                 throw error
             }
@@ -169,41 +158,37 @@ extension OnDeviceSchedulerBackend {
     /// The database, which is opened if it isn't open yet.
     ///
     /// A database that can't be read is an error and never treated as empty. Otherwise, the user's data would be overwritten.
-    private func openStore() throws -> FHIRStore {
-        if let store {
-            if store.isInPlace {
-                return store
+    private func openResources() throws -> Resources {
+        if let resources {
+            if resources.store.isInPlace {
+                return resources
             }
             // The app has deleted the file without telling this backend. What is saved from now on needs a new one.
-            try closeStore()
+            try closeResources()
         }
-        let store = try FHIRStore(persistence.get())
-        self.store = store
-        return store
+        let resources = try FHIRStore(persistence.get()).keepInMemory(["ServiceRequest", "Task"]) { new in
+            // Decoding takes the most time, so this uses all cores.
+            await ConcurrentBuild.map(new[...], width: ConcurrentBuild.defaultWidth, ResourceStore.Entry.init)
+        }
+        self.resources = resources
+        return resources
     }
 
     /// Closes the database and forgets what it contains. The next operation opens it again.
-    private func closeStore() throws {
-        let store = store
-        self.store = nil
-        resources = ResourceStore()
-        lastChange = 0
-        generation += 1
+    private func closeResources() throws {
+        let store = resources?.store
+        resources = nil
+        sentChange = nil
         try store?.close()
     }
 
-    /// Adds what is new in the database.
-    private func load(_ new: [FHIRStore.Resource]) async {
-        // Decoding takes the most time, so this uses all cores.
-        resources.load(await ConcurrentBuild.map(new[...], width: ConcurrentBuild.defaultWidth, ResourceStore.Entry.init))
-        lastChange = new.last?.change ?? lastChange
-    }
-
+    /// Tells all open streams what is stored.
     @discardableResult
-    private func sendSnapshot() -> FHIRScheduler.Snapshot {
-        let snapshot = resources.snapshot(generation: generation)
+    private func sendSnapshot(of entries: [ResourceStore.Entry], lastChange: Int) -> FHIRScheduler.Snapshot {
+        generation += 1
+        sentChange = lastChange
+        let snapshot = FHIRScheduler.Snapshot(generation: generation, entries: entries)
         subscribers.send(.snapshot(snapshot))
-        sentGeneration = generation
         return snapshot
     }
 }

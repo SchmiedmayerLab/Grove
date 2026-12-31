@@ -142,6 +142,20 @@ struct BackendTests {
         #expect(stored.count == 3)
     }
 
+    /// The database can contain other resources too. They aren't a mistake, and nothing happens to them.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func otherResourcesAreLeftAsTheyAre() async throws {
+        let fixture = Fixture(kind: .onDisk)
+        let backend = fixture.makeBackend()
+        let observation = try FHIRStore.Resource(json: Data(#"{"resourceType": "Observation", "id": "a", "status": "final"}"#.utf8))
+        try await FHIRStore(backend.persistence.get()).update { try $0.save([observation]) }
+        let snapshot = try await backend.save([.create(try BackendContract.version("a"))])
+        #expect(BackendContract.summary(snapshot) == ["a active"])
+        #expect(snapshot.undecodable.isEmpty)
+        #expect(try await FHIRStore(.file(fixture.file)).resources(changedAfter: 0, types: ["Observation"]).map(\.json) == [observation.json])
+    }
+
     /// Everything in the database is a FHIR resource (R1).
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

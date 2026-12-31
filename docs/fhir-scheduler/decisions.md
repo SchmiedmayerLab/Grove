@@ -471,12 +471,13 @@ An app names a task set with `FHIRScheduler.TaskSet`, and not with a text. It wr
 
 These documents still call it "registering a task set" when it is about the rules, and the note on a version is the [registration mark](data-format.md#registration-mark).
 
-### D60: A backend delivers all resources, and the one on the device keeps them decoded
+### D60: A backend delivers all resources, and the store keeps them in memory
 
-After every change, a backend gives the scheduler a snapshot with everything that is stored, and not only what somebody asks for. The backend on the device keeps a decoded copy of its database for this. See [why](backends.md#why-there-is-a-decoded-copy).
+After every change, a backend gives the scheduler a snapshot with everything that is stored, and not only what somebody asks for. On the device, the store keeps the decoded resources in memory for this, and makes sure itself that they are up to date. See [why](backends.md#why-everything-is-also-in-memory).
 
 *Rejected:*
 
+- A copy that the backend keeps next to the store, which is how it was at first. The backend had to update both, and remember what it had read already.
 - Reading everything from the database for every snapshot. Completing a task would take longer the more completions there are.
 - Sending only what has changed. The scheduler would have to put it together, and would keep wrong data after one missed change. After a missed snapshot, the next one corrects everything.
 - Loading only the dates that are shown. It isn't needed yet, and every backend would have to be able to do it.

@@ -213,6 +213,119 @@ struct FHIRStoreTests {
         }
     }
 
+    @Test(arguments: Kind.allCases)
+    func newResourcesOfSomeTypes(kind: Kind) async throws {
+        let fixture = Fixture()
+        let store = try fixture.open(kind)
+        try await store.update { try $0.save([Self.resource("a"), Self.resource("b", type: "Observation"), Self.resource("c", type: "ServiceRequest")]) }
+        #expect(Self.ids(try await store.resources(changedAfter: 0, types: ["Task", "ServiceRequest"])) == ["a", "c"])
+        #expect(Self.ids(try await store.resources(changedAfter: 1, types: ["Task", "ServiceRequest"])) == ["c"])
+        #expect(Self.ids(try await store.resources(changedAfter: 0, types: [])) == ["a", "b", "c"])
+    }
+
+    // MARK: Resources in memory
+
+    /// Whoever stores something, the resources in memory are the stored ones. Only what is new is decoded.
+    @Test(arguments: Kind.allCases)
+    func resourcesInMemory(kind: Kind) async throws {
+        let fixture = Fixture()
+        let store = try fixture.open(kind)
+        let (decoded, continuation) = AsyncStream.makeStream(of: String.self)
+        let memory = store.keepInMemory(["Task", "ServiceRequest"]) { resources in
+            resources.map { resource in
+                continuation.yield(resource.id)
+                return String(decoding: resource.json, as: UTF8.self)
+            }
+        }
+        /// Checks what is in memory after a change.
+        func check(_ contents: FHIRStore.ResourcesInMemory<String>.Contents) async throws {
+            let stored = try await store.resources(changedAfter: 0).filter { $0.type != "Observation" }
+            #expect(Set(contents.values) == Set(stored.map { String(decoding: $0.json, as: UTF8.self) }))
+            #expect(contents.values.count == stored.count)
+            #expect(contents.lastChange == stored.last?.change ?? 0)
+        }
+        try await check(try await memory.all())
+        // The resources that a caller stores are part of what it gets back.
+        try await check(try await memory.update { try $0.save([Self.resource("a"), Self.resource("b"), Self.resource("a", type: "ServiceRequest")]) })
+        // Somebody else stores something.
+        try await store.update { try $0.save([Self.resource("a", note: "new"), Self.resource("c", type: "Observation")]) }
+        try await check(try await memory.all())
+        if kind == .file {
+            try await fixture.open().update { try $0.save([Self.resource("d")]) }
+            try await check(try await memory.update { try $0.save([Self.resource("b", note: "new")]) })
+            try await fixture.open().update { try $0.save([Self.resource("e")]) }
+            try await check(try await memory.all())
+        }
+        try await check(try await memory.all())
+        continuation.finish()
+        #expect(await decoded.reduce(into: []) { $0.append($1) } == ["a", "b", "a", "a"] + (kind == .file ? ["d", "b", "e"] : []))
+    }
+
+    @Test
+    func refusedUpdateChangesNothingInMemory() async throws {
+        let store = try FHIRStore(.inMemory)
+        let memory = store.keepInMemory(["Task"]) { Self.ids($0) }
+        _ = try await memory.update { try $0.save([Self.resource("a")]) }
+        await #expect(throws: Refusal.self) {
+            _ = try await memory.update { transaction in
+                try transaction.save([Self.resource("b")])
+                throw Refusal()
+            }
+        }
+        #expect(try await memory.all().values == ["a"])
+    }
+
+    /// Decoding can take long. If another call is faster and finds a newer resource, the older one must not replace it.
+    @Test
+    func olderResourceDoesNotReplaceANewerOneInMemory() async throws {
+        let store = try FHIRStore(.inMemory)
+        let (starts, hasStarted) = AsyncStream.makeStream(of: Void.self)
+        let (ends, mayEnd) = AsyncStream.makeStream(of: Void.self)
+        let memory = store.keepInMemory(["Task"]) { resources in
+            if resources.contains(where: { $0.change == 1 }) {
+                hasStarted.finish()
+                for await _ in ends {}
+            }
+            return resources.map(\.change)
+        }
+        try await store.update { try $0.save([Self.resource("a", note: "old")]) }
+        async let slow = memory.all()
+        for await _ in starts {}
+        try await store.update { try $0.save([Self.resource("a", note: "new")]) }
+        #expect(try await memory.all().values == [2])
+        mayEnd.finish()
+        let contents = try await slow
+        #expect(contents.values == [2])
+        #expect(contents.lastChange == 2)
+    }
+
+    /// Every caller gets at least what it has stored itself, and in the end, all have the same.
+    @Test
+    func simultaneousUpdatesInMemory() async throws {
+        let fixture = Fixture()
+        let memories = try (0..<3).map { _ in
+            try fixture.open().keepInMemory(["Task"]) { resources in
+                await Task.yield()
+                return Self.ids(resources)
+            }
+        }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for index in 0..<30 {
+                group.addTask {
+                    // All of them change the same resource.
+                    let contents = try await memories[index % 3].update { try $0.save([Self.resource("\(index)"), Self.resource("shared")]) }
+                    #expect(Set(contents.values).isSuperset(of: ["\(index)", "shared"]))
+                }
+            }
+            try await group.waitForAll()
+        }
+        for memory in memories {
+            let contents = try await memory.all()
+            #expect(contents.values.sorted() == ((0..<30).map(String.init) + ["shared"]).sorted())
+            #expect(contents.lastChange == 60)
+        }
+    }
+
     // MARK: Files
 
     /// Apps have files like this one. If this test fails, it isn't the test that has to change.

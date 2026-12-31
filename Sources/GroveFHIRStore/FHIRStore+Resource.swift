@@ -76,10 +76,18 @@ extension FHIRStore {
 
         /// The resources that were stored after a change, in the order in which they were stored.
         ///
-        /// - Parameter change: The ``Resource/change`` of the last resource that is known already, or 0 for all resources.
-        package func resources(changedAfter change: Int) throws -> [Resource] {
-            let rows = try Row.fetchCursor(database, sql: "SELECT * FROM resource WHERE change > ? ORDER BY change", arguments: [change])
-            return try Array(rows.map(Resource.init))
+        /// - Parameters:
+        ///   - change: The ``Resource/change`` of the last resource that is known already, or 0 for all resources.
+        ///   - types: The types of the resources, or nothing for all types.
+        package func resources(changedAfter change: Int, types: Set<String> = []) throws -> [Resource] {
+            var sql = "SELECT * FROM resource WHERE change > ?"
+            var arguments: StatementArguments = [change]
+            if !types.isEmpty {
+                // The `+` keeps SQLite from going through all resources of these types to find the few new ones.
+                sql += " AND +type IN (\(databaseQuestionMarks(count: types.count)))"
+                arguments += StatementArguments(types)
+            }
+            return try Array(Row.fetchCursor(database, sql: sql + " ORDER BY change", arguments: arguments).map(Resource.init))
         }
 
         /// Stores resources, and replaces those with the same type and id.

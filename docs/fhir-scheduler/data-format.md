@@ -220,7 +220,7 @@ All other unknown fields and extensions are ignored when reading, and kept when 
 FHIR libraries often drop fields that FHIR doesn't define. In `occurrenceTiming`, this could go unnoticed and show a task on wrong days, for example if a server writes `daysOfWeek` instead of `dayOfWeek`. A platform therefore has to compare the schedule that its library has read with the stored one.
 
 An unsupported resource is reported, and nothing about it is changed.
-A resource of another type, such as an `Observation`, is reported too, because it doesn't belong there.
+A resource of another type that a backend delivers, such as an `Observation`, is reported too, because it doesn't belong there.
 A resource with the status `entered-in-error` isn't checked and never reported, so that a server can take back a mistake.
 
 - **An unsupported version** creates no occurrences, but still replaces older versions on the dates in its active period. The scheduler doesn't write new versions of its task. If a version can't be decoded, its identifier and its active period are read from the JSON as far as possible. Without a readable identifier, it affects no task. Without a readable active period, it replaces nothing.

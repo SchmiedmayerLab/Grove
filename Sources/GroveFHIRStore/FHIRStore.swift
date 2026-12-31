@@ -16,7 +16,9 @@ import GRDB
 /// has no rules for which resources can change: whoever uses it checks them in ``update(_:)``.
 ///
 /// Several stores can use the same file, also in different processes. No change gets lost then, but a store isn't told about the changes of
-/// another one. ``resources(changedAfter:)`` finds them.
+/// another one. ``resources(changedAfter:types:)`` finds them.
+///
+/// If all resources of a type are needed often, ``keepInMemory(_:decodedBy:)`` avoids reading and decoding them every time.
 package final class FHIRStore: Sendable {
     /// Where a store keeps the resources.
     package enum Persistence: Hashable, Sendable {
@@ -126,11 +128,13 @@ package final class FHIRStore: Sendable {
 
     /// The resources that were stored after a change, in the order in which they were stored.
     ///
-    /// - Parameter change: The ``Resource/change`` of the last resource that is known already, or 0 for all resources.
-    package func resources(changedAfter change: Int) async throws -> [Resource] {
+    /// - Parameters:
+    ///   - change: The ``Resource/change`` of the last resource that is known already, or 0 for all resources.
+    ///   - types: The types of the resources, or nothing for all types.
+    package func resources(changedAfter change: Int, types: Set<String> = []) async throws -> [Resource] {
         try await queue.read { database in
             try Self.checkedFormat(of: database)
-            return try Transaction(database: database).resources(changedAfter: change)
+            return try Transaction(database: database).resources(changedAfter: change, types: types)
         }
     }
 
