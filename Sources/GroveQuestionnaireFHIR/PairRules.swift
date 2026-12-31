@@ -321,14 +321,18 @@ struct PairContext {
                     occurrence: position < instances.count ? instances[position] : nil
                 )
             }
-            if completed, entries.isEmpty, rules.items[item].type == "group", let instance = instances.first,
-               occurrences.state(of: instance) != .disabled {
-                validateContainer(
-                    items: rules.compiled.items[item].children,
-                    responses: [],
-                    path: "\(PairOccurrences.omittedPath(of: linkID, in: path)).item",
-                    place: .init(parent: instance, answerIndex: nil)
-                )
+            if completed, entries.isEmpty, let instance = instances.first, occurrences.state(of: instance) != .disabled {
+                let omitted = PairOccurrences.omittedPath(of: linkID, in: path)
+                if rules.items[item].type == "group" {
+                    validateContainer(
+                        items: rules.compiled.items[item].children,
+                        responses: [],
+                        path: "\(omitted).item",
+                        place: .init(parent: instance, answerIndex: nil)
+                    )
+                } else {
+                    validateDisplays(of: item, path: omitted, occurrence: instance)
+                }
             }
         }
     }
@@ -452,6 +456,19 @@ struct PairContext {
                     place: place
                 )
             }
+            if completed, answerIndex == 0, let occurrence, occurrences.state(of: occurrence) != .disabled {
+                validateDisplays(of: item, path: path, occurrence: occurrence)
+            }
         }
+    }
+
+    /// Reports the displays beneath a question without a counted answer: a display is shown with its question while its
+    /// own conditions hold, so its enablement does not wait for an answer. They lie in the question's one slot.
+    private mutating func validateDisplays(of item: Int, path: String, occurrence: Int) {
+        let displays = rules.compiled.items[item].children.filter { rules.items[$0].type == "display" }
+        guard !displays.isEmpty else {
+            return
+        }
+        validateContainer(items: displays, responses: [], path: "\(path).answer.item", place: .init(parent: occurrence, answerIndex: 0))
     }
 }

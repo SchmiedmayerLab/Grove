@@ -20,8 +20,9 @@ package struct EnablementTemporal: Equatable, Sendable {
 
     /// Year, month and day, as far as the value states them. Empty for a time.
     package let date: [Int]
-    /// Seconds since 1970-01-01T00:00:00Z for a date-time with a time, or seconds since midnight for a time.
-    package let seconds: Int?
+    /// Seconds since 1970-01-01T00:00:00Z for a date-time with a time, or seconds since midnight for a time. 64 bits, since
+    /// `Int` has 32 on some watches.
+    package let seconds: Int64?
     /// Digits after the decimal point as written, trailing zeros included: they state the precision.
     package let fraction: String
     /// Whether the value is second 60 of its minute, which precedes the next minute's first second.
@@ -58,7 +59,7 @@ package struct EnablementTemporal: Equatable, Sendable {
         let days = daysSinceEpoch(year: day.date[0], month: day.date[1], day: day.date[2])
         return Self(
             date: day.date,
-            seconds: days * 86_400 + clockSeconds - offset,
+            seconds: Int64(days) * 86_400 + clockSeconds - Int64(offset),
             fraction: clock.fraction,
             isLeapSecond: clock.isLeapSecond
         )
@@ -87,7 +88,7 @@ package struct EnablementTemporal: Equatable, Sendable {
         }
         return Self(
             date: [],
-            seconds: clock[0] * 3_600 + clock[1] * 60 + seconds.whole,
+            seconds: Int64(clock[0] * 3_600 + clock[1] * 60 + seconds.whole),
             fraction: seconds.fraction,
             isLeapSecond: seconds.whole == 60
         )
@@ -216,14 +217,14 @@ extension EnablementTemporal {
             self.init(date: date, seconds: nil, fraction: "")
             return
         }
-        var seconds = (components.hour ?? 0) * 3_600 + (components.minute ?? 0) * 60 + (components.second ?? 0)
+        var seconds = Int64((components.hour ?? 0) * 3_600 + (components.minute ?? 0) * 60 + (components.second ?? 0))
         if kind == .dateTime {
             var minute = components
             (minute.second, minute.nanosecond) = (0, nil)
             guard let start = Calendar.dateAnswers(in: .current).date(from: minute) else {
                 return nil
             }
-            seconds = Int(start.timeIntervalSince1970) + (components.second ?? 0)
+            seconds = Int64(start.timeIntervalSince1970) + Int64(components.second ?? 0)
         }
         self.init(date: date, seconds: seconds, fraction: fraction, isLeapSecond: isLeapSecond)
     }

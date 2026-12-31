@@ -474,7 +474,8 @@ struct EnablementConsistencyTests {
         #expect(writes > evaluates)
     }
 
-    /// Each reported condition result looks up its source's answers, which is a step of the work left after the evaluation.
+    /// Each reported condition result looks up its source's answers, which is a step of the work left after the evaluation;
+    /// reading the results of each of the two occurrences is three more.
     @Test
     func reportedConditionResultsAreWork() throws {
         let condition: JSONObject = ["question": "q", "operator": "exists", "answerBoolean": true]
@@ -493,8 +494,8 @@ struct EnablementConsistencyTests {
             )
         }
         let evaluates = try #require((1...1_000).first { !occurrences($0).isTruncated })
-        #expect(throws: EnablementLimit.steps) { try occurrences(evaluates + 4).writtenPaths() }
-        #expect(try occurrences(evaluates + 5).writtenPaths().problems.isEmpty)
+        #expect(throws: EnablementLimit.steps) { try occurrences(evaluates + 10).writtenPaths() }
+        #expect(try occurrences(evaluates + 11).writtenPaths().problems.isEmpty)
     }
 
     /// Each question of a long chain depends on the one before it; the chain is a cycle once the first depends on the last.

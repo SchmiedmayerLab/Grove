@@ -248,6 +248,8 @@ struct PairAnswers: EnablementAnswers {
 
     mutating func close(_ item: Int, in level: [Int: [Entry]], budget: inout EnablementBudget) throws(EnablementLimit) {
         for duplicate in (level[layout.items[item].first] ?? []).dropFirst(countedEntries(of: item, in: level)) {
+            // Visiting the duplicate is a step, and so is reporting it.
+            try budget.spend()
             try report(layout.items[item].type == "group" ? .instanceRepeated : .itemDuplicate, at: duplicate.path, budget: &budget)
             let answers = duplicate.response["answer"] as? [Any] ?? []
             try budget.spend(steps: answers.count)

@@ -208,7 +208,30 @@ struct PairEnablementTests {
         #expect(try Self.issues([Self.item("day", "date"), parent], answers: answers).sorted() == expected)
     }
 
-    /// Each of two sibling definitions with the same linkId has its own enablement; the response's item belongs to the first.
+    /// A display beneath a question is shown with it before it has an answer, so the display's failing expression is
+    /// reported beneath a question that is omitted or has no answer.
+    @Test(arguments: [false, true])
+    func aDisplayBeneathAnUnansweredQuestionIsEvaluated(isParentPresent: Bool) throws {
+        let help = Self.item("help", "display", adding: Self.expression("1"))
+        let parent = Self.item("parent", "boolean", adding: ["item": [help]])
+        let container = isParentPresent ? "QuestionnaireResponse.item[0].answer.item" : "QuestionnaireResponse.item.parent.answer.item"
+        let answers: [JSONObject] = isParentPresent ? [["linkId": "parent"]] : []
+        #expect(try Self.issues([parent], answers: answers).sorted() == ["enableWhenEvaluation \(container)", "expressionEvaluation \(container)"])
+    }
+
+    /// Beneath an omitted question whose enablement is unknown, a display with an unknown condition of its own is
+    /// undecidable too.
+    @Test
+    func aDisplayWithAnOpenConditionBeneathAnUnknownQuestionIsUndecidable() throws {
+        let help = Self.item("help", "display", adding: ["enableWhen": [Self.open]])
+        let parent = Self.item("parent", "boolean", adding: ["enableWhen": [Self.open], "item": [help]])
+        #expect(try Self.issues([Self.item("day", "date"), parent], answers: [Self.day]).sorted() == [
+            "enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item.parent.answer.item"
+        ])
+    }
+
+    /// Two sibling definitions with the same linkId both read the response's item and are evaluated separately, so the
+    /// conditional one reports the item disabled.
     @Test
     func siblingDefinitionsWithOneLinkIDAreSeparate() throws {
         let items = [
@@ -422,11 +445,11 @@ struct PairEnablementTests {
     }
 
     /// Each further condition costs steps in each occurrence: its node while the dependencies are gathered and while it
-    /// is evaluated, finding its source twice, looking at whether the source is evaluated, reading the source's state and
-    /// the kept comparison, and reading its outcome for `all`. Finding an enclosing source is one step; finding a source
-    /// elsewhere is four: the enclosing item, fetching the source item's occurrences, searching them, and reading the one
+    /// is evaluated, finding its source twice, each starting with reading the occurrence, looking at whether the source is evaluated, reading the source's state and
+    /// the kept comparison, and reading its outcome for `all`. Finding an enclosing source is one step beyond reading the
+    /// occurrence; finding a source elsewhere is four: the enclosing item, fetching the source item's occurrences, searching them, and reading the one
     /// found. The occurrences share one source, so the source's answers are read once, when the comparison is first made.
-    @Test(arguments: [(enclosing: true, steps: 8), (enclosing: false, steps: 14)])
+    @Test(arguments: [(enclosing: true, steps: 10), (enclosing: false, steps: 16)])
     func everyLookupIsAStep(enclosing: Bool, steps: Int) throws {
         let count = 1_000
         let question = enclosing ? "pick" : "flag"

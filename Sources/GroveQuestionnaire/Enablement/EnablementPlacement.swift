@@ -206,6 +206,8 @@ package struct EnablementPlacement: Sendable {
     /// Follows FHIR R4 `Questionnaire.item.enableWhen.question`: the nearest occurrence on the ancestor axis,
     /// then on the preceding axis, then on the following axis. A condition never reads its own item.
     func source(of question: Int, from occurrence: Int, budget: inout EnablementBudget) throws(EnablementLimit) -> Int? {
+        // Reading the occurrence is a step.
+        try budget.spend()
         guard occurrences[occurrence].item != question else {
             return nil
         }

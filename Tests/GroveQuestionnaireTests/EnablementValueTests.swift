@@ -26,7 +26,10 @@ struct EnablementValueTests {
             ), .dateTime, "2026-12-03T23:05:07.25-08:00"
         ),
         (DateComponents(timeZone: utc, year: 2016, month: 12, day: 31, hour: 23, minute: 59, second: 60), .dateTime, "2016-12-31T23:59:60Z"),
-        (DateComponents(hour: 7, minute: 30, second: 0, nanosecond: 500_000_000), .time, "07:30:00.5")
+        (DateComponents(hour: 7, minute: 30, second: 0, nanosecond: 500_000_000), .time, "07:30:00.5"),
+        // Beyond the seconds a 32-bit `Int` holds, on either side of 1970.
+        (DateComponents(timeZone: utc, year: 2040, month: 1, day: 1, hour: 0, minute: 0, second: 0), .dateTime, "2040-01-01T00:00:00Z"),
+        (DateComponents(timeZone: utc, year: 1900, month: 1, day: 1, hour: 0, minute: 0, second: 0), .dateTime, "1900-01-01T00:00:00Z")
     ] as [(DateComponents, EnablementTemporal.Kind, String)]) // swiftlint:disable:this large_tuple
     func componentsNameTheValueOfTheirText(components: DateComponents, kind: EnablementTemporal.Kind, text: String) throws {
         let expected = switch kind {

@@ -264,6 +264,9 @@ package struct EnablementEvaluation: Sendable {
         budget: inout EnablementBudget,
         expression: (inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult
     ) throws(EnablementLimit) -> Reason {
+        // Reading which item the occurrence is, for the kept comparisons, is a step.
+        try budget.spend()
+        let itemID = placement.occurrences[index].item
         var results: [Result] = []
         results.reserveCapacity(item.nodes.count)
         for (position, node) in item.nodes.enumerated() {
@@ -276,7 +279,7 @@ package struct EnablementEvaluation: Sendable {
                     results.append(Result(outcome: .unknown))
                     continue
                 }
-                let key = Comparison(item: placement.occurrences[index].item, node: position, source: source)
+                let key = Comparison(item: itemID, node: position, source: source)
                 results.append(try compare(key, placement: placement, operation, expected, budget: &budget))
             case .expression:
                 // The expression of an item in a cycle still runs, so that its failure is known; the cycle decides.

@@ -101,6 +101,7 @@ struct PairOccurrences {
             conditions = evaluation.conditions
             expressionResults = results
             for index in occurrences.indices {
+                try budget.spend()
                 instances[itemPlace(of: index), default: []].append(index)
             }
             problems = answers.problems
@@ -180,7 +181,8 @@ struct PairOccurrences {
 
     /// The paths of the answers that count, by occurrence, and the problems met while reading the answers. Each component
     /// and each answer written is a step of the work left after the evaluation, and so is each reported condition result,
-    /// which looks up the answers of its source.
+    /// which looks up the answers of its source. Reading an occurrence's answers, reason and conditions for its public
+    /// result is three steps.
     func writtenPaths() throws(EnablementLimit) -> (answers: [[String]], problems: [QuestionnaireEnablement.AnswerProblem]) {
         var budget = remaining
         var answers: [[String]] = []
@@ -199,7 +201,7 @@ struct PairOccurrences {
             answers.append(written)
         }
         for results in conditions {
-            try budget.spend(steps: results.count)
+            try budget.spend(steps: 3 + results.count)
         }
         var written: [QuestionnaireEnablement.AnswerProblem] = []
         for problem in problems {
