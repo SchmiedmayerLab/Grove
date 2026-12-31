@@ -114,6 +114,19 @@ struct FHIRPathEvaluatorTests {
         #expect(try evaluate("1 / 0").isEmpty)
     }
 
+    /// An integer result beyond 64 bits is an error instead of a trap.
+    @Test(arguments: [
+        "4611686018427387904 * 2",
+        "9223372036854775807 + 1",
+        "(-9223372036854775807 - 1) - 1",
+        "-(-9223372036854775807 - 1)",
+        "(-9223372036854775807 - 1) div -1",
+        "(-9223372036854775807 - 1).abs()"
+    ])
+    func integerOverflowFails(expression: String) throws {
+        #expect(throws: FHIRPathEvaluationError.self) { try evaluate(expression) }
+    }
+
     @Test
     func decimalArithmetic() throws {
         #expect(try evaluate("1.5 + 2.5") == [.decimal(4)])

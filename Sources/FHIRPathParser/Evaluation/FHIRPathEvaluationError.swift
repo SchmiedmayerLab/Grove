@@ -23,6 +23,8 @@ public enum FHIRPathEvaluationError: Error, CustomStringConvertible {
     case unknownConstant(String)
     /// The input data could not be prepared for evaluation.
     case malformedInput(String)
+    /// An integer operation has a result beyond the integers.
+    case overflow(String)
 
     public var description: String {
         switch self {
@@ -40,6 +42,8 @@ public enum FHIRPathEvaluationError: Error, CustomStringConvertible {
             "Unknown FHIRPath constant '%\(name)'"
         case .malformedInput(let message):
             "Malformed FHIRPath input: \(message)"
+        case .overflow(let operation):
+            "FHIRPath integer overflow in \(operation)"
         }
     }
 }

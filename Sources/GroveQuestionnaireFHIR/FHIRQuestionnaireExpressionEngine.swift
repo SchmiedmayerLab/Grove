@@ -59,6 +59,12 @@ private final class ResponseState: Sendable {
     let clock: FHIRPathClock
     /// `%resource.descendants()`, walked once for this state; the questionnaire's come from the engine.
     let descendants: FHIRPathDescendantsCache
+    /// The descendants of `%resource` and `%questionnaire` for evaluations that read primitives without a value, which
+    /// reach more elements.
+    let descendantsWithPrimitives = FHIRPathDescendantsCache(
+        constants: ["resource"],
+        parent: FHIRPathDescendantsCache(constants: ["questionnaire"])
+    )
     private let results = Mutex(Results())
 
     init(
@@ -345,7 +351,9 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
             constants: constants,
             clock: clock
         )
-        context.descendants = state?.descendants ?? questionnaireDescendants
+        context.descendants = readsPrimitivesWithoutValue
+            ? state?.descendantsWithPrimitives
+            : state?.descendants ?? questionnaireDescendants
         context.readsPrimitivesWithoutValue = readsPrimitivesWithoutValue
         // `variable`s may reference earlier variables and the response. A questionnaire-level one reads the
         // same response for every expression, so a state evaluates it once; an item-level one is visible

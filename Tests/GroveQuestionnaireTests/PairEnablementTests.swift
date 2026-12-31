@@ -217,6 +217,27 @@ struct PairEnablementTests {
         let container = isParentPresent ? "QuestionnaireResponse.item[0].answer.item" : "QuestionnaireResponse.item.parent.answer.item"
         let answers: [JSONObject] = isParentPresent ? [["linkId": "parent"]] : []
         #expect(try Self.issues([parent], answers: answers).sorted() == ["enableWhenEvaluation \(container)", "expressionEvaluation \(container)"])
+        #expect(try Self.issues([parent], answers: answers, status: "in-progress") == ["expressionEvaluation \(container)"])
+    }
+
+    /// A failing expression beneath an omitted group that is not disabled is reported in a response in progress too.
+    @Test
+    func aFailingExpressionBeneathAnOmittedGroupIsReportedInProgress() throws {
+        let group = Self.item("group", "group", adding: ["item": [Self.item("note", "string", adding: Self.expression("1"))]])
+        #expect(try Self.issues([group], answers: [], status: "in-progress") == ["expressionEvaluation QuestionnaireResponse.item.group.item"])
+    }
+
+    /// An integer overflow in an expression is a failure, which leaves the enablement unknown, instead of a crash; a
+    /// primitive without a value counts as one element in `count()`.
+    @Test
+    func anOverflowingExpressionFails() throws {
+        let absent: JSONObject = ["extension": [["url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason", "valueCode": "unknown"]]]
+        let expression = "((%qitem.required.count() * 1000000000) * 1000000000) * 10 > 0"
+        let items = [Self.item("note", "string", adding: Self.expression(expression).merging(["_required": absent]) { $1 })]
+        let answers: [JSONObject] = [["linkId": "note", "answer": [["valueString": "text"]]]]
+        #expect(try Self.issues(items, answers: answers).sorted() == [
+            "enableWhenEvaluation QuestionnaireResponse.item", "expressionEvaluation QuestionnaireResponse.item"
+        ])
     }
 
     /// Beneath an omitted question whose enablement is unknown, a display with an unknown condition of its own is

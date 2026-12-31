@@ -321,7 +321,9 @@ struct PairContext {
                     occurrence: position < instances.count ? instances[position] : nil
                 )
             }
-            if completed, entries.isEmpty, let instance = instances.first, occurrences.state(of: instance) != .disabled {
+            // What lies beneath an omitted item that is not disabled is reported too, such as a failing expression; whether
+            // something is missing there only when the response is completed.
+            if entries.isEmpty, let instance = instances.first, occurrences.state(of: instance) != .disabled {
                 let omitted = PairOccurrences.omittedPath(of: linkID, in: path)
                 if rules.items[item].type == "group" {
                     validateContainer(
@@ -456,7 +458,7 @@ struct PairContext {
                     place: place
                 )
             }
-            if completed, answerIndex == 0, let occurrence, occurrences.state(of: occurrence) != .disabled {
+            if answerIndex == 0, let occurrence, occurrences.state(of: occurrence) != .disabled {
                 validateDisplays(of: item, path: path, occurrence: occurrence)
             }
         }
