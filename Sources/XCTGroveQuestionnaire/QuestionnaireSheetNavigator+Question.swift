@@ -248,8 +248,14 @@ extension QuestionnaireSheetNavigator.Question {
         let tookEffect = tap(option, timeout: timeout) {
             !option.exists && (selected.exists || navigator.isTitled("Follow-Up: \(title)") || !element.exists)
         }
+        // The follow-up sheet comes a moment after the question leaves; the answer is only read back once the page has
+        // come to rest without it, so that reading it does not scroll a sheet on its way in.
+        if tookEffect && !selected.exists {
+            navigator.waitUntilPageIsAtRest()
+        }
+        let isFollowedUp = selected.exists || navigator.isTitled("Follow-Up: \(title)")
         XCTAssert(
-            tookEffect && (selected.exists || navigator.isTitled("Follow-Up: \(title)") || isSelected(title)),
+            tookEffect && (isFollowedUp || isSelected(title)),
             "Question '\(linkId)' did not select option '\(title)'.",
             file: file,
             line: line
@@ -489,7 +495,8 @@ extension QuestionnaireSheetNavigator.Question {
         if !editor.exists {
             scrollIntoView()
         }
-        // A field can write its answer anew once editing ends, as one for numbers does.
+        // A field can write its answer anew once editing ends, as one for numbers does, and be gone for a moment meanwhile.
+        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent != nil }
         XCTAssertEqual(editor.valueIfPresent, expected, "The field of question '\(linkId)' did not keep its answer.", file: file, line: line)
         // An answer that reads like the placeholder reads the same once it is gone; the field is asked again.
         guard editor.elementType == .textField, expected == editor.placeholderValue else {
@@ -614,6 +621,7 @@ extension QuestionnaireSheetNavigator.Question {
             }
         }
         navigator.dismissKeyboard()
+        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent != nil }
         XCTAssert(
             editor.valueIfPresent.map(empty.contains) ?? false,
             "The free-text field for question '\(linkId)' did not stay empty, it holds '\(editor.valueIfPresent ?? "nothing")'.",
