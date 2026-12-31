@@ -205,7 +205,8 @@ package struct EnablementEvaluation: Sendable {
     }
 
     /// Appends the enclosing occurrence and the sources of the conditions that are neither evaluated nor open. Every
-    /// node of the item's condition is a step, also one that reads no question.
+    /// node of the item's condition is a step, also one that reads no question, and so is each look at whether an
+    /// occurrence is evaluated.
     private func appendDependencies( // swiftlint:disable:this function_parameter_count
         of current: Int,
         item: EnablementRules.Item,
@@ -214,8 +215,11 @@ package struct EnablementEvaluation: Sendable {
         to pending: inout [Int],
         budget: inout EnablementBudget
     ) throws(EnablementLimit) {
-        if let parent = placement.occurrences[current].parent, !isEvaluated[parent], !open.contains(parent) {
-            pending.append(parent)
+        if let parent = placement.occurrences[current].parent {
+            try budget.spend()
+            if !isEvaluated[parent], !open.contains(parent) {
+                pending.append(parent)
+            }
         }
         guard !item.isCyclic else {
             return
@@ -225,8 +229,11 @@ package struct EnablementEvaluation: Sendable {
             guard case let .comparison(question, _, _) = node else {
                 continue
             }
-            if let source = try placement.source(of: question, from: current, budget: &budget), !isEvaluated[source], !open.contains(source) {
-                pending.append(source)
+            if let source = try placement.source(of: question, from: current, budget: &budget) {
+                try budget.spend()
+                if !isEvaluated[source], !open.contains(source) {
+                    pending.append(source)
+                }
             }
         }
     }
@@ -275,11 +282,9 @@ package struct EnablementEvaluation: Sendable {
                 let key = Comparison(item: placement.occurrences[index].item, node: position, source: source)
                 results.append(try compare(key, placement.occurrences[source].values, operation, expected, budget: &budget))
             case .expression:
-                guard !item.isCyclic else {
-                    results.append(Result(outcome: .unknown))
-                    continue
-                }
-                results.append(Result(outcome: try expression(&budget).outcome))
+                // The expression of an item in a cycle still runs, so that its failure is known; the cycle decides.
+                let outcome = try expression(&budget).outcome
+                results.append(Result(outcome: item.isCyclic ? .unknown : outcome))
             case .all(let operands):
                 results.append(Result(outcome: !(try Self.any(of: operands, in: results, negated: true, budget: &budget))))
             case .any(let operands):
@@ -299,7 +304,7 @@ package struct EnablementEvaluation: Sendable {
         _ expected: EnablementValue,
         budget: inout EnablementBudget
     ) throws(EnablementLimit) -> Result {
-        // Reading the source's state and the kept outcome is a step.
+        // Reading the source's state is a step, and so is reading a kept outcome.
         try budget.spend()
         let state = reasons[comparison.source].state
         // The answers of a disabled question count as absent, since a response omits it.
@@ -308,6 +313,7 @@ package struct EnablementEvaluation: Sendable {
             return Result(outcome: withoutAnswers, source: comparison.source)
         }
         let withAnswers: EnablementOutcome
+        try budget.spend()
         if let known = comparisons[comparison] {
             withAnswers = known
         } else {

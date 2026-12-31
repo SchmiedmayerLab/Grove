@@ -45,8 +45,8 @@ private final class ParsedExpressions: Sendable {
 private final class ResponseState: Sendable {
     /// What has been asked of the state so far, by the scope it was asked in and the expression asked.
     private struct Results {
-        var globals: [String: [FHIRPathValue]] = [:]
-        var hasGlobals = false
+        /// The questionnaire-level variables, by whether they read primitives without a value.
+        var globals: [Bool: [String: [FHIRPathValue]]] = [:]
         var booleans: [GroveQuestionnaire.Questionnaire.ExpressionScope: [String: GroveQuestionnaire.Questionnaire.ExpressionBoolean]] = [:]
         var values: [GroveQuestionnaire.Questionnaire.ExpressionScope: [String: QuestionnaireResponses.Response.Value?]] = [:]
     }
@@ -75,16 +75,17 @@ private final class ResponseState: Sendable {
         self.descendants = FHIRPathDescendantsCache(constants: ["resource"], parent: questionnaireDescendants)
     }
 
-    /// The questionnaire-level variables, evaluated on first use and kept for the state's lifetime.
-    func globals(_ evaluate: () throws -> [String: [FHIRPathValue]]) rethrows -> [String: [FHIRPathValue]] {
-        if let known = results.withLock({ $0.hasGlobals ? $0.globals : nil }) {
+    /// The questionnaire-level variables, evaluated on first use and kept for the state's lifetime; separately for
+    /// evaluations that read primitives without a value.
+    func globals(
+        readingPrimitivesWithoutValue reads: Bool,
+        _ evaluate: () throws -> [String: [FHIRPathValue]]
+    ) rethrows -> [String: [FHIRPathValue]] {
+        if let known = results.withLock({ $0.globals[reads] }) {
             return known
         }
         let evaluated = try evaluate()
-        results.withLock {
-            $0.globals = evaluated
-            $0.hasGlobals = true
-        }
+        results.withLock { $0.globals[reads] = evaluated }
         return evaluated
     }
 
@@ -349,10 +350,9 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
         // `variable`s may reference earlier variables and the response. A questionnaire-level one reads the
         // same response for every expression, so a state evaluates it once; an item-level one is visible
         // only to the item that declares it and that item's descendants, and reads the declaring item.
-        // The kept questionnaire-level variables are read with values only.
-        let globals = try readsPrimitivesWithoutValue
-            ? evaluateVariables(in: context)
-            : state?.globals { try evaluateVariables(in: context) } ?? evaluateVariables(in: context)
+        let globals = try state?.globals(readingPrimitivesWithoutValue: readsPrimitivesWithoutValue) {
+            try evaluateVariables(in: context)
+        } ?? evaluateVariables(in: context)
         context.constants.merge(globals) { _, global in global }
         for variable in variables {
             guard case let .item(declaring, covered) = variable.scope, let taskId = scope.taskId, covered.contains(taskId) else {

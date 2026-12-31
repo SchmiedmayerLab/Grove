@@ -64,17 +64,6 @@ struct PairPaths {
         return components.count - 1
     }
 
-    /// The components of a path, from the first.
-    func components(of path: Int) -> [String] {
-        var result: [String] = []
-        var current: Int? = path
-        while let index = current {
-            result.append(components[index])
-            current = parents[index]
-        }
-        return result.reversed()
-    }
-
     /// The components of a path, from the first; each one is a step.
     func components(of path: Int, budget: inout EnablementBudget) throws(EnablementLimit) -> [String] {
         var result: [String] = []
@@ -85,10 +74,6 @@ struct PairPaths {
             current = parents[index]
         }
         return result.reversed()
-    }
-
-    func text(of path: Int) -> String {
-        components(of: path).joined()
     }
 }
 

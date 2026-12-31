@@ -385,10 +385,9 @@ public struct QuestionnaireEnablement: Sendable {
             reportsConditions: true,
             expression: nil
         )
-        guard !placed.isTruncated else {
+        guard !placed.isTruncated, let (answers, problems) = try? placed.writtenPaths() else {
             throw .tooManyOccurrences
         }
-        let answers = placed.occurrences.indices.map(placed.answerPaths)
         let occurrences = placed.occurrences.enumerated().map { index, occurrence in
             Occurrence(
                 id: .init(position: index),
@@ -407,7 +406,7 @@ public struct QuestionnaireEnablement: Sendable {
                 }
             )
         }
-        return Evaluation(occurrences: occurrences, answerProblems: placed.answerProblems)
+        return Evaluation(occurrences: occurrences, answerProblems: problems)
     }
 
     /// The item with an identifier of this Questionnaire.

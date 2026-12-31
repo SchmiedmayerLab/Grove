@@ -32,6 +32,8 @@ struct PairOccurrences {
     private(set) var limit: EnablementLimit?
     private var paths = PairPaths()
     private var problems: [PairAnswers.Problem] = []
+    /// The work left after the evaluation, for writing paths.
+    private var remaining = EnablementBudget()
     private var records: [PairAnswers.Record] = []
     private var instances: [ItemPlace: [Int]] = [:]
     private var expressionResults: [ItemPlace: EnablementExpressionResult] = [:]
@@ -41,10 +43,6 @@ struct PairOccurrences {
         limit != nil
     }
 
-    /// Why parts of the response do not count; their paths are written when this is read.
-    var answerProblems: [QuestionnaireEnablement.AnswerProblem] {
-        problems.map { .init(path: paths.text(of: $0.path), kind: $0.kind) }
-    }
 
     /// - parameters:
     ///   - response: The `item` list of the response.
@@ -106,6 +104,7 @@ struct PairOccurrences {
                 instances[itemPlace(of: index), default: []].append(index)
             }
             problems = answers.problems
+            remaining = budget
         } catch {
             limit = error
         }
@@ -179,11 +178,29 @@ struct PairOccurrences {
         records[occurrence].answers
     }
 
-    /// The paths of the answers that count.
-    func answerPaths(of occurrence: Int) -> [String] {
-        records[occurrence].path.map { path in
-            let text = paths.text(of: path)
-            return records[occurrence].answers.map { "\(text).answer[\($0)]" }
-        } ?? []
+    /// The paths of the answers that count, by occurrence, and why parts of the response do not count. Each component and
+    /// each answer written is a step of the work left after the evaluation.
+    func writtenPaths() throws(EnablementLimit) -> (answers: [[String]], problems: [QuestionnaireEnablement.AnswerProblem]) {
+        var budget = remaining
+        var answers: [[String]] = []
+        answers.reserveCapacity(occurrences.count)
+        for record in records.prefix(occurrences.count) {
+            guard let path = record.path, !record.answers.isEmpty else {
+                answers.append([])
+                continue
+            }
+            let text = try paths.components(of: path, budget: &budget).joined()
+            var written: [String] = []
+            for answer in record.answers {
+                try budget.spend()
+                written.append("\(text).answer[\(answer)]")
+            }
+            answers.append(written)
+        }
+        var written: [QuestionnaireEnablement.AnswerProblem] = []
+        for problem in problems {
+            written.append(.init(path: try paths.components(of: problem.path, budget: &budget).joined(), kind: problem.kind))
+        }
+        return (answers, written)
     }
 }

@@ -11,6 +11,10 @@
 package enum FHIRComparison {
     /// Whether two texts have the same characters as written, without Unicode normalization.
     package static func isSameText(_ left: String?, _ right: String?) -> Bool {
-        left.map { Array($0.utf8) } == right.map { Array($0.utf8) }
+        switch (left, right) {
+        case let (left?, right?): left.utf8.elementsEqual(right.utf8)
+        case (nil, nil): true
+        default: false
+        }
     }
 }

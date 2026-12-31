@@ -450,9 +450,26 @@ struct EnablementConsistencyTests {
                 budget: .init(occurrences: maximum)
             ) { _, _ in .unavailable }
         }
-        #expect(occurrences(2).answerProblems.map(\.kind) == [.itemDuplicate])
+        #expect(try occurrences(2).writtenPaths().problems.map(\.kind) == [.itemDuplicate])
         #expect(occurrences(1).isTruncated)
-        #expect(occurrences(1).answerProblems.isEmpty)
+        #expect(try occurrences(1).writtenPaths().problems.isEmpty)
+    }
+
+    /// Writing the paths of answers and problems spends the work the evaluation left, so the smallest budget that evaluates
+    /// the response leaves too little to write them.
+    @Test
+    func writingPathsIsWork() throws {
+        let rules = PairEnableWhenRules(definitions: [Self.item("g", "group", adding: ["item": [Self.item("q", "string")]])])
+        let unknown: [FHIRJSONObject] = (0..<10).map { ["linkId": "other\($0)"] }
+        let response: [FHIRJSONObject] = [["linkId": "g", "item": [["linkId": "q", "answer": [["valueString": "a"]]]] + unknown]]
+        func occurrences(_ steps: Int) -> PairOccurrences {
+            PairOccurrences(rules: rules.compiled, layout: PairLayout(rules), response: response, budget: .init(steps: steps), expression: nil)
+        }
+        let written = try occurrences(1_000_000).writtenPaths()
+        #expect(written.answers == [[], ["QuestionnaireResponse.item[0].item[0].answer[0]"]])
+        #expect(written.problems.count == 10)
+        let smallest = try #require((1...1_000).first { !occurrences($0).isTruncated })
+        #expect(throws: EnablementLimit.steps) { try occurrences(smallest).writtenPaths() }
     }
 
     /// Each question of a long chain depends on the one before it; the chain is a cycle once the first depends on the last.

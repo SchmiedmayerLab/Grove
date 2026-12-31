@@ -182,6 +182,45 @@ struct PairEnablementTests {
         ])
     }
 
+    /// The expression of an item in a dependency cycle still runs, so that its failure is reported; the cycle decides.
+    @Test
+    func anExpressionInADependencyCycleReportsItsFailure() throws {
+        func issues(_ expression: String, status: String = "completed", evaluatesExpressions: Bool = true) throws -> [String] {
+            let note = Self.item("note", "string", adding: Self.expression(expression))
+            let group = Self.item("group", "group", adding: ["enableWhen": [["question": "note", "operator": "exists", "answerBoolean": true]], "item": [note]])
+            let answered: JSONObject = ["linkId": "note", "answer": [["valueString": "text"]]]
+            let issues = try Self.issues(
+                [group],
+                answers: [["linkId": "group", "item": [answered]]],
+                status: status,
+                evaluatesExpressions: evaluatesExpressions
+            )
+            return issues.sorted()
+        }
+        #expect(try issues("1") == [
+            "enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item[0].item",
+            "expressionEvaluation QuestionnaireResponse.item[0].item"
+        ])
+        #expect(try issues("1", status: "in-progress") == ["expressionEvaluation QuestionnaireResponse.item[0].item"])
+        #expect(try issues("true", evaluatesExpressions: false) == [
+            "enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item[0].item",
+            "expressionEngineRequired QuestionnaireResponse.item[0].item"
+        ])
+    }
+
+    /// A duplicate of a required question beneath a group whose enablement is unknown leaves open whether its answer is
+    /// missing, as the first instance does.
+    @Test
+    func anUnansweredDuplicateBeneathAnUnknownGroupIsUndecidable() throws {
+        let child = Self.item("q", "string", adding: ["required": true])
+        let group = Self.item("group", "group", adding: ["enableWhen": [Self.open], "item": [child]])
+        let answered: JSONObject = ["linkId": "q", "answer": [["valueString": "a"]]]
+        let answers: [JSONObject] = [["linkId": "group", "item": [answered, ["linkId": "q"]]]]
+        #expect(try Self.issues([Self.item("day", "date"), group], answers: [Self.day] + answers) == [
+            "enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item[1].item"
+        ])
+    }
+
     @Test
     func withoutAnEngineTheEnablementIsUnknown() throws {
         let items = [Self.item("note", "string", adding: Self.expression("true"))]
@@ -294,19 +333,33 @@ struct PairEnablementTests {
         #expect(occurrences(steps: count * count / 2).limit == .steps)
     }
 
-    /// Every lookup of a kept comparison is a step, so many conditions that read the same answers exceed the steps.
+    /// Each further condition costs eight steps in each occurrence: its node while the dependencies are gathered and
+    /// while it is evaluated, finding its source twice, looking at whether the source is evaluated, reading the source's
+    /// state and the kept comparison, and reading its outcome for `all`.
     @Test
-    func keptComparisonsAreSteps() throws {
+    func everyLookupIsAStep() throws {
         let count = 1_000
         let exists: JSONObject = ["question": "pick", "operator": "exists", "answerBoolean": true]
-        let child = Self.item("child", "string", adding: ["enableWhen": Array(repeating: exists, count: 20), "enableBehavior": "all"])
-        let rules = PairEnableWhenRules(definitions: [Self.item("pick", "integer", adding: ["repeats": true, "item": [child]])])
         let response: [JSONObject] = [["linkId": "pick", "answer": (0..<count).map { ["valueInteger": $0] }]]
-        func occurrences(steps: Int) -> PairOccurrences {
-            PairOccurrences(rules: rules.compiled, layout: PairLayout(rules), response: response, budget: .init(steps: steps), expression: nil)
+        /// The fewest steps that evaluate the response when the child has `conditions` conditions.
+        func fewestSteps(conditions: Int) -> Int {
+            let child = Self.item("child", "string", adding: ["enableWhen": Array(repeating: exists, count: conditions), "enableBehavior": "all"])
+            let rules = PairEnableWhenRules(definitions: [Self.item("pick", "integer", adding: ["repeats": true, "item": [child]])])
+            var range = 1...(100 * conditions * count)
+            while range.lowerBound < range.upperBound {
+                let middle = (range.lowerBound + range.upperBound) / 2
+                let occurrences = PairOccurrences(
+                    rules: rules.compiled,
+                    layout: PairLayout(rules),
+                    response: response,
+                    budget: .init(steps: middle),
+                    expression: nil
+                )
+                range = occurrences.limit == nil ? range.lowerBound...middle : (middle + 1)...range.upperBound
+            }
+            return range.lowerBound
         }
-        #expect(occurrences(steps: 200 * count).limit == nil)
-        #expect(occurrences(steps: 20 * count).limit == .steps)
+        #expect(fewestSteps(conditions: 21) - fewestSteps(conditions: 20) == 8 * count)
     }
 
     /// An `=` stops at the first answer that equals the value, so it is one step for it.

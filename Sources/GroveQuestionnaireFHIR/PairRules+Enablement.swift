@@ -60,8 +60,9 @@ extension PairContext {
         guard completed else {
             return
         }
-        let isUndecidable = instances.enumerated().contains { position, instance in
-            switch occurrences.reason(of: instance) {
+        // An entry beyond the instances is a duplicate and shares the first one's enablement.
+        let isUndecidable = (0..<max(instances.count, entries.count)).contains { position in
+            switch occurrences.reason(of: position < instances.count ? instances[position] : first) {
             case .conditionUnknown, .expressionUnknown, .dependencyCycle:
                 true
             case .ancestorUnknown:
@@ -83,9 +84,16 @@ extension PairContext {
         PairRules.answerTypes[rules.items[item].type] != nil && (response["answer"] as? [Any])?.isEmpty != false
     }
 
-    /// Reports why the item's `enableWhenExpression` gives no result, if the enablement depends on it.
+    /// Reports why the item's `enableWhenExpression` gives no result, if the enablement depends on it or a dependency cycle
+    /// leaves it undecided.
     private mutating func reportExpression(of linkID: String, instances: [Int], path: String) {
-        guard let instance = instances.first(where: { occurrences.reason(of: $0) == .expressionUnknown }) else {
+        guard let instance = instances.first(where: { instance in
+            switch occurrences.reason(of: instance) {
+            case .expressionUnknown: true
+            case .dependencyCycle: occurrences.expressionResult(of: instance) != nil
+            default: false
+            }
+        }) else {
             return
         }
         switch occurrences.expressionResult(of: instance) {
