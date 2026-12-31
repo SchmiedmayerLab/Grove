@@ -561,11 +561,16 @@ extension QuestionnaireSheetNavigator.Question {
             answer = ["", placeholder].first { editor.valueIfPresent == $0 + "0" }
             return answer != nil
         }
+        guard let answer else {
+            // Without the digit, a deletion would take a character of the answer.
+            XCTFail("The field of question '\(linkId)' did not take a digit; it holds '\(editor.valueIfPresent ?? "nothing")'.", file: file, line: line)
+            return nil
+        }
         // Either way the field reads as the placeholder again once the digit is gone.
         editor.typeText(XCUIKeyboardKey.delete.rawValue)
-        guard let answer, waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent == placeholder }) else {
+        guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent == placeholder }) else {
             XCTFail(
-                "The field of question '\(linkId)' did not take a digit and its deletion, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
+                "The field of question '\(linkId)' did not take the deletion of the digit, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
                 file: file,
                 line: line
             )
