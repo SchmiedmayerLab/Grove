@@ -44,9 +44,10 @@ final class ValidationTests: TestAppUITests, @unchecked Sendable {
         questionnaire.question("website").clearText()
         XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
 
-        // Deleting this answer passes through the placeholder on its way to an empty field.
-        questionnaire.question("website").enterText("Your answer!")
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("website").showsText(Self.notAWebAddress) })
+        // Text typed behind such an answer follows it, and deleting the whole passes through the placeholder.
+        questionnaire.question("website").enterText("Your answer")
+        questionnaire.question("website").enterText("!")
+        XCTAssertEqual(questionnaire.question("website").fieldValue, "Your answer!")
         questionnaire.question("website").clearText()
         XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
     }

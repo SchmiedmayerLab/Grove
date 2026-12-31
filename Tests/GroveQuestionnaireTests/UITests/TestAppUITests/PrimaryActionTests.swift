@@ -134,9 +134,8 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         questionnaire.scrollDown()
         XCTAssertFalse(questionnaire.question("q1").option("Not at all").isHittable)
 
-        questionnaire.tapPrimaryAction()
+        questionnaire.tapPrimaryAction { questionnaire.question("q1").blockingMark.exists }
         XCTAssert(waitUntil(timeout: 10) { questionnaire.question("q1").option("Not at all").isHittable })
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("q1").blockingMark.exists })
         // every question that blocks is marked, not only the one that was scrolled to
         XCTAssert(questionnaire.question("q2").isMarkedAsBlocking)
         XCTAssertFalse(questionnaire.isAtCompletionPage)
@@ -161,8 +160,7 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         launchAppAndStartExample("Cross-Section Condition", in: .modelValues)
         XCTAssert(questionnaire.question("ice-cream").waitUntilAsked())
 
-        questionnaire.tapPrimaryAction()
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("ice-cream").blockingMark.exists })
+        questionnaire.tapPrimaryAction { questionnaire.question("ice-cream").blockingMark.exists }
         questionnaire.question("ice-cream").answer(true)
         XCTAssert(waitUntil(timeout: 5) { !questionnaire.question("ice-cream").blockingMark.exists })
         questionnaire.advance()
@@ -170,7 +168,6 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.question("ice-cream-flavor").waitUntilAsked())
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
         XCTAssertFalse(questionnaire.question("ice-cream-flavor").isMarkedAsBlocking)
-        questionnaire.tapPrimaryAction()
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("ice-cream-flavor").blockingMark.exists })
+        questionnaire.tapPrimaryAction { questionnaire.question("ice-cream-flavor").blockingMark.exists }
     }
 }

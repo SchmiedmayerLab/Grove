@@ -25,10 +25,9 @@ final class FailedSubmissionTests: TestAppUITests, @unchecked Sendable {
         questionnaire.question("flavour").select("Mango")
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
         // Tapped once only: a second submission could report what the first one did not.
-        questionnaire.tapPrimaryAction()
-
+        // A submission the app refused has to be reported.
         let alert = app.alerts.firstMatch
-        XCTAssert(waitUntil(timeout: 10) { alert.exists }, "A submission the app refused has to be reported.")
+        questionnaire.tapPrimaryAction { alert.exists }
         XCTAssert(questionnaire.tap(alert.buttons.firstMatch) { !alert.exists })
 
         XCTAssertFalse(questionnaire.waitUntilDismissed(timeout: 2), "The questionnaire should still be open.")

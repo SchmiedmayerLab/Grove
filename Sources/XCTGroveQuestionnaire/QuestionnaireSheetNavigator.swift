@@ -71,7 +71,7 @@ private import XCTestExtensions
 /// ### Moving Through the Questionnaire
 /// - ``advance(timeout:file:line:)``
 /// - ``submit(timeout:file:line:)``
-/// - ``tapPrimaryAction()``
+/// - ``tapPrimaryAction(timeout:file:line:until:)``
 /// - ``goBack(timeout:file:line:)``
 /// - ``scrollDown()``
 ///
@@ -418,24 +418,28 @@ extension QuestionnaireSheetNavigator {
         advance(timeout: timeout, file: file, line: line)
     }
 
-    /// Taps the primary action whatever state the page is in.
+    /// Taps the primary action whatever state the page is in, and waits for `hasTakenEffect`.
     ///
     /// Tapping an unfinished page is how a test reaches the marks: the renderer answers the tap
     /// by marking every question that blocks the page and bringing the first of them into view.
     /// On an unfinished page this returns once the page has come to rest there.
     ///
-    /// What the tap changes depends on the page, and a page that shows its marks already may not change at all, so this
-    /// asserts nothing; the caller checks what it expects of the tap.
-    public func tapPrimaryAction() {
+    /// - Parameters:
+    ///   - timeout: How long the tap gets to take effect, in seconds.
+    ///   - hasTakenEffect: What the tap brings about on this page, such as a mark or an alert; evaluated again at every check.
+    public func tapPrimaryAction(
+        timeout: TimeInterval = Self.defaultTimeout,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        until hasTakenEffect: () -> Bool
+    ) {
         dismissKeyboard()
-        guard readiness == .incomplete else {
-            primaryAction.tapMiddle()
+        let isIncomplete = readiness == .incomplete
+        primaryAction.tapMiddle()
+        XCTAssert(waitUntil(timeout: timeout, hasTakenEffect), "Tapping the primary action did not have its effect.", file: file, line: line)
+        guard isIncomplete else {
             return
         }
-        let mark = app.descendants(matching: .any).matching(label: Self.blockingMarkLabel).firstMatch
-        let before = pageInFront
-        primaryAction.tapMiddle()
-        waitUntil(timeout: Self.defaultTimeout) { mark.exists || pageInFront.map { $0 != before } == true }
         // The renderer lets the marks grow in for 350 ms before it scrolls, and XCTest does not wait for that.
         Thread.sleep(forTimeInterval: 0.4)
         waitUntilPageIsAtRest()

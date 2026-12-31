@@ -195,8 +195,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         launchAppAndStartExample("Question Kinds", in: .swiftDSL)
         XCTAssert(questionnaire.question("continent").waitUntilAsked())
 
-        questionnaire.tapPrimaryAction()
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("continent").blockingMark.exists })
+        questionnaire.tapPrimaryAction { questionnaire.question("continent").blockingMark.exists }
 
         questionnaire.question("continent").chooseFromMenu("Europe")
         XCTAssert(waitUntil(timeout: 5) { !questionnaire.question("continent").blockingMark.exists })

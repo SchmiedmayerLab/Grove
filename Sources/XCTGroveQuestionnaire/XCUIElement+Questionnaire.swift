@@ -65,12 +65,4 @@ extension XCUIElementSnapshot {
     @MainActor var staticTextsWithin: [any XCUIElementSnapshot] {
         (elementType == .staticText ? [self] : []) + children.flatMap(\.staticTextsWithin)
     }
-
-    /// The static texts among ``staticTextsWithin`` that are not part of a button.
-    @MainActor var staticTextsOutsideButtons: [any XCUIElementSnapshot] {
-        guard elementType != .button else {
-            return []
-        }
-        return (elementType == .staticText ? [self] : []) + children.flatMap(\.staticTextsOutsideButtons)
-    }
 }

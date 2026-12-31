@@ -489,30 +489,20 @@ extension QuestionnaireSheetNavigator.Question {
 
     /// Types `text` into `editor`, after what it holds, and waits until it is all there.
     ///
-    /// An empty text field reads as its placeholder. An answer that reads like the placeholder is typed in two parts, so
-    /// that the first part, which is shorter, shows that the keystrokes arrive before the last one completes the answer.
+    /// An answer that reads like the placeholder is typed in two parts, so that the first part, which is shorter, shows
+    /// that the keystrokes arrive before the last one completes the answer.
     ///
     /// - Returns: The whole answer that the field has to hold now, or `nil` if it does not.
     private func type(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) -> String? {
-        var held: String?
-        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
-            held = editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent
-            return held != nil
-        }
-        guard let written = held else {
-            XCTFail("The field of question '\(linkId)' is gone.", file: file, line: line)
+        guard let written = focusedAnswer(of: editor, file: file, line: line) else {
             return nil
         }
-        let placeholder = editor.elementType == .textField ? editor.placeholderValue : nil
-        let readsLikePlaceholder = written + text == placeholder
-        guard !readsLikePlaceholder || written.count + text.count > 1 else {
+        let readsLikePlaceholder = editor.elementType == .textField && written + text == editor.placeholderValue
+        guard !readsLikePlaceholder || text.count > 1 else {
             XCTFail("'\(text)' is the one-character placeholder of question '\(linkId)', so nothing shows whether it was typed.", file: file, line: line)
             return nil
         }
-        guard written.isEmpty ? focus(editor, file: file, line: line) : focusBehindText(of: editor, file: file, line: line) else {
-            return nil
-        }
-        let parts = readsLikePlaceholder && text.count > 1 ? [String(text.dropLast()), String(text.suffix(1))] : [text]
+        let parts = readsLikePlaceholder ? [String(text.dropLast()), String(text.suffix(1))] : [text]
         var expected = written
         for part in parts {
             editor.typeText(part)
@@ -530,6 +520,47 @@ extension QuestionnaireSheetNavigator.Question {
         return expected
     }
 
+    /// Focuses `editor` behind its answer and returns the answer.
+    ///
+    /// An empty text field reads as its placeholder, as does one that holds the placeholder as its answer. Such a field
+    /// is told apart by a digit typed behind the answer, which shows what precedes it, and deleted again.
+    private func focusedAnswer(of editor: XCUIElement, file: StaticString, line: UInt) -> String? {
+        var held: String?
+        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
+            held = editor.valueIfPresent
+            return held != nil
+        }
+        guard let reading = held else {
+            XCTFail("The field of question '\(linkId)' is gone.", file: file, line: line)
+            return nil
+        }
+        let placeholder = editor.elementType == .textField ? editor.placeholderValue ?? "" : ""
+        guard !placeholder.isEmpty, reading == placeholder else {
+            let isFocused = reading.isEmpty ? focus(editor, file: file, line: line) : focusBehindText(of: editor, file: file, line: line)
+            return isFocused ? reading : nil
+        }
+        guard focusBehindText(of: editor, file: file, line: line) else {
+            return nil
+        }
+        editor.typeText("0")
+        var answer: String?
+        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
+            answer = ["", placeholder].first { editor.valueIfPresent == $0 + "0" }
+            return answer != nil
+        }
+        // Either way the field reads as the placeholder again once the digit is gone.
+        editor.typeText(XCUIKeyboardKey.delete.rawValue)
+        guard let answer, waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent == placeholder }) else {
+            XCTFail(
+                "The field of question '\(linkId)' did not take a digit and its deletion, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
+                file: file,
+                line: line
+            )
+            return nil
+        }
+        return answer
+    }
+
     /// Empties a free-text question, so that the next ``enterText(_:file:line:)`` replaces the
     /// answer rather than adding to it.
     ///
@@ -537,23 +568,21 @@ extension QuestionnaireSheetNavigator.Question {
     /// may not have, and quietly deleted a single character when it did not; both editors are
     /// emptied a keystroke per character instead.
     public func clearText(file: StaticString = #filePath, line: UInt = #line) {
-        guard let editor = freeTextField(file: file, line: line), focusBehindText(of: editor, file: file, line: line) else {
+        guard let editor = freeTextField(file: file, line: line), let answer = focusedAnswer(of: editor, file: file, line: line) else {
             return
         }
-        // Counted from the value as it stands, since an answer can read like the placeholder.
-        let answer = editor.valueIfPresent ?? ""
         // An empty text field reads as its placeholder, and so does an answer that is only partly deleted when the
         // placeholder begins it. Such an answer is deleted down to a shorter part of the placeholder first.
         let placeholder = editor.elementType == .textField ? editor.placeholderValue ?? "" : ""
         var steps = [(deletions: answer.count, reading: placeholder)]
-        if !placeholder.isEmpty, answer.count > placeholder.count, answer.hasPrefix(placeholder) {
+        if !placeholder.isEmpty, answer.hasPrefix(placeholder) {
             guard placeholder.count > 1 else {
                 XCTFail("The answer of question '\(linkId)' begins with its one-character placeholder, so nothing shows whether it was deleted.", file: file, line: line)
                 return
             }
             steps = [(answer.count - placeholder.count + 1, String(placeholder.dropLast())), (placeholder.count - 1, placeholder)]
         }
-        for step in steps {
+        for step in steps where step.deletions > 0 {
             editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: step.deletions))
             guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent == step.reading }) else {
                 XCTFail(

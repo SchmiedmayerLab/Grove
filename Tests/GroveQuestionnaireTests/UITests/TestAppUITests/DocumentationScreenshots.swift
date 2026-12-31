@@ -50,8 +50,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         questionnaire.question("falling-asleep").select("Some nights")
         questionnaire.question("waking-up").select("Most nights")
         // One question is still open, so the action marks it rather than moving on.
-        questionnaire.tapPrimaryAction()
-        XCTAssert(questionnaire.question("daytime-tiredness").blockingMark.waitForExistence(timeout: 10))
+        questionnaire.tapPrimaryAction { questionnaire.question("daytime-tiredness").blockingMark.exists }
         sleep(1)
         capture("Validation")
         questionnaire.question("daytime-tiredness").select("Every day")
@@ -71,8 +70,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         questionnaire.dismissKeyboard()
         sleep(1)
         capture("TextAndChoice")
-        questionnaire.tapPrimaryAction()
-        XCTAssert(questionnaire.question("day").waitUntilAsked())
+        questionnaire.tapPrimaryAction { questionnaire.question("day").isAsked }
         // Opening a pill answers it with today or now; the times are then turned to a morning.
         _ = questionnaire.question("day").datePicker
         closePopover()
@@ -88,8 +86,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         closePopover()
         sleep(1)
         capture("DatesAndTimes")
-        questionnaire.tapPrimaryAction()
-        XCTAssert(questionnaire.question("rating").waitUntilAsked())
+        questionnaire.tapPrimaryAction { questionnaire.question("rating").isAsked }
         questionnaire.question("rating").moveSlider(to: 0.7)
         questionnaire.question("decimal").enterNumber(3.5)
         questionnaire.question("count").enterNumber(8)
