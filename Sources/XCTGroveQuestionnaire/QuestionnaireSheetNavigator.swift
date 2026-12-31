@@ -414,7 +414,12 @@ extension QuestionnaireSheetNavigator {
             XCTFail("The page is not ready to advance; it reports '\(readiness?.rawValue ?? "nothing")'.", file: file, line: line)
             return
         }
-        guard offeredAction == .continue else {
+        // A submission in progress reads `Submitting…` and is disabled; a tap on it shows nothing about the tap.
+        guard let action = offeredAction, action != .submitting, primaryAction.isEnabled else {
+            XCTFail("The primary action reads '\(primaryAction.label)' and does not take a tap now.", file: file, line: line)
+            return
+        }
+        guard action == .continue else {
             XCTAssert(
                 tapToHandOver(primaryAction, timeout: timeout),
                 "Tapping the primary action did not close the page or show the completion page.",
@@ -432,8 +437,8 @@ extension QuestionnaireSheetNavigator {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        guard let action = offeredAction, action != .continue else {
-            XCTFail("The page still offers '\(primaryAction.label)', so it is not the last one.", file: file, line: line)
+        guard let action = offeredAction, action == .submit || action == .done else {
+            XCTFail("The page offers '\(primaryAction.label)', not Submit or Done.", file: file, line: line)
             return
         }
         advance(timeout: timeout, file: file, line: line)
