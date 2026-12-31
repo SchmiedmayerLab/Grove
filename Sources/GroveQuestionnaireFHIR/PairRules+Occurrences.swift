@@ -90,7 +90,7 @@ struct PairOccurrences {
                 var exceeded: EnablementLimit?
                 let result = expression(key.item) {
                     do throws(EnablementLimit) {
-                        return try "\(containerPath(of: key.place, layout: layout, budget: &budget)).\(layout.items[key.item].linkID ?? "")"
+                        return try expressionPath(of: key, layout: layout, budget: &budget)
                     } catch {
                         exceeded = error
                         return nil
@@ -137,6 +137,14 @@ struct PairOccurrences {
             escaped.append(scalar)
         }
         return ".\"\(String(escaped))\""
+    }
+
+    /// The path of the item's instances in one place, for its expression. Writing its text, whose linkIds can be long, is
+    /// a step for each 64 bytes.
+    private func expressionPath(of key: ItemPlace, layout: PairLayout, budget: inout EnablementBudget) throws(EnablementLimit) -> String {
+        let path = try "\(containerPath(of: key.place, layout: layout, budget: &budget)).\(layout.items[key.item].linkID ?? "")"
+        try budget.spend(steps: path.utf8.count / 64)
+        return path
     }
 
     /// Whether the item lies in the one slot of a question whose answers all fail to count, where no answer holds it. Only

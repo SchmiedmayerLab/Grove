@@ -222,6 +222,8 @@ struct PairAnswers: EnablementAnswers {
         budget: inout EnablementBudget
     ) throws(EnablementLimit) -> EnablementValue? {
         let keys = layout.items[item].answerKeys
+        // Reading the answer's members is a step each, since each definition of a duplicated linkId reads them again.
+        try budget.spend(steps: answer.count)
         let values = answer.filter { $0.key.hasPrefix("value") }
         guard !keys.isEmpty else {
             try report(.notAnswerable, at: path, budget: &budget)

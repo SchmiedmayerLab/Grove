@@ -13,7 +13,7 @@ import Testing
 
 
 /// The work of an enablement evaluation is at most a constant times the steps it counts. Each worst case of the reviews
-/// is evaluated at two sizes: the steps grow with the size, and the processor time stays within the budget of the
+/// is evaluated at two sizes, with an engine that gives true for every expression: the steps grow with the size, and the processor time stays within the budget of the
 /// expression performance tests, eight ProMotion frames, for each 100,000 steps.
 @Suite(.timeLimit(.minutes(2)))
 struct EnablementWorkTests {
@@ -56,6 +56,34 @@ struct EnablementWorkTests {
             let child = item("child", "string", adding: ["enableWhen": Array(repeating: exists("pick"), count: size), "enableBehavior": "all"])
             let pick = item("pick", "integer", adding: ["repeats": true, "item": [child]])
             return ([pick], [["linkId": "pick", "answer": (0..<1_000).map { ["valueInteger": $0] }]])
+        },
+        // Long texts that differ only in their last character, compared by many conditions.
+        WorstCase(testDescription: "long texts", size: 2_000) { size in
+            let prefix = String(repeating: "a", count: size)
+            let equal: JSONObject = ["question": "text", "operator": "=", "answerString": prefix + "y"]
+            let other = item("other", "string", adding: ["enableWhen": Array(repeating: equal, count: 50), "enableBehavior": "any"])
+            return (
+                [item("text", "string", adding: ["repeats": true]), other],
+                [["linkId": "text", "answer": Array(repeating: ["valueString": prefix + "x"], count: 200)]]
+            )
+        },
+        // Each expression beneath a repeated group writes a path through an omitted group with a long linkId.
+        WorstCase(testDescription: "long linkIds", size: 20_000) { size in
+            let expression: JSONObject = [
+                "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression",
+                "valueExpression": ["language": "text/fhirpath", "expression": "true"]
+            ]
+            let nested = item("." + String(repeating: "n", count: size), "group", adding: ["item": [item("child", "string", adding: ["extension": [expression]])]])
+            let round = item("round", "group", adding: ["repeats": true, "item": [nested]])
+            return ([round], Array(repeating: ["linkId": "round"] as JSONObject, count: 100))
+        },
+        // Many definitions of one linkId each read the same answer with many members.
+        WorstCase(testDescription: "answers with many members", size: 2_000) { size in
+            var answer: JSONObject = ["valueInteger": 1]
+            for index in 0..<size {
+                answer["x\(index)"] = index
+            }
+            return (Array(repeating: item("q", "integer"), count: 100), [["linkId": "q", "answer": [answer]]])
         }
     ]
 
@@ -80,9 +108,10 @@ struct EnablementWorkTests {
                     rules: rules.compiled,
                     layout: layout,
                     response: response,
-                    reportsConditions: true,
-                    expression: nil
-                )
+                    reportsConditions: true
+                ) { _, path in
+                    path().map { _ in .value(true) } ?? .unavailable
+                }
                 wrotePaths = (try? evaluated.writtenPaths()) != nil
                 occurrences = evaluated
             }

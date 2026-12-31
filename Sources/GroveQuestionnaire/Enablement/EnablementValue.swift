@@ -155,6 +155,20 @@ package enum EnablementValue: Sendable {
         }
     }
 
+    /// The bytes of text a comparison with the value may read: its strings, codes and units, and the digits of a fraction
+    /// of a second. A comparison reads at most those of the shorter value.
+    package var textLength: Int {
+        switch self {
+        case .string(let text), .uri(let text): text.utf8.count
+        case let .coding(system, code): (system?.utf8.count ?? 0) + (code?.utf8.count ?? 0)
+        case .quantity(let quantity):
+            (quantity.system?.utf8.count ?? 0) + (quantity.code?.utf8.count ?? 0) + (quantity.unit?.utf8.count ?? 0)
+        case .temporal(let temporal, _): temporal.fraction.utf8.count
+        case .reference(let reference): reference?.utf8.count ?? 0
+        case .boolean, .number, .other: 0
+        }
+    }
+
     /// Whether the ordered operators can compare with this value.
     package var hasOrder: Bool {
         switch self {
@@ -172,22 +186,22 @@ package enum EnablementValue: Sendable {
     /// `exists` asks only whether there is an answer. `!=` holds when no answer equals the value, so also without an
     /// answer; `=` and the ordered operators hold when at least one answer satisfies them.
     package static func test(_ operation: EnablementOperator, expected: Self, answers: [Self]) -> EnablementOutcome {
-        test(operation, expected: expected, answers: answers) { () throws(Never) in }
+        test(operation, expected: expected, answers: answers) { (_: Self) throws(Never) in }
     }
 
-    /// ``test(_:expected:answers:)``, calling `visit` before each answer it compares; it stops at the first answer that
-    /// decides.
+    /// ``test(_:expected:answers:)``, calling `visit` with each answer before it compares it; it stops at the first
+    /// answer that decides.
     package static func test<Failure: Error>(
         _ operation: EnablementOperator,
         expected: Self,
         answers: [Self],
-        visit: () throws(Failure) -> Void
+        visit: (Self) throws(Failure) -> Void
     ) throws(Failure) -> EnablementOutcome {
         /// Met if any answer meets `outcome`, unknown if none does and any is unknown, and otherwise not met.
         func any(_ outcome: (Self) -> EnablementOutcome) throws(Failure) -> EnablementOutcome {
             var result = EnablementOutcome.notMet
             for answer in answers {
-                try visit()
+                try visit(answer)
                 switch outcome(answer) {
                 case .met: return .met
                 case .unknown: result = .unknown

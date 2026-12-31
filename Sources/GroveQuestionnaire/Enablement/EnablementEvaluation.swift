@@ -320,8 +320,9 @@ package struct EnablementEvaluation: Sendable {
             // Reading the source's answers is a step.
             try budget.spend()
             let answers = placement.occurrences[comparison.source].values
-            withAnswers = try EnablementValue.test(operation, expected: expected, answers: answers) { () throws(EnablementLimit) in
-                try budget.spend()
+            // A comparison is a step, and one more for each 64 bytes of text it may read.
+            withAnswers = try EnablementValue.test(operation, expected: expected, answers: answers) { answer throws(EnablementLimit) in
+                try budget.spend(steps: 1 + min(answer.textLength, expected.textLength) / 64)
             }
             comparisons[comparison] = withAnswers
         }

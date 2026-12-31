@@ -143,7 +143,8 @@ package struct EnablementPlacement: Sendable {
     }
 
     package private(set) var occurrences: [Occurrence] = []
-    private var byItem: [[Int]]
+    /// The occurrences of each item that has any, so that an evaluation allocates nothing for items it never reaches.
+    private var byItem: [Int: [Int]] = [:]
 
     /// Reads the answers in `root` and everything beneath them. Items may nest to any depth.
     package init<Answers: EnablementAnswers>(
@@ -152,7 +153,6 @@ package struct EnablementPlacement: Sendable {
         root: Answers.Container,
         budget: inout EnablementBudget
     ) throws(EnablementLimit) {
-        byItem = Array(repeating: [], count: rules.items.count)
         let level = try answers.open(root, for: rules.roots, budget: &budget)
         var stack = [Frame<Answers>.level(level, items: rules.roots[...], in: Place())]
         while let frame = stack.popLast() {
@@ -172,7 +172,7 @@ package struct EnablementPlacement: Sendable {
                 try budget.spendOccurrence()
                 stack.append(.instances(positions.dropFirst(), of: item, level, in: place))
                 let instance = try answers.instance(position, of: item, in: level, budget: &budget)
-                byItem[item].append(occurrences.count)
+                byItem[item, default: []].append(occurrences.count)
                 stack.append(.slots(instance.slots[...], of: occurrences.count))
                 occurrences.append(Occurrence(
                     item: item,
@@ -228,7 +228,7 @@ package struct EnablementPlacement: Sendable {
         }
         // The occurrences beneath an item directly follow it. Fetching the item's occurrences is a step.
         try budget.spend()
-        let candidates = byItem[question]
+        let candidates = byItem[question] ?? []
         let preceding = try Self.count(of: candidates, before: occurrence, budget: &budget)
         // Reading the candidate found is a step.
         if preceding > 0 {
