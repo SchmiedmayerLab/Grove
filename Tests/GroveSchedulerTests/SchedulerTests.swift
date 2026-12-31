@@ -860,6 +860,48 @@ struct SchedulerTests { // swiftlint:disable:this type_body_length
         }
     }
 
+    /// A schedule must read back as it was stored when the app is started again.
+    ///
+    /// The notification hint of a whole-day schedule without a weekday leaves all of its columns empty,
+    /// and reading such a hint used to crash.
+    @Test
+    func schedulesSurviveRelaunch() async throws {
+        let schedules: [String: Schedule] = [
+            "all-day-daily": .daily(hour: 0, minute: 0, startingAt: .today, duration: .allDay),
+            "all-day-weekly": .weekly(weekday: .wednesday, hour: 0, minute: 0, startingAt: .today, duration: .allDay),
+            "all-day-monthly": .monthly(day: 1, hour: 0, minute: 0, startingAt: .today, duration: .allDay),
+            "all-day-yearly": .yearly(month: 7, day: 4, hour: 0, minute: 0, startingAt: .today, duration: .allDay),
+            "all-day-every-other-day": .daily(interval: 2, hour: 0, minute: 0, startingAt: .today, duration: .allDay),
+            "all-day-once": .once(at: .today, duration: .allDay),
+            "timed-hourly": .hourly(minute: 0, startingAt: .today, duration: .minutes(5)),
+            "timed-daily": .daily(hour: 8, minute: 30, startingAt: .today, duration: .minutes(5)),
+            "timed-weekly": .weekly(weekday: .wednesday, hour: 8, minute: 30, startingAt: .today),
+            "timed-monthly": .monthly(day: 1, hour: 8, minute: 30, startingAt: .today),
+            "timed-yearly": .yearly(month: 7, day: 4, hour: 8, minute: 30, startingAt: .today)
+        ]
+        let fm = FileManager.default // swiftlint:disable:this identifier_name
+        let schedulerDir = URL.temporaryDirectory.appending(component: UUID().uuidString, directoryHint: .isDirectory)
+        try fm.createDirectory(at: schedulerDir, withIntermediateDirectories: true)
+        defer {
+            try? fm.removeItem(at: schedulerDir)
+        }
+        try await withOnDiskScheduler(in: schedulerDir) { scheduler in
+            for (id, schedule) in schedules {
+                try scheduler.createOrUpdateTask(id: id, title: "Task", instructions: "", schedule: schedule)
+            }
+            try scheduler.context.save()
+        }
+        try await withOnDiskScheduler(in: schedulerDir) { scheduler in
+            #expect(try scheduler.queryAllTasks().count == schedules.count)
+            for (id, schedule) in schedules {
+                // An app creates its tasks again on every launch, which mustn't add a new version of an unchanged task.
+                let (task, didChange) = try scheduler.createOrUpdateTask(id: id, title: "Task", instructions: "", schedule: schedule)
+                #expect(!didChange, "\(id)")
+                #expect(task.schedule == schedule, "\(id)")
+            }
+        }
+    }
+
     /// A store that can no longer be read must fail the check rather than report notification tasks.
     ///
     /// SwiftData answers a count against such a store with `NSNotFound` instead of throwing, which read as

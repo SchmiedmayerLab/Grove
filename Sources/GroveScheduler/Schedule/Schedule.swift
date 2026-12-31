@@ -241,29 +241,23 @@ extension Schedule: Equatable, Hashable {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension Schedule: Codable {/*
-    private enum CodingKeys: String, CodingKey {
-        case startDate
-        case scheduleDuration
-        case recurrenceRule
-        case notificationMatchingHint
-    }
-
+extension Schedule: Codable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.startDate = try container.decode(Date.self, forKey: .startDate)
-        self.scheduleDuration = try container.decode(Schedule.Duration.SwiftDataDuration.self, forKey: .scheduleDuration)
-        self.recurrenceRule = try container.decodeIfPresent(Data.self, forKey: .recurrenceRule)
-        self.notificationMatchingHint = try container.decodeIfPresent(NotificationMatchingHint.self, forKey: .notificationMatchingHint)
+        startDate = try container.decode(Date.self, forKey: .startDate)
+        scheduleDuration = try container.decode(Duration.SwiftDataDuration.self, forKey: .scheduleDuration)
+        recurrenceRule = try container.decodeIfPresent(Data.self, forKey: .recurrenceRule)
+        // SwiftData stores an enum case with associated values as one column per value, and nothing else, so
+        // `.allDayNotification(weekday: nil)` leaves all of them empty. No other hint does: they always store at least one value.
+        do {
+            // OS 27 reports such a hint as missing, and crashes if it is read using `decode`.
+            notificationMatchingHint = try container.decodeIfPresent(NotificationMatchingHint.self, forKey: .notificationMatchingHint)
+                ?? .allDayNotification(weekday: nil)
+        } catch DecodingError.typeMismatch(let type, _) where type == NotificationMatchingHint.self {
+            // OS 26 reports it as present, but decoding it fails, because there is no case.
+            notificationMatchingHint = .allDayNotification(weekday: nil)
+        }
     }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(startDate, forKey: .startDate)
-        try container.encode(scheduleDuration, forKey: .scheduleDuration)
-        try container.encode(recurrenceRule, forKey: .recurrenceRule)
-        try container.encode(notificationMatchingHint, forKey: .notificationMatchingHint)
-    }*/
 }
 
 
