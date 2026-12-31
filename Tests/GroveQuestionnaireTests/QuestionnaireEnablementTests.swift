@@ -445,6 +445,16 @@ struct QuestionnaireEnablementTests {
         }
     }
 
+    /// A caller can lower the limit of 100,000 instances, not raise it.
+    @Test
+    func theLimitCannotBeRaised() throws {
+        let enablement = try Self.enablement([Self.item("round", "group", adding: ["repeats": true], item: [Self.item("score", "integer")])])
+        let rounds = try JSONSerialization.data(withJSONObject: Array(repeating: ["linkId": "round"], count: 50_001))
+        #expect(throws: QuestionnaireEnablement.EvaluationError.tooManyOccurrences) {
+            try enablement.evaluate(answers: rounds, maximumOccurrences: 200_000)
+        }
+    }
+
     @Test
     func deeplyNestedJSONIsUnreadable() throws {
         let depth = QuestionnaireEnablement.maximumNesting

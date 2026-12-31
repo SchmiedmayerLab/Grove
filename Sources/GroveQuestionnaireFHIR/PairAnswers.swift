@@ -40,7 +40,7 @@ struct PairLayout: Sendable {
                 linkID: item.linkID,
                 type: item.type,
                 repeats: item.repeats,
-                answerKeys: PairRules.answerTypes(of: item.definition),
+                answerKeys: item.answerKeys,
                 first: first
             ))
         }
@@ -48,6 +48,35 @@ struct PairLayout: Sendable {
 
     func item(_ linkID: String, beneath parent: Int?) -> Int? {
         byLinkID[parent ?? items.count][ExactText(linkID)]
+    }
+}
+
+
+/// Paths into a response, kept as their last components until a result reports one.
+struct PairPaths {
+    private var components: [String] = []
+    private var parents: [Int?] = []
+
+    /// Names the path of `component` after the path `parent`.
+    mutating func add(_ component: String, after parent: Int?) -> Int {
+        components.append(component)
+        parents.append(parent)
+        return components.count - 1
+    }
+
+    /// The components of a path, from the first.
+    func components(of path: Int) -> [String] {
+        var result: [String] = []
+        var current: Int? = path
+        while let index = current {
+            result.append(components[index])
+            current = parents[index]
+        }
+        return result.reversed()
+    }
+
+    func text(of path: Int) -> String {
+        components(of: path).joined()
     }
 }
 
@@ -60,24 +89,30 @@ struct PairAnswers: EnablementAnswers {
         let item: Int?
         let responses: [Any]
         /// The path of the `item` list; `nil` where the response omits it.
-        let path: String?
+        let path: Int?
     }
 
     struct Entry {
         let response: FHIRJSONObject
-        let path: String
+        let path: Int
     }
 
     /// What the response holds of an occurrence.
     struct Record {
-        let path: String?
+        let path: Int?
         /// The positions of the answers that count.
         let answers: [Int]
     }
 
+    struct Problem {
+        let path: Int
+        let kind: QuestionnaireEnablement.AnswerProblem.Kind
+    }
+
     let layout: PairLayout
+    private(set) var paths = PairPaths()
     private(set) var records: [Record] = []
-    private(set) var problems: [QuestionnaireEnablement.AnswerProblem] = []
+    private(set) var problems: [Problem] = []
 
     init(layout: PairLayout) {
         self.layout = layout
@@ -95,6 +130,11 @@ struct PairAnswers: EnablementAnswers {
         }
     }
 
+    /// The container of the response's `item` list.
+    mutating func root(_ responses: [Any]) -> Container {
+        Container(item: nil, responses: responses, path: paths.add("QuestionnaireResponse.item", after: nil))
+    }
+
     mutating func open(
         _ container: Container,
         for items: [Int],
@@ -103,7 +143,7 @@ struct PairAnswers: EnablementAnswers {
         try budget.spend(steps: container.responses.count)
         var entries: [Int: [Entry]] = [:]
         for (index, element) in container.responses.enumerated() {
-            let entry = Entry(response: element as? FHIRJSONObject ?? [:], path: "\(container.path ?? "")[\(index)]")
+            let entry = Entry(response: element as? FHIRJSONObject ?? [:], path: paths.add("[\(index)]", after: container.path))
             guard let item = (entry.response["linkId"] as? String).flatMap({ layout.item($0, beneath: container.item) }) else {
                 try report(.itemUnknown, at: entry.path, budget: &budget)
                 continue
@@ -137,11 +177,11 @@ struct PairAnswers: EnablementAnswers {
         let answers = entry?.response["answer"] as? [Any] ?? []
         guard layout.items[item].type != "group" else {
             if let entry, !answers.isEmpty {
-                try report(.answerOnGroup, at: "\(entry.path).answer[0]", budget: &budget)
+                try report(.answerOnGroup, at: paths.add(".answer[0]", after: entry.path), budget: &budget)
             }
             records.append(Record(path: entry?.path, answers: []))
             let responses = entry?.response["item"] as? [Any] ?? []
-            let container = Container(item: item, responses: responses, path: entry.map { "\($0.path).item" })
+            let container = Container(item: item, responses: responses, path: entry.map { paths.add(".item", after: $0.path) })
             return .init(values: [], isAnswered: false, slots: [.init(answerIndex: nil, container: container)])
         }
         var values: [EnablementValue] = []
@@ -149,17 +189,17 @@ struct PairAnswers: EnablementAnswers {
         var slots: [EnablementInstance<Container>.Slot] = []
         if let entry {
             if (entry.response["item"] as? [Any])?.isEmpty == false {
-                try report(.itemsOutsideAnswer, at: "\(entry.path).item[0]", budget: &budget)
+                try report(.itemsOutsideAnswer, at: paths.add(".item[0]", after: entry.path), budget: &budget)
             }
             try budget.spend(steps: answers.count)
             for (position, element) in answers.enumerated() {
-                let path = "\(entry.path).answer[\(position)]"
+                let path = paths.add(".answer[\(position)]", after: entry.path)
                 let answer = element as? FHIRJSONObject ?? [:]
                 guard let value = try countedValue(of: answer, at: path, item: item, isFirst: values.isEmpty, budget: &budget) else {
                     try reportItems(beneath: answer, at: path, budget: &budget)
                     continue
                 }
-                let container = Container(item: item, responses: answer["item"] as? [Any] ?? [], path: "\(path).item")
+                let container = Container(item: item, responses: answer["item"] as? [Any] ?? [], path: paths.add(".item", after: path))
                 slots.append(.init(answerIndex: values.count, container: container))
                 values.append(value)
                 positions.append(position)
@@ -179,7 +219,7 @@ struct PairAnswers: EnablementAnswers {
     /// dropping it would make `!=` behave like an unanswered item.
     private mutating func countedValue(
         of answer: FHIRJSONObject,
-        at path: String,
+        at path: Int,
         item: Int,
         isFirst: Bool,
         budget: inout EnablementBudget
@@ -195,7 +235,7 @@ struct PairAnswers: EnablementAnswers {
             return nil
         }
         guard keys.contains(value.key) else {
-            try report(.answerType, at: "\(path).\(value.key)", budget: &budget)
+            try report(.answerType, at: paths.add(".\(value.key)", after: path), budget: &budget)
             return nil
         }
         guard layout.items[item].repeats || isFirst else {
@@ -203,7 +243,7 @@ struct PairAnswers: EnablementAnswers {
             return nil
         }
         guard Self.isValid(value.value, key: value.key), let comparable = EnablementValue(key: value.key, value: value.value) else {
-            try report(.valueInvalid, at: "\(path).\(value.key)", budget: &budget)
+            try report(.valueInvalid, at: paths.add(".\(value.key)", after: path), budget: &budget)
             return .other
         }
         return comparable
@@ -215,28 +255,32 @@ struct PairAnswers: EnablementAnswers {
             let answers = duplicate.response["answer"] as? [Any] ?? []
             try budget.spend(steps: answers.count)
             for (position, answer) in answers.enumerated() {
-                try reportItems(beneath: answer as? FHIRJSONObject ?? [:], at: "\(duplicate.path).answer[\(position)]", budget: &budget)
+                try reportItems(
+                    beneath: answer as? FHIRJSONObject ?? [:],
+                    at: paths.add(".answer[\(position)]", after: duplicate.path),
+                    budget: &budget
+                )
             }
         }
     }
 
     private mutating func report(
         _ kind: QuestionnaireEnablement.AnswerProblem.Kind,
-        at path: String,
+        at path: Int,
         budget: inout EnablementBudget
     ) throws(EnablementLimit) {
         try budget.spend()
-        problems.append(.init(path: path, kind: kind))
+        problems.append(Problem(path: path, kind: kind))
     }
 
     /// Reports the items beneath an answer that does not count, which are not evaluated.
     private mutating func reportItems(
         beneath answer: FHIRJSONObject,
-        at path: String,
+        at path: Int,
         budget: inout EnablementBudget
     ) throws(EnablementLimit) {
         if (answer["item"] as? [Any])?.isEmpty == false {
-            try report(.itemsNotEvaluated, at: "\(path).item[0]", budget: &budget)
+            try report(.itemsNotEvaluated, at: paths.add(".item[0]", after: path), budget: &budget)
         }
     }
 }

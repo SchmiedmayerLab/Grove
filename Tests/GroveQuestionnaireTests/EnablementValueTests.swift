@@ -37,6 +37,18 @@ struct EnablementValueTests {
         #expect(EnablementTemporal(components, fraction: components.fractionDigits, kind: kind) == (try #require(expected)))
     }
 
+    /// Components outside a day or beyond the years FHIR writes are no value, instead of a number that overflows.
+    @Test(arguments: [
+        (DateComponents(hour: Int.max / 2, minute: 0, second: 0), .time),
+        (DateComponents(hour: 7, minute: 60, second: 0), .time),
+        (DateComponents(hour: 7, minute: 0, second: 61), .time),
+        (DateComponents(timeZone: utc, year: Int.max / 2, month: 1, day: 1, hour: 0, minute: 0, second: 0), .dateTime),
+        (DateComponents(timeZone: utc, year: 2026, month: 1, day: 1, hour: -1, minute: 0, second: 0), .dateTime)
+    ] as [(DateComponents, EnablementTemporal.Kind)])
+    func componentsOutsideTheirRangeAreNoValue(components: DateComponents, kind: EnablementTemporal.Kind) {
+        #expect(EnablementTemporal(components, fraction: "", kind: kind) == nil)
+    }
+
     @Test
     func aDayTheCalendarDoesNotHaveIsNoValue() {
         #expect(EnablementTemporal(DateComponents(year: 2026, month: 2, day: 29), fraction: "", kind: .date) == nil)

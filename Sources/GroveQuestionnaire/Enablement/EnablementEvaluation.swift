@@ -90,14 +90,14 @@ package struct EnablementEvaluation: Sendable {
 
     /// - parameters:
     ///   - reportsConditions: Whether ``conditions`` is filled.
-    ///   - expression: The result of the expression of an occurrence's item. It is not asked about an occurrence that an
-    ///     enclosing item already disables.
+    ///   - expression: The result of the expression of an occurrence's item, which may spend from the budget. It is not
+    ///     asked about an occurrence that an enclosing item already disables.
     package init(
         rules: EnablementRules,
         placement: EnablementPlacement,
         reportsConditions: Bool,
         budget: inout EnablementBudget,
-        expression: (Int) -> EnablementExpressionResult
+        expression: (Int, inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult
     ) throws(EnablementLimit) {
         let count = placement.occurrences.count
         if reportsConditions {
@@ -142,7 +142,7 @@ package struct EnablementEvaluation: Sendable {
         placement: EnablementPlacement,
         reportsConditions: Bool,
         budget: inout EnablementBudget,
-        expression: (Int) -> EnablementExpressionResult
+        expression: (Int, inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult
     ) throws(EnablementLimit) {
         var pending = [index]
         var open: Set<Int> = []
@@ -156,18 +156,7 @@ package struct EnablementEvaluation: Sendable {
             let item = rules.items[occurrence.item]
             if open.insert(current).inserted {
                 let waiting = pending.count
-                if let parent = occurrence.parent, !isEvaluated[parent], !open.contains(parent) {
-                    pending.append(parent)
-                }
-                if !item.isCyclic {
-                    for case let .comparison(question, _, _) in item.nodes {
-                        try budget.spend()
-                        if let source = try placement.source(of: question, from: current, budget: &budget), !isEvaluated[source],
-                           !open.contains(source) {
-                            pending.append(source)
-                        }
-                    }
-                }
+                try appendDependencies(of: current, item: item, placement: placement, open: open, to: &pending, budget: &budget)
                 guard pending.count == waiting else {
                     continue
                 }
@@ -180,13 +169,45 @@ package struct EnablementEvaluation: Sendable {
                     placement: placement,
                     reportsConditions: reportsConditions,
                     budget: &budget
-                ) { enclosing?.state == .disabled ? .empty : expression(current) }
+                ) { budget throws(EnablementLimit) in
+                    if enclosing?.state == .disabled {
+                        return .empty
+                    }
+                    return try expression(current, &budget)
+                }
                 reasons[current] = enclosing.flatMap { $0.state == .disabled || own.state == .enabled ? $0 : nil } ?? own
             } else if let enclosing {
                 reasons[current] = enclosing
             }
             isEvaluated[current] = true
             pending.removeLast()
+        }
+    }
+
+    /// Appends the enclosing occurrence and the sources of the conditions that are neither evaluated nor open. Every
+    /// node of the item's condition is a step, also one that reads no question.
+    private func appendDependencies( // swiftlint:disable:this function_parameter_count
+        of current: Int,
+        item: EnablementRules.Item,
+        placement: EnablementPlacement,
+        open: Set<Int>,
+        to pending: inout [Int],
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) {
+        if let parent = placement.occurrences[current].parent, !isEvaluated[parent], !open.contains(parent) {
+            pending.append(parent)
+        }
+        guard !item.isCyclic else {
+            return
+        }
+        for node in item.nodes {
+            try budget.spend()
+            guard case let .comparison(question, _, _) = node else {
+                continue
+            }
+            if let source = try placement.source(of: question, from: current, budget: &budget), !isEvaluated[source], !open.contains(source) {
+                pending.append(source)
+            }
         }
     }
 
@@ -217,7 +238,7 @@ package struct EnablementEvaluation: Sendable {
         placement: EnablementPlacement,
         reportsConditions: Bool,
         budget: inout EnablementBudget,
-        expression: () -> EnablementExpressionResult
+        expression: (inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult
     ) throws(EnablementLimit) -> Reason {
         var results: [Result] = []
         results.reserveCapacity(item.nodes.count)
@@ -234,7 +255,11 @@ package struct EnablementEvaluation: Sendable {
                 let key = Comparison(item: placement.occurrences[index].item, node: position, source: source)
                 results.append(try compare(key, placement.occurrences[source].values, operation, expected, budget: &budget))
             case .expression:
-                results.append(Result(outcome: item.isCyclic ? .unknown : expression().outcome))
+                guard !item.isCyclic else {
+                    results.append(Result(outcome: .unknown))
+                    continue
+                }
+                results.append(Result(outcome: try expression(&budget).outcome))
             case .all(let operands):
                 try budget.spend(steps: operands.count)
                 results.append(Result(outcome: .all(operands.lazy.map { results[$0].outcome })))
@@ -266,7 +291,8 @@ package struct EnablementEvaluation: Sendable {
         if let known = comparisons[comparison] {
             withAnswers = known
         } else {
-            try budget.spend(steps: answers.count)
+            // `exists` only asks whether there is an answer.
+            try budget.spend(steps: operation == .exists ? 1 : answers.count)
             withAnswers = EnablementValue.test(operation, expected: expected, answers: answers)
             comparisons[comparison] = withAnswers
         }

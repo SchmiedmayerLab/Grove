@@ -199,12 +199,15 @@ package struct EnablementTemporal: Equatable, Sendable {
 
 extension EnablementTemporal {
     /// The value `components` state, with the fraction of their second as `fraction` writes it; `nil` for a day the
-    /// calendar does not have.
+    /// calendar does not have, a year FHIR cannot write, or a time of day outside a day.
     ///
     /// Components without a time zone are in the current one, as the exported answer is.
     package init?(_ components: DateComponents, fraction: String, kind: Kind) {
         let date = kind == .time ? [] : Array([components.year, components.month, components.day].prefix { $0 != nil }.compactMap(\.self))
-        guard kind == .time || (!date.isEmpty && Self.isValidDate(date)) else {
+        guard kind == .time || (!date.isEmpty && date[0] <= 9_999 && Self.isValidDate(date)),
+              (0..<24).contains(components.hour ?? 0),
+              (0..<60).contains(components.minute ?? 0),
+              (0...60).contains(components.second ?? 0) else {
             return nil
         }
         let isLeapSecond = components.second == 60

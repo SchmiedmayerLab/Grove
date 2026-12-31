@@ -25,8 +25,8 @@ import GroveQuestionnaire
 /// }
 /// ```
 ///
-/// An item with an SDC `enableWhenExpression` has an unknown enablement, because no expression is evaluated;
-/// ``expressions`` lists every expression of the Questionnaire.
+/// No expression is evaluated, so an item with an SDC `enableWhenExpression` has an unknown enablement unless an enclosing
+/// item disables it; ``expressions`` lists every expression of the Questionnaire.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public struct QuestionnaireEnablement: Sendable {
     /// The data is not the JSON of a FHIR Questionnaire, or its arrays and objects nest deeper than those of any resource FHIRModels
@@ -370,7 +370,7 @@ public struct QuestionnaireEnablement: Sendable {
     ///
     /// - parameters:
     ///   - answers: The JSON list of `QuestionnaireResponse.item`.
-    ///   - maximumOccurrences: The most item instances the answers may place.
+    ///   - maximumOccurrences: The most item instances the answers may place. A value above 100,000 counts as 100,000.
     /// - throws: ``EvaluationError/tooManyOccurrences`` beyond that limit, when the instances have more than 100,000
     ///   conditions together, or when evaluating them takes more than 10,000,000 steps, such as comparisons.
     public func evaluate(answers: Data, maximumOccurrences: Int = 100_000) throws(EvaluationError) -> Evaluation {
@@ -381,9 +381,10 @@ public struct QuestionnaireEnablement: Sendable {
             rules: rules,
             layout: layout,
             response: PairRules.foundationValue(parsed),
-            budget: .init(occurrences: maximumOccurrences),
-            reportsConditions: true
-        ) { _, _ in .unavailable }
+            budget: .init(occurrences: min(maximumOccurrences, EnablementBudget.maximumOccurrences)),
+            reportsConditions: true,
+            expression: nil
+        )
         guard !placed.isTruncated else {
             throw .tooManyOccurrences
         }

@@ -30,32 +30,39 @@ struct PairOccurrences {
     private(set) var conditions: [[EnablementEvaluation.Result]] = []
     /// Why parts of the response do not count.
     private(set) var answerProblems: [QuestionnaireEnablement.AnswerProblem] = []
-    /// Whether the response exceeds a limit of the evaluation, so that nothing is known about it.
-    private(set) var isTruncated = false
+    /// The limit the response exceeds, so that nothing is known about it.
+    private(set) var limit: EnablementLimit?
+    private var paths = PairPaths()
     private var records: [PairAnswers.Record] = []
     private var instances: [ItemPlace: [Int]] = [:]
     private var expressionResults: [ItemPlace: EnablementExpressionResult] = [:]
 
+    /// Whether the response exceeds a limit of the evaluation.
+    var isTruncated: Bool {
+        limit != nil
+    }
+
     /// - parameters:
     ///   - response: The `item` list of the response.
-    ///   - budget: The work the evaluation may do; beyond it, nothing is evaluated and `isTruncated` is set.
+    ///   - budget: The work the evaluation may do; beyond it, nothing is evaluated and ``limit`` is set.
     ///   - reportsConditions: Whether ``conditions`` is filled, which only a report of the conditions needs.
-    ///   - expression: The result of an item's `enableWhenExpression` at a path.
+    ///   - expression: The result of an item's `enableWhenExpression` at a path; without it, every expression is unavailable.
     init(
         rules: EnablementRules,
         layout: PairLayout,
         response: Any?,
         budget: EnablementBudget = .init(),
         reportsConditions: Bool = false,
-        expression: (Int, String) -> EnablementExpressionResult
+        expression: ((Int, String) -> EnablementExpressionResult)?
     ) {
         var budget = budget
         var answers = PairAnswers(layout: layout)
-        let root = PairAnswers.Container(item: nil, responses: response as? [Any] ?? [], path: "QuestionnaireResponse.item")
+        let root = answers.root(response as? [Any] ?? [])
         do throws(EnablementLimit) {
             let placement = try EnablementPlacement(rules: rules, answers: &answers, root: root, budget: &budget)
             occurrences = placement.occurrences
             records = answers.records
+            paths = answers.paths
             var results: [ItemPlace: EnablementExpressionResult] = [:]
             // The instances of a repeating group in one place share its path, so its expression is evaluated once for them.
             let evaluation = try EnablementEvaluation(
@@ -63,12 +70,15 @@ struct PairOccurrences {
                 placement: placement,
                 reportsConditions: reportsConditions,
                 budget: &budget
-            ) { index in
+            ) { index, budget throws(EnablementLimit) in
+                guard let expression else {
+                    return .unavailable
+                }
                 let key = itemPlace(of: index)
                 if let known = results[key] {
                     return known
                 }
-                let container = containerPath(of: key.place, layout: layout)
+                let container = try containerPath(of: key.place, layout: layout, budget: &budget)
                 let result = expression(key.item, "\(container).\(layout.items[key.item].linkID ?? "")")
                 results[key] = result
                 return result
@@ -79,10 +89,10 @@ struct PairOccurrences {
             for index in occurrences.indices {
                 instances[itemPlace(of: index), default: []].append(index)
             }
+            answerProblems = answers.problems.map { .init(path: answers.paths.text(of: $0.path), kind: $0.kind) }
         } catch {
-            isTruncated = true
+            limit = error
         }
-        answerProblems = answers.problems
     }
 
     /// The path of an item the response omits from the items at `container`.
@@ -90,8 +100,13 @@ struct PairOccurrences {
     /// A linkId with a character that paths use is quoted, so that `a.item.b` differs from `b` within `a`.
     /// It is read by Unicode scalars, because a `.` can be part of a larger character.
     static func omittedPath(of linkID: String, in container: String) -> String {
+        container + omittedComponent(of: linkID)
+    }
+
+    /// The last component of ``omittedPath(of:in:)``.
+    private static func omittedComponent(of linkID: String) -> String {
         guard linkID.unicodeScalars.contains(where: { ".[]\"\\".unicodeScalars.contains($0) }) else {
-            return "\(container).\(linkID)"
+            return ".\(linkID)"
         }
         var escaped = String.UnicodeScalarView()
         for scalar in linkID.unicodeScalars {
@@ -100,7 +115,7 @@ struct PairOccurrences {
             }
             escaped.append(scalar)
         }
-        return "\(container).\"\(String(escaped))\""
+        return ".\"\(String(escaped))\""
     }
 
     private func itemPlace(of index: Int) -> ItemPlace {
@@ -108,20 +123,23 @@ struct PairOccurrences {
         return ItemPlace(item: occurrence.item, place: Place(parent: occurrence.parent, answerIndex: occurrence.answerIndex))
     }
 
-    /// The path of the items at `place`, also where the response omits them.
-    private func containerPath(of place: Place, layout: PairLayout) -> String {
-        guard let parent = place.parent else {
-            return "QuestionnaireResponse.item"
+    /// The path of the items at `place`, also where the response omits them. Each component is a step.
+    private func containerPath(of place: Place, layout: PairLayout, budget: inout EnablementBudget) throws(EnablementLimit) -> String {
+        var components: [String] = []
+        var place = place
+        while let parent = place.parent {
+            try budget.spend()
+            let answers = records[parent].answers
+            components.append(place.answerIndex.map { $0 < answers.count ? ".answer[\(answers[$0])].item" : ".answer.item" } ?? ".item")
+            if let path = records[parent].path {
+                let held = paths.components(of: path)
+                try budget.spend(steps: held.count)
+                return (held + components.reversed()).joined()
+            }
+            components.append(Self.omittedComponent(of: layout.items[occurrences[parent].item].linkID ?? ""))
+            place = itemPlace(of: parent).place
         }
-        let path = records[parent].path ?? Self.omittedPath(
-            of: layout.items[occurrences[parent].item].linkID ?? "",
-            in: containerPath(of: itemPlace(of: parent).place, layout: layout)
-        )
-        guard let answerIndex = place.answerIndex else {
-            return "\(path).item"
-        }
-        let answers = records[parent].answers
-        return answerIndex < answers.count ? "\(path).answer[\(answers[answerIndex])].item" : "\(path).answer.item"
+        return "QuestionnaireResponse.item" + components.reversed().joined()
     }
 
     /// The occurrences of `item` in one place, in order.
@@ -149,6 +167,9 @@ struct PairOccurrences {
 
     /// The paths of the answers that count.
     func answerPaths(of occurrence: Int) -> [String] {
-        records[occurrence].path.map { path in records[occurrence].answers.map { "\(path).answer[\($0)]" } } ?? []
+        records[occurrence].path.map { path in
+            let text = paths.text(of: path)
+            return records[occurrence].answers.map { "\(text).answer[\($0)]" }
+        } ?? []
     }
 }

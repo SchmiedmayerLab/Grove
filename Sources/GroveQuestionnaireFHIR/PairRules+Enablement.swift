@@ -18,8 +18,7 @@ extension PairRules {
         at path: String,
         using evaluator: PairExpressionEvaluator?
     ) -> EnablementExpressionResult {
-        guard let linkID = item.linkID,
-              let expression = extensions(item.definition, url: URL.enableWhenExpression).first.flatMap(expressionString) else {
+        guard let linkID = item.linkID, case .text(let expression) = item.expression else {
             return .failed(reason: nil)
         }
         guard let evaluator else {

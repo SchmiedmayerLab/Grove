@@ -24,12 +24,14 @@ struct PairEnablementTests {
         let group: String
         let isGroupPresent: Bool
         let isChildPresent: Bool
+        var isChildAnswered = true
         let expected: [String]
     }
 
     private static let enableWhenExpression = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression"
     private static var open: JSONObject { ["question": "day", "operator": "=", "answerDate": "2026"] }
     private static var closed: JSONObject { ["question": "day", "operator": "=", "answerDate": "2020-01-01"] }
+    private static var met: JSONObject { ["question": "day", "operator": "=", "answerDate": "2026-08-15"] }
     private static var day: JSONObject { ["linkId": "day", "answer": [["valueDate": "2026-08-15"]]] }
 
     static let reportCases: [ReportCase] = [
@@ -46,6 +48,22 @@ struct PairEnablementTests {
         ReportCase(testDescription: "unknown group present, child omitted", group: "open", isGroupPresent: true, isChildPresent: false, expected: [
             "enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item[1].item"
         ]),
+        ReportCase(
+            testDescription: "unknown group present, child present without an answer",
+            group: "open",
+            isGroupPresent: true,
+            isChildPresent: true,
+            isChildAnswered: false,
+            expected: ["enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item[1].item"]
+        ),
+        ReportCase(
+            testDescription: "enabled group present, child present without an answer",
+            group: "met",
+            isGroupPresent: true,
+            isChildPresent: true,
+            isChildAnswered: false,
+            expected: ["requiredItem QuestionnaireResponse.item[1].item[0]"]
+        ),
         ReportCase(testDescription: "unknown group omitted", group: "open", isGroupPresent: false, isChildPresent: false, expected: [
             "enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item.group.item"
         ])
@@ -102,6 +120,33 @@ struct PairEnablementTests {
         #expect(try Self.issues(items, answers: answers).sorted() == expected)
     }
 
+    /// A boolean element with extensions and no value is no boolean.
+    @Test
+    func aBooleanElementWithoutValueLeavesTheEnablementUnknown() throws {
+        let absent: JSONObject = ["extension": [["url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason", "valueCode": "unknown"]]]
+        let items = [Self.item("note", "string", adding: Self.expression("%qitem.required").merging(["_required": absent]) { $1 })]
+        let answers: [JSONObject] = [["linkId": "note", "answer": [["valueString": "text"]]]]
+        #expect(try Self.issues(items, answers: answers).sorted() == [
+            "enableWhenEvaluation QuestionnaireResponse.item", "expressionEvaluation QuestionnaireResponse.item"
+        ])
+    }
+
+    /// An empty result disables the item in a response in progress as well.
+    @Test
+    func anEmptyResultDisablesInProgress() throws {
+        let items = [Self.item("note", "string", adding: Self.expression("%resource.item.where(linkId = 'none').answer.value"))]
+        let answers: [JSONObject] = [["linkId": "note", "answer": [["valueString": "text"]]]]
+        #expect(try Self.issues(items, answers: answers, status: "in-progress") == ["itemDisabled QuestionnaireResponse.item[0]"])
+    }
+
+    /// An extension without an expression text leaves the enablement unknown; its shape is reported as well.
+    @Test
+    func anExpressionWithoutTextLeavesTheEnablementUnknown() throws {
+        let malformed: JSONObject = ["extension": [["url": Self.enableWhenExpression, "valueExpression": ["language": "text/fhirpath"]]]]
+        let items = [Self.item("note", "string", adding: malformed.merging(["required": true]) { $1 })]
+        #expect(try Self.issues(items, answers: [], evaluatesExpressions: false) == ["enableWhenEvaluation QuestionnaireResponse.item"])
+    }
+
     @Test
     func withoutAnEngineTheEnablementIsUnknown() throws {
         let items = [Self.item("note", "string", adding: Self.expression("true"))]
@@ -128,10 +173,10 @@ struct PairEnablementTests {
     /// A required child of a group follows the group: disabled with it, and undecidable while the group is.
     @Test(arguments: reportCases)
     func aRequiredChildFollowsItsGroup(testCase: ReportCase) throws {
-        let condition = testCase.group == "open" ? Self.open : Self.closed
+        let condition = ["open": Self.open, "met": Self.met][testCase.group] ?? Self.closed
         let child = Self.item("child", "string", adding: ["required": true])
         let items = [Self.item("day", "date"), Self.item("group", "group", adding: ["enableWhen": [condition], "item": [child]])]
-        let answered: JSONObject = ["linkId": "child", "answer": [["valueString": "text"]]]
+        let answered: JSONObject = ["linkId": "child"].merging(testCase.isChildAnswered ? ["answer": [["valueString": "text"]]] : [:]) { $1 }
         let group: JSONObject = ["linkId": "group"].merging(testCase.isChildPresent ? ["item": [answered]] : [:]) { $1 }
         let answers = [Self.day] + (testCase.isGroupPresent ? [group] : [])
         #expect(try Self.issues(items, answers: answers) == testCase.expected)
@@ -159,6 +204,17 @@ struct PairEnablementTests {
         ])
     }
 
+    /// Each counted answer holds its own instances of the items beneath it, so a required one is missing beneath the second.
+    @Test
+    func aRequiredItemIsMissingBeneathTheSecondAnswer() throws {
+        let note = Self.item("note", "string", adding: ["required": true])
+        let items = [Self.item("file", "attachment", adding: ["repeats": true, "item": [note]])]
+        let attachment: JSONObject = ["contentType": "text/plain", "data": "aGVsbG8="]
+        let first: JSONObject = ["valueAttachment": attachment, "item": [["linkId": "note", "answer": [["valueString": "text"]]]]]
+        let answers: [JSONObject] = [["linkId": "file", "answer": [first, ["valueAttachment": attachment]]]]
+        #expect(try Self.issues(items, answers: answers) == ["requiredItem QuestionnaireResponse.item[0].answer[1].item"])
+    }
+
     // MARK: Work
 
     /// Every item beneath the answers reads all of them, so the comparison is made once instead of once for each.
@@ -181,7 +237,43 @@ struct PairEnablementTests {
         #expect(!evaluated.isTruncated)
         #expect(evaluated.reasons.dropFirst().allSatisfy { $0 == .conditionsNotMet })
         #expect(evaluated.reasons.count == count + 1)
-        #expect(occurrences(steps: count).isTruncated)
+        #expect(occurrences(steps: count).limit == .steps)
+    }
+
+    /// Conditions that cannot be evaluated are steps as well, also beneath a disabled question that skips them.
+    @Test
+    func everyConditionIsAStep() throws {
+        let count = 1_000
+        let unknown: JSONObject = ["question": "none", "operator": "=", "answerInteger": 1]
+        let child = Self.item("child", "string", adding: ["enableWhen": Array(repeating: unknown, count: count), "enableBehavior": "all"])
+        let pick = Self.item("pick", "integer", adding: ["repeats": true, "enableWhen": [Self.closed], "item": [child]])
+        let rules = PairEnableWhenRules(definitions: [Self.item("day", "date"), pick])
+        let response: [JSONObject] = [Self.day, ["linkId": "pick", "answer": (0..<count).map { ["valueInteger": $0] }]]
+        func occurrences(steps: Int) -> PairOccurrences {
+            PairOccurrences(rules: rules.compiled, layout: PairLayout(rules), response: response, budget: .init(steps: steps), expression: nil)
+        }
+        #expect(occurrences(steps: 10 * count * count).reasons.dropFirst(2).allSatisfy { $0 == .ancestorDisabled })
+        #expect(occurrences(steps: count * count / 2).limit == .steps)
+    }
+
+    /// `exists` only asks whether there is an answer, so it is one step however many answers there are.
+    @Test
+    func existsIsOneStep() throws {
+        let count = 10_000
+        let exists: JSONObject = ["question": "pick", "operator": "exists", "answerBoolean": true]
+        let rules = PairEnableWhenRules(definitions: [
+            Self.item("pick", "integer", adding: ["repeats": true]),
+            Self.item("other", "string", adding: ["enableWhen": Array(repeating: exists, count: 201), "enableBehavior": "all"])
+        ])
+        let response: [JSONObject] = [["linkId": "pick", "answer": (0..<count).map { ["valueInteger": $0] }]]
+        let evaluated = PairOccurrences(
+            rules: rules.compiled,
+            layout: PairLayout(rules),
+            response: response,
+            budget: .init(steps: 20 * count),
+            expression: nil
+        )
+        #expect(evaluated.reasons == [.unconditional, .conditionsMet])
     }
 
     /// The instances of a repeating group in one place share the expression of the group.

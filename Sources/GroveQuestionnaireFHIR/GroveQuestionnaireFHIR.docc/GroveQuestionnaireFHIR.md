@@ -108,7 +108,7 @@ Importing a Questionnaire throws `unevaluableCondition` for a condition that no 
 It throws `missingEnableBehavior` for an item with several conditions and no `enableBehavior`.
 A choice question takes the types its `answerOption` list uses, and a Coding when its options come from a ValueSet; an open choice also takes a string.
 Answers and conditions follow the same rule.
-Expressions are not evaluated; an item with an `enableWhenExpression` has an unknown enablement.
+Expressions are not evaluated, so an item with an `enableWhenExpression` has an unknown enablement unless an enclosing item disables it.
 
 ### Boundaries
 

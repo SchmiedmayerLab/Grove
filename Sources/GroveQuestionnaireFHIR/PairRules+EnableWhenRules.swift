@@ -42,6 +42,13 @@ struct PairEnableWhenRules {
         var warnings: [QuestionnaireEnablement.Condition.Warning] = []
     }
 
+    /// An `enableWhenExpression`, read once.
+    enum EnableExpression {
+        case text(String)
+        /// The extension states no expression text; its shape is reported elsewhere.
+        case malformed
+    }
+
     struct Item {
         /// The FHIRPath of the item, such as `Questionnaire.item[0].item[1]`.
         let path: String
@@ -49,7 +56,10 @@ struct PairEnableWhenRules {
         let linkID: String?
         let type: String
         let parent: Int?
-        var children: [Int] = []
+        /// The `value[x]` members an answer can have; empty for an item without answers.
+        let answerKeys: Set<String>
+        /// The item's `enableWhenExpression`, if it has one.
+        let expression: EnableExpression?
         var conditions: [Condition] = []
         var problems: [QuestionnaireEnablement.Item.Problem] = []
         var warnings: [QuestionnaireEnablement.Item.Warning] = []
@@ -65,7 +75,7 @@ struct PairEnableWhenRules {
         }
 
         var hasExpression: Bool {
-            !PairRules.extensions(definition, url: PairRules.URL.enableWhenExpression).isEmpty
+            expression != nil
         }
 
         /// Whether the conditions state how they decide the item's enablement.
@@ -139,7 +149,7 @@ struct PairEnableWhenRules {
             []
         default:
             PairRules.answerTypes[item.type].map { _ in
-                Set(PairRules.answerTypes(of: item.definition).map { String($0.dropFirst("value".count)) })
+                Set(item.answerKeys.map { String($0.dropFirst("value".count)) })
             }
         }
     }
@@ -156,12 +166,12 @@ struct PairEnableWhenRules {
                 definition: definition,
                 linkID: definition["linkId"] as? String,
                 type: definition["type"] as? String ?? "",
-                parent: parent
+                parent: parent,
+                answerKeys: PairRules.answerTypes(of: definition),
+                expression: PairRules.extensions(definition, url: PairRules.URL.enableWhenExpression).first
+                    .map { PairRules.expressionString(from: $0).map(EnableExpression.text) ?? .malformed }
             )
             items.append(item)
-            if let parent {
-                items[parent].children.append(index)
-            }
             if let linkID = item.linkID.map(ExactText.init), !sharedLinkIDs.contains(linkID), questions.updateValue(index, forKey: linkID) != nil {
                 questions.removeValue(forKey: linkID)
                 sharedLinkIDs.insert(linkID)

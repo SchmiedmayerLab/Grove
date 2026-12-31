@@ -134,7 +134,7 @@ struct FHIRPathEvaluator {
             guard case .object(let node) = value else {
                 return []
             }
-            return node.children(named: name).map(FHIRPathValue.init(node:))
+            return node.elements(named: name).map(FHIRPathValue.init(node:))
         }
     }
 }

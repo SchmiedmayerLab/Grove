@@ -252,11 +252,15 @@ enum PairRules {
             expressionEvaluator: expressionEvaluator,
             issues: issues
         )
-        if context.occurrences.isTruncated {
+        if let limit = context.occurrences.limit {
+            let reason = switch limit {
+            case .occurrences: "The response places more than \(EnablementBudget.maximumOccurrences) items"
+            case .steps, .conditionResults: "Evaluating the enablement of the response takes too much work"
+            }
             context.issues.append(.init(
                 code: .enableWhenEvaluation,
                 path: "QuestionnaireResponse.item",
-                message: "The response places more than \(EnablementBudget.maximumOccurrences) items, so its items and constraints are not checked."
+                message: "\(reason), so its items and constraints are not checked."
             ))
         } else {
             context.validateContainer(
