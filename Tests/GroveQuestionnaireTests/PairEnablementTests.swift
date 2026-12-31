@@ -228,11 +228,13 @@ struct PairEnablementTests {
     }
 
     /// An integer overflow in an expression is a failure, which leaves the enablement unknown, instead of a crash; a
-    /// primitive without a value counts as one element in `count()`.
-    @Test
-    func anOverflowingExpressionFails() throws {
+    /// primitive without a value counts as one element in `count()` and exists.
+    @Test(arguments: [
+        "((%qitem.required.count() * 1000000000) * 1000000000) * 10 > 0",
+        "iif(%qitem.required.exists(), @2026-01-01 + 2000000000000000000 weeks > @2026-01-01, false)"
+    ])
+    func anOverflowingExpressionFails(expression: String) throws {
         let absent: JSONObject = ["extension": [["url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason", "valueCode": "unknown"]]]
-        let expression = "((%qitem.required.count() * 1000000000) * 1000000000) * 10 > 0"
         let items = [Self.item("note", "string", adding: Self.expression(expression).merging(["_required": absent]) { $1 })]
         let answers: [JSONObject] = [["linkId": "note", "answer": [["valueString": "text"]]]]
         #expect(try Self.issues(items, answers: answers).sorted() == [
@@ -249,6 +251,34 @@ struct PairEnablementTests {
         #expect(try Self.issues([Self.item("day", "date"), parent], answers: [Self.day]).sorted() == [
             "enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item.parent.answer.item"
         ])
+    }
+
+    /// A display beneath an unanswered question is never reported as missing, as before.
+    @Test(arguments: [false, true])
+    func aRequiredDisplayBeneathAnUnansweredQuestionIsNotMissing(isParentPresent: Bool) throws {
+        let parent = Self.item("parent", "boolean", adding: ["item": [Self.item("help", "display", adding: ["required": true])]])
+        #expect(try Self.issues([parent], answers: isParentPresent ? [["linkId": "parent"]] : []).isEmpty)
+    }
+
+    /// A variable that takes the name `resource` binds it for its item only; another item's `%resource` still reads the
+    /// response, whichever is evaluated first.
+    @Test(arguments: [false, true])
+    func aVariableNamedResourceStaysWithItsItem(isReversed: Bool) throws {
+        let absent: JSONObject = ["extension": [["url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason", "valueCode": "unknown"]]]
+        let variable: JSONObject = [
+            "url": "http://hl7.org/fhir/StructureDefinition/variable",
+            "valueExpression": ["name": "resource", "language": "text/fhirpath", "expression": "%qitem.required"]
+        ]
+        var first = Self.item("a", "string", adding: Self.expression("%resource.descendants().count() >= 0").merging(["_required": absent]) { $1 })
+        first["extension"] = (first["extension"] as? [JSONObject] ?? []) + [variable]
+        let second = Self.item(
+            "b",
+            "string",
+            adding: Self.expression("%resource.descendants().where(url = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason').exists()")
+        )
+        let items = isReversed ? [second, first] : [first, second]
+        let answers = items.map { item -> JSONObject in ["linkId": item["linkId"] ?? "", "answer": [["valueString": "text"]]] }
+        #expect(try Self.issues(items, answers: answers) == ["itemDisabled QuestionnaireResponse.item[\(isReversed ? 0 : 1)]"])
     }
 
     /// Two sibling definitions with the same linkId both read the response's item and are evaluated separately, so the

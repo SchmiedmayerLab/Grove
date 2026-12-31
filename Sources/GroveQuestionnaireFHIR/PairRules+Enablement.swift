@@ -46,7 +46,8 @@ extension PairContext {
         linkID: String,
         entries: [(value: FHIRJSONObject, path: String)],
         instances: [Int],
-        path: String
+        path: String,
+        reportsMissing: Bool = true
     ) {
         guard let first = instances.first else {
             return
@@ -75,7 +76,7 @@ extension PairContext {
         if isUndecidable {
             issues.append(.init(code: .enableWhenEvaluation, path: path, message: "Cannot evaluate enableWhen for '\(linkID)'."))
         }
-        if isRequired, entries.isEmpty, occurrences.state(of: first) == .enabled {
+        if reportsMissing, isRequired, entries.isEmpty, occurrences.state(of: first) == .enabled {
             issues.append(.init(code: .requiredItem, path: path, message: "Required enabled item '\(linkID)' is missing."))
         }
     }

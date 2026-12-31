@@ -114,14 +114,17 @@ struct FHIRPathEvaluatorTests {
         #expect(try evaluate("1 / 0").isEmpty)
     }
 
-    /// An integer result beyond 64 bits is an error instead of a trap.
+    /// An integer result beyond `Int` is an error instead of a trap, and so is calendar arithmetic beyond the years a
+    /// date names.
     @Test(arguments: [
-        "4611686018427387904 * 2",
-        "9223372036854775807 + 1",
-        "(-9223372036854775807 - 1) - 1",
-        "-(-9223372036854775807 - 1)",
-        "(-9223372036854775807 - 1) div -1",
-        "(-9223372036854775807 - 1).abs()"
+        "\(Int.max / 2 + 1) * 2",
+        "\(Int.max) + 1",
+        "(-\(Int.max) - 1) - 1",
+        "-(-\(Int.max) - 1)",
+        "(-\(Int.max) - 1) div -1",
+        "(-\(Int.max) - 1).abs()",
+        "@2026-01-01 + 2000000000 weeks",
+        "@2026-01-01 + 10001 years"
     ])
     func integerOverflowFails(expression: String) throws {
         #expect(throws: FHIRPathEvaluationError.self) { try evaluate(expression) }

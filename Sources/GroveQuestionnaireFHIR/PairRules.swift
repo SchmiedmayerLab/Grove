@@ -467,10 +467,20 @@ struct PairContext {
     /// Reports the displays beneath a question without a counted answer: a display is shown with its question while its
     /// own conditions hold, so its enablement does not wait for an answer. They lie in the question's one slot.
     private mutating func validateDisplays(of item: Int, path: String, occurrence: Int) {
-        let displays = rules.compiled.items[item].children.filter { rules.items[$0].type == "display" }
-        guard !displays.isEmpty else {
-            return
+        let place = PairOccurrences.Place(parent: occurrence, answerIndex: 0)
+        for display in rules.compiled.items[item].children where rules.items[display].type == "display" {
+            guard let linkID = rules.items[display].linkID else {
+                continue
+            }
+            // A display is never answered, so it is not reported as missing here, where it was not checked before.
+            validateEnablement(
+                of: display,
+                linkID: linkID,
+                entries: [],
+                instances: occurrences.instances(of: display, at: place),
+                path: "\(path).answer.item",
+                reportsMissing: false
+            )
         }
-        validateContainer(items: displays, responses: [], path: "\(path).answer.item", place: .init(parent: occurrence, answerIndex: 0))
     }
 }

@@ -355,6 +355,11 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
             ? state?.descendantsWithPrimitives
             : state?.descendants ?? questionnaireDescendants
         context.readsPrimitivesWithoutValue = readsPrimitivesWithoutValue
+        // The caches know a constant by its name. A variable that takes the name of a cached constant, which the
+        // Questionnaire must not declare, binds it to other values, so such a form keeps no descendants.
+        if variables.contains(where: { $0.name == "resource" || $0.name == "questionnaire" }) {
+            context.descendants = nil
+        }
         // `variable`s may reference earlier variables and the response. A questionnaire-level one reads the
         // same response for every expression, so a state evaluates it once; an item-level one is visible
         // only to the item that declares it and that item's descendants, and reads the declaring item.

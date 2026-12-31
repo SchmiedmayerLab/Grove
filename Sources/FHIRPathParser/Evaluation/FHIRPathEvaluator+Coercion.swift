@@ -97,25 +97,23 @@ extension FHIRPathEvaluator {
     }
 
     private static func calendarDelta(count: Int, unit: String) throws -> DateComponents {
-        var delta = DateComponents()
-        switch unit {
-        case "year", "years", "a":
-            delta.year = count
-        case "month", "months", "mo":
-            delta.month = count
-        case "week", "weeks", "wk":
-            delta.day = count * 7
-        case "day", "days", "d":
-            delta.day = count
-        case "hour", "hours", "h":
-            delta.hour = count
-        case "minute", "minutes", "min":
-            delta.minute = count
-        case "second", "seconds", "s":
-            delta.second = count
-        default:
-            throw FHIRPathEvaluationError.typeMismatch("Unsupported calendar unit '\(unit)'")
+        // The unit, and its length in seconds for the limit.
+        let (component, seconds): (Calendar.Component, UInt64) = switch unit {
+        case "year", "years", "a": (.year, 31_557_600)
+        case "month", "months", "mo": (.month, 2_629_800)
+        case "week", "weeks", "wk": (.day, 604_800)
+        case "day", "days", "d": (.day, 86_400)
+        case "hour", "hours", "h": (.hour, 3_600)
+        case "minute", "minutes", "min": (.minute, 60)
+        case "second", "seconds", "s": (.second, 1)
+        default: throw FHIRPathEvaluationError.typeMismatch("Unsupported calendar unit '\(unit)'")
         }
+        // Ten thousand years: a larger amount leaves every year a FHIR date names, and would overflow.
+        guard Int64(count).magnitude <= 315_576_000_000 / seconds else {
+            throw FHIRPathEvaluationError.overflow("calendar arithmetic")
+        }
+        var delta = DateComponents()
+        delta.setValue(seconds == 604_800 ? count * 7 : count, for: component)
         return delta
     }
 

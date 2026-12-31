@@ -74,6 +74,7 @@ struct EnablementWorkTests {
             let rules = PairEnableWhenRules(definitions: definitions)
             let layout = PairLayout(rules)
             var occurrences: PairOccurrences?
+            var wrotePaths = false
             let time = try ExpressionPerformanceTests.processorTime {
                 let evaluated = PairOccurrences(
                     rules: rules.compiled,
@@ -82,11 +83,12 @@ struct EnablementWorkTests {
                     reportsConditions: true,
                     expression: nil
                 )
-                _ = try? evaluated.writtenPaths()
+                wrotePaths = (try? evaluated.writtenPaths()) != nil
                 occurrences = evaluated
             }
             let evaluated = try #require(occurrences)
             #expect(!evaluated.isTruncated)
+            #expect(wrotePaths)
             return (evaluated.spentSteps, time)
         }
         let small = try evaluate(size: worstCase.size)

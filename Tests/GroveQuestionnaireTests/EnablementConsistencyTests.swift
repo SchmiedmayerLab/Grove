@@ -474,6 +474,28 @@ struct EnablementConsistencyTests {
         #expect(writes > evaluates)
     }
 
+    /// An answer that does not count holds no evaluated items, so the expression of an item beneath it does not run, also
+    /// not in the one slot its question then has.
+    @Test
+    func noExpressionRunsBeneathAnAnswerThatDoesNotCount() throws {
+        let expression: JSONObject = [
+            "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression",
+            "valueExpression": ["language": "text/fhirpath", "expression": "%unknown"]
+        ]
+        let child = Self.item("child", "string", adding: ["extension": [expression]])
+        let parent = Self.item("parent", "integer", adding: ["item": [child]])
+        let answered: JSONObject = ["linkId": "child", "answer": [["valueString": "text"]]]
+        let calls = Mutex(0)
+        let evaluator = PairExpressionEvaluator { _, _ in
+            calls.withLock { $0 += 1 }
+            return true
+        }
+        let issues = try Self.issues([parent], answers: [["linkId": "parent", "answer": [["valueString": "wrong type", "item": [answered]]]]], evaluator: evaluator)
+        #expect(calls.withLock { $0 } == 0)
+        #expect(issues.contains { $0.code == .answerType })
+        #expect(!issues.contains { [.expressionEvaluation, .enableWhenEvaluation].contains($0.code) })
+    }
+
     /// Each reported condition result looks up its source's answers, which is a step of the work left after the evaluation;
     /// reading the results of each of the two occurrences is three more.
     @Test

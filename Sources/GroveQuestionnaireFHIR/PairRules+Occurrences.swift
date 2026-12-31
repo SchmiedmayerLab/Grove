@@ -84,7 +84,7 @@ struct PairOccurrences {
                 }
                 try budget.spend()
                 let key = itemPlace(of: index)
-                if let known = results[key] {
+                if let known = results[key] ?? (holdsNoAnswerItems(key, layout: layout) ? .unavailable : nil) {
                     return known
                 }
                 var exceeded: EnablementLimit?
@@ -137,6 +137,15 @@ struct PairOccurrences {
             escaped.append(scalar)
         }
         return ".\"\(String(escaped))\""
+    }
+
+    /// Whether the item lies in the one slot of a question whose answers all fail to count, where no answer holds it. Only
+    /// a display there is reported, so nothing else is evaluated.
+    private func holdsNoAnswerItems(_ key: ItemPlace, layout: PairLayout) -> Bool {
+        guard let parent = key.place.parent, key.place.answerIndex != nil else {
+            return false
+        }
+        return records[parent].answers.isEmpty && layout.items[key.item].type != "display"
     }
 
     private func itemPlace(of index: Int) -> ItemPlace {
