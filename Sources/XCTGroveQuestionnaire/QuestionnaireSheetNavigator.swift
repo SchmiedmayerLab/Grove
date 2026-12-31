@@ -526,7 +526,12 @@ extension QuestionnaireSheetNavigator {
             XCTFail("The questionnaire is not at its completion page.", file: file, line: line)
             return
         }
-        XCTAssert(tapToHandOver(primaryAction, timeout: timeout), "Tapping the completion page's button did not close the questionnaire.", file: file, line: line)
+        XCTAssert(
+            tapToHandOver(primaryAction, timeout: timeout),
+            "Tapping the completion page's button did not close the questionnaire.",
+            file: file,
+            line: line
+        )
     }
 }
 
