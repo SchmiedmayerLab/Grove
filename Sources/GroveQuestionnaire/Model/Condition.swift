@@ -86,11 +86,12 @@ extension Questionnaire {
         /// - Note: Not all comparisons make sense for all question types. A value of a type the question's answers
         ///     cannot be compared with, such as a string for a boolean question, a string for a choice of codings, or a
         ///     decimal for integer options,
-        ///     makes the condition one that cannot be evaluated, and so does a reference to the task itself, to a
-        ///     task it encloses, or to a task whose enablement depends on it. Such a condition satisfies no operator,
+        ///     makes the condition one that cannot be evaluated. Such a condition satisfies no operator,
         ///     ``ComparisonOperator/notEqual`` included, and leaves the task's enablement unknown; within ``all(_:)``
         ///     and ``any(_:)`` the other conditions still decide where they suffice. A comparison whose outcome the
         ///     values leave open, such as a full date against `2024` or a quantity in another unit, is unknown too.
+        ///     A reference to the task itself, to a task it encloses, or to a task whose enablement depends on it is a
+        ///     dependency cycle instead, which leaves the task's enablement unknown whatever its other conditions state.
         ///
         /// - parameter taskId: The id of the task whose response should be inspected.
         /// - parameter operator: The comparison operation
@@ -113,8 +114,8 @@ extension Questionnaire {
             /// True if no answer has a value that is equal to the enableWhen answer.
             ///
             /// This also holds when the referenced question has no answer, matching FHIR's enableWhen semantics.
-            /// It differs from `.not(.responseValueComparison(…, .equal, …))` where equality is open, such as for
-            /// a full date against `2024`: there neither holds.
+            /// `.not(.responseValueComparison(…, .equal, …))` decides alike: where equality is open, such as for a
+            /// full date against `2024`, both are unknown.
             case notEqual
             /// True if at least one answer has a value that is less than the enableWhen answer
             case lessThan

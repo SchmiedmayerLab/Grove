@@ -113,8 +113,8 @@ extension Questionnaire {
         /// Use ``Questionnaire/Condition/none`` to specify that the task does not have a condition and should always be enabled.
         ///
         /// A task's `enabledCondition` can reference any other task in the questionnaire, including tasks
-        /// that appear after this one. The outcome of a condition that references the task it belongs to, or that is part of a
-        /// reference cycle, is unknown; the task's enablement is unknown unless its other conditions decide.
+        /// that appear after this one. A task whose conditions reference the task itself, directly or through the conditions of
+        /// other tasks, is in a dependency cycle, and its enablement is unknown whatever its other conditions state.
         /// A referenced task that occurs several times, such as a follow-up question beneath each selected option, is read at its
         /// nearest occurrence: among the tasks this one is nested beneath, then the last one before it, then the first one after it.
         public var enabledCondition: Condition
@@ -122,8 +122,9 @@ extension Questionnaire {
         public var isReadOnly: Bool
         /// Whether the task is hidden from the user (FHIR `questionnaire-hidden`).
         ///
-        /// Hidden tasks are not rendered, never block completion, and exist to carry
-        /// pre-populated or calculated values; their responses are still exported.
+        /// Hidden tasks are not rendered, need no answer for the questionnaire to complete, and exist to carry
+        /// pre-populated or calculated values; their responses are still exported. Whether a hidden task is enabled must
+        /// still be decidable for the questionnaire to complete, as for any other task.
         /// A task inside a hidden group or section, or nested beneath a hidden question, is hidden as well, whatever is
         /// set here.
         public var isHidden: Bool {
