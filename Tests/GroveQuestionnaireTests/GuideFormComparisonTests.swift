@@ -32,8 +32,8 @@ struct GuideFormComparisonTests {
     private enum Route: Equatable, CustomStringConvertible {
         /// The form decides the gated item as the guide does.
         case evaluated
-        /// The form decides the gated item otherwise, for the reason given.
-        case knownLimit(String)
+        /// The form decides the gated item otherwise, for the reason given: enabled, disabled, or unknown for `nil`.
+        case knownLimit(String, outcome: Bool?) // swiftlint:disable:this discouraged_optional_boolean
         /// The import refuses the questionnaire, because no answer can decide the condition.
         case refused
         /// FHIRModels cannot decode the questionnaire.
@@ -44,7 +44,7 @@ struct GuideFormComparisonTests {
         var description: String {
             switch self {
             case .evaluated: "evaluated"
-            case .knownLimit(let reason): "known limit: \(reason)"
+            case let .knownLimit(_, outcome): "known limit: \(outcome.map(String.init) ?? "unknown")"
             case .refused: "refused at import"
             case .undecodable: "not decodable"
             case .exception(let reason): "exception: \(reason)"
@@ -60,21 +60,25 @@ struct GuideFormComparisonTests {
     private static let nineDigits = "A time answer keeps nine digits of its fraction."
     private static let otherOffset = "The form restates an initial dateTime in the device's zone, here UTC, which moves it to the day of the condition."
     private static let routes: [String: Route] = [
-        "date-time-leap-second-offset-equivalence": .knownLimit(leapSecond),
-        "date-time-leap-second-before-next-minute": .knownLimit(leapSecond),
-        "date-time-with-time-after-earlier-day": .knownLimit(otherOffset),
-        "date-time-with-time-before-later-day": .knownLimit(otherOffset),
-        "time-fractional-precision-determinate-order": .knownLimit("A time answer keeps no trailing zero of its fraction."),
+        "date-time-leap-second-offset-equivalence": .knownLimit(leapSecond, outcome: false),
+        "date-time-leap-second-before-next-minute": .knownLimit(leapSecond, outcome: false),
+        "date-time-with-time-after-earlier-day": .knownLimit(otherOffset, outcome: false),
+        "date-time-with-time-before-later-day": .knownLimit(otherOffset, outcome: false),
+        "time-fractional-precision-determinate-order": .knownLimit("A time answer keeps no trailing zero of its fraction.", outcome: nil),
         "not-equal-equal-and-indeterminate-answers-is-false": .exception("A date question holds one answer."),
         "quantity-comparator-answer-equality-is-indeterminate": .exception("An initial quantity has no comparator."),
         "quantity-comparator-answer-order-is-indeterminate": .exception("An initial quantity has no comparator."),
-        "time-long-fraction-differs-after-a-halfway-digit": .knownLimit(nineDigits),
-        "time-long-fraction-differs-in-the-last-digit": .knownLimit(nineDigits),
-        "date-time-long-fraction-compares-every-digit": .knownLimit(nineDigits),
+        "time-long-fraction-differs-after-a-halfway-digit": .knownLimit(nineDigits, outcome: true),
+        "time-long-fraction-differs-in-the-last-digit": .knownLimit(nineDigits, outcome: true),
+        "date-time-long-fraction-compares-every-digit": .knownLimit(nineDigits, outcome: true),
         "date-time-fraction-equal-across-offsets": .knownLimit(
-            "The form restates an initial dateTime in the device's zone, which keeps the fraction in nine digits."
+            "The form restates an initial dateTime in the device's zone through its calendar components, which drop the fraction.",
+            outcome: nil
         ),
-        "malformed-temporal-answer-keeps-inequality-indeterminate": .knownLimit("The import reads the initial time 23:59:60.0 as valid."),
+        "malformed-temporal-answer-keeps-inequality-indeterminate": .knownLimit(
+            "The import reads the initial time 23:59:60.0 as valid.",
+            outcome: true
+        ),
         // A question declares its units as codes, so the question built from an answer whose unit is only text is refused.
         "quantity-equality-uses-uncoded-display-unit": .refused,
         "quantity-uncoded-display-units-do-not-order": .refused,
@@ -127,7 +131,8 @@ struct GuideFormComparisonTests {
             source["answerOption"] = answers.map { ["valueCoding": $0[key] as Any, "initialSelected": true] as JSONObject }
             return source
         }
-        if let quantity = first["valueQuantity"] as? JSONObject, quantity["code"] != nil || quantity["unit"] != nil {
+        // Only a coded unit can be declared; a unit that is only text stays with the initial answer.
+        if let quantity = first["valueQuantity"] as? JSONObject, quantity["code"] != nil {
             var unit: JSONObject = [:]
             for (from, to) in [("system", "system"), ("code", "code"), ("unit", "display")] {
                 unit[to] = quantity[from]
@@ -191,6 +196,9 @@ struct GuideFormComparisonTests {
         do {
             resource = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: data)
         } catch {
+            // Only the leap second may be what FHIRModels refuses: the same questionnaire a second earlier decodes.
+            let control = String(decoding: data, as: UTF8.self).replacingOccurrences(of: ":60.", with: ":59.")
+            _ = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: Data(control.utf8))
             return .undecodable
         }
         let responses: QuestionnaireResponses
@@ -216,7 +224,7 @@ struct GuideFormComparisonTests {
             return .exception("\(answered.count) of \(answers.count) answers held")
         }
         let outcome = try outcome(in: responses)
-        return outcome == entry["expected"] as? Bool ? .evaluated : .knownLimit("\(outcome.map(String.init) ?? "unknown")")
+        return outcome == entry["expected"] as? Bool ? .evaluated : .knownLimit("", outcome: outcome)
     }
 
     @Test
@@ -228,9 +236,8 @@ struct GuideFormComparisonTests {
             let expected = Self.routes[id] ?? .evaluated
             let actual = try Self.route(of: entry)
             switch (expected, actual) {
-            case (.knownLimit, .knownLimit):
-                // A known limit holds as long as the form still decides the case otherwise.
-                break
+            case let (.knownLimit(_, outcome), .knownLimit(_, actualOutcome)):
+                #expect(actualOutcome == outcome, "\(id): \(actual)")
             case (.exception, _):
                 #expect(actual.description == Self.exceptionResults[id], "\(id): \(actual)")
             default:
