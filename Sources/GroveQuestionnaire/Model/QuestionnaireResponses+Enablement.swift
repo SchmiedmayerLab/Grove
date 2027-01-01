@@ -7,6 +7,17 @@
 //
 
 
+/// How a removal in one change ended.
+private enum OneChangeOutcome {
+    /// Every answer of a disabled question is removed.
+    case complete
+    /// The answers changed while they were evaluated, so nothing was removed.
+    case interrupted
+    /// A calculated answer changed with the removal, which can disable more questions.
+    case recalculated
+}
+
+
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireResponses {
     /// The occurrence of a custom kind in an evaluation of the answers.
@@ -42,6 +53,23 @@ extension QuestionnaireResponses {
         let root = root
         root.enablementCache.evaluationCount += 1
         return FormEnablement(form: enablementRules, responses: answers ?? root.responses, expression: root.expression(expression))
+    }
+
+    /// Evaluates `answers`, or the stored answers with `expression`, as ``keptEnablement(observing:)`` does, without keeping
+    /// the result: `nil` while another evaluation is being made, or if the answers changed meanwhile.
+    private func guardedEnablement(
+        answers: Responses? = nil,
+        expression: ((String, String) -> EnablementExpressionResult)? = nil
+    ) -> FormEnablement? {
+        let root = root
+        let revision = root.revision
+        guard !root.enablementCache.isEvaluating else {
+            return nil
+        }
+        root.enablementCache.isEvaluating = true
+        let evaluation = root.evaluateEnablement(answers: answers, expression: expression)
+        root.enablementCache.isEvaluating = false
+        return root.revision == revision ? evaluation : nil
     }
 
     /// The result of an expression of the item with the id in the container at the path: from `expression`, or from the
@@ -168,7 +196,8 @@ extension QuestionnaireResponses {
         evaluatingExpressionsWith expression: ((String, String) -> EnablementExpressionResult)? = nil
     ) -> (id: String, title: Questionnaire.LocalizedText)? {
         let form = enablementRules
-        guard let enablement = expression.map({ root.evaluateEnablement(expression: $0) }) ?? keptEnablement() else {
+        let enablement = if let expression { root.guardedEnablement(expression: expression) } else { keptEnablement() }
+        guard let enablement else {
             return form.items.first.map { ($0.id, $0.title) }
         }
         if enablement.isBeyondLimit {
@@ -192,8 +221,9 @@ extension QuestionnaireResponses {
     /// one at a time: the questions are visited in document order, each removal is followed by a new evaluation and the
     /// visit continues after the removed answer, and the visits repeat until one removes nothing. A removed container,
     /// also one that the removed answer leaves empty, starts the visit again. A removed answer or container never returns,
-    /// so this takes at most twice as many evaluations as there are answers and containers to remove, and one more. Nothing
-    /// is removed while the evaluation exceeds a limit.
+    /// so this takes at most twice as many evaluations as there are answers and containers to remove, and one more. A form
+    /// without an expression whose calculated answer changes with the removal in one change continues in the same way, since
+    /// the changed answer can disable more questions. Nothing is removed while the evaluation exceeds a limit.
     ///
     /// - returns: `false` if the removal stopped because the answers changed while they were evaluated, in which case answers
     ///   of disabled questions may remain and the responses must not be submitted.
@@ -201,14 +231,30 @@ extension QuestionnaireResponses {
     package func purgeResponsesToDisabledTasks() -> Bool {
         let root = root
         let form = root.enablementRules
-        guard form.hasExpressions else {
-            return root.purgeInOneChange(form: form)
+        // A calculated answer that changes with a removal in one change can disable more questions; then they are removed
+        // one at a time.
+        if !form.hasExpressions {
+            switch root.purgeInOneChange(form: form) {
+            case .complete: return true
+            case .interrupted: return false
+            case .recalculated: break
+            }
         }
+        return root.purgeOneAtATime(form: form)
+    }
+
+    /// Removes the answers of the disabled tasks one at a time, as ``purgeResponsesToDisabledTasks()`` describes for a form
+    /// with an expression.
+    private func purgeOneAtATime(form: FormEnablementRules) -> Bool {
+        let root = self
         let tasks = root.questionnaire.sections.flatMap(\.tasks)
         // A calculated answer can come back once it is removed; it is not removed twice.
         var removed: Set<ResponsePath> = []
         var position = 0
         var removesInThisVisit = false
+        // Removing the unused containers without an answer leaves none; one that is back by the next such removal was
+        // made again, by a calculation, and removing it again would not end.
+        var removesOnlyContainers = false
         while true {
             guard let enablement = root.keptEnablement() else {
                 return false
@@ -236,6 +282,10 @@ extension QuestionnaireResponses {
             guard removal != nil || cleanup.isChanged else {
                 return true
             }
+            guard removal != nil || !removesOnlyContainers else {
+                return false
+            }
+            removesOnlyContainers = removal == nil
             updated = updated.sanitized().responses
             if let removal, !removesContainer, !Self.removesItsContainer(removal.path, from: updated) {
                 // Removing an answer changes nothing before its occurrence, so the visit continues there.
@@ -251,53 +301,67 @@ extension QuestionnaireResponses {
     }
 
     /// Removes the answers of the disabled tasks of a form without expressions, and the unused containers, in one change.
+    /// The last evaluation of the result is kept for it, unless a calculated answer changes with it.
+    private func purgeInOneChange(form: FormEnablementRules) -> OneChangeOutcome {
+        let start = revision
+        guard let (updated, evaluated) = removalsInOneChange(form: form) else {
+            return .interrupted
+        }
+        guard let updated else {
+            return .complete
+        }
+        guard revision == start else {
+            return .interrupted
+        }
+        responses = updated
+        // A calculated answer that changes with the removal makes a revision of its own, which the evaluation does not describe.
+        guard revision.isSuccessor(of: start) else {
+            return .recalculated
+        }
+        if let evaluated {
+            enablementCache.evaluation = evaluated
+            enablementCache.observed = [:]
+            enablementCache.revision = revision
+        }
+        return .complete
+    }
+
+    /// The answers without those of the disabled tasks and without the unused containers, `nil` if nothing is removed, and
+    /// the evaluation of the result if one was made; `nil` if the answers changed while they were evaluated.
     ///
     /// A container that disappears, because it is unused or because it holds nothing once an answer is removed, can move the
-    /// items of a custom kind placed beneath it; only then is the result evaluated again. The last evaluation of the result is
-    /// kept for it, unless a calculated answer changes with it. Returns `false` if the answers changed while they were evaluated.
-    private func purgeInOneChange(form: FormEnablementRules) -> Bool {
+    /// items of a custom kind placed beneath it; only then is the result evaluated again.
+    private func removalsInOneChange(form: FormEnablementRules) -> (updated: Responses?, evaluated: FormEnablement?)? {
         let tasks = questionnaire.sections.flatMap(\.tasks)
-        var updated = responses
-        var isChanged = false
+        var updated: Responses?
         var evaluated: FormEnablement?
         while true {
             guard let enablement = evaluated ?? keptEnablement() else {
-                return false
+                return nil
             }
             guard !enablement.isBeyondLimit else {
-                break
+                return (updated, evaluated)
             }
-            let removals = Self.disabledAnswers(in: enablement, form: form, responses: updated, from: 0)
-            var next = updated
+            var next = updated ?? responses
+            let removals = Self.disabledAnswers(in: enablement, form: form, responses: next, from: 0)
             // Beneath a removed answer there is nothing left to remove, so the last ones go first.
             for removal in removals.reversed() {
                 next[removal.path] = .init(value: .none)
             }
             let cleanup = Self.removeUnusedContainers(in: &next, tasks: tasks)
-            let removesContainer = cleanup.removesContainer
             guard !removals.isEmpty || cleanup.isChanged else {
-                break
+                return (updated, evaluated)
             }
-            updated = next.sanitized().responses
-            isChanged = true
-            guard removesContainer || removals.contains(where: { Self.removesItsContainer($0.path, from: updated) }) else {
-                evaluated = nil
-                break
+            let sanitized = next.sanitized().responses
+            updated = sanitized
+            guard cleanup.removesContainer || removals.contains(where: { Self.removesItsContainer($0.path, from: sanitized) }) else {
+                return (updated, nil)
             }
-            evaluated = evaluateEnablement(answers: updated)
+            guard let evaluation = guardedEnablement(answers: sanitized) else {
+                return nil
+            }
+            evaluated = evaluation
         }
-        guard isChanged else {
-            return true
-        }
-        let revision = revision
-        responses = updated
-        // A calculated answer that changes with the removal makes a revision of its own, which the evaluation does not describe.
-        if let evaluated, self.revision.isSuccessor(of: revision) {
-            enablementCache.evaluation = evaluated
-            enablementCache.observed = [:]
-            enablementCache.revision = self.revision
-        }
-        return true
     }
 }
 

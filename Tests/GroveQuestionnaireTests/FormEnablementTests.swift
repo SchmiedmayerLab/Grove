@@ -32,6 +32,32 @@ struct FormEnablementTests {
         }
     }
 
+    /// A kind whose comparison, once `mutatesOnNextCall` is set, changes the answer of `note` in `responses` once.
+    private struct MutatingComparisonKind: QuestionKindDefinition {
+        nonisolated(unsafe) static var responses: QuestionnaireResponses?
+        nonisolated(unsafe) static var mutatesOnNextCall = false
+
+        static func validate(
+            response: QuestionnaireResponses.Response,
+            for config: EmptyQuestionKindConfig
+        ) -> QuestionnaireResponses.ResponseValidationResult {
+            .ok
+        }
+
+        static func evaluateResponseValueComparison(
+            for config: EmptyQuestionKindConfig,
+            response: QuestionnaireResponses.Response.Value,
+            operator: GroveQuestionnaire.Questionnaire.Condition.ComparisonOperator,
+            value: GroveQuestionnaire.Questionnaire.Condition.Value
+        ) -> Bool {
+            if mutatesOnNextCall {
+                mutatesOnNextCall = false
+                responses?.responses["note"] = .init(value: .string("Changed"))
+            }
+            return true
+        }
+    }
+
     private static func item(_ linkId: String, _ type: String, adding members: JSONObject = [:]) -> JSONObject {
         var item = members
         item["linkId"] = linkId
@@ -347,6 +373,46 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
     }
 
+    /// The evaluation made once a container went is guarded as every other one: a comparison that changes an answer while
+    /// it is made stops the removal, which then changes nothing and keeps the changed answer.
+    @Test
+    func anAnswerChangedDuringTheEvaluationAfterARemovedContainerStopsTheRemoval() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "custom", title: "", kind: .custom(FollowUpKind.self, config: FollowUpConfig(followUpTasks: [
+                        .init(id: "played", title: "", kind: .boolean),
+                        .init(id: "detail", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "played"))
+                    ]))),
+                    .init(id: "compared", title: "", kind: .custom(MutatingComparisonKind.self, config: EmptyQuestionKindConfig())),
+                    .init(id: "watched", title: "", kind: .freeText(.init()), enabledCondition: .responseValueComparison(
+                        taskId: "compared", operator: .equal, value: .string("x")
+                    )),
+                    .init(id: "note", title: "", kind: .freeText(.init()))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["custom"] = .init(value: .string("entries"))
+        let container = { (id: String) in
+            responses.view(appending: .init().appending(taskId: "custom").appending(choiceOption: id))
+        }
+        container("a").responses["played"] = .init(value: .bool(true))
+        container("b").responses["detail"] = .init(value: .string("Detail"))
+        responses.responses["compared"] = .init(value: .string("x"))
+        #expect(responses.firstUndecidedItem() == nil)
+        MutatingComparisonKind.responses = responses
+        MutatingComparisonKind.mutatesOnNextCall = true
+        defer {
+            MutatingComparisonKind.responses = nil
+            MutatingComparisonKind.mutatesOnNextCall = false
+        }
+        #expect(!responses.purgeResponsesToDisabledTasks())
+        #expect(responses.responses["note"].value == .string("Changed"))
+        #expect(container("b").responses["detail"].value == .string("Detail"))
+    }
+
     /// Removing an unused container changes what an expression reads, so the removal goes on after it: `asked` is enabled
     /// while `rounds` holds the container of an option that is no longer selected, and its answer goes once the container
     /// has gone.
@@ -470,9 +536,10 @@ struct FormEnablementTests {
     }
 
     /// The evaluation made while removing answers is kept only for the answers it evaluated: removing `P` and its follow-up
-    /// makes the calculated `F` true, which enables `after`. The evaluation that still read the old `F` is not kept.
-    @Test
-    func aCalculatedAnswerThatChangesWithTheRemovalIsEvaluatedAgain() throws {
+    /// makes the calculated `F` true, which enables `after` when it asks for a true `F`. The evaluation that still read the
+    /// old `F` is not kept. When `after` asks for a false `F`, the changed answer disables it, and its answer is removed too.
+    @Test(arguments: [true, false])
+    func aCalculatedAnswerThatChangesWithTheRemovalIsEvaluatedAgain(afterIsEnabledWhen: Bool) throws {
         final class AbsenceEngine: QuestionnaireExpressionEngine {
             func evaluateBoolean(
                 _ expression: String,
@@ -515,7 +582,7 @@ struct FormEnablementTests {
                     ),
                     .init(id: "F", title: "", kind: .boolean, calculatedExpression: "P.empty()"),
                     .init(id: "after", title: "", kind: .freeText(.init()), enabledCondition: .responseValueComparison(
-                        taskId: "F", operator: .equal, value: .bool(true)
+                        taskId: "F", operator: .equal, value: .bool(afterIsEnabledWhen)
                     ))
                 ])
             ]
@@ -524,12 +591,17 @@ struct FormEnablementTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["P"] = .init(value: .choice(.init(selectedOptions: ["yes"])))
         responses.view(appending: .init().appending(taskId: "P").appending(choiceOption: "yes")).responses["detail"] = .init(value: .string("Detail"))
+        if !afterIsEnabledWhen {
+            responses.responses["after"] = .init(value: .string("After"))
+        }
         #expect(responses.responses["F"].value == .bool(false))
-        #expect(try !responses.shouldEnable(task: Self.task("after", in: responses)))
+        #expect(try responses.shouldEnable(task: Self.task("after", in: responses)) == !afterIsEnabledWhen)
         _ = Self.submit(responses)
         #expect(responses.responses["P"].value == .none)
         #expect(responses.responses["F"].value == .bool(true))
-        #expect(try responses.shouldEnable(task: Self.task("after", in: responses)))
+        #expect(try responses.shouldEnable(task: Self.task("after", in: responses)) == afterIsEnabledWhen)
+        #expect(responses.responses["after"].value == .none)
+        #expect(responses.firstUndecidedItem() == nil)
     }
 
     /// A selection given as the bare code of an option names it in the form as in the exported response; a code that two
