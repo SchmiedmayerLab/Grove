@@ -285,7 +285,9 @@ struct FHIRChoiceFeatureTests {
         #expect(try isGateEnabled(in: questionnaire, selecting: "two"))
         #expect(try !isGateEnabled(in: questionnaire, selecting: "one"))
         let fhir = try ModelsR4.Questionnaire(questionnaire)
-        let values = (fhir.item?.first?.item?.first?.answerOption ?? []).map { option -> [UInt8] in
+        // A section without a FHIR group id exports its items at the top level.
+        let item = try #require(fhir.item?.first { $0.linkId.value?.string == "c1" })
+        let values = (item.answerOption ?? []).map { option -> [UInt8] in
             if case .string(let text) = option.value { Array((text.value?.string ?? "").utf8) } else { [] }
         }
         #expect(values == [Array(composed.utf8), Array(decomposed.utf8)])
