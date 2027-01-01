@@ -17,6 +17,8 @@ extension Questionnaire {
         case duplicateGroup(id: String)
         /// A task shares an identifier with another task, a group, or a section.
         case duplicateTask(id: String)
+        /// A task is nested beneath a task that is not in its list of tasks, or beneath itself through other tasks.
+        case unresolvedParent(taskId: String, parentId: String)
 
         public var description: String {
             switch self {
@@ -26,6 +28,8 @@ extension Questionnaire {
                 "Multiple items for group id '\(id)'"
             case .duplicateTask(let id):
                 "Multiple tasks for id '\(id)'"
+            case let .unresolvedParent(taskId, parentId):
+                "Task '\(taskId)' is nested beneath '\(parentId)', which is not a task of its list or is nested beneath it"
             }
         }
     }
@@ -79,6 +83,27 @@ extension Questionnaire {
             guard seen.insert(task.id).inserted else {
                 throw .duplicateTask(id: task.id)
             }
+        }
+        try validateParents()
+    }
+
+    /// Every task nested beneath another is reached from a task of its own list that is nested beneath none, so the form
+    /// places it. The lists still to check are kept in an array, so that deep follow-up tasks cannot overflow the stack.
+    private func validateParents() throws(IntegrityError) {
+        var lists = sections.map(\.tasks)
+        while let tasks = lists.popLast() {
+            var reached = Set(tasks.lazy.filter { $0.parentTaskId == nil }.map(\.id))
+            let byParent = Dictionary(grouping: tasks.filter { $0.parentTaskId != nil }) { $0.parentTaskId ?? "" }
+            var pending = Array(reached)
+            while let parent = pending.popLast() {
+                for child in byParent[parent, default: []] where reached.insert(child.id).inserted {
+                    pending.append(child.id)
+                }
+            }
+            if let orphan = tasks.first(where: { !reached.contains($0.id) }), let parentId = orphan.parentTaskId {
+                throw .unresolvedParent(taskId: orphan.id, parentId: parentId)
+            }
+            lists.append(contentsOf: tasks.map(\.kind.followUpTasks).filter { !$0.isEmpty })
         }
     }
 }

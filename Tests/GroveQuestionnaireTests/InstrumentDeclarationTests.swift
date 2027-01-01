@@ -103,6 +103,34 @@ struct InstrumentDeclarationTests {
         }
     }
 
+    /// A task nested beneath a task its list does not hold, or beneath itself through another task, would never be placed
+    /// in the form, so the questionnaire is refused with the task named.
+    @Test
+    func unresolvedParentsAreReported() throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        typealias IntegrityError = GroveQuestionnaire.Questionnaire.IntegrityError
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "parents", url: nil, title: "Parents", explainer: "")
+        func validate(_ sections: [GroveQuestionnaire.Questionnaire.Section]) throws {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
+        }
+        let valid = Task(id: "valid", title: "Valid", kind: .boolean)
+        let nested = Task(id: "nested", title: "Nested", kind: .boolean, parentTaskId: "valid")
+        let orphan = Task(id: "orphan", title: "Orphan", kind: .boolean, parentTaskId: "absent")
+        let first = Task(id: "first", title: "First", kind: .boolean, parentTaskId: "second")
+        let second = Task(id: "second", title: "Second", kind: .boolean, parentTaskId: "first")
+        #expect(throws: IntegrityError.unresolvedParent(taskId: "orphan", parentId: "absent")) {
+            try validate([.init(id: "a", tasks: [valid, orphan])])
+        }
+        #expect(throws: IntegrityError.unresolvedParent(taskId: "first", parentId: "second")) {
+            try validate([.init(id: "a", tasks: [first, second])])
+        }
+        // A task in another section is not in the list.
+        #expect(throws: IntegrityError.unresolvedParent(taskId: "nested", parentId: "valid")) {
+            try validate([.init(id: "a", tasks: [valid]), .init(id: "b", tasks: [nested])])
+        }
+        try validate([.init(id: "a", tasks: [valid, nested])])
+    }
+
     /// The builders take components and nothing else, and every block has to produce one.
     /// None of these compile:
     ///
