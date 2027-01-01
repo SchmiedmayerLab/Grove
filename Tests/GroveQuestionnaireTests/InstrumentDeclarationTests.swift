@@ -11,24 +11,35 @@ import Foundation
 import Testing
 
 
-/// Follow-up tasks without end, each a level deeper, recording the deepest level asked for under `run`; with
+/// What one test's endless follow-up tasks were asked.
+private final class EndlessRecord: Hashable, @unchecked Sendable {
+    var deepestAsked = 0
+    var timesAsked = 0
+
+    static func == (lhs: EndlessRecord, rhs: EndlessRecord) -> Bool {
+        lhs === rhs
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(ObjectIdentifier(self))
+    }
+}
+
+/// Follow-up tasks without end, each a level deeper, recording the deepest level asked for in `record`; with
 /// `startsEmpty`, the first task has none the first time it is asked.
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct EndlessConfig: QuestionKindConfig {
-    nonisolated(unsafe) static var deepestAsked: [String: Int] = [:]
-    nonisolated(unsafe) static var timesAsked: [String: Int] = [:]
-
     let level: Int
-    var run = ""
+    let record: EndlessRecord
     var startsEmpty = false
 
     var followUpTasks: [GroveQuestionnaire.Questionnaire.Task] {
-        Self.deepestAsked[run] = max(Self.deepestAsked[run] ?? 0, level)
-        Self.timesAsked[run, default: 0] += 1
-        if startsEmpty, Self.timesAsked[run] == 1 {
+        record.deepestAsked = max(record.deepestAsked, level)
+        record.timesAsked += 1
+        if startsEmpty, record.timesAsked == 1 {
             return []
         }
-        let next = EndlessConfig(level: level + 1, run: run)
+        let next = EndlessConfig(level: level + 1, record: record)
         return [.init(id: "q\(level + 1)", title: "", kind: .custom(EndlessKind.self, config: next))]
     }
 }
@@ -333,11 +344,11 @@ struct InstrumentDeclarationTests {
     @Test(arguments: [0, GroveQuestionnaire.Questionnaire.maximumItemNesting - 1])
     func endlessFollowUpTasksAreRefusedAtTheLimit(groups: Int) {
         let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "endless", url: nil, title: "Endless", explainer: "")
-        let run = "groups \(groups)"
+        let record = EndlessRecord()
         let first = GroveQuestionnaire.Questionnaire.Task(
             id: "q1",
             title: "",
-            kind: .custom(EndlessKind.self, config: EndlessConfig(level: 1, run: run)),
+            kind: .custom(EndlessKind.self, config: EndlessConfig(level: 1, record: record)),
             groupPath: (0..<groups).map { GroveQuestionnaire.Questionnaire.Task.Group(id: "g\($0)") }
         )
         let deepest = GroveQuestionnaire.Questionnaire.maximumItemNesting - groups + 1
@@ -345,7 +356,7 @@ struct InstrumentDeclarationTests {
             _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: [first])])
         }
         // The task beyond the limit is refused before it is asked for its follow-up tasks.
-        #expect(EndlessConfig.deepestAsked[run] == deepest - 1)
+        #expect(record.deepestAsked == deepest - 1)
     }
 
     /// A custom kind that computes its follow-up tasks anew is asked for them once in validation, at their level, also when
@@ -353,17 +364,23 @@ struct InstrumentDeclarationTests {
     @Test
     func validationAsksForFollowUpTasksOnce() throws {
         let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "endless", url: nil, title: "Endless", explainer: "")
-        let run = "starts empty"
+        let record = EndlessRecord()
         let tasks = [
             GroveQuestionnaire.Questionnaire.Task(id: "heading", title: "Heading", kind: .instructional("")),
             GroveQuestionnaire.Questionnaire.Task(
                 id: "q1",
                 title: "",
-                kind: .custom(EndlessKind.self, config: EndlessConfig(level: 1, run: run, startsEmpty: true))
+                kind: .custom(EndlessKind.self, config: EndlessConfig(level: 1, record: record, startsEmpty: true))
             )
         ]
-        _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
-        #expect(EndlessConfig.timesAsked[run] == 1)
+        let questionnaire = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
+        #expect(record.timesAsked == 1)
+        // The tasks it computes afterwards go beyond the limit, so the form asks for them down to the limit alone and
+        // decides no item.
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        #expect(responses.firstUndecidedItem()?.id == "heading")
+        #expect(record.deepestAsked == GroveQuestionnaire.Questionnaire.maximumItemNesting)
+        #expect(questionnaire.allTasks.count == GroveQuestionnaire.Questionnaire.maximumItemNesting + 1)
     }
 
     /// A display holds no answer: an instructional task cannot be calculated, and no condition, also one nested in others,

@@ -214,7 +214,8 @@ extension EnablementTemporal {
     /// Components without a time zone are in the current one, as the exported answer is.
     package init?(_ components: DateComponents, fraction: String, kind: Kind) {
         let date = kind == .time ? [] : Array([components.year, components.month, components.day].prefix { $0 != nil }.compactMap(\.self))
-        guard kind == .time || (!date.isEmpty && date[0] <= 9_999 && Self.isValidDate(date)),
+        // A day without a month names no date.
+        guard kind == .time || (!date.isEmpty && date[0] <= 9_999 && Self.isValidDate(date) && (components.month != nil || components.day == nil)),
               (0..<24).contains(components.hour ?? 0),
               (0..<60).contains(components.minute ?? 0),
               (0...60).contains(components.second ?? 0),

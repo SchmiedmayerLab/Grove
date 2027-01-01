@@ -30,13 +30,9 @@ struct FHIRExportContext {
 
     init(_ questionnaire: GroveQuestionnaire.Questionnaire) {
         var tasksById: [GroveQuestionnaire.Questionnaire.Task.ID: GroveQuestionnaire.Questionnaire.Task] = [:]
-        func collect(_ tasks: [GroveQuestionnaire.Questionnaire.Task]) {
-            for task in tasks {
-                tasksById[task.id] = task
-                collect(task.kind.followUpTasks)
-            }
+        for task in questionnaire.allTasks {
+            tasksById[task.id] = task
         }
-        collect(questionnaire.sections.flatMap(\.tasks))
         self.tasksById = tasksById
     }
 

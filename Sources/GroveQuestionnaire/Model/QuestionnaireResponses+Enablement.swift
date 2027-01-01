@@ -201,11 +201,16 @@ extension QuestionnaireResponses {
     package func firstUndecidedItem(
         evaluatingExpressionsWith expression: ((String, String) -> EnablementExpressionResult)? = nil
     ) -> (id: String, title: Questionnaire.LocalizedText)? {
-        // While an evaluation or the compilation is being made, the first task stands for every item.
+        // While an evaluation or the compilation is being made, or if the answers changed while the rules were compiled,
+        // the first task stands for every item.
+        let revision = root.revision
         guard !root.enablementCache.isEvaluating else {
-            return root.questionnaire.sections.lazy.flatMap(\.tasks).first.map { ($0.id, $0.title) }
+            return root.firstTask
         }
         let form = enablementRules
+        guard root.revision == revision else {
+            return root.firstTask
+        }
         let enablement = if let expression { root.guardedEnablement(expression: expression) } else { keptEnablement() }
         guard let enablement else {
             return form.items.first.map { ($0.id, $0.title) }
@@ -245,10 +250,19 @@ extension QuestionnaireResponses {
     @discardableResult
     package func purgeResponsesToDisabledTasks() -> Bool {
         let root = root
-        guard !root.enablementCache.isEvaluating else {
+        let revision = root.revision
+        guard !root.enablementCache.isEvaluating, !root.enablementCache.isRemoving else {
             return false
         }
+        root.enablementCache.isRemoving = true
+        defer {
+            root.enablementCache.isRemoving = false
+        }
         let form = root.enablementRules
+        // A custom kind asked for its follow-up tasks while the rules are compiled may change the answers.
+        guard root.revision == revision else {
+            return false
+        }
         // A calculated answer that changes with a removal in one change can disable more questions; then they are removed
         // one at a time.
         if !form.hasExpressions {
@@ -456,9 +470,9 @@ extension QuestionnaireResponses {
                 guard !response.nestedResponses.isEmpty else {
                     continue
                 }
-                // A container is kept beneath an option the answer selects, under its id or its code.
+                // A container is kept under the id of an option the answer selects, by its id or its code.
                 let choice: (tokens: ChoiceOptionTokens, selected: Set<Int>)? = if case .choice(let config) = task.kind.variant {
-                    Self.selection(of: response.value, options: config.options)
+                    ChoiceOptionTokens.selection(of: response.value, options: config.options)
                 } else {
                     nil
                 }
@@ -479,14 +493,5 @@ extension QuestionnaireResponses {
             }
         }
         return (isChanged, removesContainer)
-    }
-
-    /// The options of a choice and the positions of those that `value` selects.
-    package static func selection(
-        of value: Response.Value,
-        options: [Questionnaire.Task.Kind.ChoiceConfig.Option]
-    ) -> (tokens: ChoiceOptionTokens, selected: Set<Int>) {
-        let tokens = ChoiceOptionTokens(options)
-        return (tokens, tokens.positions(selectedBy: value.choiceValue.selectedOptions))
     }
 }

@@ -76,6 +76,10 @@ extension QuestionKindDefinition {
 @available(iOS 18, macOS 15, watchOS 11, *)
 public protocol QuestionKindConfig: Hashable, Sendable {
     /// Any follow-up tasks a task with this config will ask, in response to some specific event (e.g., a selection)
+    ///
+    /// Return the same tasks each time: the questionnaire reads them more than once. Follow-up tasks nested deeper than
+    /// ``Questionnaire/maximumItemNesting`` levels are refused in validation and are not read; a form with such tasks
+    /// decides no item.
     var followUpTasks: [Questionnaire.Task] { get }
 }
 

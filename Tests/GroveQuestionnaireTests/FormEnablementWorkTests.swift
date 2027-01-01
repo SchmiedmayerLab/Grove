@@ -44,41 +44,37 @@ struct FormEnablementWorkTests {
         }
     }
 
-    /// A custom config whose follow-up tasks, once armed, change an answer of `target` the next time they are asked for.
-    private struct EditingConfig: QuestionKindConfig {
-        nonisolated(unsafe) static weak var target: QuestionnaireResponses?
-        nonisolated(unsafe) static var isArmed = false
+    /// What a custom config does with the responses each time it is asked for its follow-up tasks, one for each test.
+    private final class FollowUpCallback: Hashable, @unchecked Sendable {
+        weak var target: QuestionnaireResponses?
+        var action: ((QuestionnaireResponses) -> Void)?
+        var calls = 0
+
+        static func == (lhs: FollowUpCallback, rhs: FollowUpCallback) -> Bool {
+            lhs === rhs
+        }
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(ObjectIdentifier(self))
+        }
+    }
+
+    /// A custom config with a fixed follow-up task, whose callback runs each time it is asked for it.
+    private struct CallbackConfig: QuestionKindConfig {
+        let callback: FollowUpCallback
 
         var followUpTasks: [Task] {
-            if Self.isArmed {
-                Self.isArmed = false
-                Self.target?.responses["note"] = .init(value: .string("New"))
+            callback.calls += 1
+            // A bound on the calls, so that a callback that starts the same work again fails instead of not ending.
+            if let target = callback.target, callback.calls < 100 {
+                callback.action?(target)
             }
             return [.init(id: "played", title: "", kind: .boolean)]
         }
     }
 
-    private struct EditingKind: QuestionKindDefinition {
-        static func validate(response: QuestionnaireResponses.Response, for config: EditingConfig) -> QuestionnaireResponses.ResponseValidationResult {
-            .ok
-        }
-    }
-
-    /// A custom config whose follow-up tasks look up the enablement of `target` each time they are asked for.
-    private struct LookingUpConfig: QuestionKindConfig {
-        nonisolated(unsafe) static weak var target: QuestionnaireResponses?
-        nonisolated(unsafe) static var lookups: [String?] = []
-
-        var followUpTasks: [Task] {
-            if let target = Self.target, Self.lookups.count < 100 {
-                Self.lookups.append(target.firstUndecidedItem()?.id)
-            }
-            return [.init(id: "played", title: "", kind: .boolean)]
-        }
-    }
-
-    private struct LookingUpKind: QuestionKindDefinition {
-        static func validate(response: QuestionnaireResponses.Response, for config: LookingUpConfig) -> QuestionnaireResponses.ResponseValidationResult {
+    private struct CallbackKind: QuestionKindDefinition {
+        static func validate(response: QuestionnaireResponses.Response, for config: CallbackConfig) -> QuestionnaireResponses.ResponseValidationResult {
             .ok
         }
     }
@@ -104,6 +100,26 @@ struct FormEnablementWorkTests {
             ))
         ]))
         responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: ["o\(count - 1)"])))
+        return responses
+    }
+
+    /// The responses of a questionnaire with a custom kind whose follow-up tasks run `callback`, a disabled answered
+    /// question `B`, and an expression, which makes the removal go one answer at a time.
+    private static func callbackResponses(_ callback: FollowUpCallback) -> QuestionnaireResponses {
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            .init(id: "custom", title: "", kind: .custom(CallbackKind.self, config: CallbackConfig(callback: callback))),
+            .init(id: "gate", title: "", kind: .boolean),
+            .init(id: "B", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "gate")),
+            .init(id: "note", title: "", kind: .freeText(.init())),
+            .init(id: "X", title: "", kind: .boolean, enabledCondition: .expression("true"))
+        ]))
+        var response = QuestionnaireResponses.Response(value: .string("entries"))
+        var container = QuestionnaireResponses.Responses()
+        container["played"] = .init(value: .bool(true))
+        response.nestedResponses[.choiceOption("c")] = container
+        responses.responses["custom"] = response
+        responses.responses["B"] = .init(value: .string("B"))
+        responses.responses["note"] = .init(value: .string("Old"))
         return responses
     }
 
@@ -142,65 +158,72 @@ struct FormEnablementWorkTests {
         #expect(CountingConfig.calls == calls)
     }
 
-    /// An answer that a custom config changes while the removal asks it for its follow-up tasks stops the removal and is
-    /// kept.
-    @Test
-    func anAnswerChangedByAFollowUpListDuringTheRemovalIsKept() {
-        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
-            .init(id: "custom", title: "", kind: .custom(EditingKind.self, config: EditingConfig())),
-            .init(id: "gate", title: "", kind: .boolean),
-            .init(id: "B", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "gate")),
-            .init(id: "note", title: "", kind: .freeText(.init())),
-            // An expression makes the removal go one answer at a time.
-            .init(id: "X", title: "", kind: .boolean, enabledCondition: .expression("true"))
-        ]))
-        var response = QuestionnaireResponses.Response(value: .string("entries"))
-        var container = QuestionnaireResponses.Responses()
-        container["played"] = .init(value: .bool(true))
-        response.nestedResponses[.choiceOption("c")] = container
-        responses.responses["custom"] = response
-        responses.responses["B"] = .init(value: .string("B"))
-        responses.responses["note"] = .init(value: .string("Old"))
-        _ = responses.evaluateEnablement()
-        EditingConfig.target = responses
-        EditingConfig.isArmed = true
-        let isComplete = responses.purgeResponsesToDisabledTasks()
-        #expect(!EditingConfig.isArmed)
-        #expect(!isComplete)
+    /// An answer that a custom config changes when it is asked for its follow-up tasks, while the rules are compiled or
+    /// while the removal runs, stops the removal and is kept, and a lookup then names an undecided item.
+    @Test(arguments: [false, true])
+    func anAnswerChangedByAFollowUpListIsKept(isCompiled: Bool) {
+        let callback = FollowUpCallback()
+        let responses = Self.callbackResponses(callback)
+        if isCompiled {
+            _ = responses.evaluateEnablement()
+        }
+        var changes = 0
+        let change = { (target: QuestionnaireResponses) in
+            callback.action = nil
+            changes += 1
+            target.responses["note"] = .init(value: .string("New"))
+        }
+        callback.target = responses
+        callback.action = change
+        #expect(!responses.purgeResponsesToDisabledTasks())
+        #expect(changes == 1)
         #expect(responses.responses["note"].value == .string("New"))
+        #expect(responses.responses["B"].value == .string("B"))
+        // The same in the lookup of the first undecided item, while the rules are compiled.
+        let lookedUp = Self.callbackResponses(callback)
+        callback.target = lookedUp
+        callback.action = change
+        #expect(lookedUp.firstUndecidedItem()?.id == "custom")
+        #expect(changes == 2)
+    }
+
+    /// A removal asked for while one runs, by a custom config asked for its follow-up tasks, does nothing.
+    @Test
+    func aRemovalDuringTheRemovalDoesNothing() {
+        let callback = FollowUpCallback()
+        let responses = Self.callbackResponses(callback)
+        _ = responses.evaluateEnablement()
+        var nested: [Bool] = []
+        callback.target = responses
+        callback.action = { target in
+            nested.append(target.purgeResponsesToDisabledTasks())
+        }
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(!nested.isEmpty)
+        #expect(nested.allSatisfy { !$0 })
+        #expect(callback.calls < 100)
+        #expect(responses.responses["B"].value == .none)
     }
 
     /// A lookup that a custom config makes while the rules are compiled is answered by none, naming the first task as
     /// undecided, and does not compile them again.
     @Test
     func aLookupWhileTheRulesAreCompiledIsAnsweredByNone() {
+        let callback = FollowUpCallback()
         let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
             .init(id: "first", title: "", kind: .boolean),
-            .init(id: "custom", title: "", kind: .custom(LookingUpKind.self, config: LookingUpConfig()))
+            .init(id: "custom", title: "", kind: .custom(CallbackKind.self, config: CallbackConfig(callback: callback)))
         ]))
-        LookingUpConfig.target = responses
+        var lookups: [String?] = []
+        callback.target = responses
+        callback.action = { target in
+            lookups.append(target.firstUndecidedItem()?.id)
+        }
         #expect(responses.firstUndecidedItem() == nil)
-        let lookups = LookingUpConfig.lookups
-        LookingUpConfig.target = nil
+        callback.action = nil
         #expect(!lookups.isEmpty)
         #expect(lookups.allSatisfy { $0 == "first" })
-    }
-
-    /// Each selected token that names no option is an answer of its own, with an occurrence of the follow-up tasks without
-    /// answers, as each selected option has.
-    @Test(arguments: [["gone1"], ["gone1", "gone2"], ["a", "gone1", "gone2"]])
-    func eachUnreadableTokenIsAnAnswer(tokens: [String]) {
-        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
-            .init(id: "color", title: "", kind: .choice(.init(
-                options: [.init(id: "a", title: "A")],
-                allowsMultipleSelection: true,
-                followUpTasks: [.init(id: "detail", title: "", kind: .boolean)]
-            )))
-        ]))
-        responses.responses["color"] = .init(value: .choice(.init(selectedOptions: Set(tokens))))
-        let evaluation = responses.evaluateEnablement()
-        #expect(!evaluation.isBeyondLimit)
-        #expect(evaluation.states.count == 1 + tokens.count)
+        #expect(callback.calls < 100)
     }
 
     /// A required follow-up question of a hidden question, or of a question in a hidden section, is hidden too, so it is
@@ -389,7 +412,8 @@ struct FormEnablementWorkTests {
         ])
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["first"] = .init(value: .bool(true))
-        responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: Set(Self.options(100_000).map(\.id)))))
+        let selection = Set(Self.options(100_000).map(\.id))
+        responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: selection)))
         #expect(responses.evaluateEnablement().isBeyondLimit)
         for task in questionnaire.sections.flatMap(\.tasks) {
             #expect(!responses.shouldEnable(task: task))
@@ -399,7 +423,7 @@ struct FormEnablementWorkTests {
         // Nothing is removed while the evaluation is past the limit.
         #expect(responses.purgeResponsesToDisabledTasks())
         #expect(responses.responses["first"].value == .bool(true))
-        #expect(responses.responses["pick"].value.choiceValue.selectedOptions.count == 100_000)
+        #expect(responses.responses["pick"].value.choiceValue.selectedOptions == selection)
     }
 
     /// A negated ordered comparison is a test of the form; beneath each of a thousand answers it reads the same answers,
@@ -480,5 +504,7 @@ struct FormEnablementWorkTests {
         let evaluation = responses.evaluateEnablement()
         let deepest = try #require(evaluation.lookup[.init(path: .init(), taskId: chain[depth - 1].id)])
         #expect(evaluation.states[deepest] == .disabled)
+        // Answering the second task can still enable it.
+        #expect(!responses.isEnablementSettled(for: chain[depth - 1]))
     }
 }

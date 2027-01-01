@@ -178,6 +178,8 @@ struct GuideFormComparisonTests {
     private static func outcome(in responses: QuestionnaireResponses) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         let target = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "target" })
         if responses.firstUndecidedItem()?.id == "target" {
+            // An item whose enablement is unknown is not shown.
+            #expect(!responses.shouldEnable(task: target))
             return nil
         }
         return responses.shouldEnable(task: target)

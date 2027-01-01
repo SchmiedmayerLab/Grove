@@ -15,12 +15,7 @@ extension ModelsR4.QuestionnaireResponse {
     /// The item whose condition compares a stored answer of a question kind with its own FHIR encoding, and that question.
     /// The form compares the kind's Swift values, and the encoded answer can compare otherwise, or not at all, for the pair.
     static func comparedCustomAnswer(in responses: GroveQuestionnaire.QuestionnaireResponses) -> (owner: String, taskId: String)? {
-        var tasks: [GroveQuestionnaire.Questionnaire.Task] = []
-        var pending = responses.questionnaire.sections.flatMap(\.tasks)
-        while let task = pending.popLast() {
-            tasks.append(task)
-            pending.append(contentsOf: task.kind.followUpTasks)
-        }
+        let tasks = responses.questionnaire.allTasks
         let encoded = Set(tasks.lazy.filter(\.hasOwnFHIREncoding).map(\.id))
         guard !encoded.isEmpty else {
             return nil

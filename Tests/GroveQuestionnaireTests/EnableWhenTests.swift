@@ -1329,8 +1329,9 @@ extension EnableWhenTests {
             enablement.lookup[.init(path: .init(), taskId: task.id)].map { enablement.states[$0] == .unknown } == true
         }
         #expect(Set(unknown.map(\.id)) == undecided)
-        #expect(responses.firstUndecidedItem() != nil)
-        #expect(throws: FHIRResponseConversionError.self) {
+        let first = try #require(responses.firstUndecidedItem()?.id)
+        #expect(undecided.contains(first))
+        let refusal = #expect(throws: FHIRResponseConversionError.self) {
             try ModelsR4.QuestionnaireResponse(
                 responses,
                 renderedIn: questionnaireResponseTestLocale,
@@ -1338,6 +1339,7 @@ extension EnableWhenTests {
                 authoredTimeZone: questionnaireResponseTestTimeZone
             )
         }
+        #expect(refusal?.errorDescription?.hasPrefix("Whether item '\(first)' is enabled cannot be decided") == true)
         // The resources are exported one by one: the pair builder refuses a pair with a condition it cannot evaluate.
         let questionnaire = try ModelsR4.Questionnaire(responses.questionnaire)
         var response = try ModelsR4.QuestionnaireResponse(
@@ -1349,10 +1351,10 @@ extension EnableWhenTests {
         )
         response.status = FHIRPrimitive(.completed)
         let issues = PairValidator().issues(questionnaire: questionnaire, response: response)
-        let undecidable = issues.filter { $0.code == .enableWhenEvaluation }.compactMap { issue in
-            issue.message.split(separator: "'").dropFirst().first.map(String.init)
-        }
-        #expect(Set(undecidable) == undecided)
+        // Each undecided item is reported once, on the items of the response, which hold them all.
+        let undecidable = issues.filter { $0.code == .enableWhenEvaluation }
+        #expect(undecidable.allSatisfy { $0.path == "QuestionnaireResponse.item" && $0.severity == .error })
+        #expect(undecidable.map(\.message).sorted() == undecided.map { "Cannot evaluate enableWhen for '\($0)'." }.sorted())
         return issues.filter { [.itemDisabled, .requiredItem, .answerUnit].contains($0.code) }
     }
 

@@ -121,8 +121,8 @@ extension QuestionnaireResponses {
     }
     
     
-    /// What the path leads to: a task enters a container, and an option enters a response. The components are checked in a
-    /// loop, so that a deep path cannot overflow the stack.
+    /// What the path leads to: a task selects a response from a container, and an option selects a nested container from a
+    /// response. The components are checked in a loop, so that a deep path cannot overflow the stack.
     private static func validate(path: some Collection<ResponsePathComponent>) -> ResponsePathComponent.Kind {
         var current = ResponsePathComponent.Kind.responsesContainer
         for component in path {

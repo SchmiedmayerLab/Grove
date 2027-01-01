@@ -51,13 +51,8 @@ extension Questionnaire {
         for section in sections {
             texts += [section.title] + [section.shortTitle].compactMap(\.self)
             texts += section.codes.flatMap(\.localizedTexts) + (section.observationExtraction?.localizedTexts ?? [])
-            // Follow-up tasks are visited from an array, so that deep follow-up tasks cannot overflow the stack.
-            var pending = Array(section.tasks.reversed())
-            while let task = pending.popLast() {
-                texts += task.ownLocalizedTexts
-                pending.append(contentsOf: task.kind.followUpTasks.reversed())
-            }
         }
+        texts += allTasks.flatMap(\.ownLocalizedTexts)
         return texts
     }
 

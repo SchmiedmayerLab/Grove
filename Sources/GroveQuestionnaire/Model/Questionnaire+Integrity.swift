@@ -62,13 +62,16 @@ extension Questionnaire {
     }
 
     /// Every task in the questionnaire, follow-ups included, in questionnaire order. The tasks still to visit are kept in an
-    /// array, so that deep follow-up tasks cannot overflow the stack.
-    var allTasks: [Task] {
+    /// array, so that deep follow-up tasks cannot overflow the stack, and follow-up tasks deeper than
+    /// ``maximumItemNesting`` levels of follow-up lists, which a custom kind could compute without end, are left out.
+    package var allTasks: [Task] {
         var tasks: [Task] = []
-        var pending = Array(sections.flatMap(\.tasks).reversed())
-        while let task = pending.popLast() {
+        var pending = sections.flatMap(\.tasks).reversed().map { (task: $0, level: 1) }
+        while let (task, level) = pending.popLast() {
             tasks.append(task)
-            pending.append(contentsOf: task.kind.followUpTasks.reversed())
+            if level < Self.maximumItemNesting {
+                pending += task.kind.followUpTasks.reversed().map { (task: $0, level: level + 1) }
+            }
         }
         return tasks
     }

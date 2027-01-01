@@ -46,6 +46,15 @@ package struct ChoiceOptionTokens: Sendable {
         self.codes = codes
     }
 
+    /// The tokens of a choice's options and the positions of those that `value` selects.
+    package static func selection(
+        of value: QuestionnaireResponses.Response.Value,
+        options: [Questionnaire.Task.Kind.ChoiceConfig.Option]
+    ) -> (tokens: ChoiceOptionTokens, selected: Set<Int>) {
+        let tokens = ChoiceOptionTokens(options)
+        return (tokens, tokens.positions(selectedBy: value.choiceValue.selectedOptions))
+    }
+
     /// The position of the first option with the id.
     package func position(ofId id: Questionnaire.Task.Kind.ChoiceConfig.Option.ID) -> Int? {
         ids[id]
@@ -74,8 +83,9 @@ package struct ChoiceOptionTokens: Sendable {
         })
     }
 
-    /// Whether the follow-up answers stored under `key` belong to an option at one of `selected`, however each spells it.
+    /// Whether the follow-up answers stored under `key` belong to an option at one of `selected`: containers are stored
+    /// under the option's id, as the form, the export and a resumed draft address them, whichever token selects it.
     package func isSelected(_ key: String, among selected: Set<Int>) -> Bool {
-        if case .option(let position) = match(key) { selected.contains(position) } else { false }
+        position(ofId: key).map(selected.contains) ?? false
     }
 }

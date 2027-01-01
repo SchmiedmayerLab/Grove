@@ -326,8 +326,21 @@ struct EnablementConsistencyTests {
                 authoredTimeZone: questionnaireResponseTestTimeZone
             )
         }
-        // Without a follow-up answer, every option is exported.
-        #expect(try export().item?.first?.answer?.count == 1)
+        // Without a follow-up answer, every option is exported with its value.
+        let plain = try export().item?.first?.answer?.map(\.value)
+        switch kind {
+        case "integer":
+            #expect(plain == [.integer(FHIRPrimitive(FHIRInteger(7)))])
+        case "string":
+            #expect(plain == [.string(FHIRPrimitive(ModelsR4.FHIRString("seven")))])
+        default:
+            guard plain?.count == 1, case .coding(let coding)?? = plain?.first else {
+                Issue.record("Expected one coding")
+                return
+            }
+            #expect(coding.system?.value?.url == system)
+            #expect(coding.code?.value?.string == "seven")
+        }
         responses.view(appending: .init().appending(taskId: "pick").appending(choiceOption: "o")).responses["detail"] = .init(value: .string("Detail"))
         if kind == "coding" {
             let answer = try #require(try export().item?.first?.answer?.first)
@@ -335,6 +348,7 @@ struct EnablementConsistencyTests {
                 Issue.record("Expected a coding")
                 return
             }
+            #expect(coding.system?.value?.url == system)
             #expect(coding.code?.value?.string == "seven")
             #expect(answer.item?.first?.linkId.value?.string == "detail")
             #expect(answer.item?.first?.answer?.first?.value == .string(FHIRPrimitive(ModelsR4.FHIRString("Detail"))))
@@ -355,6 +369,7 @@ struct EnablementConsistencyTests {
         (DateComponents(year: 2026, month: 2, day: 29), false),
         (DateComponents(year: 2026, month: 4, day: 31), false),
         (DateComponents(year: 0, month: 1, day: 1), false),
+        (DateComponents(year: 2026, day: 15), false),
         (DateComponents(year: 2024, month: 2, day: 29), true)
     ])
     func aDateOptionThatIsNoDateIsRefusedOnExport(components: DateComponents, isDate: Bool) throws {

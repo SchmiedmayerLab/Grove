@@ -38,6 +38,10 @@ private struct FormRulesBuilder {
     private(set) var hasFollowUps: Set<Int> = []
     /// The items of the tasks that are hidden, or enclosed by a hidden task, a hidden group or a hidden section.
     private var hidden: Set<Int> = []
+    /// The level of each item: one beneath its parent, the first level without one.
+    private var levels: [Int] = []
+    /// Whether an item lies beyond the nesting limit, beneath which no follow-up tasks are asked for.
+    private(set) var isBeyondNesting = false
     /// The compiled options of each choice, by its item.
     private(set) var choices: [Int: FormChoiceOptions] = [:]
     /// The first unit option with each code, by the item of its quantity question.
@@ -111,6 +115,11 @@ private struct FormRulesBuilder {
         default:
             break
         }
+        // A custom kind may compute deeper follow-up tasks than validation saw; beyond the limit none are asked for.
+        guard levels[index] <= Questionnaire.maximumItemNesting else {
+            isBeyondNesting = true
+            return (index, [])
+        }
         let followUps = task.kind.followUpTasks
         if !followUps.isEmpty {
             hasFollowUps.insert(index)
@@ -122,6 +131,7 @@ private struct FormRulesBuilder {
         items.append(item)
         conditions.append(condition)
         parents.append(place.parent)
+        levels.append(place.parent.map { levels[$0] + 1 } ?? 1)
         isFollowUp.append(place.isFollowUp)
         return items.count - 1
     }
@@ -291,6 +301,9 @@ struct FormEnablementRules {
     let hasExpressions: Bool
     /// The items of the tasks with follow-up tasks.
     let hasFollowUps: Set<Int>
+    /// Whether an item lies deeper than ``Questionnaire/maximumItemNesting`` levels, as a custom kind's follow-up tasks
+    /// computed anew after validation can; then no item is decided.
+    let isBeyondNesting: Bool
 
     init(_ questionnaire: Questionnaire) {
         var builder = FormRulesBuilder()
@@ -306,5 +319,6 @@ struct FormEnablementRules {
         units = builder.units
         hasExpressions = builder.hasExpressions
         hasFollowUps = builder.hasFollowUps
+        isBeyondNesting = builder.isBeyondNesting
     }
 }

@@ -1006,21 +1006,30 @@ struct FormEnablementTests {
         }
         let matching = ["'K'.matches('^K$')", "'\u{212A}'.matches('^K$')"]
         let failing = ["'\u{e9}'.notAFunction()", "'e\u{301}'.notAFunction()"]
-        /// Whether the answer `K` to a question with the constraints of `expressions` is valid.
-        func isValid(_ expressions: [String]) throws -> Bool {
+        /// The message that rejects the answer `K` to a question with the constraints of `expressions`, `nil` if it is valid,
+        /// with the number of expressions that failed to evaluate.
+        func rejection(_ expressions: [String]) throws -> (message: String?, failures: Int) {
             let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
                 Self.item("code", "string", adding: ["extension": expressions.map(constraint)])
             ]))
             responses.responses["code"] = .init(value: .string("K"))
-            if case .ok = responses.validateResponse(for: try Self.task("code", in: responses)) {
-                return true
+            switch responses.validateResponse(for: try Self.task("code", in: responses)) {
+            case .ok:
+                return (nil, responses.expressionFailures.count)
+            case .invalid(let message), .incomplete(let message):
+                return (String(localized: message), responses.expressionFailures.count)
             }
-            return false
         }
-        // Each alone: only the Kelvin sign is rejected, so together, in either order, the answer is invalid through it.
-        #expect(try isValid([matching[0]]))
-        #expect(try !isValid([matching[1]]))
-        #expect(try !isValid(isReversed ? matching.reversed() : matching))
+        // Each alone: the ASCII constraint holds, and the Kelvin sign's rejects the answer; together, in either order, the
+        // Kelvin sign's rejects it. Nothing fails to evaluate. The messages are compared by their scalars.
+        let kelvin = Array("Rejected by \(matching[1])".unicodeScalars)
+        let ascii = try rejection([matching[0]])
+        #expect(ascii.message == nil && ascii.failures == 0)
+        for expressions in [[matching[1]], isReversed ? matching.reversed() : matching] {
+            let rejected = try rejection(expressions)
+            #expect(rejected.message.map { Array($0.unicodeScalars) } == kelvin)
+            #expect(rejected.failures == 0)
+        }
         let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
             Self.item("failing", "string", adding: ["extension": (isReversed ? failing.reversed() : failing).map(constraint)])
         ]))
