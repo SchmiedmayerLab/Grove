@@ -81,6 +81,88 @@ struct DraftLifecycleTests {
         }
     }
 
+    /// A draft nested too deeply is refused also when the response at the deepest allowed level holds an attachment whose
+    /// file is gone, which is dropped on restoring.
+    @Test
+    func aDraftNestedTooDeeplyBeneathAMissingAttachmentIsRefused() throws {
+        let levels = GroveQuestionnaire.Questionnaire.maximumItemNesting + 1
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let url = directory.appending(path: "gone.txt")
+        try Data("gone".utf8).write(to: url)
+        var container = QuestionnaireResponses.Responses()
+        container["q\(levels)"] = .init(value: .bool(true))
+        for level in (1..<levels).reversed() {
+            let value: QuestionnaireResponses.Response.Value = level == levels - 1
+                ? .attachments([try QuestionnaireResponses.CollectedAttachment(url: url)])
+                : .choice(.init(selectedOptions: ["yes"]))
+            var next = QuestionnaireResponses.Responses()
+            next["q\(level)"] = .init(value: value, nestedResponses: [.choiceOption("yes"): container])
+            container = next
+        }
+        let questionnaire = makeQuestionnaire()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses = container
+        let draft = try responses.draft()
+        try FileManager.default.removeItem(at: url)
+        #expect(throws: QuestionnaireResponses.DraftError.nestedTooDeeply) {
+            try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
+        }
+    }
+
+    /// A selection stored as the bare code of an option, and a follow-up container keyed by it, are resumed as the option's
+    /// id: the follow-up answer is kept when the answers of disabled questions are removed, and it is exported beneath the
+    /// selected option.
+    @Test(arguments: [false, true])
+    func aSelectedCodeIsResumedAsItsOption(isContainerKeyedByCode: Bool) throws {
+        let id = "https://example.org/colors|red"
+        let system = try #require(URL(string: "https://example.org/colors"))
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/draft-codes",
+                url: URL(string: "https://example.org/fhir/Questionnaire/draft-codes"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Draft Codes",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "s1", tasks: [
+                    .init(id: "color", title: "Color", kind: .choice(.init(
+                        options: [
+                            .init(id: id, title: "Red", fhirCoding: .init(system: system, code: "red"))
+                        ],
+                        allowsMultipleSelection: false,
+                        followUpTasks: [.init(id: "detail", title: "Detail", kind: .freeText(.init()))]
+                    )))
+                ])
+            ]
+        )
+        var followUp = QuestionnaireResponses.Responses()
+        followUp["detail"] = QuestionnaireResponses.Response(value: .string("Keep me"))
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["color"] = .init(
+            value: .choice(.init(selectedOptions: ["red"])),
+            nestedResponses: [QuestionnaireResponses.Response.NestedResponseIdentifier.choiceOption(isContainerKeyedByCode ? "red" : id): followUp]
+        )
+        let resumed = try QuestionnaireResponses(questionnaire: questionnaire, resuming: try responses.draft())
+        #expect(resumed.responses["color"].value.choiceValue.selectedOptions == [id])
+        #expect(resumed.responses["color"].nestedResponses[.choiceOption(id)]?["detail"].value == QuestionnaireResponses.Response.Value.string("Keep me"))
+        let exported = try ModelsR4.QuestionnaireResponse(
+            resumed,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let answer = try #require(exported.item?.first?.answer?.first)
+        #expect(answer.item?.first?.answer?.first?.value == QuestionnaireResponseItemAnswer.ValueX.string(FHIRPrimitive(ModelsR4.FHIRString("Keep me"))))
+        resumed.purgeResponsesToDisabledTasks()
+        #expect(resumed.responses["color"].nestedResponses[.choiceOption(id)]?["detail"].value == QuestionnaireResponses.Response.Value.string("Keep me"))
+    }
+
     @Test
     func draftRefusesDifferentQuestionnaireVersion() throws {
         let responses = QuestionnaireResponses(questionnaire: makeQuestionnaire(version: "1.0.0"))

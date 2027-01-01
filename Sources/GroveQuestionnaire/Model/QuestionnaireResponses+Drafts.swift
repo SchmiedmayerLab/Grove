@@ -54,7 +54,7 @@ extension QuestionnaireResponses {
             throw DraftError.questionnaireMismatch
         }
         self.init(id: draft.responsesId, questionnaire: questionnaire)
-        self.responses = try draft.responses.restored(level: 1)
+        self.responses = try draft.responses.restored(level: 1, tasks: questionnaire.sections.flatMap(\.tasks))
     }
 
     /// Takes a serializable snapshot of the current responses.
@@ -83,14 +83,15 @@ extension QuestionnaireResponses {
             }
         }
 
-        /// The responses of tasks at `level`, the top level being the first.
-        func restored(level: Int) throws -> Responses {
+        /// The responses of `tasks` at `level`, the top level being the first.
+        func restored(level: Int, tasks: [Questionnaire.Task]) throws -> Responses {
             guard entries.isEmpty || level <= Questionnaire.maximumItemNesting else {
                 throw DraftError.nestedTooDeeply
             }
+            let tasks = Dictionary(tasks.map { ($0.id, $0) }) { first, _ in first }
             var responses = Responses()
             for (taskId, encoded) in entries {
-                if let response = try encoded.restored(level: level) {
+                if let response = try encoded.restored(level: level, task: tasks[taskId]) {
                     responses[taskId] = response
                 }
             }
@@ -148,8 +149,29 @@ extension QuestionnaireResponses {
             }
         }
 
-        /// The response of a task at `level`, the top level being the first.
-        func restored(level: Int) throws -> Response? {
+        /// The response of `task` at `level`, the top level being the first.
+        ///
+        /// A selected token that names exactly one option, such as its code, and a container keyed by one, are restored as
+        /// that option's id, so everything that reads the selection by id finds it. The nested responses are restored
+        /// first, so a draft nested too deeply is refused also when a value in it cannot be restored.
+        func restored(level: Int, task: Questionnaire.Task?) throws -> Response? {
+            let tokens: ChoiceOptionTokens?
+            let options: [Questionnaire.Task.Kind.ChoiceConfig.Option]
+            if case .choice(let config) = task?.kind.variant {
+                tokens = ChoiceOptionTokens(config.options)
+                options = config.options
+            } else {
+                tokens = nil
+                options = []
+            }
+            func id(of token: String) -> String {
+                if case .option(let position) = tokens?.match(token) { options[position].id } else { token }
+            }
+            var nested: [Response.NestedResponseIdentifier: Responses] = [:]
+            for (optionId, responses) in nestedResponses {
+                let key = nestedResponses[id(of: optionId)] == nil ? id(of: optionId) : optionId
+                nested[.choiceOption(key)] = try responses.restored(level: level + 1, tasks: task?.kind.followUpTasks ?? [])
+            }
             let restoredValue: Response.Value
             switch value {
             case .string(let string):
@@ -164,7 +186,7 @@ extension QuestionnaireResponses {
                 restoredValue = .quantity(number, unitCode: unitCode)
             case let .choice(selectedOptions, freeTextOtherResponse):
                 restoredValue = .choice(.init(
-                    selectedOptions: Set(selectedOptions),
+                    selectedOptions: Set(selectedOptions.map(id(of:))),
                     freeTextOtherResponse: freeTextOtherResponse
                 ))
             case .attachments(let urls):
@@ -177,9 +199,7 @@ extension QuestionnaireResponses {
                 restoredValue = .attachments(attachments)
             }
             var response = Response(value: restoredValue)
-            for (optionId, nested) in nestedResponses {
-                response.nestedResponses[.choiceOption(optionId)] = try nested.restored(level: level + 1)
-            }
+            response.nestedResponses = nested
             return response
         }
     }
