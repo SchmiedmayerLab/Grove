@@ -85,9 +85,9 @@ public final class QuestionnaireResponses: Identifiable {
             }
             switch _variant {
             case .root(let responses):
-                let sanitized = responses.sanitized() ?? Responses()
-                if sanitized != responses {
-                    _variant = .root(sanitized)
+                let sanitized = responses.sanitized()
+                if sanitized.isChanged {
+                    _variant = .root(sanitized.responses)
                 }
                 _revision.number += 1
                 recalculateExpressions()
@@ -229,6 +229,7 @@ public final class QuestionnaireResponses: Identifiable {
         // is long; what has not settled by then is a cycle and stays as it is.
         for _ in calculatedTasks.indices {
             var updated = responses
+            var isChanged = false
             for task in calculatedTasks {
                 guard let expression = task.calculatedExpression else {
                     continue
@@ -239,12 +240,14 @@ public final class QuestionnaireResponses: Identifiable {
                     }
                     if updated[task.id].value != value {
                         updated[task.id] = .init(value: value)
+                        isChanged = true
                     }
                 } catch {
                     recordExpressionFailure(expression, for: task.id, error: error)
                 }
             }
-            guard updated != responses else {
+            // A changed value is recorded as it is written, since comparing the trees would follow their depth.
+            guard isChanged else {
                 return
             }
             responses = updated

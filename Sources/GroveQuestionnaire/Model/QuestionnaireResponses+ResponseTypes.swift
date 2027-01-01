@@ -44,11 +44,12 @@ extension QuestionnaireResponses {
             self.storage = entries
         }
         
-        /// Returns a new  ``Responses`` instance, with all empty fields and values removed; `nil` when nothing remains.
+        /// Returns a new  ``Responses`` instance, with all empty fields and values removed, and whether anything was removed.
         ///
         /// A response without a value goes with its nested responses, and a container that holds nothing goes as well. The
-        /// containers and responses still to visit are kept in an array, so that deep nesting cannot overflow the stack.
-        func sanitized() -> Responses? {
+        /// containers and responses still to visit are kept in an array, so that deep nesting cannot overflow the stack;
+        /// whether anything changed is recorded on the way, since comparing the trees would follow their depth.
+        func sanitized() -> (responses: Responses, isChanged: Bool) {
             /// A container whose responses are visited in turn, or a response whose nested containers are, with what
             /// remains of those visited so far.
             struct Frame {
@@ -61,7 +62,8 @@ extension QuestionnaireResponses {
                 var keptNested: [Response.NestedResponseIdentifier: Responses] = [:]
             }
             var stack = [Frame(response: nil, entries: Array(storage), nested: [])]
-            var result: Responses?
+            var result = Responses()
+            var isChanged = false
             while let top = stack.indices.last {
                 if let response = stack[top].response {
                     guard stack[top].index < stack[top].nested.count else {
@@ -80,9 +82,10 @@ extension QuestionnaireResponses {
                             // The container was the nested one at the parent's index.
                             let option = stack[parent].nested[stack[parent].index].key
                             stack[parent].keptNested[option] = kept.isEmpty ? nil : Responses(kept)
+                            isChanged = isChanged || kept.isEmpty
                             stack[parent].index += 1
                         } else {
-                            result = kept.isEmpty ? nil : Responses(kept)
+                            result = Responses(kept)
                         }
                         continue
                     }
@@ -91,10 +94,12 @@ extension QuestionnaireResponses {
                     if !response.value.isEmpty {
                         // A response with a value has to be kept; its nested containers are visited first.
                         stack.append(Frame(response: (key, response.value), entries: [], nested: Array(response.nestedResponses)))
+                    } else {
+                        isChanged = true
                     }
                 }
             }
-            return result
+            return (result, isChanged)
         }
         
         /// Accesses the response for a task within the questionnaire.

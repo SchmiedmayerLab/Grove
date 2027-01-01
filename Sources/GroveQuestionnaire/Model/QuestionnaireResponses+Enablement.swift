@@ -220,8 +220,8 @@ extension QuestionnaireResponses {
                 updated[removal.path] = .init(value: .none)
                 removed.insert(removal.path)
             }
-            Self.removeUnusedContainers(in: &updated, tasks: tasks)
-            guard updated != root.responses else {
+            // What changed is recorded as it changes, since comparing the trees would follow their depth.
+            guard Self.removeUnusedContainers(in: &updated, tasks: tasks) || !removals.isEmpty else {
                 return
             }
             root.responses = updated
@@ -244,6 +244,7 @@ extension QuestionnaireResponses {
     private func purgeInOneChange(form: FormEnablementRules) {
         let tasks = questionnaire.sections.flatMap(\.tasks)
         var updated = responses
+        var isChanged = false
         var evaluated: FormEnablement?
         while let enablement = evaluated ?? keptEnablement(), !enablement.isBeyondLimit {
             let removals = Self.disabledAnswers(in: enablement, form: form, responses: updated, from: 0)
@@ -255,18 +256,18 @@ extension QuestionnaireResponses {
             let movesItems = removals.contains { removal in
                 removal.path.container.container.map { next[$0.response].nestedResponses[.choiceOption($0.optionId)] == nil } ?? false
             }
-            Self.removeUnusedContainers(in: &next, tasks: tasks)
-            guard next != updated else {
+            guard Self.removeUnusedContainers(in: &next, tasks: tasks) || !removals.isEmpty else {
                 break
             }
             updated = next
+            isChanged = true
             guard movesItems else {
                 evaluated = nil
                 break
             }
             evaluated = evaluateEnablement(answers: updated)
         }
-        guard updated != responses else {
+        guard isChanged else {
             return
         }
         responses = updated
@@ -300,14 +301,16 @@ extension QuestionnaireResponses {
 
     /// Removes what no task asks for: the response of a display, and the follow-up responses of an option that is not
     /// selected or of a task without follow-up tasks. The containers still to visit are kept in an array, so that deep
-    /// follow-ups cannot overflow the stack.
-    private static func removeUnusedContainers(in responses: inout Responses, tasks: [Questionnaire.Task]) {
+    /// follow-ups cannot overflow the stack. Returns whether anything was removed.
+    private static func removeUnusedContainers(in responses: inout Responses, tasks: [Questionnaire.Task]) -> Bool {
+        var isChanged = false
         var pending: [(path: ResponsesPath, tasks: [Questionnaire.Task])] = [(.init(), tasks)]
         while let (path, tasks) = pending.popLast() {
             for task in tasks {
                 let response = responses[path][task.id]
                 if case .instructional = task.kind.variant, response.value != .none {
                     responses[path.appending(taskId: task.id)] = .init(value: .none)
+                    isChanged = true
                     continue
                 }
                 for case .choiceOption(let optionId) in response.nestedResponses.keys {
@@ -320,9 +323,11 @@ extension QuestionnaireResponses {
                         pending.append((path.appending(taskId: task.id).appending(choiceOption: optionId), task.kind.followUpTasks))
                     } else {
                         responses[path.appending(taskId: task.id)].nestedResponses[.choiceOption(optionId)] = nil
+                        isChanged = true
                     }
                 }
             }
         }
+        return isChanged
     }
 }
