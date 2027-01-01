@@ -88,12 +88,44 @@ extension ModelsR4.QuestionnaireResponse {
         authored: Date,
         authoredTimeZone: TimeZone
     ) throws {
+        try self.init(
+            other,
+            subject: subject,
+            author: author,
+            source: source,
+            status: status,
+            identifier: identifier,
+            repositoryID: repositoryID,
+            renderedIn: locale,
+            authored: authored,
+            authoredTimeZone: authoredTimeZone,
+            writerContext: nil
+        )
+    }
+
+    /// The response with `writerContext` applied, as ``ResourceBuilder`` exports it. A completed or amended response is checked
+    /// once it is complete, so that its expressions read every element it states.
+    init( // swiftlint:disable:this function_default_parameter_at_end
+        _ other: GroveQuestionnaire.QuestionnaireResponses,
+        subject: Reference? = nil,
+        author: Reference? = nil,
+        source: Reference? = nil,
+        status: QuestionnaireResponseStatus,
+        identifier: Identifier?,
+        repositoryID: RepositoryID?,
+        renderedIn locale: Locale,
+        authored: Date,
+        authoredTimeZone: TimeZone,
+        writerContext: QuestionnaireWriterContext?
+    ) throws {
         guard let baseLanguage = other.questionnaire.metadata.language,
               let language = other.questionnaire.renderingLanguage(for: locale) else {
             throw ContractError.missingQuestionnaireLanguage
         }
+        // The calculated answers are settled once, for the items and for the check.
+        let settled = other.settled(status: status, authored: authored, in: authoredTimeZone)
         try self.init(
-            other,
+            settled,
             subject: subject,
             author: author,
             source: source,
@@ -106,8 +138,11 @@ extension ModelsR4.QuestionnaireResponse {
             droppingUnconvertibleAnswers: false
         )
         self.language = FHIRPrimitive(ModelsR4.FHIRString(language))
+        if let writerContext {
+            apply(writerContext: writerContext)
+        }
         if [.completed, .amended].contains(status) {
-            try refuseUndecidedEnablement(of: other.settled(status: status, authored: authored, in: authoredTimeZone), status: status)
+            try refuseUndecidedEnablement(of: settled, status: status)
         }
     }
 
@@ -130,6 +165,7 @@ extension ModelsR4.QuestionnaireResponse {
         )
     }
 
+    /// The response for `other`, whose calculated answers are already settled for `status`.
     private init(
         _ other: GroveQuestionnaire.QuestionnaireResponses,
         subject: Reference? = nil,
@@ -189,7 +225,7 @@ extension ModelsR4.QuestionnaireResponse {
             self.identifier = responseIdentifier
         }
         let items = try Self.items(
-            for: other.settled(status: status, authored: authored, in: authoredTimeZone),
+            for: other,
             inBaseLanguage: inBaseLanguage,
             droppingUnconvertibleAnswers: droppingUnconvertibleAnswers
         )

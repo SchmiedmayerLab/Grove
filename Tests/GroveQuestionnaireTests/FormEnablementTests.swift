@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveFHIRContract
 @testable import GroveQuestionnaire
 @testable import GroveQuestionnaireFHIR
 import ModelsR4
@@ -250,6 +251,43 @@ struct FormEnablementTests {
         }
         #expect(throws: FHIRResponseConversionError.self) {
             try Self.export(responses, status: .amended)
+        }
+    }
+
+    /// The completed export evaluates the response with its writer context: a group that the writer context enables holds
+    /// a question whose enablement is unknown, and a group that it disables holds one only without it.
+    @Test(arguments: [(".exists()", true), (".empty()", false)])
+    func theCompletedExportEvaluatesTheWriterContext(test: String, refusesWithContext: Bool) throws {
+        let url = QuestionnaireWriterContext.canonicalURL.value?.url.absoluteString ?? ""
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("day", "date", adding: ["initial": [["valueDate": "2026-08"]]]),
+            Self.item("group", "group", adding: Self.expression("%resource.extension.where(url = '\(url)')\(test)").merging([
+                // A month has no order relative to a day of it.
+                "item": [Self.item("target", "string", adding: Self.when("day", "<", "answerDate", "2026-08-15"))]
+            ]) { $1 })
+        ]))
+        let context = try QuestionnaireWriterContext(
+            applicationIdentifier: BusinessIdentifier(system: "https://example.org/fhir/NamingSystem/application", value: "app"),
+            applicationName: "App",
+            applicationVersion: "1.0.0"
+        )
+        func export(with writerContext: QuestionnaireWriterContext?) throws -> ModelsR4.QuestionnaireResponse {
+            try ResourceBuilder().response(
+                from: responses,
+                writerContext: writerContext,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        if refusesWithContext {
+            #expect(throws: FHIRResponseConversionError.self) { try export(with: context) }
+            let exported = try export(with: nil)
+            #expect(exported.extension?.contains { $0.url.value?.url.absoluteString == url } != true)
+        } else {
+            let exported = try export(with: context)
+            #expect(exported.extension?.contains { $0.url.value?.url.absoluteString == url } == true)
+            #expect(throws: FHIRResponseConversionError.self) { try export(with: nil) }
         }
     }
 

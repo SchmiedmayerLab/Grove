@@ -56,7 +56,7 @@ public struct ResourceBuilder: Sendable {
         authored: Date,
         authoredTimeZone: TimeZone
     ) throws -> ModelsR4.QuestionnaireResponse {
-        var response = try ModelsR4.QuestionnaireResponse(
+        try ModelsR4.QuestionnaireResponse(
             source,
             subject: subject,
             author: author,
@@ -66,12 +66,9 @@ public struct ResourceBuilder: Sendable {
             repositoryID: repositoryID,
             renderedIn: locale,
             authored: authored,
-            authoredTimeZone: authoredTimeZone
+            authoredTimeZone: authoredTimeZone,
+            writerContext: writerContext
         )
-        if let writerContext {
-            response.apply(writerContext: writerContext)
-        }
-        return response
     }
 
     /// Creates an exact Questionnaire/QuestionnaireResponse pair and validates them against each other.
