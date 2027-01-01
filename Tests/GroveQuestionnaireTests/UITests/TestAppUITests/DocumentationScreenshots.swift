@@ -74,15 +74,17 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         // Opening a pill answers it with today or now; the times are then turned to a morning.
         _ = questionnaire.question("day").datePicker
         closePopover()
-        turn(questionnaire.question("moment").datePicker, to: ["7", "30", "AM"])
+        turn(questionnaire.question("moment").datePicker, toHour: "7", minute: "30")
         closePopover()
+        XCTAssert(waitUntil(timeout: 10) { self.answer(of: "moment").contains("7:30") })
         let calendar = questionnaire.question("day-and-moment").datePicker
         // The calendar keeps its time behind a button; tapping it brings the wheels out.
         let time = calendar.buttons.matching(NSPredicate(format: "label CONTAINS ':'")).firstMatch
         XCTAssert(time.waitForExistence(timeout: 10))
         time.tap()
-        turn(calendar, to: ["7", "45", "AM"])
+        turn(calendar, toHour: "7", minute: "45")
         closePopover()
+        XCTAssert(waitUntil(timeout: 10) { self.answer(of: "day-and-moment").contains("7:45") })
         sleep(1)
         capture("DatesAndTimes")
         questionnaire.tapPrimaryAction { questionnaire.question("rating").isAsked }
@@ -140,17 +142,24 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         }
     }
 
-    /// Turns a wheel picker's wheels to `values`, one per wheel.
+    /// Turns a time picker's wheels to a morning time.
     ///
-    /// The walk runs in English (US), where a time has a wheel for the hour, the minute and AM or PM.
+    /// The documentation shows a 12-hour clock, as English (US) has: a wheel for the hour, the minute and AM or PM.
+    /// A simulator set to a 24-hour clock fails the walk.
     @MainActor
-    private func turn(_ picker: XCUIElement, to values: [String]) {
+    private func turn(_ picker: XCUIElement, toHour hour: String, minute: String) {
         let wheels = picker.pickerWheels
         XCTAssert(wheels.firstMatch.waitForExistence(timeout: 10))
-        XCTAssertEqual(wheels.count, values.count, "The picker has another number of wheels than values to turn them to.")
-        for (index, value) in values.enumerated() where index < wheels.count {
+        XCTAssertEqual(wheels.count, 3, "The walk needs a 12-hour clock, with a wheel for AM or PM.")
+        for (index, value) in [hour, minute, "AM"].enumerated() where index < wheels.count {
             wheels.element(boundBy: index).adjust(toPickerWheelValue: value)
         }
+    }
+
+    /// The answer a date or time question's pill shows.
+    @MainActor
+    private func answer(of linkId: String) -> String {
+        questionnaire.question(linkId).element.buttons.firstMatch.value as? String ?? ""
     }
 
     /// Announces a state worth a picture; `Scripts/documentation-screenshots.sh` shoots the simulator on this line.

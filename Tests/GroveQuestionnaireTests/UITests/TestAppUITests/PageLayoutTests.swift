@@ -213,7 +213,8 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
         // the first page holds only the questionnaire's opening note, and has no group of its own
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
         XCTAssertFalse(questionnaire.sectionIntro.exists)
-        questionnaire.advance()
+        // "Do you like ice cream?"
+        questionnaire.advance(toQuestion: "b5098d46-9e1b-45e2-9082-22ed3a9b821c")
 
         XCTAssert(waitForSectionIntro { $0 == "Let's talk about ice cream." })
         XCTAssert(questionnaire.waitUntilTitled("Form Example"))
