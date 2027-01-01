@@ -547,8 +547,8 @@ struct EnablementConsistencyTests {
         #expect((try? LosslessJSONValue(parsing: Data(deep.utf8))) != nil)
     }
 
-    /// Converting the parsed answers of the public API is work: each value is a step, and so is each 64 bytes of a
-    /// member's name or a number's digits, also of answers no item takes.
+    /// Converting the parsed answers of the public API is work: each value, member and element is a step, and so is each
+    /// 64 bytes of a member's name or a number's digits, also of answers no item takes.
     @Test
     func convertingTheAnswersIsWork() throws {
         let name = String(repeating: "n", count: 128)
@@ -556,9 +556,10 @@ struct EnablementConsistencyTests {
         let parsed = try LosslessJSONValue(parsing: Data(#"[{"linkId":"unknown","answer":[{"\#(name)":\#(digits)},true]}]"#.utf8))
         var budget = EnablementBudget()
         _ = try PairRules.foundationValue(parsed, budget: &budget)
-        // Array, object, linkId, answer list, answer, its member (one step, two for its name and one for its digits), true.
-        #expect(budget.spentSteps == 10)
-        var small = EnablementBudget(steps: 9)
+        // Array and its element, object and its two members, linkId, answer list and its two elements, answer and its
+        // member, the member's value with two steps for its name and one for its digits, true.
+        #expect(budget.spentSteps == 16)
+        var small = EnablementBudget(steps: 15)
         #expect(throws: EnablementLimit.self) { try PairRules.foundationValue(parsed, budget: &small) }
     }
 }

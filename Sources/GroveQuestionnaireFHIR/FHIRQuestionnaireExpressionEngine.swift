@@ -13,10 +13,11 @@ import ModelsR4
 import Synchronization
 
 
-/// A parsed expression per source string, so an expression evaluated on every render is parsed once.
+/// A parsed expression per source string, so an expression evaluated on every render is parsed once. A source is known by
+/// its exact characters: canonically equivalent sources can differ, as in a regular expression.
 @available(iOS 18, macOS 15, watchOS 11, *)
 private final class ParsedExpressions: Sendable {
-    private let parsed = Mutex<[String: ParsedFHIRPathExpression]>([:])
+    private let parsed = Mutex<[ExactText: ParsedFHIRPathExpression]>([:])
 
     /// How many expressions have been parsed, for the tests that hold parsing to once per expression.
     var count: Int {
@@ -24,12 +25,13 @@ private final class ParsedExpressions: Sendable {
     }
 
     func expression(_ source: String) throws -> ParsedFHIRPathExpression {
-        if let known = parsed.withLock({ $0[source] }) {
+        let key = ExactText(source)
+        if let known = parsed.withLock({ $0[key] }) {
             return known
         }
         let expression = try FHIRPathExpression.parse(source)
         parsed.withLock {
-            $0[source] = expression
+            $0[key] = expression
         }
         return expression
     }

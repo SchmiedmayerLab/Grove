@@ -13,7 +13,7 @@ import GroveQuestionnaire
 /// A text as a key that equals only the same characters, as FHIR compares strings.
 ///
 /// Swift strings are also equal when they are canonically equivalent, such as `é` and `e` with a combining accent.
-struct ExactText: Hashable {
+struct ExactText: Hashable, Sendable {
     private let bytes: [UInt8]
 
     init(_ text: String) {

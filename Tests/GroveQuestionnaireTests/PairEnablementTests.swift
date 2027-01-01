@@ -322,6 +322,17 @@ struct PairEnablementTests {
         #expect(!issues.contains { $0.hasPrefix("targetConstraint ") })
     }
 
+    /// Expressions that differ only in canonically equivalent characters are parsed separately, whichever comes first:
+    /// the Kelvin sign does not match `^K$`.
+    @Test(arguments: [false, true])
+    func canonicallyEquivalentExpressionsStaySeparate(isReversed: Bool) throws {
+        let ascii = Self.item("ascii", "string", adding: Self.expression("'K'.matches('^K$')"))
+        let kelvin = Self.item("kelvin", "string", adding: Self.expression("'\u{212A}'.matches('^K$')"))
+        let items = isReversed ? [kelvin, ascii] : [ascii, kelvin]
+        let answers = items.map { item -> JSONObject in ["linkId": item["linkId"] ?? "", "answer": [["valueString": "text"]]] }
+        #expect(try Self.issues(items, answers: answers) == ["itemDisabled QuestionnaireResponse.item[\(isReversed ? 0 : 1)]"])
+    }
+
     /// Two sibling definitions with the same linkId both read the response's item and are evaluated separately, so the
     /// conditional one reports the item disabled.
     @Test
