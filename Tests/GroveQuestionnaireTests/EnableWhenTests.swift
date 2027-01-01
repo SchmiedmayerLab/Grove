@@ -904,10 +904,10 @@ struct EnableWhenTests {
         #expect(responses.shouldEnable(task: summary))
     }
 
-    /// In the container of an unselected option, where a follow-up task's condition can still be evaluated, a
+    /// The follow-up tasks of an unselected option do not occur, so they are not enabled; once the option is selected, a
     /// condition on another follow-up task reads its occurrence without answers.
     @Test
-    func conditionsInAnUnselectedOptionReadTheOccurrenceWithoutAnswers() throws {
+    func followUpsOfAnUnselectedOptionDoNotOccur() throws {
         let questionnaire = Questionnaire(
             metadata: .init(id: "", url: nil, title: "", explainer: ""),
             sections: [
@@ -931,6 +931,10 @@ struct EnableWhenTests {
         let followUps = try #require(questionnaire.task(withId: "rounds")).kind.followUpTasks
         let bonus = try #require(followUps.first { $0.id == "bonus" })
         let extra = try #require(followUps.first { $0.id == "extra" })
+        #expect(!first.shouldEnable(task: bonus))
+        #expect(!first.shouldEnable(task: extra))
+        #expect(first.isEnablementSettled(for: bonus))
+        responses.responses["rounds"] = .init(value: .choice(.init(selectedOptions: ["first"])))
         #expect(first.shouldEnable(task: bonus))
         #expect(first.shouldEnable(task: extra))
     }
@@ -1198,14 +1202,14 @@ struct EnableWhenTests {
         #expect(value.value?.time?.hour == 10)
     }
 
-    /// The answers of a question whose enablement cannot be evaluated count as absent, as in the exported response,
-    /// which omits the question, so a condition on it is decided as the pair rules decide it.
+    /// The answers of a question whose enablement cannot be evaluated decide a condition only where counting them as
+    /// absent decides it the same way, as the pair rules decide it; here each condition depends on them, so it is unknown.
     @Test
     func sourcesWithUnknownEnablementAreDecidedAsThePairRulesDo() throws {
         let cases: [(id: String, answer: QuestionnaireItemEnableWhen.AnswerX, operation: QuestionnaireItemOperator, enabled: Bool)] = [
-            ("not-true", .boolean(true), .notEqual, true),
+            ("not-true", .boolean(true), .notEqual, false),
             ("true", .boolean(true), .equal, false),
-            ("missing", .boolean(false), .exists, true)
+            ("missing", .boolean(false), .exists, false)
         ]
         var items = cases.map { entry in
             var target = item(entry.id, .boolean, when: [condition("cycle-a", entry.operation, entry.answer)])

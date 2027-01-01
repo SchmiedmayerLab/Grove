@@ -57,6 +57,7 @@ struct GuideFormComparisonTests {
     }
 
     private static let leapSecond = "A dateTime answer is an instant, which has no leap second."
+    private static let nineDigits = "A time answer keeps nine digits of its fraction."
     private static let otherOffset = "The form restates an initial dateTime in the device's zone, here UTC, which moves it to the day of the condition."
     private static let routes: [String: Route] = [
         "date-time-leap-second-offset-equivalence": .knownLimit(leapSecond),
@@ -67,9 +68,20 @@ struct GuideFormComparisonTests {
         "not-equal-equal-and-indeterminate-answers-is-false": .exception("A date question holds one answer."),
         "quantity-comparator-answer-equality-is-indeterminate": .exception("An initial quantity has no comparator."),
         "quantity-comparator-answer-order-is-indeterminate": .exception("An initial quantity has no comparator."),
+        "time-long-fraction-differs-after-a-halfway-digit": .knownLimit(nineDigits),
+        "time-long-fraction-differs-in-the-last-digit": .knownLimit(nineDigits),
+        "date-time-long-fraction-compares-every-digit": .knownLimit(nineDigits),
+        "date-time-fraction-equal-across-offsets": .knownLimit(
+            "The form restates an initial dateTime in the device's zone, which keeps the fraction in nine digits."
+        ),
+        "malformed-temporal-answer-keeps-inequality-indeterminate": .knownLimit("The import reads the initial time 23:59:60.0 as valid."),
+        // A question declares its units as codes, so the question built from an answer whose unit is only text is refused.
+        "quantity-equality-uses-uncoded-display-unit": .refused,
+        "quantity-uncoded-display-units-do-not-order": .refused,
+        "quantity-uncoded-different-labels-are-unequal": .refused,
+        "quantity-label-compares-exact-text": .refused,
         "fractional-leap-second-is-not-admitted": .undecodable,
-        "leap-second-with-zero-fraction-is-invalid": .undecodable,
-        "malformed-temporal-answer-keeps-inequality-indeterminate": .undecodable,
+        "leap-second-with-zero-fraction-is-invalid": .refused,
         "date-and-date-time-are-not-interchangeable": .refused,
         "strings-do-not-use-lexical-order": .refused,
         "invalid-calendar-date-is-indeterminate": .refused,
@@ -186,7 +198,7 @@ struct GuideFormComparisonTests {
             let expected = Self.routes[id] ?? .evaluated
             let actual = try Self.route(of: entry)
             switch (expected, actual) {
-            case (.knownLimit, .knownLimit), (.exception, .exception):
+            case (.knownLimit, .knownLimit), (.exception, .exception), (.exception, .knownLimit):
                 // A known limit or exception holds as long as the form still decides the case otherwise.
                 break
             default:

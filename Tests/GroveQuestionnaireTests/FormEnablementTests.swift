@@ -187,7 +187,7 @@ struct FormEnablementTests {
 
     /// The completed export evaluates the response it builds: here `authored` and the status enable a group around a
     /// question whose enablement is unknown, which the export refuses. In progress, nothing enables the group.
-    @Test(arguments: ["%resource.authored.exists()", "%resource.status = 'completed'"])
+    @Test(arguments: ["%resource.authored.exists()", "%resource.status != 'in-progress'"])
     func theCompletedExportEvaluatesTheResponseItBuilds(expression: String) throws {
         let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
             Self.item("day", "date", adding: ["initial": [["valueDate": "2026-08"]]]),
@@ -260,7 +260,7 @@ struct FormEnablementTests {
         )
         let page = try #require(questionnaire.sections.last)
         #expect(page.fhirGroupId == "second")
-        #expect(page.tasks.first?.enabledCondition == .none)
+        #expect(page.tasks.first?.enabledCondition == GroveQuestionnaire.Questionnaire.Condition.none)
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         let inside = try Self.task("inside", in: responses)
         #expect(!responses.shouldEnable(task: inside))
@@ -274,6 +274,6 @@ struct FormEnablementTests {
         #expect(group.item?.first?.enableWhen == nil)
         let imported = try GroveQuestionnaire.Questionnaire(exported, clock: questionnaireResponseTestClock)
         #expect(imported.sections.last?.enabledCondition == gate)
-        #expect(imported.sections.last?.tasks.first?.enabledCondition == .none)
+        #expect(imported.sections.last?.tasks.first?.enabledCondition == GroveQuestionnaire.Questionnaire.Condition.none)
     }
 }

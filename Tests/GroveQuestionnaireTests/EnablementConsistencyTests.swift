@@ -358,7 +358,8 @@ struct EnablementConsistencyTests {
         #expect(!codes.contains(.serialization))
     }
 
-    /// Help with a condition of its own beneath a conditional question exports the conditions of both.
+    /// Help with a condition of its own beneath a conditional question exports its own condition; the question keeps
+    /// its condition, which encloses the help.
     @Test
     func conditionalHelpBeneathAConditionalQuestionExports() throws {
         let help = Self.item("help", "display", when: Self.equals("smoke", "answerBoolean", true, operation: "!="))
@@ -368,7 +369,8 @@ struct EnablementConsistencyTests {
         ])
         let exported = try ModelsR4.Questionnaire(questionnaire)
         let conditions = exported.item?.last?.item?.first?.enableWhen ?? []
-        #expect(Set(conditions.compactMap { $0.question.value?.string }) == ["consent", "smoke"])
+        #expect(conditions.compactMap { $0.question.value?.string } == ["smoke"])
+        #expect(exported.item?.last?.enableWhen?.compactMap { $0.question.value?.string } == ["consent"])
     }
 
     // MARK: Limits
