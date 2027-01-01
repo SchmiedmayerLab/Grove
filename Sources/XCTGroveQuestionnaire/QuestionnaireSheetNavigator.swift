@@ -69,7 +69,7 @@ private import XCTestExtensions
 /// - ``waitUntilOffering(_:timeout:)``
 ///
 /// ### Moving Through the Questionnaire
-/// - ``advance(timeout:file:line:)``
+/// - ``advance(toQuestion:timeout:file:line:)``
 /// - ``submit(timeout:file:line:)``
 /// - ``tapPrimaryAction(timeout:file:line:until:)``
 /// - ``goBack(timeout:file:line:)``
@@ -411,6 +411,9 @@ extension QuestionnaireSheetNavigator {
     ///
     /// - Parameters:
     ///   - destination: The `linkId` of a question that the next page asks and this one does not.
+    ///   - timeout: How long the page gets to become ready, and the tap to take effect, in seconds.
+    ///   - file: The file that a failure is reported in; the caller's by default.
+    ///   - line: The line that a failure is reported at; the caller's by default.
     public func advance(
         toQuestion destination: String? = nil,
         timeout: TimeInterval = Self.defaultTimeout,
@@ -478,6 +481,8 @@ extension QuestionnaireSheetNavigator {
     ///   - timeout: How long the tap gets to take effect, in seconds.
     ///   - hasTakenEffect: What the tap brings about on this page, such as a mark or an alert; evaluated again at every check.
     ///     It has to be false before the tap.
+    ///   - file: The file that a failure is reported in; the caller's by default.
+    ///   - line: The line that a failure is reported at; the caller's by default.
     public func tapPrimaryAction(
         timeout: TimeInterval = Self.defaultTimeout,
         file: StaticString = #filePath,
@@ -679,7 +684,10 @@ extension QuestionnaireSheetNavigator {
     /// when it appears and simply leaves when it does not — which is what a test that is only
     /// passing through a questionnaire wants.
     ///
-    /// - parameter timeout: How long to give the confirmation to appear, or the sheet to go.
+    /// - Parameters:
+    ///   - timeout: How long to give the confirmation to appear, or the sheet to go.
+    ///   - file: The file that a failure is reported in; the caller's by default.
+    ///   - line: The line that a failure is reported at; the caller's by default.
     public func closeDiscardingAnswers(
         timeout: TimeInterval = Self.defaultTimeout,
         file: StaticString = #filePath,
