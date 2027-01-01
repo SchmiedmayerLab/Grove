@@ -114,8 +114,7 @@ struct FHIRPathEvaluatorTests {
         #expect(try evaluate("1 / 0").isEmpty)
     }
 
-    /// An integer result beyond `Int` is an error instead of a trap, and so is calendar arithmetic beyond the years a
-    /// date names.
+    /// An integer result beyond `Int` is an error instead of a trap, also where calendar arithmetic converts weeks to days.
     @Test(arguments: [
         "\(Int.max / 2 + 1) * 2",
         "\(Int.max) + 1",
@@ -123,8 +122,7 @@ struct FHIRPathEvaluatorTests {
         "-(-\(Int.max) - 1)",
         "(-\(Int.max) - 1) div -1",
         "(-\(Int.max) - 1).abs()",
-        "@2026-01-01 + 2000000000 weeks",
-        "@2026-01-01 + 10001 years"
+        "@2026-01-01 + \(Int.max / 7 + 1) weeks"
     ])
     func integerOverflowFails(expression: String) throws {
         #expect(throws: FHIRPathEvaluationError.self) { try evaluate(expression) }
@@ -216,6 +214,7 @@ struct FHIRPathEvaluatorTests {
     func dateArithmetic() throws {
         #expect(try evaluate("@2020-01-31 + 1 month") == [.date(DateComponents(year: 2020, month: 2, day: 29))])
         #expect(try evaluate("@2026-08-14 - 18 years") == [.date(DateComponents(year: 2008, month: 8, day: 14))])
+        #expect(try evaluate("@2026-01-01 + 10001 years") == [.date(DateComponents(year: 12027, month: 1, day: 1))])
         let timeZone = try #require(TimeZone(secondsFromGMT: -7 * 3600))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
