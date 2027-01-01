@@ -926,6 +926,22 @@
         }
       }
     },
+    "The answers changed while they were checked, so the questionnaire was not submitted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Antworten haben sich während der Prüfung geändert, daher wurde der Fragebogen nicht abgeschickt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las respuestas cambiaron durante la comprobación, por lo que el cuestionario no se envió."
+          }
+        }
+      }
+    },
     "This will de-select the '%@' option and discard all responses below." : {
       "localizations" : {
         "de" : {

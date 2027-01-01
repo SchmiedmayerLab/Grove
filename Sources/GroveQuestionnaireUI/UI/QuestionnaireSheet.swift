@@ -87,20 +87,19 @@ public struct QuestionnaireSheet: View {
                     progress: progress,
                     completionAction: completionAction
                 ) { result in
-                    // Checked before the answers of disabled questions are removed, so that a refusal loses nothing.
-                    try refuseUndecidedEnablement(of: result)
-                    responses.purgeResponsesToDisabledTasks()
-                    try refuseUndecidedEnablement(of: result)
+                    try Self.prepare(result, of: responses, in: questionnaire.renderingLanguage(for: locale))
                     try await resultHandler(result)
                 }
-            } else if let explanation = Self.undecidedExplanation(for: responses, in: questionnaire.renderingLanguage(for: locale)) {
-                // No page is shown, but an item whose enablement cannot be decided keeps the questionnaire from completing.
-                ContentUnavailableView(explanation, systemImage: "exclamationmark.triangle")
             } else {
-                ContentUnavailableView(
-                    LocalizedStringResource("Questionnaire is Empty", bundle: .module),
-                    systemImage: "exclamationmark.triangle"
-                )
+                switch Self.emptyContent(for: responses, in: questionnaire.renderingLanguage(for: locale)) {
+                case .undecided(let explanation):
+                    ContentUnavailableView(explanation, systemImage: "exclamationmark.triangle")
+                case .empty:
+                    ContentUnavailableView(
+                        LocalizedStringResource("Questionnaire is Empty", bundle: .module),
+                        systemImage: "exclamationmark.triangle"
+                    )
+                }
             }
         }
         .accessibilityIdentifier("GroveQuestionnaireNavStack")
@@ -187,6 +186,13 @@ public struct QuestionnaireSheet: View {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireSheet {
+    /// What the sheet shows when no page has content: why the questionnaire cannot be submitted, if whether an item is
+    /// asked cannot be decided, or that there is nothing to answer.
+    enum EmptyContent: Equatable {
+        case undecided(String)
+        case empty
+    }
+
     /// Where the bar stands a `fraction` of the way through the run, within the part of the bar the questionnaire fills,
     /// whose bounds are kept inside the whole bar.
     nonisolated static func barFraction(_ fraction: Double, within range: ClosedRange<Double>) -> Double {
@@ -205,13 +211,35 @@ extension QuestionnaireSheet {
         return String(localized: "Whether “\(name)” is asked cannot be decided, so the questionnaire cannot be submitted.", bundle: .module)
     }
 
-    /// Refuses to submit the responses while whether an item is asked cannot be decided, naming the first such item.
-    private func refuseUndecidedEnablement(of result: Result) throws {
-        guard case .completed = result,
-              let explanation = Self.undecidedExplanation(for: responses, in: questionnaire.renderingLanguage(for: locale)) else {
+    /// What the sheet shows for `responses` when no page has content, with an explanation in `language`.
+    nonisolated static func emptyContent(for responses: QuestionnaireResponses, in language: String?) -> EmptyContent {
+        undecidedExplanation(for: responses, in: language).map { .undecided($0) } ?? .empty
+    }
+
+    /// Prepares the responses for the result handler: removes the answers of disabled questions and, for a completed
+    /// questionnaire, refuses the responses while whether an item is asked cannot be decided, before and after the removal,
+    /// or if the removal stopped because the answers changed meanwhile. The explanation is in `language`.
+    nonisolated static func prepare(_ result: Result, of responses: QuestionnaireResponses, in language: String?) throws {
+        guard case .completed = result else {
+            responses.purgeResponsesToDisabledTasks()
             return
         }
-        throw UndecidedEnablementError(errorDescription: explanation)
+        // Checked before the answers of disabled questions are removed, so that a refusal loses nothing.
+        try refuseUndecidedEnablement(of: responses, in: language)
+        guard responses.purgeResponsesToDisabledTasks() else {
+            throw UndecidedEnablementError(errorDescription: String(
+                localized: "The answers changed while they were checked, so the questionnaire was not submitted.",
+                bundle: .module
+            ))
+        }
+        try refuseUndecidedEnablement(of: responses, in: language)
+    }
+
+    /// Refuses to submit the responses while whether an item is asked cannot be decided, naming the first such item.
+    nonisolated private static func refuseUndecidedEnablement(of responses: QuestionnaireResponses, in language: String?) throws {
+        if let explanation = undecidedExplanation(for: responses, in: language) {
+            throw UndecidedEnablementError(errorDescription: explanation)
+        }
     }
 }
 
