@@ -39,4 +39,18 @@ extension QuestionnaireItemAnswerOption.ValueX {
             return nil
         }
     }
+
+    /// Whether `other`, with the same ``importedOptionId``, is the same answer as written: the import reads both as one
+    /// answer. The id holds the type and the value of every value but a coding, whose id does not show whether it has a
+    /// system: `urn:s|red` is also the code of a coding without one.
+    func isSameWrittenAnswer(as other: Self) -> Bool {
+        switch (self, other) {
+        case let (.coding(coding), .coding(otherCoding)):
+            return coding.system?.value?.url.absoluteString == otherCoding.system?.value?.url.absoluteString
+        case (.string, .string), (.integer, .integer), (.date, .date), (.time, .time):
+            return true
+        default:
+            return false
+        }
+    }
 }

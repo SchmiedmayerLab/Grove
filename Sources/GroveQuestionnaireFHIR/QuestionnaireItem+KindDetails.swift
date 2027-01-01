@@ -256,24 +256,25 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig {
     /// Refuses options that are written as answer options an import gives one id, such as a code with a system and its
-    /// token as a code without one, unless they are one answer listed again: the import would refuse the questionnaire.
+    /// token as a code without one, unless they are written as the same answer, listed again: the import would refuse the
+    /// questionnaire.
     private static func refuseImportedIdCollisions(
         of written: [QuestionnaireItemAnswerOption],
         options: [Option],
         on taskId: GroveQuestionnaire.Questionnaire.Task.ID
     ) throws {
-        var first: [String: Option] = [:]
+        // The ids are ASCII, so the dictionary's canonical comparison is exact.
+        var first: [String: (option: Option, value: QuestionnaireItemAnswerOption.ValueX)] = [:]
         for (answerOption, option) in zip(written, options) {
             guard let id = answerOption.value.importedOptionId else {
                 continue
             }
-            // The id is ASCII, so the dictionary's canonical comparison is exact.
             if let earlier = first[id] {
-                guard earlier.fhirCoding == option.fhirCoding, earlier.answerValue == option.answerValue else {
-                    throw ExportError("Choice options '\(earlier.id)' and '\(option.id)' on '\(taskId)' are written as answer options with one id")
+                guard earlier.value.isSameWrittenAnswer(as: answerOption.value) else {
+                    throw ExportError("Choice options '\(earlier.option.id)' and '\(option.id)' on '\(taskId)' are written as answer options with one id")
                 }
             } else {
-                first[id] = option
+                first[id] = (option, answerOption.value)
             }
         }
     }

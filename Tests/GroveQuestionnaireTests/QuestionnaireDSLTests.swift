@@ -422,6 +422,7 @@ struct QuestionnaireDSLTests {
                 responses[single] = code
                 responses[multiple] = [code]
                 #expect(responses.responses["single"].value.choiceValue.selectedOptions == [options[position].id])
+                #expect(responses.responses["multiple"].value.choiceValue.selectedOptions == [options[position].id])
                 #expect(responses[single] == code)
                 #expect(responses[multiple] == [code])
                 #expect(responses.shouldEnable(task: onSecond) == (position == 1))
@@ -435,13 +436,74 @@ struct QuestionnaireDSLTests {
                 )
                 var items = exported.item ?? []
                 items += items.flatMap { $0.item ?? [] }
-                let answer = items.first { $0.linkId.value?.string == "single" }?.answer?.first
-                guard case .coding(let coding)? = answer?.value else {
-                    Issue.record("The answer is a coding")
-                    continue
+                for id in ["single", "multiple"] {
+                    let answers = items.filter { $0.linkId.value?.string == id }.flatMap { $0.answer ?? [] }
+                    #expect(answers.count == 1, "\(id)")
+                    guard case .coding(let coding)? = answers.first?.value else {
+                        Issue.record("The answer of \(id) is a coding")
+                        continue
+                    }
+                    #expect(coding.system == nil)
+                    #expect(coding.code?.value?.string == code)
                 }
-                #expect(coding.system == nil)
-                #expect(coding.code?.value?.string == code)
+            }
+        }
+    }
+
+    /// A typed code selects only a choice with that code: one of different codings, or one no choice has, selects no other
+    /// answer through an id with its characters, so a condition on it stays unknown and the export refuses it; the same
+    /// coding listed again selects its first choice.
+    @Test(arguments: ["shared", "absent", "repeated"])
+    func aTypedCodeSelectsNoOtherAnswer(kind: String) throws {
+        let escaped = Choice("50%", "Half")
+        let choices = switch kind {
+        case "shared": [escaped, Choice("50%25", "A", system: URL(string: "urn:a")), Choice("50%25", "B", system: URL(string: "urn:b"))]
+        case "absent": [escaped]
+        default: [escaped, Choice("50%25", "Quarter"), Choice("50%25", "Quarter again")]
+        }
+        let single = DynamicChoiceQuestion("single", "Single", choices: choices)
+        let multiple = DynamicMultiChoiceQuestion("multiple", "Multiple", choices: choices)
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/typed-codes")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Typed codes"
+        ) {
+            Section("s1") {
+                single
+                multiple
+                TextQuestion("on-single", "On single").enabledWhen(single.selected("50%25")).optional()
+                TextQuestion("on-multiple", "On multiple").enabledWhen(multiple.selected("50%25")).optional()
+            }
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses[single] = "50%25"
+        responses[multiple] = ["50%25"]
+        let tasks = questionnaire.sections.flatMap(\.tasks)
+        let gated = try ["on-single", "on-multiple"].map { id in try #require(tasks.first { $0.id == id }) }
+        if kind == "repeated" {
+            #expect(responses.responses["single"].value.choiceValue.selectedOptions == ["50%2525"])
+            #expect(responses.responses["multiple"].value.choiceValue.selectedOptions == ["50%2525"])
+            #expect(responses[single] == "50%25")
+            #expect(responses[multiple] == ["50%25"])
+            #expect(gated.allSatisfy { responses.shouldEnable(task: $0) })
+            #expect(responses.firstUndecidedItem() == nil)
+        } else {
+            #expect(responses[single] == nil)
+            #expect(responses[multiple] == nil)
+            let evaluation = responses.evaluateEnablement()
+            for id in ["on-single", "on-multiple"] {
+                let occurrence = try #require(evaluation.lookup[.init(path: .init(), taskId: id)])
+                #expect(evaluation.states[occurrence] == .unknown, "\(id)")
+            }
+            #expect(throws: FHIRResponseConversionError.self) {
+                try ModelsR4.QuestionnaireResponse(
+                    responses,
+                    status: .inProgress,
+                    renderedIn: questionnaireResponseTestLocale,
+                    authored: questionnaireResponseTestAuthoredAt,
+                    authoredTimeZone: questionnaireResponseTestTimeZone
+                )
             }
         }
     }

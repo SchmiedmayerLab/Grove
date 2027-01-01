@@ -379,8 +379,8 @@ private struct ConversionContext {
     var groupPath: [GroveQuestionnaire.Questionnaire.Task.Group] = []
     /// The linkId of the question item the current items are nested under, if any.
     var parentTaskId: String?
-    /// The linkIds of every item of the questionnaire, as written.
-    var linkIds: Set<ExactText> = []
+    /// The linkIds of every item of the questionnaire, compared as the questionnaire's check compares identifiers.
+    var linkIds: Set<String> = []
 }
 
 
@@ -410,15 +410,13 @@ extension ModelsR4.Questionnaire {
         guard let items = item, !items.isEmpty else {
             throw .emptyQuestionnaire
         }
-        var linkIds: Set<ExactText> = []
+        var linkIds: Set<String> = []
         var pending = items
         while let next = pending.popLast() {
-            if let linkId = next.linkId.value?.string {
-                linkIds.insert(ExactText(linkId))
-            }
+            linkIds.insert(next.linkId.value?.string ?? "")
             pending += next.item ?? []
         }
-        return try topLevelGroups(of: items).map { item, isSynthesized throws(GroveQuestionnaire.Questionnaire.ConversionError) in
+        return try topLevelGroups(of: items, taken: linkIds).map { item, isSynthesized throws(GroveQuestionnaire.Questionnaire.ConversionError) in
             let linkId = try item.getLinkId()
             guard item.type.value == .group else {
                 throw .other("Top-level item '\(linkId)' is not a group")
@@ -436,18 +434,14 @@ extension ModelsR4.Questionnaire {
 
     /// The top-level items, with each run of non-`group` items wrapped into a synthesized group,
     /// so that every section is backed by a group item.
+    /// `taken` holds the linkIds of every item of the questionnaire.
     private func topLevelGroups(
-        of items: [ModelsR4.QuestionnaireItem]
+        of items: [ModelsR4.QuestionnaireItem],
+        taken: Set<String>
     ) throws(ConversionError) -> [(item: ModelsR4.QuestionnaireItem, isSynthesized: Bool)] {
         var topLevelItems: [(item: ModelsR4.QuestionnaireItem, isSynthesized: Bool)] = []
         var itemsIterator = items.makeIterator()
         // A synthesized group takes an id that no item of the questionnaire has.
-        var taken: Set<String> = []
-        var pending = items
-        while let item = pending.popLast() {
-            taken.insert(item.linkId.value?.string ?? "")
-            pending += item.item ?? []
-        }
         var nextGroupIdx = 0
         while let item = itemsIterator.next() {
             guard let itemType = item.type.value else {
@@ -654,13 +648,15 @@ extension ModelsR4.QuestionnaireItem {
     }
 
     /// Whether the unconditional help beneath the item becomes its footer. The footer is exported as a help item with the
-    /// linkId `<linkId>-help`, so help stays an item when another item has that linkId.
+    /// linkId `<linkId>-help`, which the questionnaire's check reserves as it compares identifiers, also in another Unicode
+    /// normalization; so help stays an item when another item has that linkId, unless it is the help item itself, with
+    /// exactly that linkId.
     private func foldsHelp(using context: ConversionContext) -> Bool {
         guard let linkId = linkId.value?.string else {
             return false
         }
         let generated = "\(linkId)-help"
-        guard context.linkIds.contains(ExactText(generated)) else {
+        guard context.linkIds.contains(generated) else {
             return true
         }
         return item?.contains { $0.isUnconditionalHelp() && $0.linkId.value?.string.utf8.elementsEqual(generated.utf8) == true } == true

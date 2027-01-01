@@ -23,7 +23,7 @@ public protocol TypedQuestion<Answer>: QuestionnaireComponent, Hashable, Identif
     /// Stores a typed answer as a response value; public for protocol conformance.
     ///
     /// An instance method because the stored form can depend on the question: a choice
-    /// question stores the `system|code` option token its own options carry.
+    /// question stores the id of its option with the code, `system|code` or the code alone as a token.
     @_documentation(visibility: internal)
     func _storeAnswer(_ answer: Answer) -> QuestionnaireResponses.Response.Value // swiftlint:disable:this identifier_name
 }

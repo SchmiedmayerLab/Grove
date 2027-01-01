@@ -352,6 +352,14 @@ struct FHIRChoiceFeatureTests {
         ])
         let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(colliding) }
         #expect(error?.errorDescription == "Choice options 'one' and 'two' on 'c1' are written as answer options with one id")
+        // Dates written alike are one answer, whatever else their components hold.
+        var zoned = DateComponents(year: 2026, month: 1, day: 1)
+        zoned.timeZone = TimeZone(identifier: "GMT")
+        let dates = questionnaire([
+            .init(id: "d1", title: "New Year", answerValue: .date(DateComponents(year: 2026, month: 1, day: 1))),
+            .init(id: "d2", title: "New Year", answerValue: .date(zoned))
+        ])
+        #expect(try ModelsR4.Questionnaire(dates).item?.first { $0.linkId.value?.string == "c1" }?.answerOption?.count == 2)
         let repeated = questionnaire([
             .init(id: "urn:s|red", title: "Red", fhirCoding: .init(system: system, code: "red")),
             .init(id: "urn:s|red", title: "Red again", fhirCoding: .init(system: system, code: "red"))
@@ -688,7 +696,18 @@ struct FHIRChoiceFeatureTests {
         let tasks = questionnaire.sections.flatMap(\.tasks)
         #expect(tasks.map(\.id) == ["q1", "hint", "q1-help"])
         #expect(tasks.first?.footer.base.isEmpty == true)
+        let hint = try #require(tasks.first { $0.id == "hint" })
+        #expect(hint.parentTaskId == "q1")
+        guard case .instructional(let text) = hint.kind.variant else {
+            Issue.record("The help stays a display")
+            return
+        }
+        #expect(text.base == "Count every drink.")
         let fhir = try ModelsR4.Questionnaire(questionnaire)
+        let nested = try #require(fhir.item?.first { $0.linkId.value?.string == "q1" }?.item)
+        #expect(nested.map(\.linkId.value?.string) == ["hint"])
+        #expect(nested.first?.text?.value?.string == "Count every drink.")
+        #expect(nested.first?.type.value == .display)
         var linkIds: [String] = []
         var pending = fhir.item ?? []
         while let item = pending.popLast() {
@@ -697,5 +716,11 @@ struct FHIRChoiceFeatureTests {
         }
         #expect(Set(linkIds).count == linkIds.count)
         #expect(Set(linkIds) == ["q1", "hint", "q1-help"])
+        // The help item may also be written in another normalization of the footer's linkId: the check reserves that too.
+        var kelvin = question
+        kelvin.linkId = "\u{212A}".asFHIRStringPrimitive()
+        let otherKelvin = ModelsR4.QuestionnaireItem(linkId: "K-help".asFHIRStringPrimitive(), type: .init(.boolean))
+        let imported = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [kelvin, otherKelvin]), clock: questionnaireResponseTestClock)
+        #expect(imported.sections.flatMap(\.tasks).map(\.id) == ["\u{212A}", "hint", "K-help"])
     }
 }

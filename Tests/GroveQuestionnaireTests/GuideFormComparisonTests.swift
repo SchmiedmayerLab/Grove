@@ -95,8 +95,8 @@ struct GuideFormComparisonTests {
 
     /// What the form gives where it cannot hold the answers of a case as the guide states them.
     private static let exceptionResults: [String: String] = [
-        // The second answer is not held, so the first decides alone.
-        "not-equal-equal-and-indeterminate-answers-is-false": "exception: 1 of 2 answers held",
+        // The second answer is not held, so the first decides alone: a month compared with a day is unknown.
+        "not-equal-equal-and-indeterminate-answers-is-false": "exception: 1 of 2 answers held, 2026-8, unknown",
         // Without its comparator, the initial quantity equals the value and is ordered against it.
         "quantity-comparator-answer-equality-is-indeterminate": "known limit: true",
         "quantity-comparator-answer-order-is-indeterminate": "known limit: true"
@@ -233,7 +233,13 @@ struct GuideFormComparisonTests {
         }
         let answered = EnablementValue.answers(of: value, for: source, selected: selected, units: units)
         if answered.count != answers.count {
-            return .exception("\(answered.count) of \(answers.count) answers held")
+            // Which answer is held, and what the form then gives the gated item.
+            var held = ""
+            if case .date(let components) = value {
+                held = [components.year, components.month, components.day].compactMap { $0.map(String.init) }.joined(separator: "-")
+            }
+            let outcome = try outcome(in: responses).map(String.init) ?? "unknown"
+            return .exception("\(answered.count) of \(answers.count) answers held, \(held), \(outcome)")
         }
         let outcome = try outcome(in: responses)
         return outcome == entry["expected"] as? Bool ? .evaluated : .knownLimit("", outcome: outcome)

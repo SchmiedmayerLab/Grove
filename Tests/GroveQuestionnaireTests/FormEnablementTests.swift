@@ -116,8 +116,9 @@ struct FormEnablementTests {
         )
     }
 
-    /// Submits as the sheet does: the check for an undecided item, the removal of the answers of disabled questions, and the
-    /// check again. Returns how many evaluations it made.
+    /// Makes the evaluations a submission makes: the check for an undecided item, the removal of the answers of disabled
+    /// questions, and the check again. It does not stop where the sheet would, so a test of a successful submission checks
+    /// the undecided items itself. Returns how many evaluations it made.
     private static func submit(_ responses: QuestionnaireResponses) -> Int {
         let evaluations = responses.enablementCache.evaluationCount
         _ = responses.firstUndecidedItem()

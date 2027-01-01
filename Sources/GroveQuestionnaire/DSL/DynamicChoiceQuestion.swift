@@ -105,20 +105,24 @@ public struct DynamicChoiceQuestion: TypedQuestion {
         .choice(.init(selectedOptions: Set(optionIds(for: [answer]))))
     }
 
-    /// The stored option ids for answers, each a code: the id of the one declared choice with exactly that code. A code
-    /// that several choices have, such as in two systems, or that none has, is kept as it is, so the form reads it as a
-    /// token, leaves an ambiguous one's enablement unknown, and the export refuses it. The codes are indexed once.
+    /// The stored option ids for answers, each a code: the id of the first declared choice with exactly that code, when
+    /// every choice with it is the same coding, listed again. A code of different codings, such as in two systems, or of
+    /// none is kept as it is, so the form reads it as a token that names no option for certain, leaves the enablement of a
+    /// condition on it unknown, and the export refuses it; if an option has it as its id, it is kept behind a NUL
+    /// character, which no id or FHIR code contains, so that it selects no other answer. The codes are indexed once.
     func optionIds(for codes: [String]) -> [Questionnaire.Task.Kind.ChoiceConfig.Option.ID] {
+        let options = options
         var positions: [ExactText: [Int]] = [:]
         for (position, choice) in choices.enumerated() {
             positions[ExactText(choice.code), default: []].append(position)
         }
-        let options = options
+        let ids = Set(options.map { ExactText($0.id) })
         return codes.map { code in
-            guard let matching = positions[ExactText(code)], matching.count == 1 else {
-                return code
+            if let matching = positions[ExactText(code)], let first = matching.first,
+               matching.allSatisfy({ options[$0].fhirCoding == options[first].fhirCoding }) {
+                return options[first].id
             }
-            return options[matching[0]].id
+            return ids.contains(ExactText(code)) ? "\u{0}\(code)" : code
         }
     }
 

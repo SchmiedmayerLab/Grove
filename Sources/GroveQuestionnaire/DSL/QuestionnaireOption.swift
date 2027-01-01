@@ -35,7 +35,7 @@ public import Foundation
 /// ```
 @available(iOS 18, macOS 15, watchOS 11, *)
 public protocol QuestionnaireOption: RawRepresentable, CaseIterable, Hashable, Sendable where RawValue == String {
-    /// The code system every case belongs to; `nil` uses the questionnaire-local system.
+    /// The code system every case belongs to; with `nil`, each case is a coding without a system.
     static var system: URL? { get }
 
     /// The user-displayed label.
@@ -52,7 +52,7 @@ public protocol QuestionnaireOption: RawRepresentable, CaseIterable, Hashable, S
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireOption {
-    /// Leaves the options in the questionnaire-local system, so they need no external code system.
+    /// Leaves the options without a system, so they need no external code system.
     public static var system: URL? {
         nil
     }

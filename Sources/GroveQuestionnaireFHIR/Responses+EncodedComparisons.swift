@@ -12,6 +12,26 @@ import ModelsR4
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ModelsR4.QuestionnaireResponse {
+    /// Refuses a response with an answer written with its own FHIR encoding where the form reads something else: items
+    /// nested beneath it, or a condition comparing it.
+    static func refuseEncodedAnswersTheFormDoesNotRead(
+        in responses: GroveQuestionnaire.QuestionnaireResponses,
+        status: QuestionnaireResponseStatus
+    ) throws {
+        if let taskId = Self.encodedAnswerWithNestedItems(in: responses) {
+            throw FHIRResponseConversionError(
+                "The answer of '\(taskId)' is written with its own FHIR encoding, beneath which the form cannot place the items "
+                    + "nested under it, so the response cannot be \(status.rawValue)."
+            )
+        }
+        if let (owner, taskId) = Self.comparedCustomAnswer(in: responses) {
+            throw FHIRResponseConversionError(
+                "The condition of '\(owner)' compares the answer of '\(taskId)', which is written with its own FHIR encoding "
+                    + "that the form does not read, so the response cannot be \(status.rawValue)."
+            )
+        }
+    }
+
     /// The item whose condition compares a stored answer that is written with its own FHIR encoding, and that question: an
     /// answer of a question kind that encodes its answers, or a custom answer value that encodes itself. The form compares
     /// the Swift values, and the encoded answer can compare otherwise, or not at all, for the pair.
@@ -31,6 +51,24 @@ extension ModelsR4.QuestionnaireResponse {
             }
         }
         return nil
+    }
+
+    /// A question with an answer written with its own FHIR encoding, and with items beneath it: follow-up tasks, or tasks
+    /// nested under it. The encoding decides how many answers are written and which of them the nested answers go beneath,
+    /// while the form places the items beneath its own reading of the answer, so the occurrences that conditions read can
+    /// differ.
+    static func encodedAnswerWithNestedItems(in responses: GroveQuestionnaire.QuestionnaireResponses) -> String? {
+        let questionnaire = responses.questionnaire
+        let tasks = questionnaire.allTasks
+        let declared = Dictionary(tasks.lazy.map { ($0.id, $0) }) { first, _ in first }
+        let answered = answeredTasks(among: declared, in: responses.responses)
+        guard !answered.isEmpty else {
+            return nil
+        }
+        let parents = Set(tasks.compactMap { $0.parentTaskId.map(ExactText.init) })
+        return tasks.first { task in
+            answered.contains(ExactText(task.id)) && (parents.contains(ExactText(task.id)) || !questionnaire.followUpTasks(of: task).isEmpty)
+        }?.id
     }
 
     /// The declared ids of the tasks among `tasks`, keyed as the responses hold them, that have an answer written with its

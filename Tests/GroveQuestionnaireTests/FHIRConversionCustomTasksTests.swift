@@ -133,6 +133,23 @@ private struct BoundedWeight: QuestionnaireResponses.CustomResponseValueProtocol
     }
 }
 
+/// Two files, written as two FHIR attachment answers.
+private struct TwoFiles: QuestionnaireResponses.CustomResponseValueProtocolWithFHIRSupport {
+    var isEmpty = true
+
+    init() {}
+
+    init(isEmpty: Bool) {
+        self.isEmpty = isEmpty
+    }
+
+    func toFHIR(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [QuestionnaireResponseItemAnswer] {
+        ["a.pdf", "b.pdf"].map { name in
+            .init(value: .attachment(Attachment(title: name.asFHIRStringPrimitive())))
+        }
+    }
+}
+
 /// A kind whose answer writer, once armed, changes an answer of `target` while the response is built.
 private struct EditingAnswerQuestionKind: QuestionKindDefinitionWithFHIREncodingSupport {
     nonisolated(unsafe) static weak var target: QuestionnaireResponses?
@@ -633,6 +650,92 @@ struct FHIRConversionCustomTasksTests {
             return
         }
         #expect(quantity.comparator?.value == .lessThan)
+    }
+
+    /// An answer that writes itself decides how many answers the nested items occur beneath, which the form does not read,
+    /// so a completed or amended response with one is refused, and one in progress is exported.
+    @Test
+    func anAnswerThatWritesItselfWithNestedItemsRefusesTheCompletedResponse() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: URL(string: "https://example.org/fhir/Questionnaire/nested-encoded")!,
+            version: "1.0.0",
+            language: "en-US",
+            title: "Nested encoded"
+        ) {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "files", title: "Files", kind: .custom(SelfEncodedQuestionKind.self, config: .init())),
+                .init(id: "caption", title: "Caption", kind: .freeText(.init()), isOptional: true, parentTaskId: "files"),
+                .init(id: "uncaptioned", title: "Uncaptioned", kind: .boolean, isOptional: true, enabledCondition: .not(.hasResponse(taskId: "caption")))
+            ])
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["files"] = .init(value: .custom(TwoFiles(isEmpty: false)))
+        func export(status: QuestionnaireResponseStatus) throws -> ModelsR4.QuestionnaireResponse {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: status,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
+                _ = try export(status: status)
+            }
+            #expect(error?.errorDescription?.hasPrefix("The answer of 'files' is written with its own FHIR encoding") == true)
+        }
+        #expect(try export(status: .inProgress).item?.first?.answer?.count == 2)
+    }
+
+    /// A view of follow-up answers is written as the whole response it belongs to, which the completed check reads: the
+    /// answered gate keeps the section with an expression nobody can evaluate disabled in the written response as well.
+    @Test
+    func aViewOfFollowUpAnswersIsWrittenAsTheWholeResponse() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/view",
+                url: URL(string: "https://example.org/fhir/Questionnaire/view"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "View",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "entry", tasks: [
+                    .init(id: "gate", title: "Gate", kind: .boolean),
+                    .init(id: "rounds", title: "Rounds", kind: .choice(.init(
+                        options: [.init(id: "a", title: "A", fhirCoding: .init(system: URL(string: "urn:rounds"), code: "a"))],
+                        allowsMultipleSelection: false,
+                        followUpTasks: [.init(id: "detail", title: "Detail", kind: .freeText(.init()))]
+                    )))
+                ]),
+                .init(id: "later", enabledCondition: .not(.hasResponse(taskId: "gate")), tasks: [
+                    .init(id: "computed", title: "Computed", kind: .boolean, isOptional: true, enabledCondition: .expression("true"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["gate"] = .init(value: .bool(true))
+        responses.responses["rounds"] = .init(value: .choice(.init(selectedOptions: ["a"])))
+        let view = responses.view(appending: .init().appending(taskId: "rounds").appending(choiceOption: "a"))
+        view.responses["detail"] = .init(value: .string("Detail"))
+        let exported = try ModelsR4.QuestionnaireResponse(
+            view,
+            status: .completed,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        var linkIds: [String] = []
+        var pending = exported.item ?? []
+        while let item = pending.popLast() {
+            linkIds.append(item.linkId.value?.string ?? "")
+            pending += item.item ?? []
+            pending += (item.answer ?? []).flatMap { $0.item ?? [] }
+        }
+        #expect(Set(linkIds).isSuperset(of: ["gate", "rounds", "detail"]))
+        #expect(!linkIds.contains("computed"))
     }
 
     /// A kind that doesn't say how its questions are written into FHIR still can't be exported, as before.

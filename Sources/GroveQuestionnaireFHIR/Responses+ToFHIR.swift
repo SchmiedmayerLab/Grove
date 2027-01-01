@@ -122,8 +122,9 @@ extension ModelsR4.QuestionnaireResponse {
               let language = other.questionnaire.renderingLanguage(for: locale) else {
             throw ContractError.missingQuestionnaireLanguage
         }
-        // The calculated answers are settled once, for the items and for the check.
-        let settled = other.settled(status: status, authored: authored, in: authoredTimeZone)
+        // The calculated answers are settled once, for the items and for the check. A view of follow-up answers is written
+        // as the whole response it belongs to, which the check reads.
+        let settled = other.root.settled(status: status, authored: authored, in: authoredTimeZone)
         // A custom kind's encoder may change the answers while they are written; the check then reads other answers.
         let revision = settled.revision
         try self.init(
@@ -490,11 +491,6 @@ extension ModelsR4.QuestionnaireResponse {
                 "Whether item '\(item.id)' is enabled cannot be decided, so the response cannot be \(status.rawValue)."
             )
         }
-        if let (owner, taskId) = Self.comparedCustomAnswer(in: responses) {
-            throw FHIRResponseConversionError(
-                "The condition of '\(owner)' compares the answer of '\(taskId)', which is written with its own FHIR encoding "
-                    + "that the form does not read, so the response cannot be \(status.rawValue)."
-            )
-        }
+        try Self.refuseEncodedAnswersTheFormDoesNotRead(in: responses, status: status)
     }
 }
