@@ -36,6 +36,11 @@ package struct EnablementBudget: Sendable {
         initialSteps - steps
     }
 
+    /// The steps still to spend.
+    package var remainingSteps: Int {
+        steps
+    }
+
     package init(occurrences: Int = Self.maximumOccurrences, steps: Int = Self.maximumSteps) {
         self.occurrences = occurrences
         self.steps = steps

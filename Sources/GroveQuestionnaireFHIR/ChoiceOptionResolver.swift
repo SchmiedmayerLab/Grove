@@ -59,8 +59,8 @@ enum ChoiceOptionResolver {
 
         /// The option a coding selects. With a system, that is the option with the same system and code. Without one, it is
         /// the option whose coding has no system and that code, else the option without a coding with that id, or otherwise
-        /// the one option whose id or code is `code`: the id alone doesn't decide, since an option with that id may carry
-        /// another code.
+        /// the one option whose coding has that code. An option whose id is `code` while another option has it as its code
+        /// makes the code ambiguous.
         func option(system: URL?, code: String) throws -> Option? {
             if system != nil {
                 return coded[system]?[ExactText(code)].map { options[$0] }
@@ -72,7 +72,11 @@ enum ChoiceOptionResolver {
             guard candidates.count <= 1 else {
                 throw ResolutionError.ambiguousCode(code: code, optionIDs: candidates.map { options[$0].id }.sorted())
             }
-            return candidates.first.map { options[$0] }
+            // A coding states a code; an id that happens to have its characters is no evidence of it.
+            guard let position = candidates.first, options[position].fhirCoding?.code.utf8.elementsEqual(code.utf8) == true else {
+                return nil
+            }
+            return options[position]
         }
     }
 

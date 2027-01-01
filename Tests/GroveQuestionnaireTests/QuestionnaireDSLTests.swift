@@ -381,12 +381,69 @@ struct QuestionnaireDSLTests {
             #expect(responses[multiple] == ["red"])
             let evaluation = responses.evaluateEnablement()
             for gated in ["on-red", "on-many-red"] {
-                let position = try #require(evaluation.items.firstIndex { responses.enablementRules.items[$0].id == gated })
-                #expect(evaluation.states[position] == .unknown)
+                let occurrence = try #require(evaluation.lookup[.init(path: .init(), taskId: gated)])
+                #expect(evaluation.states[occurrence] == .unknown, "\(id) \(gated)")
             }
         }
         let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
         #expect(error?.errorDescription?.contains("names option 'red'") == true)
+    }
+
+    /// Choices without a system are codings without one, with the ids an import gives them, so typed access reads and
+    /// writes the codes of a questionnaire exported and imported again, also codes whose escaped form is another code.
+    @Test
+    func choicesWithoutASystemKeepTheirCodesThroughTheRoundTrip() throws {
+        let codes = ["50%", "50%25"]
+        let single = DynamicChoiceQuestion("single", "Single", choices: codes.map { Choice($0, $0) })
+        let multiple = DynamicMultiChoiceQuestion("multiple", "Multiple", choices: codes.map { Choice($0, $0) })
+        let native = GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/escaped")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Escaped"
+        ) {
+            Section("s1") {
+                single
+                multiple
+                TextQuestion("on-second", "On second").enabledWhen(single.selected(codes[1])).optional()
+            }
+        }
+        let imported = try GroveQuestionnaire.Questionnaire(ModelsR4.Questionnaire(native), clock: questionnaireResponseTestClock)
+        for questionnaire in [native, imported] {
+            let options = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "single" }.flatMap { task in
+                if case .choice(let config) = task.kind.variant { config.options } else { nil }
+            })
+            #expect(options.map(\.id) == ["50%25", "50%2525"])
+            #expect(options.map { $0.fhirCoding?.code } == codes)
+            #expect(options.allSatisfy { $0.fhirCoding != nil && $0.fhirCoding?.system == nil })
+            let onSecond = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "on-second" })
+            let responses = QuestionnaireResponses(questionnaire: questionnaire)
+            for (position, code) in codes.enumerated() {
+                responses[single] = code
+                responses[multiple] = [code]
+                #expect(responses.responses["single"].value.choiceValue.selectedOptions == [options[position].id])
+                #expect(responses[single] == code)
+                #expect(responses[multiple] == [code])
+                #expect(responses.shouldEnable(task: onSecond) == (position == 1))
+                #expect(responses.firstUndecidedItem() == nil)
+                let exported = try ModelsR4.QuestionnaireResponse(
+                    responses,
+                    status: .completed,
+                    renderedIn: questionnaireResponseTestLocale,
+                    authored: questionnaireResponseTestAuthoredAt,
+                    authoredTimeZone: questionnaireResponseTestTimeZone
+                )
+                var items = exported.item ?? []
+                items += items.flatMap { $0.item ?? [] }
+                let answer = items.first { $0.linkId.value?.string == "single" }?.answer?.first
+                guard case .coding(let coding)? = answer?.value else {
+                    Issue.record("The answer is a coding")
+                    continue
+                }
+                #expect(coding.system == nil)
+                #expect(coding.code?.value?.string == code)
+            }
+        }
     }
 
     /// A code with `|` in it is found among the declared choices as written, with a system or without one, and read

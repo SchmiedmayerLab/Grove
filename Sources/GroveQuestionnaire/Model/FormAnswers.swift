@@ -163,8 +163,8 @@ struct FormAnswers: EnablementAnswers {
         switch task.kind.variant {
         case .choice(let config):
             let choice = response.value.choiceValue
-            // The count is paid for before the tokens are visited; then each token is hashed and searched for a qualifier,
-            // each 64 bytes of it a step.
+            // The count is paid for before the tokens are visited; then each token is hashed and looked up as an id and
+            // as a code, each 64 bytes of it a step.
             try budget.spend(steps: Self.steps(reading: choice.selectedOptions.count))
             try budget.spend(steps: choice.selectedOptions.reduce(0) { $0 + $1.utf8.count / 64 })
             guard let options = form.choices[item] else {

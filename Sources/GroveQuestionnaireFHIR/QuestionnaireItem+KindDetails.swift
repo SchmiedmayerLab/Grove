@@ -255,12 +255,35 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig {
+    /// Refuses options that are written as answer options an import gives one id, such as a code with a system and its
+    /// token as a code without one, unless they are one answer listed again: the import would refuse the questionnaire.
+    private static func refuseImportedIdCollisions(
+        of written: [QuestionnaireItemAnswerOption],
+        options: [Option],
+        on taskId: GroveQuestionnaire.Questionnaire.Task.ID
+    ) throws {
+        var first: [String: Option] = [:]
+        for (answerOption, option) in zip(written, options) {
+            guard let id = answerOption.value.importedOptionId else {
+                continue
+            }
+            // The id is ASCII, so the dictionary's canonical comparison is exact.
+            if let earlier = first[id] {
+                guard earlier.fhirCoding == option.fhirCoding, earlier.answerValue == option.answerValue else {
+                    throw ExportError("Choice options '\(earlier.id)' and '\(option.id)' on '\(taskId)' are written as answer options with one id")
+                }
+            } else {
+                first[id] = option
+            }
+        }
+    }
+
     /// The `answerOption` list, each option carrying its pre-selection, by position, exclusivity and weight.
     fileprivate func answerOptions(
         preSelected: Set<Int>,
         on taskId: GroveQuestionnaire.Questionnaire.Task.ID
     ) throws -> [QuestionnaireItemAnswerOption] {
-        try options.enumerated().map { position, option in
+        let written = try options.enumerated().map { position, option in
             var answerOption = QuestionnaireItemAnswerOption(value: try option.answerOptionValue(on: taskId))
             if preSelected.contains(position) {
                 answerOption.initialSelected = FHIRPrimitive(FHIRBool(true))
@@ -283,6 +306,8 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig {
             answerOption.extension = optionExtensions.isEmpty ? nil : optionExtensions
             return answerOption
         }
+        try Self.refuseImportedIdCollisions(of: written, options: options, on: taskId)
+        return written
     }
 
     /// How the options are laid out, and how many of them may be selected.

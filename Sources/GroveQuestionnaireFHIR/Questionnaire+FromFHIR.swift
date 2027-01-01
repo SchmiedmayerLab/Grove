@@ -379,6 +379,8 @@ private struct ConversionContext {
     var groupPath: [GroveQuestionnaire.Questionnaire.Task.Group] = []
     /// The linkId of the question item the current items are nested under, if any.
     var parentTaskId: String?
+    /// The linkIds of every item of the questionnaire, as written.
+    var linkIds: Set<ExactText> = []
 }
 
 
@@ -408,6 +410,14 @@ extension ModelsR4.Questionnaire {
         guard let items = item, !items.isEmpty else {
             throw .emptyQuestionnaire
         }
+        var linkIds: Set<ExactText> = []
+        var pending = items
+        while let next = pending.popLast() {
+            if let linkId = next.linkId.value?.string {
+                linkIds.insert(ExactText(linkId))
+            }
+            pending += next.item ?? []
+        }
         return try topLevelGroups(of: items).map { item, isSynthesized throws(GroveQuestionnaire.Questionnaire.ConversionError) in
             let linkId = try item.getLinkId()
             guard item.type.value == .group else {
@@ -417,7 +427,8 @@ extension ModelsR4.Questionnaire {
                 options: options,
                 clock: clock,
                 questionnaire: self,
-                engine: engine
+                engine: engine,
+                linkIds: linkIds
             )
             return try item.toSection(using: context, isSynthesized: isSynthesized)
         }
@@ -530,7 +541,8 @@ extension ModelsR4.QuestionnaireItem {
                 questionnaire: context.questionnaire,
                 engine: context.engine,
                 groupPath: context.groupPath + [group],
-                parentTaskId: context.parentTaskId
+                parentTaskId: context.parentTaskId,
+                linkIds: context.linkIds
             )
             return try nestedItems.flatMap2 { item throws(ConversionError) in
                 try item.toTasks(using: itemContext)
@@ -568,7 +580,8 @@ extension ModelsR4.QuestionnaireItem {
         using context: ConversionContext
     ) throws(ConversionError) -> [GroveQuestionnaire.Questionnaire.Task] {
         let task = try questionTask(ofType: itemType, using: context)
-        guard itemType != .display, let nestedItems = item?.filter({ !$0.isUnconditionalHelp() }), !nestedItems.isEmpty else {
+        let foldsHelp = foldsHelp(using: context)
+        guard itemType != .display, let nestedItems = item?.filter({ !foldsHelp || !$0.isUnconditionalHelp() }), !nestedItems.isEmpty else {
             return [task]
         }
         return try [task] + nestedTasks(of: nestedItems, under: task, using: context)
@@ -619,7 +632,7 @@ extension ModelsR4.QuestionnaireItem {
         }
         // Nested help without a condition of its own is guidance for THIS question, not a standalone item;
         // surface it as the task's footer.
-        let helpItems = itemType == .display ? [] : item?.filter { $0.isUnconditionalHelp() } ?? []
+        let helpItems = itemType == .display || !foldsHelp(using: context) ? [] : item?.filter { $0.isUnconditionalHelp() } ?? []
         if !helpItems.isEmpty {
             let helpTexts = helpItems.compactMap { GroveQuestionnaire.Questionnaire.LocalizedText($0.text) }
             let footers = task.footer.base.isEmpty ? helpTexts : helpTexts + [task.footer]
@@ -638,6 +651,19 @@ extension ModelsR4.QuestionnaireItem {
             return false
         }
         return coding.system?.value?.url.absoluteString == PairRules.URL.itemControlSystem && coding.code?.value?.string == "help"
+    }
+
+    /// Whether the unconditional help beneath the item becomes its footer. The footer is exported as a help item with the
+    /// linkId `<linkId>-help`, so help stays an item when another item has that linkId.
+    private func foldsHelp(using context: ConversionContext) -> Bool {
+        guard let linkId = linkId.value?.string else {
+            return false
+        }
+        let generated = "\(linkId)-help"
+        guard context.linkIds.contains(ExactText(generated)) else {
+            return true
+        }
+        return item?.contains { $0.isUnconditionalHelp() && $0.linkId.value?.string.utf8.elementsEqual(generated.utf8) == true } == true
     }
 
     /// Whether the item is help for its question without a condition of its own. A footer is always shown with its question,
@@ -722,7 +748,8 @@ extension ModelsR4.QuestionnaireItem {
             questionnaire: context.questionnaire,
             engine: context.engine,
             groupPath: context.groupPath,
-            parentTaskId: task.id
+            parentTaskId: task.id,
+            linkIds: context.linkIds
         )
         return try items.flatMap2 { item throws(ConversionError) in
             try item.toTasks(using: itemContext)
@@ -951,6 +978,7 @@ extension ModelsR4.QuestionnaireItem {
                     func title(_ display: GroveQuestionnaire.Questionnaire.LocalizedText) -> GroveQuestionnaire.Questionnaire.LocalizedText {
                         prefix.map { .joined([$0, display], separator: " ") } ?? display
                     }
+                    let id = option.value.importedOptionId ?? ""
                     switch option.value {
                     case .coding(let coding):
                         guard let code = coding.code?.value?.string else {
@@ -958,8 +986,7 @@ extension ModelsR4.QuestionnaireItem {
                         }
                         let system = coding.system?.value?.url
                         options.append(.init(
-                            // system|code token, so identical codes from different systems stay distinct
-                            id: system.map { "\($0.absoluteString)|\(Option.token(code))" } ?? Option.token(code),
+                            id: id,
                             title: title(.init(coding.display) ?? .init(code)),
                             subtitle: "", // could supply this via an extension
                             fhirCoding: .init(system: system, code: code),
@@ -972,12 +999,12 @@ extension ModelsR4.QuestionnaireItem {
                             throw .other("Invalid string value for answer option")
                         }
                         // The base value is the answer a response stores; a translation only changes what is displayed.
-                        options.append(.init(id: "string|\(Option.token(string))", title: title(.init(string, translations: value.translations)), answerValue: .string(string)))
+                        options.append(.init(id: id, title: title(.init(string, translations: value.translations)), answerValue: .string(string)))
                     case .integer(let value):
                         guard let integer = value.value?.integer else {
                             throw .other("Invalid integer value for answer option")
                         }
-                        options.append(.init(id: "integer|\(integer)", title: title(.init("\(integer)")), answerValue: .integer(Int(integer))))
+                        options.append(.init(id: id, title: title(.init("\(integer)")), answerValue: .integer(Int(integer))))
                     case .date(let value):
                         guard let date = value.value else {
                             throw .other("Invalid date value for answer option")
@@ -987,7 +1014,7 @@ extension ModelsR4.QuestionnaireItem {
                             month: date.month.map(numericCast),
                             day: date.day.map(numericCast)
                         )
-                        options.append(.init(id: "date|\(date.description)", title: title(.init(date.description)), answerValue: .date(components)))
+                        options.append(.init(id: id, title: title(.init(date.description)), answerValue: .date(components)))
                     case .time(let value):
                         guard let time = value.value else {
                             throw .other("Invalid time value for answer option")
@@ -998,7 +1025,7 @@ extension ModelsR4.QuestionnaireItem {
                             second: time.wholeSeconds,
                             nanosecond: time.nanoseconds
                         )
-                        options.append(.init(id: "time|\(time.description)", title: title(.init(time.description)), answerValue: .time(components)))
+                        options.append(.init(id: id, title: title(.init(time.description)), answerValue: .time(components)))
                     case .reference:
                         throw .other("Unsupported choice option value: \(option.value).")
                     }

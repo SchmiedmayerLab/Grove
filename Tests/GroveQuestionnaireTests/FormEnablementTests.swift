@@ -625,10 +625,11 @@ struct FormEnablementTests {
     }
 
     /// A container removed together with an answer starts the visit again: `B` is disabled by its gate, and its removal also
-    /// removes the unused container of `rounds`, which disables `A` and `C` while `A` is answered. Visited from the start,
-    /// `A` goes first, which enables `C` again, so its answer stays.
-    @Test
-    func aContainerRemovedWithAnAnswerStartsTheVisitAgain() throws {
+    /// removes the unused container of `rounds`, or the answer of a display that is all its container holds, which disables
+    /// `A` and `C` while `A` is answered. Visited from the start, `A` goes first, which enables `C` again, so its answer
+    /// stays.
+    @Test(arguments: [false, true])
+    func aContainerRemovedWithAnAnswerStartsTheVisitAgain(holdsOnlyADisplay: Bool) throws {
         final class ContainerEngine: QuestionnaireExpressionEngine {
             func evaluateBoolean(
                 _ expression: String,
@@ -663,7 +664,7 @@ struct FormEnablementTests {
                     .init(id: "rounds", title: "", kind: .choice(.init(
                         options: [.init(id: "a", title: "A"), .init(id: "b", title: "B")],
                         allowsMultipleSelection: false,
-                        followUpTasks: [.init(id: "played", title: "", kind: .boolean)]
+                        followUpTasks: [.init(id: "played", title: "", kind: .boolean), .init(id: "heading", title: "", kind: .instructional(""))]
                     ))),
                     .init(id: "A", title: "", kind: .freeText(.init()), enabledCondition: .expression("A")),
                     .init(id: "B", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "gate")),
@@ -674,8 +675,15 @@ struct FormEnablementTests {
         questionnaire.expressionEngine = ContainerEngine()
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["rounds"] = .init(value: .choice(.init(selectedOptions: ["a"])))
-        responses.view(appending: .init().appending(taskId: "rounds").appending(choiceOption: "a")).responses["played"] = .init(value: .bool(true))
-        responses.responses["rounds"].value = .choice(.init(selectedOptions: ["b"]))
+        let container = responses.view(appending: .init().appending(taskId: "rounds").appending(choiceOption: "a"))
+        if holdsOnlyADisplay {
+            // As a restored draft can hold it: the option stays selected.
+            container.responses["heading"] = .init(value: .string("Old heading"))
+        } else {
+            container.responses["played"] = .init(value: .bool(true))
+            responses.responses["rounds"].value = .choice(.init(selectedOptions: ["b"]))
+        }
+        #expect(!responses.responses["rounds"].nestedResponses.isEmpty)
         for id in ["A", "B", "C"] {
             responses.responses[id] = .init(value: .string(id))
         }

@@ -313,7 +313,8 @@ package struct EnablementEvaluation: Sendable {
         try budget.spend()
         let itemID = placement.occurrences[index].item
         var results: [Result] = []
-        results.reserveCapacity(item.nodes.count)
+        // Each node costs a step, so no more results than the steps left are reserved.
+        results.reserveCapacity(min(item.nodes.count, budget.remainingSteps))
         for (position, node) in item.nodes.enumerated() {
             try budget.spend()
             switch node {

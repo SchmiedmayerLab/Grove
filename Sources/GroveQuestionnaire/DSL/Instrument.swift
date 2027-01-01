@@ -79,10 +79,15 @@ extension Questionnaire {
         let present = allLinkIDs
         let declaredTexts = Set(declared.map(ExactText.init))
         let presentTexts = Set(present.map(ExactText.init))
-        let missing = Set(declared.filter { !presentTexts.contains(ExactText($0)) })
+        // Each id once, by its exact characters.
+        func distinct(_ ids: [String]) -> [String] {
+            var seen: Set<ExactText> = []
+            return ids.filter { seen.insert(ExactText($0)).inserted }
+        }
+        let missing = distinct(declared.filter { !presentTexts.contains(ExactText($0)) })
         guard !missing.isEmpty else {
             return
         }
-        throw DeclarationMismatch(missing: missing.sorted(), unexpected: present.filter { !declaredTexts.contains(ExactText($0)) }.sorted())
+        throw DeclarationMismatch(missing: missing.sorted(), unexpected: distinct(present.filter { !declaredTexts.contains(ExactText($0)) }).sorted())
     }
 }

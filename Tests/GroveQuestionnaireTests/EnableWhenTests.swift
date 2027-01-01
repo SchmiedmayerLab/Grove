@@ -324,6 +324,10 @@ struct EnableWhenTests {
         #expect(try ChoiceOptionResolver.Codings(plain).option(system: nil, code: "red")?.id == "red")
         // The form's own tokens are ids.
         #expect(try ChoiceOptionResolver.position(of: "red", in: ChoiceOptionTokens(misleading), options: misleading) == 0)
+        // A coding without a system whose code is only another option's generated id selects nothing.
+        let escaped = [Option(id: "50%25", title: "Half", fhirCoding: .init(system: nil, code: "50%"))]
+        #expect(try ChoiceOptionResolver.Codings(escaped).option(system: nil, code: "50%25") == nil)
+        #expect(try ChoiceOptionResolver.Codings(escaped).option(system: nil, code: "50%")?.id == "50%25")
     }
 
     // MARK: Follow-up occurrences

@@ -96,6 +96,43 @@ private struct AnswerOnlyQuestionKind: QuestionKindDefinitionWithFHIREncodingSup
     }
 }
 
+/// A kind that says nothing about FHIR; its answers are custom values that write themselves.
+private struct SelfEncodedQuestionKind: QuestionKindDefinition {
+    static func validate(
+        response: QuestionnaireResponses.Response,
+        for config: EmptyQuestionKindConfig
+    ) -> QuestionnaireResponses.ResponseValidationResult {
+        .ok
+    }
+}
+
+/// A weight below a bound, which writes itself as a FHIR quantity with a comparator.
+private struct BoundedWeight: QuestionnaireResponses.CustomResponseValueProtocolWithFHIRSupport {
+    var kilograms: Int?
+
+    var isEmpty: Bool {
+        kilograms == nil
+    }
+
+    init() {}
+
+    init(kilograms: Int) {
+        self.kilograms = kilograms
+    }
+
+    func toFHIR(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [QuestionnaireResponseItemAnswer] {
+        [
+            .init(value: .quantity(Quantity(
+                code: "kg".asFHIRStringPrimitive(),
+                comparator: FHIRPrimitive(QuantityComparator.lessThan),
+                system: "http://unitsofmeasure.org".asFHIRURIPrimitive(),
+                unit: "kg".asFHIRStringPrimitive(),
+                value: FHIRPrimitive(FHIRDecimal(Decimal(kilograms ?? 0)))
+            )))
+        ]
+    }
+}
+
 /// A kind whose answer writer, once armed, changes an answer of `target` while the response is built.
 private struct EditingAnswerQuestionKind: QuestionKindDefinitionWithFHIREncodingSupport {
     nonisolated(unsafe) static weak var target: QuestionnaireResponses?
@@ -490,9 +527,12 @@ struct FHIRConversionCustomTasksTests {
             )
         }
         guard reference.utf8.elementsEqual("\u{e9}".utf8) else {
-            #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.differentlyWrittenReference(reference: reference, conditionOn: "tall")) {
-                _ = try validated()
+            let error = #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.self) { _ = try validated() }
+            guard case let .differentlyWrittenReference(written, owner)? = error else {
+                Issue.record("The reference is refused as written otherwise")
+                return
             }
+            #expect(written.utf8.elementsEqual(reference.utf8) && owner == "tall")
             return
         }
         let questionnaire = try validated()
@@ -549,6 +589,50 @@ struct FHIRConversionCustomTasksTests {
             #expect(error?.errorDescription?.hasPrefix("The answers changed while the response was built") == true)
         }
         try export(status: .inProgress)
+    }
+
+    /// A custom answer value that writes itself is written with its own encoding also for a kind that says nothing about
+    /// FHIR, so a condition comparing it refuses the completed and the amended response, and one in progress is exported.
+    @Test
+    func aComparisonOfASelfEncodedAnswerRefusesTheCompletedResponse() throws {
+        typealias Condition = GroveQuestionnaire.Questionnaire.Condition
+        let comparison = Condition.responseValueComparison(
+            taskId: "weight", operator: .equal, value: .quantity(value: 5, system: URL(string: "http://unitsofmeasure.org"), code: "kg")
+        )
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: URL(string: "https://example.org/fhir/Questionnaire/self-encoded")!,
+            version: "1.0.0",
+            language: "en-US",
+            title: "Self-encoded"
+        ) {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "weight", title: "Weight", kind: .custom(SelfEncodedQuestionKind.self, config: .init())),
+                .init(id: "light", title: "Light", kind: .boolean, isOptional: true, enabledCondition: comparison)
+            ])
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["weight"] = .init(value: .custom(BoundedWeight(kilograms: 5)))
+        func export(status: QuestionnaireResponseStatus) throws -> ModelsR4.QuestionnaireResponse {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: status,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
+                _ = try export(status: status)
+            }
+            #expect(error?.errorDescription?.hasPrefix("The condition of 'light' compares the answer of 'weight'") == true)
+        }
+        let exported = try export(status: .inProgress)
+        guard case .quantity(let quantity)? = exported.item?.first?.answer?.first?.value else {
+            Issue.record("The answer is written as the value writes it")
+            return
+        }
+        #expect(quantity.comparator?.value == .lessThan)
     }
 
     /// A kind that doesn't say how its questions are written into FHIR still can't be exported, as before.

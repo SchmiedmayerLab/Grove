@@ -127,9 +127,9 @@ extension Questionnaire {
         }
     }
 
-    /// Finds the top-level task with the specified id.
+    /// Finds the top-level task with the specified id, by its exact characters.
     func task(withId taskId: Task.ID) -> Task? {
-        sections.lazy.flatMap(\.tasks).first { $0.id == taskId }
+        sections.lazy.flatMap(\.tasks).first { $0.id.utf8.elementsEqual(taskId.utf8) }
     }
     
     /// Obtains the (potentially nested) task at the specified path.
@@ -148,7 +148,7 @@ extension Questionnaire {
             return nil
         }
         while let nextId = iterator.next() {
-            guard let nextTask = followUpTasks(of: current).first(where: { $0.id == nextId }) else {
+            guard let nextTask = followUpTasks(of: current).first(where: { $0.id.utf8.elementsEqual(nextId.utf8) }) else {
                 return nil
             }
             current = nextTask

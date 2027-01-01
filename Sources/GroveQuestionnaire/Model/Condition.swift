@@ -220,8 +220,9 @@ extension Questionnaire {
             ///
             /// For options created from FHIR codings, the id is `system|` followed by the code as
             /// ``Questionnaire/Task/Kind-swift.struct/ChoiceConfig/Option/token(_:)`` writes it, such as `urn:s|50%25`
-            /// for the code `50%`, or the bare code when the coding has no system, so matching honors the coding's
-            /// system per FHIR enableWhen semantics. Read the id from the option instead of writing it.
+            /// for the code `50%`, or the code as `token(_:)` writes it alone when the coding has no system, such as `50%25`,
+            /// so matching honors the coding's system per FHIR enableWhen semantics. Read the id from the option instead of
+            /// writing it.
             case SCMCOption(id: String)
             /// A coding, as a FHIR `answerCoding` states it, compared with the coding of a selected option by its system
             /// and code as written, also when no option offers it. An option without a coding has none other than its id.

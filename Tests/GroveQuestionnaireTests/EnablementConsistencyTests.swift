@@ -526,17 +526,23 @@ struct EnablementConsistencyTests {
             )
         }
         guard reference.utf8.elementsEqual("\u{e9}".utf8) else {
-            #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.differentlyWrittenReference(reference: reference, conditionOn: "shown")) {
-                _ = try validated()
+            let error = #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.self) { _ = try validated() }
+            guard case let .differentlyWrittenReference(written, owner)? = error else {
+                Issue.record("The reference is refused as written otherwise")
+                return
             }
+            #expect(written.utf8.elementsEqual(reference.utf8) && owner == "shown")
             return
         }
         let exported = try ModelsR4.Questionnaire(try validated())
-        #expect(exported.item?.last?.enableWhen?.first?.question.value?.string.utf8.elementsEqual("\u{e9}".utf8) == true)
-        guard case .coding(let coding)? = exported.item?.last?.enableWhen?.first?.answer else {
+        let conditions = try #require(exported.item?.first { $0.linkId.value?.string == "shown" }?.enableWhen)
+        #expect(conditions.count == 1)
+        #expect(conditions.first?.question.value?.string.utf8.elementsEqual("\u{e9}".utf8) == true)
+        guard case .coding(let coding)? = conditions.first?.answer else {
             Issue.record("The condition exports the option's coding")
             return
         }
+        #expect(coding.system?.value?.url.absoluteString == "urn:colors")
         #expect(coding.code?.value?.string == "red")
     }
 

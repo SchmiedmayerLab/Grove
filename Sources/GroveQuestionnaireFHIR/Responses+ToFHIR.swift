@@ -492,8 +492,8 @@ extension ModelsR4.QuestionnaireResponse {
         }
         if let (owner, taskId) = Self.comparedCustomAnswer(in: responses) {
             throw FHIRResponseConversionError(
-                "The condition of '\(owner)' compares the answer of '\(taskId)', whose question kind writes its own FHIR answer, "
-                    + "which the form does not read, so the response cannot be \(status.rawValue)."
+                "The condition of '\(owner)' compares the answer of '\(taskId)', which is written with its own FHIR encoding "
+                    + "that the form does not read, so the response cannot be \(status.rawValue)."
             )
         }
     }

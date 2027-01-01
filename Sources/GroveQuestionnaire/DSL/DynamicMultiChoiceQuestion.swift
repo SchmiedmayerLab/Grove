@@ -73,9 +73,7 @@ public struct DynamicMultiChoiceQuestion: TypedQuestion {
     }
 
     public func _storeAnswer(_ answer: Set<String>) -> QuestionnaireResponses.Response.Value { // swiftlint:disable:this identifier_name
-        let options = single.options
-        let tokens = ChoiceOptionTokens(options)
-        return .choice(.init(selectedOptions: Set(answer.map { single.optionId(for: $0, among: options, tokens: tokens) })))
+        .choice(.init(selectedOptions: Set(single.optionIds(for: Array(answer)))))
     }
 
     func makeConfig() -> Questionnaire.Task.Kind.ChoiceConfig {

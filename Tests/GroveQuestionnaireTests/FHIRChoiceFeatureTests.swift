@@ -250,34 +250,46 @@ struct FHIRChoiceFeatureTests {
     }
 
     /// Codings without a system whose codes differ only in their Unicode normalization are different options, with ids
-    /// written in ASCII, as FHIR allows such codings: a condition on one holds only for it, and the questionnaire and a
-    /// response export each code as written, without a system.
-    @Test
-    func systemlessCodesInAnotherNormalizationAreDifferentOptions() throws {
-        let codes = ["caf\u{e9}", "cafe\u{301}", "plain"]
+    /// written in ASCII, as FHIR allows such codings, in either order: the one marked as initially selected starts
+    /// selected, a condition on one is decided and holds only for it, and the questionnaire and a completed response export
+    /// each code as written, without a system.
+    @Test(arguments: [false, true])
+    func systemlessCodesInAnotherNormalizationAreDifferentOptions(isReversed: Bool) throws {
+        let decomposed = "cafe\u{301}"
+        let codes = isReversed ? ["plain", decomposed, "caf\u{e9}"] : ["caf\u{e9}", decomposed, "plain"]
         var choice = ModelsR4.QuestionnaireItem(linkId: "c1", type: FHIRPrimitive(QuestionnaireItemType.choice))
-        choice.answerOption = codes.map { QuestionnaireItemAnswerOption(value: .coding(Coding(code: $0.asFHIRStringPrimitive()))) }
+        choice.answerOption = codes.map { code in
+            var option = QuestionnaireItemAnswerOption(value: .coding(Coding(code: code.asFHIRStringPrimitive())))
+            if code.utf8.elementsEqual(decomposed.utf8) {
+                option.initialSelected = FHIRPrimitive(FHIRBool(true))
+            }
+            return option
+        }
         var gated = ModelsR4.QuestionnaireItem(linkId: "gated", type: FHIRPrimitive(QuestionnaireItemType.string))
         gated.enableWhen = [
             QuestionnaireItemEnableWhen(
-                answer: .coding(Coding(code: codes[1].asFHIRStringPrimitive())),
+                answer: .coding(Coding(code: decomposed.asFHIRStringPrimitive())),
                 operator: FHIRPrimitive(QuestionnaireItemOperator.equal),
                 question: "c1"
             )
         ]
         let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [choice, gated]), clock: questionnaireResponseTestClock)
         let options = try choiceConfig(of: questionnaire).options
-        #expect(options.map(\.id) == ["caf%C3%A9", "cafe%CC%81", "plain"])
+        #expect(options.map(\.id) == codes.map(GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option.token))
+        #expect(Set(options.map(\.id)) == ["caf%C3%A9", "cafe%CC%81", "plain"])
         #expect(options.map { $0.fhirCoding.map { Array($0.code.utf8) } } == codes.map { Array($0.utf8) })
         #expect(options.allSatisfy { $0.fhirCoding != nil && $0.fhirCoding?.system == nil })
-        let gatedTask = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "gated" })
-        for (position, option) in options.enumerated() {
+        #expect(QuestionnaireResponses(questionnaire: questionnaire).responses["c1"].value.choiceValue.selectedOptions == ["cafe%CC%81"])
+        for (option, code) in zip(options, codes) {
             let responses = QuestionnaireResponses(questionnaire: questionnaire)
             responses.responses["c1"] = .init(value: .choice(.init(selectedOptions: [option.id])))
-            #expect(responses.shouldEnable(task: gatedTask) == (position == 1), "\(option.id)")
+            let evaluation = responses.evaluateEnablement()
+            let occurrence = try #require(evaluation.lookup[.init(path: .init(), taskId: "gated")])
+            #expect(evaluation.states[occurrence] == (code.utf8.elementsEqual(decomposed.utf8) ? .enabled : .disabled), "\(option.id)")
+            #expect(responses.firstUndecidedItem() == nil)
             let exported = try ModelsR4.QuestionnaireResponse(
                 responses,
-                status: .inProgress,
+                status: .completed,
                 renderedIn: questionnaireResponseTestLocale,
                 authored: questionnaireResponseTestAuthoredAt,
                 authoredTimeZone: questionnaireResponseTestTimeZone
@@ -288,7 +300,7 @@ struct FHIRChoiceFeatureTests {
                 continue
             }
             #expect(coding.system == nil)
-            #expect(coding.code?.value?.string.utf8.elementsEqual(codes[position].utf8) == true)
+            #expect(coding.code?.value?.string.utf8.elementsEqual(code.utf8) == true)
         }
         let fhir = try ModelsR4.Questionnaire(questionnaire)
         let item = try #require(fhir.item?.first { $0.linkId.value?.string == "c1" })
@@ -299,15 +311,46 @@ struct FHIRChoiceFeatureTests {
             return Array((coding.code?.value?.string ?? "").utf8)
         }
         #expect(written == codes.map { Array($0.utf8) })
+        #expect(item.answerOption?.map { $0.initialSelected?.value?.bool == true } == codes.map { $0.utf8.elementsEqual(decomposed.utf8) })
         let condition = try #require(fhir.item?.first { $0.linkId.value?.string == "gated" }?.enableWhen?.first)
         guard case .coding(let expected) = condition.answer else {
             Issue.record("The condition compares a coding")
             return
         }
         #expect(expected.system == nil)
-        #expect(expected.code?.value?.string.utf8.elementsEqual(codes[1].utf8) == true)
+        #expect(expected.code?.value?.string.utf8.elementsEqual(decomposed.utf8) == true)
         let reimported = try GroveQuestionnaire.Questionnaire(fhir, clock: questionnaireResponseTestClock)
         #expect(try choiceConfig(of: reimported).options == options)
+    }
+
+    /// Native options whose codings an import would give one id, such as a code with a system and its `system|code` token
+    /// as a code without one, are refused by the export; one answer listed twice is written twice.
+    @Test
+    func optionsThatImportAsOneAreNotExported() throws {
+        typealias Option = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option
+        let system = try #require(URL(string: "urn:s"))
+        func questionnaire(_ options: [Option]) -> GroveQuestionnaire.Questionnaire {
+            GroveQuestionnaire.Questionnaire(
+                metadata: .init(id: "collision", url: nil, title: "Collision", explainer: ""),
+                sections: [
+                    .init(id: "section", tasks: [
+                        .init(id: "c1", title: "Pick", kind: .choice(.init(options: options, allowsMultipleSelection: false)))
+                    ])
+                ]
+            )
+        }
+        let colliding = questionnaire([
+            .init(id: "one", title: "Red", fhirCoding: .init(system: system, code: "red")),
+            .init(id: "two", title: "Red", fhirCoding: .init(system: nil, code: "urn:s|red"))
+        ])
+        let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(colliding) }
+        #expect(error?.errorDescription == "Choice options 'one' and 'two' on 'c1' are written as answer options with one id")
+        let repeated = questionnaire([
+            .init(id: "urn:s|red", title: "Red", fhirCoding: .init(system: system, code: "red")),
+            .init(id: "urn:s|red", title: "Red again", fhirCoding: .init(system: system, code: "red"))
+        ])
+        let fhir = try ModelsR4.Questionnaire(repeated)
+        #expect(fhir.item?.first { $0.linkId.value?.string == "c1" }?.answerOption?.count == 2)
     }
 
     /// A native question whose string answers differ only in their Unicode normalization, with the same title, keeps each
@@ -621,5 +664,31 @@ struct FHIRChoiceFeatureTests {
         let tasks = questionnaire.sections.flatMap(\.tasks)
         #expect(tasks.count == 1, "the help item must not become its own task")
         #expect(tasks.first?.footer.base.contains("alcoholic beverage") == true)
+    }
+
+    /// Help is kept as an item when another item has the linkId its footer would be exported with, so the questionnaire
+    /// is imported, and its export has unique linkIds.
+    @Test
+    func helpStaysAnItemWhenItsFootersLinkIdIsTaken() throws {
+        var help = ModelsR4.QuestionnaireItem(linkId: "hint".asFHIRStringPrimitive(), type: .init(.display))
+        help.text = "Count every drink.".asFHIRStringPrimitive()
+        help.extension = [itemControl("help")]
+        var question = ModelsR4.QuestionnaireItem(linkId: "q1".asFHIRStringPrimitive(), type: .init(.integer))
+        question.text = "Drinks per week?".asFHIRStringPrimitive()
+        question.item = [help]
+        let other = ModelsR4.QuestionnaireItem(linkId: "q1-help".asFHIRStringPrimitive(), type: .init(.boolean))
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [question, other]), clock: questionnaireResponseTestClock)
+        let tasks = questionnaire.sections.flatMap(\.tasks)
+        #expect(tasks.map(\.id) == ["q1", "hint", "q1-help"])
+        #expect(tasks.first?.footer.base.isEmpty == true)
+        let fhir = try ModelsR4.Questionnaire(questionnaire)
+        var linkIds: [String] = []
+        var pending = fhir.item ?? []
+        while let item = pending.popLast() {
+            linkIds.append(item.linkId.value?.string ?? "")
+            pending += item.item ?? []
+        }
+        #expect(Set(linkIds).count == linkIds.count)
+        #expect(Set(linkIds) == ["q1", "hint", "q1-help"])
     }
 }

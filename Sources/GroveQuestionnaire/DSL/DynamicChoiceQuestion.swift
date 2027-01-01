@@ -102,23 +102,24 @@ public struct DynamicChoiceQuestion: TypedQuestion {
     }
 
     public func _storeAnswer(_ answer: String) -> QuestionnaireResponses.Response.Value { // swiftlint:disable:this identifier_name
-        let options = self.options
-        return .choice(.init(selectedOptions: [optionId(for: answer, among: options, tokens: ChoiceOptionTokens(options))]))
+        .choice(.init(selectedOptions: Set(optionIds(for: [answer]))))
     }
 
-    /// The stored option id for an answer, resolved as the form resolves a token with `tokens`, those of `options`: an
-    /// option's id as it is, else the id of the one option with exactly that code. A code that several options have, such
-    /// as in two systems, names none of them and is kept as it is, so the form leaves its enablement unknown and the
-    /// export refuses it.
-    func optionId(
-        for code: String,
-        among options: [Questionnaire.Task.Kind.ChoiceConfig.Option],
-        tokens: ChoiceOptionTokens
-    ) -> Questionnaire.Task.Kind.ChoiceConfig.Option.ID {
-        guard case .option(let position) = tokens.match(code) else {
-            return code
+    /// The stored option ids for answers, each a code: the id of the one declared choice with exactly that code. A code
+    /// that several choices have, such as in two systems, or that none has, is kept as it is, so the form reads it as a
+    /// token, leaves an ambiguous one's enablement unknown, and the export refuses it. The codes are indexed once.
+    func optionIds(for codes: [String]) -> [Questionnaire.Task.Kind.ChoiceConfig.Option.ID] {
+        var positions: [ExactText: [Int]] = [:]
+        for (position, choice) in choices.enumerated() {
+            positions[ExactText(choice.code), default: []].append(position)
         }
-        return options[position].id
+        let options = options
+        return codes.map { code in
+            guard let matching = positions[ExactText(code)], matching.count == 1 else {
+                return code
+            }
+            return options[matching[0]].id
+        }
     }
 
     func makeConfig() -> Questionnaire.Task.Kind.ChoiceConfig {
@@ -141,8 +142,6 @@ public struct DynamicChoiceQuestion: TypedQuestion {
 
     /// A condition that holds while the option with the given code is selected.
     public func selected(_ code: String) -> Questionnaire.Condition {
-        let options = self.options
-        let token = optionId(for: code, among: options, tokens: ChoiceOptionTokens(options))
-        return .responseValueComparison(taskId: id, operator: .equal, value: .SCMCOption(id: token))
+        .responseValueComparison(taskId: id, operator: .equal, value: .SCMCOption(id: optionIds(for: [code])[0]))
     }
 }
