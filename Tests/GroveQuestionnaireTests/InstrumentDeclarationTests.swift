@@ -131,6 +131,24 @@ struct InstrumentDeclarationTests {
         try validate([.init(id: "a", tasks: [valid, nested])])
     }
 
+    /// The tasks of a follow-up list are not nested beneath each other, so such a questionnaire is refused with the task
+    /// named.
+    @Test
+    func nestedFollowUpTasksAreReported() throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "follow-ups", url: nil, title: "Follow-ups", explainer: "")
+        func pick(_ followUps: [Task]) -> [GroveQuestionnaire.Questionnaire.Section] {
+            let kind = Task.Kind.choice(.init(options: [.init(id: "yes", title: "Yes")], allowsMultipleSelection: false, followUpTasks: followUps))
+            return [.init(id: "a", tasks: [.init(id: "pick", title: "Pick", kind: kind)])]
+        }
+        let parent = Task(id: "parent", title: "Parent", kind: .boolean)
+        let child = Task(id: "child", title: "Child", kind: .boolean, parentTaskId: "parent")
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.nestedFollowUpTask(taskId: "child", parentId: "parent")) {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: pick([parent, child]))
+        }
+        _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: pick([parent]))
+    }
+
     /// The builders take components and nothing else, and every block has to produce one.
     /// None of these compile:
     ///

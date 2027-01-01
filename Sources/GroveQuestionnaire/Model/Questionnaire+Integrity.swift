@@ -19,6 +19,8 @@ extension Questionnaire {
         case duplicateTask(id: String)
         /// A task is nested beneath a task that is not in its list of tasks, or beneath itself through other tasks.
         case unresolvedParent(taskId: String, parentId: String)
+        /// A follow-up task is nested beneath another task of its list; the tasks of a follow-up list are not nested.
+        case nestedFollowUpTask(taskId: String, parentId: String)
 
         public var description: String {
             switch self {
@@ -30,6 +32,8 @@ extension Questionnaire {
                 "Multiple tasks for id '\(id)'"
             case let .unresolvedParent(taskId, parentId):
                 "Task '\(taskId)' is nested beneath '\(parentId)', which is not a task of its list or is nested beneath it"
+            case let .nestedFollowUpTask(taskId, parentId):
+                "Follow-up task '\(taskId)' is nested beneath '\(parentId)'; the tasks of a follow-up list are not nested"
             }
         }
     }
@@ -88,10 +92,14 @@ extension Questionnaire {
     }
 
     /// Every task nested beneath another is reached from a task of its own list that is nested beneath none, so the form
-    /// places it. The lists still to check are kept in an array, so that deep follow-up tasks cannot overflow the stack.
+    /// places it, and the tasks of a follow-up list are nested beneath none. The lists still to check are kept in an array,
+    /// so that deep follow-up tasks cannot overflow the stack.
     private func validateParents() throws(IntegrityError) {
-        var lists = sections.map(\.tasks)
-        while let tasks = lists.popLast() {
+        var lists = sections.map { (tasks: $0.tasks, isFollowUp: false) }
+        while let (tasks, isFollowUp) = lists.popLast() {
+            if isFollowUp, let nested = tasks.first(where: { $0.parentTaskId != nil }), let parentId = nested.parentTaskId {
+                throw .nestedFollowUpTask(taskId: nested.id, parentId: parentId)
+            }
             var reached = Set(tasks.lazy.filter { $0.parentTaskId == nil }.map(\.id))
             let byParent = Dictionary(grouping: tasks.filter { $0.parentTaskId != nil }) { $0.parentTaskId ?? "" }
             var pending = Array(reached)
@@ -103,7 +111,7 @@ extension Questionnaire {
             if let orphan = tasks.first(where: { !reached.contains($0.id) }), let parentId = orphan.parentTaskId {
                 throw .unresolvedParent(taskId: orphan.id, parentId: parentId)
             }
-            lists.append(contentsOf: tasks.map(\.kind.followUpTasks).filter { !$0.isEmpty })
+            lists.append(contentsOf: tasks.map(\.kind.followUpTasks).filter { !$0.isEmpty }.map { ($0, true) })
         }
     }
 }
