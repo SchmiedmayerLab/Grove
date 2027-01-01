@@ -338,8 +338,9 @@ struct FormEnablementTests {
         container("b").responses["detail"] = .init(value: .string("Detail"))
         responses.responses["summary"] = .init(value: .string("Summary"))
         #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)))
-        // The first check, the evaluation after the container went, and the check after the removal.
-        #expect(Self.submit(responses) == 3)
+        // The first check uses the evaluation made for the lookup; one follows when the container went, and one is made for
+        // the check after the removal.
+        #expect(Self.submit(responses) == 2)
         #expect(responses.responses["custom"].nestedResponses.keys.map(\.self) == [.choiceOption("a")])
         #expect(responses.responses["summary"].value == .none)
         #expect(container("a").responses["played"].value == .bool(true))
@@ -396,11 +397,139 @@ struct FormEnablementTests {
         responses.responses["rounds"].value = .choice(.init(selectedOptions: ["b"]))
         responses.responses["asked"] = .init(value: .string("Asked"))
         #expect(try responses.shouldEnable(task: Self.task("asked", in: responses)))
-        // The first check, one after the container went, one after the answer went, which the last check uses.
-        #expect(Self.submit(responses) == 3)
+        // The first check uses the evaluation made for the lookup; one follows when the container went, and one when the
+        // answer went, which the last check uses.
+        #expect(Self.submit(responses) == 2)
         #expect(responses.responses["rounds"].nestedResponses.isEmpty)
         #expect(responses.responses["asked"].value == .none)
         #expect(responses.firstUndecidedItem() == nil)
+    }
+
+    /// A container removed together with an answer starts the visit again: `B` is disabled by its gate, and its removal also
+    /// removes the unused container of `rounds`, which disables `A` and `C` while `A` is answered. Visited from the start,
+    /// `A` goes first, which enables `C` again, so its answer stays.
+    @Test
+    func aContainerRemovedWithAnAnswerStartsTheVisitAgain() throws {
+        final class ContainerEngine: QuestionnaireExpressionEngine {
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                nil
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                let hasContainer = !responses.responses["rounds"].nestedResponses.isEmpty
+                return expression == "A" ? hasContainer : hasContainer || responses.responses["A"].value == .none
+            }
+        }
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "gate", title: "", kind: .boolean),
+                    .init(id: "rounds", title: "", kind: .choice(.init(
+                        options: [.init(id: "a", title: "A"), .init(id: "b", title: "B")],
+                        allowsMultipleSelection: false,
+                        followUpTasks: [.init(id: "played", title: "", kind: .boolean)]
+                    ))),
+                    .init(id: "A", title: "", kind: .freeText(.init()), enabledCondition: .expression("A")),
+                    .init(id: "B", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "gate")),
+                    .init(id: "C", title: "", kind: .freeText(.init()), enabledCondition: .expression("C"))
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = ContainerEngine()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["rounds"] = .init(value: .choice(.init(selectedOptions: ["a"])))
+        responses.view(appending: .init().appending(taskId: "rounds").appending(choiceOption: "a")).responses["played"] = .init(value: .bool(true))
+        responses.responses["rounds"].value = .choice(.init(selectedOptions: ["b"]))
+        for id in ["A", "B", "C"] {
+            responses.responses[id] = .init(value: .string(id))
+        }
+        #expect(try responses.shouldEnable(task: Self.task("C", in: responses)))
+        _ = Self.submit(responses)
+        #expect(responses.responses["rounds"].nestedResponses.isEmpty)
+        #expect(responses.responses["A"].value == .none)
+        #expect(responses.responses["B"].value == .none)
+        #expect(responses.responses["C"].value == .string("C"))
+        #expect(responses.firstUndecidedItem() == nil)
+    }
+
+    /// The evaluation made while removing answers is kept only for the answers it evaluated: removing `P` and its follow-up
+    /// makes the calculated `F` true, which enables `after`. The evaluation that still read the old `F` is not kept.
+    @Test
+    func aCalculatedAnswerThatChangesWithTheRemovalIsEvaluatedAgain() throws {
+        final class AbsenceEngine: QuestionnaireExpressionEngine {
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                .bool(responses.responses["P"].value == .none)
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                nil
+            }
+        }
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "gate", title: "", kind: .boolean),
+                    .init(
+                        id: "P",
+                        title: "",
+                        kind: .choice(.init(
+                            options: [.init(id: "yes", title: "Yes")],
+                            allowsMultipleSelection: false,
+                            followUpTasks: [.init(id: "detail", title: "", kind: .freeText(.init()))]
+                        )),
+                        enabledCondition: .hasResponse(taskId: "gate")
+                    ),
+                    .init(id: "F", title: "", kind: .boolean, calculatedExpression: "P.empty()"),
+                    .init(id: "after", title: "", kind: .freeText(.init()), enabledCondition: .responseValueComparison(
+                        taskId: "F", operator: .equal, value: .bool(true)
+                    ))
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = AbsenceEngine()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["P"] = .init(value: .choice(.init(selectedOptions: ["yes"])))
+        responses.view(appending: .init().appending(taskId: "P").appending(choiceOption: "yes")).responses["detail"] = .init(value: .string("Detail"))
+        #expect(responses.responses["F"].value == .bool(false))
+        #expect(try !responses.shouldEnable(task: Self.task("after", in: responses)))
+        _ = Self.submit(responses)
+        #expect(responses.responses["P"].value == .none)
+        #expect(responses.responses["F"].value == .bool(true))
+        #expect(try responses.shouldEnable(task: Self.task("after", in: responses)))
     }
 
     // MARK: Completed export

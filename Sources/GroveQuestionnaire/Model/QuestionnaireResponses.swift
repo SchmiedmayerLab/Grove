@@ -66,6 +66,11 @@ public final class QuestionnaireResponses: Identifiable {
         // periphery:ignore - read by synthesized Equatable to distinguish response roots
         private let rootInstanceId = UUID()
         fileprivate var number = 0
+
+        /// Whether this revision is the one that directly follows `other` of the same root.
+        package func isSuccessor(of other: Self) -> Bool {
+            rootInstanceId == other.rootInstanceId && number == other.number + 1
+        }
     }
 
     /// An id identifying this responses instance
