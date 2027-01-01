@@ -479,5 +479,11 @@ extension ModelsR4.QuestionnaireResponse {
                 "Whether item '\(item.id)' is enabled cannot be decided, so the response cannot be \(status.rawValue)."
             )
         }
+        if let (owner, taskId) = Self.comparedCustomAnswer(in: responses) {
+            throw FHIRResponseConversionError(
+                "The condition of '\(owner)' compares the answer of '\(taskId)', whose question kind writes its own FHIR answer, "
+                    + "which the form does not read, so the response cannot be \(status.rawValue)."
+            )
+        }
     }
 }
