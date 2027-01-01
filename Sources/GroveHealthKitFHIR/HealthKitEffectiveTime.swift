@@ -8,6 +8,7 @@
 
 #if canImport(HealthKit)
 
+import FHIRModelsExtensions
 import Foundation
 import GroveFHIRContract
 import ModelsR4
@@ -131,7 +132,7 @@ enum HealthKitEffectiveTime {
     /// An ECG instant: `date` plus an exact Decimal offset, at the fixed offset the zone has at that instant.
     ///
     /// The seconds stay exact Decimals — adding the offset through `Date` would round a second time and can
-    /// break SampledData's period arithmetic — and print trimmed (`00.25`). No `timezone` extension is
+    /// break SampledData's period arithmetic — and print trimmed (`00.25`), to 15 fraction digits. No `timezone` extension is
     /// added; a fixed-offset zone keeps the second occurrence of a repeated DST hour from printing as the first.
     /// Zone offsets change only on whole seconds, so the instant's whole second has its offset. An offset no FHIR
     /// date-time states is refused like an unstatable year, never truncated to minutes, which would shift the time.
@@ -167,7 +168,7 @@ enum HealthKitEffectiveTime {
         }
         return DateTime(
             date: FHIRDate(year: civil.year, month: month, day: day),
-            time: FHIRTime(hour: hour, minute: minute, second: Decimal(civil.second) + fraction),
+            time: FHIRTime(hour: hour, minute: minute, second: Decimal(civil.second) + fraction).withASCIISeconds(),
             timezone: fixedZone
         )
     }

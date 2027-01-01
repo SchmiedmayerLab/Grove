@@ -157,6 +157,14 @@ struct QuestionnaireFHIRExporterTests {
         #expect(occurred.value?.description == "2026-12-01T17:32:05+02:00", "the conversion instant at the authored offset")
     }
 
+    /// FHIRModels writes the seconds of a time in the digits of the device's region, unless the time was read from text.
+    @Test("An extracted Observation is issued at the authored instant, with its seconds as text")
+    func issuedCarriesItsSecondsAsText() throws {
+        let issued = try #require(try GraphFrame.instant(from: DateTime("2027-01-15T17:00:05.25+09:00")).value)
+        #expect(issued.time.originalSecondsString == "05.25")
+        #expect(issued.description == "2027-01-15T17:00:05.25+09:00")
+    }
+
     @Test("A logical subject bundles a Patient stating only the pseudonym")
     func logicalSubjectBundlesThePseudonym() async throws {
         let exporter = try Fixtures.exporter(Fixtures.producer(subject: .logical(Fixtures.pseudonym)))

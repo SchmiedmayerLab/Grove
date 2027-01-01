@@ -19,7 +19,7 @@ import Testing
 private struct ExactInstant: Equatable, CustomStringConvertible {
     /// Year, month, day, hour and minute.
     let fields: [Int]
-    /// The seconds, exact.
+    /// The seconds, exact to the 15 fraction digits a FHIR date-time is written with.
     let second: Decimal
     /// The offset from UTC.
     let offset: Int
@@ -188,7 +188,10 @@ struct HealthKitEffectiveTimeTests {
         guard fields.count == 6, zoneOffset.isMultiple(of: 60), abs(zoneOffset) <= 50_400 else {
             return nil
         }
-        return ExactInstant(fields: Array(fields.prefix(5)), second: Decimal(fields[5]) + (exact - whole), offset: zoneOffset)
+        var second = Decimal(fields[5]) + (exact - whole)
+        var written = Decimal()
+        NSDecimalRound(&written, &second, 15, .bankers)
+        return ExactInstant(fields: Array(fields.prefix(5)), second: written, offset: zoneOffset)
     }
 
     /// `nil` when a Mobile instant whose local time Foundation can check prints the lexeme Foundation's fields state.
@@ -361,6 +364,20 @@ struct HealthKitEffectiveTimeTests {
         #expect(throws: HealthKitConversionError.ecgEvidence(.invalidSourcePeriod)) {
             try HealthKitEffectiveTime.exactDateTime(Date(timeIntervalSince1970: 253_402_297_200), offset: 0, zone: oneHourEast)
         }
+    }
+
+    /// FHIRModels writes the seconds of a time in the digits of the device's region, unless the time was read from text.
+    @Test("Date-times carry their seconds as text, so no region's digits replace them", arguments: [
+        (Decimal(0), "05"),
+        (Decimal(string: "0.25", locale: .posix), "05.25"),
+        (Decimal(string: "0.001953125", locale: .posix), "05.001953125")
+    ])
+    func secondsAreText(_ offset: Decimal?, _ seconds: String) throws {
+        let date = Date(timeIntervalSince1970: 1_800_000_005)
+        let exact = try HealthKitEffectiveTime.exactDateTime(date, offset: try #require(offset), zone: .gmt)
+        #expect(exact.time?.originalSecondsString == seconds)
+        #expect(exact.description == "2027-01-15T08:00:\(seconds)Z")
+        #expect(try HealthKitEffectiveTime.dateTime(date, zone: .gmt).value?.time?.originalSecondsString == "05")
     }
 
     @Test("Mobile date-times read back to the millisecond they state over the seeded sweep and the edge list, also before the reform")
