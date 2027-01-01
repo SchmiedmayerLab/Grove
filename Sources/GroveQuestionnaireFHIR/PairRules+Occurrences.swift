@@ -71,6 +71,7 @@ struct PairOccurrences {
             occurrences = placement.occurrences
             records = answers.records
             paths = answers.paths
+            let uncounted = try uncountedSlots(budget: &budget)
             var results: [ItemPlace: EnablementExpressionResult] = [:]
             // The instances of a repeating group in one place share its path, so its expression is evaluated once for them.
             let evaluation = try EnablementEvaluation(
@@ -84,7 +85,7 @@ struct PairOccurrences {
                 }
                 try budget.spend()
                 let key = itemPlace(of: index)
-                if let known = results[key] ?? (holdsNoAnswerItems(key, layout: layout) ? .unavailable : nil) {
+                if let known = results[key] ?? (holdsNoAnswerItems(key, uncounted: uncounted, layout: layout) ? .unavailable : nil) {
                     return known
                 }
                 var exceeded: EnablementLimit?
@@ -147,13 +148,28 @@ struct PairOccurrences {
         return path
     }
 
-    /// Whether the item lies in the one slot of a question whose answers all fail to count, where no answer holds it. Only
-    /// a display there is reported, so nothing else is evaluated.
-    private func holdsNoAnswerItems(_ key: ItemPlace, layout: PairLayout) -> Bool {
-        guard let parent = key.place.parent, key.place.answerIndex != nil else {
+    /// Whether each occurrence lies beneath the one slot of a question whose answers all fail to count, directly or within
+    /// enclosing items. An occurrence follows its parent, so one pass in order decides it, a step for each occurrence.
+    private func uncountedSlots(budget: inout EnablementBudget) throws(EnablementLimit) -> [Bool] {
+        var uncounted: [Bool] = []
+        uncounted.reserveCapacity(occurrences.count)
+        for occurrence in occurrences {
+            try budget.spend()
+            uncounted.append(occurrence.parent.map { parent in
+                uncounted[parent] || (occurrence.answerIndex != nil && records[parent].answers.isEmpty)
+            } ?? false)
+        }
+        return uncounted
+    }
+
+    /// Whether the item lies beneath the one slot of a question whose answers all fail to count, where no answer holds it.
+    /// Only a display directly in that slot is reported, so nothing else there is evaluated.
+    private func holdsNoAnswerItems(_ key: ItemPlace, uncounted: [Bool], layout: PairLayout) -> Bool {
+        guard let parent = key.place.parent else {
             return false
         }
-        return records[parent].answers.isEmpty && layout.items[key.item].type != "display"
+        let isInSlot = key.place.answerIndex != nil && records[parent].answers.isEmpty
+        return uncounted[parent] || isInSlot && layout.items[key.item].type != "display"
     }
 
     private func itemPlace(of index: Int) -> ItemPlace {

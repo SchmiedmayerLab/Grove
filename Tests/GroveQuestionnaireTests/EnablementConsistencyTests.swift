@@ -475,16 +475,18 @@ struct EnablementConsistencyTests {
     }
 
     /// An answer that does not count holds no evaluated items, so the expression of an item beneath it does not run, also
-    /// not in the one slot its question then has.
-    @Test
-    func noExpressionRunsBeneathAnAnswerThatDoesNotCount() throws {
+    /// not in the one slot its question then has, directly or within a group.
+    @Test(arguments: [false, true])
+    func noExpressionRunsBeneathAnAnswerThatDoesNotCount(isWithinGroup: Bool) throws {
         let expression: JSONObject = [
             "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression",
             "valueExpression": ["language": "text/fhirpath", "expression": "%unknown"]
         ]
         let child = Self.item("child", "string", adding: ["extension": [expression]])
-        let parent = Self.item("parent", "integer", adding: ["item": [child]])
-        let answered: JSONObject = ["linkId": "child", "answer": [["valueString": "text"]]]
+        let group = Self.item("g", "group", adding: ["item": [child]])
+        let parent = Self.item("parent", "integer", adding: ["item": [isWithinGroup ? group : child]])
+        let answer: JSONObject = ["linkId": "child", "answer": [["valueString": "text"]]]
+        let answered: JSONObject = isWithinGroup ? ["linkId": "g", "item": [answer]] : answer
         let calls = Mutex(0)
         let evaluator = PairExpressionEvaluator { _, _ in
             calls.withLock { $0 += 1 }
