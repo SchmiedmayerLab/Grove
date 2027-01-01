@@ -91,6 +91,13 @@ struct EnablementWorkTests {
             }
             return (Array(repeating: item("q", "integer"), count: 100), [["linkId": "q", "answer": [answer]]])
         },
+        // A time with a long fraction compared by many conditions with a short one.
+        WorstCase(testDescription: "long fractions", size: 2_000) { size in
+            let equal: JSONObject = ["question": "time", "operator": "=", "answerTime": "12:00:00.1"]
+            let other = item("other", "string", adding: ["enableWhen": Array(repeating: equal, count: size), "enableBehavior": "any"])
+            let time = "12:00:00." + String(repeating: "1", count: 10 * size)
+            return ([item("time", "time"), other], [["linkId": "time", "answer": [["valueTime": time]]]])
+        },
         // Many definitions of one group each look up the same item with a long linkId.
         WorstCase(testDescription: "long linkIds in duplicated groups", size: 20_000) { size in
             let linkID = String(repeating: "l", count: size)

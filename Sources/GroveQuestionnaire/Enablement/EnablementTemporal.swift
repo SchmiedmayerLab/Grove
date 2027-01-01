@@ -155,13 +155,22 @@ package struct EnablementTemporal: Equatable, Sendable {
     /// A time covers the range its digits leave open: `.5` is any time from .5 up to .6, and a time without digits the
     /// whole second. Ranges that overlap without being the same have no order, so `12:00:00` is neither before
     /// `12:00:00.5` nor equal to `12:00:00.0`.
+    ///
+    /// The digits are read until the shorter fraction ends, so the work is that of the shorter one.
     private static func order(ofFraction left: String, _ right: String) -> ComparisonResult? {
-        guard left != right else {
-            return .orderedSame
+        var (left, right) = (left.utf8.makeIterator(), right.utf8.makeIterator())
+        while true {
+            switch (left.next(), right.next()) {
+            case (nil, nil):
+                return .orderedSame
+            case (nil, _), (_, nil):
+                return nil
+            case let (leftDigit?, rightDigit?) where leftDigit != rightDigit:
+                return leftDigit < rightDigit ? .orderedAscending : .orderedDescending
+            default:
+                continue
+            }
         }
-        let common = min(left.count, right.count)
-        let (left, right) = (left.prefix(common), right.prefix(common))
-        return left == right ? nil : left < right ? .orderedAscending : .orderedDescending
     }
 
     /// The order for an inclusive bound, which takes a fraction of a second left out as zero, so that `11:30:00` lies

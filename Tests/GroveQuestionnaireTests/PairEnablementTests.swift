@@ -267,8 +267,8 @@ struct PairEnablementTests {
         let help = Self.item("help", "display", adding: ["required": true])
         let parent = Self.item("parent", "boolean", adding: Self.expression("1 | 2").merging(["item": [help]]) { $1 })
         #expect(
-            try Self.issues([parent], answers: isParentPresent ? [["linkId": "parent"]] : [])
-                == ["enableWhenEvaluation QuestionnaireResponse.item"]
+            try Self.issues([parent], answers: isParentPresent ? [["linkId": "parent"]] : []).sorted()
+                == ["enableWhenEvaluation QuestionnaireResponse.item", "expressionEvaluation QuestionnaireResponse.item"]
         )
     }
 
