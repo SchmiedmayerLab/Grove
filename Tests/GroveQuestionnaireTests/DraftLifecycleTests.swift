@@ -163,6 +163,53 @@ struct DraftLifecycleTests {
         #expect(resumed.responses["color"].nestedResponses[.choiceOption(id)]?["detail"].value == QuestionnaireResponses.Response.Value.string("Keep me"))
     }
 
+    /// Follow-up responses stored under an option's id and under its code are combined on resuming; if both answer the same
+    /// question, the draft is refused rather than losing one of the answers.
+    @Test(arguments: [false, true])
+    func followUpsUnderTheIdAndTheCodeOfAnOptionAreCombined(isConflicting: Bool) throws {
+        let id = "https://example.org/colors|red"
+        let system = try #require(URL(string: "https://example.org/colors"))
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "codes", url: nil, version: "1.0.0", title: "Codes", explainer: ""),
+            sections: [
+                .init(id: "s1", tasks: [
+                    .init(id: "color", title: "Color", kind: .choice(.init(
+                        options: [.init(id: id, title: "Red", fhirCoding: .init(system: system, code: "red"))],
+                        allowsMultipleSelection: false,
+                        followUpTasks: [
+                            .init(id: "note", title: "Note", kind: .freeText(.init())),
+                            .init(id: "detail", title: "Detail", kind: .freeText(.init()))
+                        ]
+                    )))
+                ])
+            ]
+        )
+        var byId = QuestionnaireResponses.Responses()
+        byId["note"] = QuestionnaireResponses.Response(value: .string("Note"))
+        var byCode = QuestionnaireResponses.Responses()
+        byCode[isConflicting ? "note" : "detail"] = QuestionnaireResponses.Response(value: .string("Keep me"))
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["color"] = QuestionnaireResponses.Response(
+            value: .choice(.init(selectedOptions: ["red"])),
+            nestedResponses: [
+                QuestionnaireResponses.Response.NestedResponseIdentifier.choiceOption(id): byId,
+                QuestionnaireResponses.Response.NestedResponseIdentifier.choiceOption("red"): byCode
+            ]
+        )
+        let draft = try responses.draft()
+        guard !isConflicting else {
+            #expect(throws: QuestionnaireResponses.DraftError.conflictingFollowUpResponses(optionId: id)) {
+                try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
+            }
+            return
+        }
+        let resumed = try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
+        let nested = resumed.responses["color"].nestedResponses
+        #expect(nested.keys.map(\.self) == [QuestionnaireResponses.Response.NestedResponseIdentifier.choiceOption(id)])
+        #expect(nested[.choiceOption(id)]?["note"].value == QuestionnaireResponses.Response.Value.string("Note"))
+        #expect(nested[.choiceOption(id)]?["detail"].value == QuestionnaireResponses.Response.Value.string("Keep me"))
+    }
+
     @Test
     func draftRefusesDifferentQuestionnaireVersion() throws {
         let responses = QuestionnaireResponses(questionnaire: makeQuestionnaire(version: "1.0.0"))
