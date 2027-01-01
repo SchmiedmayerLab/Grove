@@ -6,6 +6,8 @@
 // SPDX-License-Identifier: MIT
 //
 
+// swiftlint:disable file_length
+
 public import Foundation
 public import XCTest
 private import XCTestExtensions
@@ -64,21 +66,10 @@ extension QuestionnaireSheetNavigator {
     /// - ``moveSlider(to:)``
     /// - ``fieldValue``
     /// - ``datePicker``
-    /// - ``FileSource``
-    /// - ``attachFile(from:file:line:)``
+    /// - ``attachPhotoFromLibrary(file:line:)``
     /// - ``attachedFilenames``
     @MainActor
     public struct Question {
-        /// Where a file answer comes from.
-        public enum FileSource: String {
-            /// The camera.
-            case camera = "Take Photo"
-            /// The photo library.
-            case photoLibrary = "Select Photo"
-            /// The Files app.
-            case files = "Select File"
-        }
-
         /// The `linkId` the questionnaire gives this question.
         public let linkId: String
 
@@ -93,15 +84,20 @@ extension QuestionnaireSheetNavigator {
             self.linkId = linkId
         }
 
-        /// Taps a control of this question, bringing it onto the screen first.
+        /// Taps a control of this question and waits for its effect, bringing it onto the screen first.
         ///
         /// The renderer scrolls a page to the question it is asking about, so this only has work
         /// to do when a test reaches past where the participant is — in either direction: a page
         /// builds a row shortly before it shows it, so reaching a control is not touching it.
-        fileprivate func tap(_ element: XCUIElement) {
+        @discardableResult
+        fileprivate func tap(
+            _ element: XCUIElement,
+            timeout: TimeInterval = QuestionnaireSheetNavigator.defaultTimeout,
+            until hasTakenEffect: () -> Bool
+        ) -> Bool {
             navigator.waitUntilPageIsAtRest()
             navigator.scan { navigator.isReachable(element) }
-            element.tap()
+            return navigator.tap(element, timeout: timeout, until: hasTakenEffect)
         }
     }
 }
@@ -172,7 +168,7 @@ extension QuestionnaireSheetNavigator.Question {
     /// question is answered rather than fading, so a test never has to race it.
     public var blockingMark: XCUIElement {
         scrollIntoView()
-        return element.descendants(matching: .any).matching(label: "Answer this question to continue").firstMatch
+        return element.descendants(matching: .any).matching(label: QuestionnaireSheetNavigator.blockingMarkLabel).firstMatch
     }
 
     /// Whether the question is marked as a reason its page cannot continue.
@@ -235,7 +231,25 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("Question '\(linkId)' does not offer an option titled '\(title)'.", file: file, line: line)
             return
         }
-        tap(option)
+        let selected = element.buttons.matching(label: "Option: \(title), Selected").firstMatch
+        // The page moves on after a selection, so the question can be beneath the option's own questions, or gone from the
+        // page together with the option; its answer is read back then, which scrolls to it.
+        let tookEffect = tap(option, timeout: timeout) {
+            !option.exists && (selected.exists || navigator.isTitled("Follow-Up: \(title)") || !element.exists)
+        }
+        // One reading of the selected option is enough. Otherwise the follow-up sheet comes a moment after the question
+        // leaves, and the answer is only read back once the page has come to rest without it, so that reading it does not
+        // scroll a sheet on its way in.
+        if tookEffect && selected.exists {
+            return
+        }
+        navigator.waitUntilPageIsAtRest()
+        XCTAssert(
+            tookEffect && (navigator.isTitled("Follow-Up: \(title)") || isSelected(title)),
+            "Question '\(linkId)' did not select option '\(title)'.",
+            file: file,
+            line: line
+        )
     }
 
     /// Selects the option titled `title`, and answers the follow-up questions it opens.
@@ -274,12 +288,9 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("Question '\(linkId)' does not offer an option titled '\(title)'.", file: file, line: line)
             return
         }
-        tap(option)
+        let cleared = element.buttons.matching(label: "Option: \(title), Not Selected").firstMatch
         XCTAssert(
-            waitUntil(timeout: timeout) {
-                let option = self.option(title)
-                return option.exists && option.label == "Option: \(title), Not Selected"
-            },
+            tap(option, timeout: timeout) { cleared.exists },
             "Question '\(linkId)' did not clear option '\(title)'.",
             file: file,
             line: line
@@ -296,7 +307,7 @@ extension QuestionnaireSheetNavigator.Question {
         select(value ? "Yes" : "No", timeout: timeout, file: file, line: line)
     }
 
-    /// Picks `title` out of a drop-down question.
+    /// Picks `title` out of a drop-down question, unless it is already chosen.
     public func chooseFromMenu(
         _ title: String,
         timeout: TimeInterval = QuestionnaireSheetNavigator.defaultTimeout,
@@ -309,14 +320,24 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("Question '\(linkId)' has no drop-down.", file: file, line: line)
             return
         }
-        tap(dropDown)
+        // Nothing to choose, and a tap beside the menu could not be told from one on the item.
+        guard dropDown.valueIfPresent != title else {
+            return
+        }
         // The menu is presented above the questionnaire rather than inside the question's card.
         let item = app.buttons.matching(label: title).firstMatch
-        guard waitUntil(timeout: timeout, { item.exists }) else {
+        guard tap(dropDown, timeout: timeout, until: { item.exists }) else {
             XCTFail("The drop-down of question '\(linkId)' does not offer '\(title)'.", file: file, line: line)
             return
         }
-        item.tap()
+        // Closing the menu is not enough: a tap beside the item closes it too. The page moves on after a selection, so the
+        // question can be out of view.
+        XCTAssert(
+            navigator.tap(item, timeout: timeout) { !item.exists && scrollIntoView() && dropDown.valueIfPresent == title },
+            "The drop-down of question '\(linkId)' did not take '\(title)'.",
+            file: file,
+            line: line
+        )
     }
 
     /// Selects the free-text option of an open choice and writes `text` into it.
@@ -330,16 +351,15 @@ extension QuestionnaireSheetNavigator.Question {
         labelled label: String = "Other",
         file: StaticString = #filePath,
         line: UInt = #line
-    ) throws {
+    ) {
         select(label, file: file, line: line)
-        let field = element.textFields.firstMatch
+        // The search field of an autocomplete question is a text field as well.
+        let field = element.textFields["OtherAnswer"]
         guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { field.exists }) else {
             XCTFail("Selecting '\(label)' on question '\(linkId)' did not offer a field to write in.", file: file, line: line)
             return
         }
-        navigator.waitUntilPageIsAtRest()
-        try field.enter(value: text, options: .disableKeyboardDismiss)
-        navigator.dismissKeyboard()
+        enter(text, into: field, file: file, line: line)
     }
 }
 
@@ -368,7 +388,10 @@ extension QuestionnaireSheetNavigator.Question {
             navigator.waitUntilPageIsAtRest()
             navigator.scan { navigator.isReachable(row) }
             row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
-            waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { picker.exists }
+            XCTAssert(
+                waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { picker.exists },
+                "Tapping the pill of question '\(linkId)' did not open a date picker."
+            )
         }
         return picker
     }
@@ -404,22 +427,160 @@ extension QuestionnaireSheetNavigator.Question {
         return editor
     }
 
+    /// Taps `field` so that it takes what is typed, unless it does already.
+    private func focus(_ field: XCUIElement, file: StaticString, line: UInt) -> Bool {
+        let focused = NSPredicate(format: "hasKeyboardFocus == YES")
+        let isFocused = focused.evaluate(with: field) || tap(field) { focused.evaluate(with: field) }
+        XCTAssert(isFocused, "The field of question '\(linkId)' did not gain keyboard focus.", file: file, line: line)
+        return isFocused
+    }
+
     /// Writes `text` into a free-text question and lets the keyboard go afterwards.
     public func enterText(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         guard let editor = freeTextField(file: file, line: line) else {
             return
         }
+        enter(text, into: editor, file: file, line: line)
+    }
+
+    /// Taps `editor` behind the answer it holds, which focuses it with the insertion point there.
+    ///
+    /// XCTest taps a text view at the start of its text. A key such as ⌘↓ does not correct that dependably: while the
+    /// software keyboard is up, the first key of a hardware keyboard can hide it and move nothing.
+    ///
+    /// An answer too long for its field ends beneath the fold, where the tap does not reach, and a tap on a word that the
+    /// spell checker marks selects that word; what is typed or deleted then differs from what the caller expects, and the
+    /// caller fails.
+    private func focusBehindText(of editor: XCUIElement, file: StaticString, line: UInt) -> Bool {
         let focused = NSPredicate(format: "hasKeyboardFocus == YES")
-        tap(editor)
-        if !waitUntil(timeout: 2, { focused.evaluate(with: editor) }) {
-            tap(editor)
+        let action = navigator.primaryAction
+        let bar = navigator.navigationBar
+        // Low in the field, behind the last line. A tall field may reach beneath the bar with its top.
+        let corner = CGVector(dx: 0.98, dy: 0.95)
+        navigator.dismissKeyboard()
+        navigator.waitUntilPageIsAtRest()
+        let isCornerInReach = navigator.scan {
+            guard editor.exists, editor.isHittable else {
+                return false
+            }
+            let page = navigator.scrollablePage.frame
+            let tapHeight = editor.frame.minY + corner.dy * editor.frame.height
+            return tapHeight > (bar.exists ? bar.frame.maxY : page.minY) && tapHeight < min(page.maxY, action.exists ? action.frame.minY : page.maxY)
         }
-        guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { focused.evaluate(with: editor) }) else {
-            XCTFail("The free-text field for question '\(linkId)' did not gain keyboard focus.", file: file, line: line)
+        guard isCornerInReach else {
+            XCTFail("The end of the field of question '\(linkId)' cannot be brought onto the screen.", file: file, line: line)
+            return false
+        }
+        editor.coordinate(withNormalizedOffset: corner).tap()
+        let isFocused = waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { focused.evaluate(with: editor) }
+        XCTAssert(isFocused, "The field of question '\(linkId)' did not gain keyboard focus.", file: file, line: line)
+        return isFocused
+    }
+
+    /// Types `text` into `editor`, after what it holds, ends editing, and checks that the answer stays.
+    private func enter(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) {
+        guard let expected = type(text, into: editor, file: file, line: line) else {
             return
         }
-        editor.typeText(text)
-        navigator.dismissKeyboard()
+        navigator.dismissKeyboard(file: file, line: line)
+        if !editor.exists {
+            scrollIntoView()
+        }
+        // A field can write its answer anew once editing ends, as one for numbers does, and be gone for a moment meanwhile.
+        let isKept = waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent == expected }
+        XCTAssert(
+            isKept,
+            "The field of question '\(linkId)' did not keep its answer '\(expected)', it holds '\(editor.valueIfPresent ?? "nothing")'.",
+            file: file,
+            line: line
+        )
+        // An answer that reads like the placeholder reads the same once it is gone; the field is asked again.
+        guard editor.elementType == .textField, expected == editor.placeholderValue else {
+            return
+        }
+        XCTAssertEqual(focusedAnswer(of: editor, file: file, line: line), expected, "The field of question '\(linkId)' did not keep its answer.", file: file, line: line)
+        navigator.dismissKeyboard(file: file, line: line)
+    }
+
+    /// Types `text` into `editor`, after what it holds, and waits until it is all there.
+    ///
+    /// An answer that reads like the placeholder is typed in two parts, so that the first part, which is shorter, shows
+    /// that the keystrokes arrive before the last one completes the answer.
+    ///
+    /// - Returns: The whole answer that the field has to hold now, or `nil` if it does not.
+    private func type(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) -> String? {
+        guard let written = focusedAnswer(of: editor, file: file, line: line) else {
+            return nil
+        }
+        // An answer already there reads differently from the placeholder, so only an empty field needs two parts.
+        let readsLikePlaceholder = written.isEmpty && editor.elementType == .textField && text == editor.placeholderValue
+        guard !readsLikePlaceholder || text.count > 1 else {
+            XCTFail("'\(text)' is the one-character placeholder of question '\(linkId)', so nothing shows whether it was typed.", file: file, line: line)
+            return nil
+        }
+        let parts = readsLikePlaceholder ? [String(text.dropLast()), String(text.suffix(1))] : [text]
+        var expected = written
+        for part in parts {
+            editor.typeText(part)
+            expected += part
+            // The keyboard hands the text over key by key, and is not done when `typeText` returns.
+            guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent == expected }) else {
+                XCTFail(
+                    "The field of question '\(linkId)' did not take '\(text)', it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
+                    file: file,
+                    line: line
+                )
+                return nil
+            }
+        }
+        return expected
+    }
+
+    /// Focuses `editor` behind its answer and returns the answer.
+    ///
+    /// An empty text field can read as its placeholder, as one that holds the placeholder as its answer does. Such a field
+    /// is told apart by a digit typed behind the answer, which shows what precedes it, and deleted again.
+    private func focusedAnswer(of editor: XCUIElement, file: StaticString, line: UInt) -> String? {
+        var held: String?
+        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
+            held = editor.valueIfPresent
+            return held != nil
+        }
+        guard let reading = held else {
+            XCTFail("The field of question '\(linkId)' is gone.", file: file, line: line)
+            return nil
+        }
+        let placeholder = editor.elementType == .textField ? editor.placeholderValue ?? "" : ""
+        guard !placeholder.isEmpty, reading == placeholder else {
+            let isFocused = reading.isEmpty ? focus(editor, file: file, line: line) : focusBehindText(of: editor, file: file, line: line)
+            return isFocused ? reading : nil
+        }
+        guard focusBehindText(of: editor, file: file, line: line) else {
+            return nil
+        }
+        editor.typeText("0")
+        var answer: String?
+        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
+            answer = ["", placeholder].first { editor.valueIfPresent == $0 + "0" }
+            return answer != nil
+        }
+        guard let answer else {
+            // Without the digit, a deletion would take a character of the answer.
+            XCTFail("The field of question '\(linkId)' did not take a digit; it holds '\(editor.valueIfPresent ?? "nothing")'.", file: file, line: line)
+            return nil
+        }
+        // The field reads as before once the digit is gone; an empty one being edited can also read as nothing.
+        editor.typeText(XCUIKeyboardKey.delete.rawValue)
+        let readings: Set = answer.isEmpty ? ["", placeholder] : [placeholder]
+        guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent.map(readings.contains) ?? false }) else {
+            XCTFail(
+                "The field of question '\(linkId)' did not take the deletion of the digit, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
+                file: file,
+                line: line
+            )
+            return nil
+        }
+        return answer
     }
 
     /// Empties a free-text question, so that the next ``enterText(_:file:line:)`` replaces the
@@ -428,36 +589,59 @@ extension QuestionnaireSheetNavigator.Question {
     /// Selecting the answer and deleting the selection takes a hardware keyboard the simulator
     /// may not have, and quietly deleted a single character when it did not; both editors are
     /// emptied a keystroke per character instead.
-    public func clearText(file: StaticString = #filePath, line: UInt = #line) throws {
-        guard let editor = freeTextField(file: file, line: line) else {
+    public func clearText(file: StaticString = #filePath, line: UInt = #line) {
+        guard let editor = freeTextField(file: file, line: line), let answer = focusedAnswer(of: editor, file: file, line: line) else {
             return
         }
-        if editor.elementType == .textField {
-            navigator.waitUntilPageIsAtRest()
-            try editor.clear(options: .disableKeyboardDismiss)
-        } else {
-            // A text view is not a text field, so it has no `textFieldValue`; its answer is its value.
-            tap(editor)
-            let written = (editor.value as? String) ?? ""
-            editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: written.count))
+        // An empty text field reads as nothing or as its placeholder, as an answer that is only partly deleted can when
+        // the placeholder begins it. Such an answer is deleted down to a shorter part of the placeholder first.
+        let placeholder = editor.elementType == .textField ? editor.placeholderValue ?? "" : ""
+        let empty: Set = ["", placeholder]
+        var steps = [(deletions: answer.count, readings: empty)]
+        if !placeholder.isEmpty, answer.hasPrefix(placeholder) {
+            guard placeholder.count > 1 else {
+                XCTFail("The answer of question '\(linkId)' begins with its one-character placeholder, so nothing shows whether it was deleted.", file: file, line: line)
+                return
+            }
+            steps = [(answer.count - placeholder.count + 1, [String(placeholder.dropLast())]), (placeholder.count - 1, empty)]
+        }
+        for step in steps where step.deletions > 0 {
+            editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: step.deletions))
+            guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { editor.valueIfPresent.map(step.readings.contains) == true }) else {
+                XCTFail(
+                    "The free-text field for question '\(linkId)' was not emptied, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
+                    file: file,
+                    line: line
+                )
+                return
+            }
         }
         navigator.dismissKeyboard()
+        let isEmptied = waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
+            editor.valueIfPresent.map(empty.contains) ?? false
+        }
+        XCTAssert(
+            isEmptied,
+            "The free-text field for question '\(linkId)' did not stay empty, it holds '\(editor.valueIfPresent ?? "nothing")'.",
+            file: file,
+            line: line
+        )
     }
 
     /// Enters `value` into a numeric question that is drawn as a field.
-    public func enterNumber(_ value: Double, file: StaticString = #filePath, line: UInt = #line) throws {
+    public func enterNumber(_ value: Double, file: StaticString = #filePath, line: UInt = #line) {
         scrollIntoView()
         let field = element.textFields.firstMatch
         guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { field.exists }) else {
             XCTFail("Question '\(linkId)' has no numeric field.", file: file, line: line)
             return
         }
-        navigator.waitUntilPageIsAtRest()
-        try field.enter(
-            value: NumberFormatter.localizedString(from: NSNumber(value: value), number: .decimal),
-            options: .disableKeyboardDismiss
-        )
-        navigator.dismissKeyboard()
+        // Written as the field itself writes a number.
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
+        formatter.maximumFractionDigits = 10
+        enter(formatter.string(from: NSNumber(value: value)) ?? "\(value)", into: field, file: file, line: line)
     }
 
     /// Moves a numeric question that is drawn as a slider, where 0 is its minimum and 1 its maximum.
@@ -467,31 +651,46 @@ extension QuestionnaireSheetNavigator.Question {
         element.sliders.firstMatch.adjust(toNormalizedSliderPosition: position)
     }
 
-    /// Opens the question's file picker and takes the answer from `source`.
-    public func attachFile(from source: FileSource, file: StaticString = #filePath, line: UInt = #line) {
+    /// Opens the question's file picker and chooses `Select Photo`, which has to present the photo library.
+    ///
+    /// The camera and the Files app are not offered here: no test uses them, and nothing on screen is checked for them.
+    public func attachPhotoFromLibrary(file: StaticString = #filePath, line: UInt = #line) {
         scrollIntoView()
-        tap(element.buttons["FilePickerButton"])
-        let option = app.buttons.matching(label: source.rawValue).firstMatch
+        let button = element.buttons["FilePickerButton"]
+        let option = app.buttons.matching(label: "Select Photo").firstMatch
         // The menu item exists from the moment the menu opens, but its label takes a moment to settle.
-        guard waitUntil(timeout: 2, { option.exists }) else {
-            XCTFail("The file picker of question '\(linkId)' does not offer '\(source.rawValue)'.", file: file, line: line)
+        guard tap(button, until: { option.exists }) else {
+            XCTFail("The file picker of question '\(linkId)' does not offer 'Select Photo'.", file: file, line: line)
             return
         }
-        option.tap()
+        XCTAssert(
+            navigator.tap(option) { !option.exists && app.otherElements["Photos"].exists },
+            "Tapping 'Select Photo' did not present the photo library.",
+            file: file,
+            line: line
+        )
     }
 }
 
 
 extension QuestionnaireSheetNavigator {
-    /// Taps the navigation bar, the one spot never under a field or the keyboard, and falls back to the
-    /// keyboard's own dismissal.
-    public func dismissKeyboard() {
-        guard app.keyboards.firstMatch.exists else {
+    /// Ends editing with a tap on the navigation bar, the one spot never under a field or the keyboard.
+    ///
+    /// A field can be edited without a keyboard on screen: while the keyboard is on its way, or with a hardware keyboard.
+    public func dismissKeyboard(file: StaticString = #filePath, line: UInt = #line) {
+        let focused = NSPredicate(format: "hasKeyboardFocus == YES")
+        let isEditing = {
+            app.keyboards.firstMatch.exists || [app.textFields, app.textViews].contains { $0.matching(focused).firstMatch.exists }
+        }
+        guard isEditing() else {
             return
         }
         navigationBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        if !waitUntil(timeout: 2, { !app.keyboards.firstMatch.exists }) {
-            app.dismissKeyboard()
-        }
+        XCTAssert(
+            waitUntil(timeout: Self.defaultTimeout) { !isEditing() },
+            "A tap on the navigation bar did not end editing.",
+            file: file,
+            line: line
+        )
     }
 }

@@ -46,14 +46,9 @@ final class SleepCheckInTests: TestAppUITests, @unchecked Sendable {
     func testTypedOptionFollowUp() {
         launchAndStartSleepCheckIn()
         questionnaire.question("sleep-trouble").answer(false)
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "evening-drink")
 
-        XCTAssert(questionnaire.question("evening-drink").waitUntilAsked())
-        // The first page's intro is still in the tree while this one is pushed, and reading the label of an
-        // identifier two elements share fails the test; so wait for the push to leave one, then read it.
-        let intros = app.staticTexts.matching(identifier: "SectionIntro")
-        XCTAssert(waitUntil(timeout: 10) { intros.count == 1 && intros.firstMatch.label == "Evening Habits" })
-        XCTAssertEqual(questionnaire.sectionIntro.label, "Evening Habits")
+        XCTAssert(waitForSectionIntro { $0 == "Evening Habits" })
         XCTAssertFalse(questionnaire.question("drink-details").isAsked)
 
         questionnaire.question("evening-drink").select("Something caffeinated")
@@ -77,12 +72,11 @@ final class SleepCheckInTests: TestAppUITests, @unchecked Sendable {
 
         // The advisory is gated on the score, so its presence is the score being read back.
         XCTAssert(questionnaire.question("advisory").waitUntilAsked())
-        XCTAssertEqual(questionnaire.question("sleep-score").fieldValue, "6")
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("sleep-score").fieldValue == "6" })
 
-        questionnaire.advance()
-        XCTAssert(questionnaire.question("evening-drink").waitUntilAsked())
+        questionnaire.advance(toQuestion: "evening-drink")
         questionnaire.question("evening-drink").select("Nothing")
-        try questionnaire.question("screen-minutes").enterNumber(30)
+        questionnaire.question("screen-minutes").enterNumber(30)
 
         questionnaire.submit()
         XCTAssert(questionnaire.waitUntilAtCompletionPage())

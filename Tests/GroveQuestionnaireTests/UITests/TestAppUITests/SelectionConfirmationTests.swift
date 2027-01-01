@@ -8,7 +8,7 @@
 
 import XCTest
 import XCTestExtensions
-import XCTGroveQuestionnaire
+@_spi(TestingSupport) import XCTGroveQuestionnaire
 
 
 /// Covers the beat between answering a question and the page moving on to the next one.
@@ -45,13 +45,17 @@ final class SelectionConfirmationTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.question("1.1").waitUntilAsked())
         let answered = questionnaire.question("1.1").element
         let before = answered.frame.minY
-        questionnaire.question("1.1").select("Confused")
+        // A plain tap: the navigator's `select` reads the answer back, which can scroll the page itself.
+        let option = answered.buttons["Option: Confused, Not Selected"]
+        XCTAssert(questionnaire.tap(option) { !option.exists })
         let deadline = Date().addingTimeInterval(5)
         var movedOn = false
         repeat {
-            movedOn = !answered.exists || answered.frame.minY < before - 20
+            // One snapshot per check: the question can leave between two separate queries.
+            movedOn = (try? answered.snapshot()).map { $0.frame.minY < before - 20 } ?? true
         } while !movedOn && Date() < deadline
         XCTAssert(movedOn, "An answer to a single-choice question has to move the page on even when nothing animates.")
+        XCTAssert(questionnaire.question("1.1").isSelected("Confused"))
     }
 
     /// Clearing an answer is not progress, so it leaves the participant on the question they cleared.

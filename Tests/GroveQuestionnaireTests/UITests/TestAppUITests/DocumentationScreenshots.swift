@@ -7,12 +7,18 @@
 //
 
 import XCTest
-import XCTGroveQuestionnaire
+import XCTestExtensions
+@_spi(TestingSupport) import XCTGroveQuestionnaire
 
 // documentation-screenshots: copy Overview Sources/Grove/Grove.docc/Resources/Questionnaire.png
 
 /// Walks the Heart Check-In, the Sleep Check-In and the question kinds to the states the documentation shows; run through `Scripts/documentation-screenshots.sh`.
 final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
+    /// The name of the morning in the simulator's locale, such as `AM` in English (US) and `am` in English (Australia).
+    private static var morning: String {
+        DateFormatter().amSymbol
+    }
+
     override func setUpWithError() throws {
         // The walk needs the app the script launched and the states it prepared; a plain test run skips it.
         try XCTSkipUnless(
@@ -49,7 +55,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         questionnaire.question("falling-asleep").select("Some nights")
         questionnaire.question("waking-up").select("Most nights")
         // One question is still open, so the action marks it rather than moving on.
-        questionnaire.tapPrimaryAction()
+        questionnaire.tapPrimaryAction { questionnaire.question("daytime-tiredness").blockingMark.exists }
         sleep(1)
         capture("Validation")
         questionnaire.question("daytime-tiredness").select("Every day")
@@ -69,29 +75,28 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         questionnaire.dismissKeyboard()
         sleep(1)
         capture("TextAndChoice")
-        questionnaire.tapPrimaryAction()
-        XCTAssert(questionnaire.question("day").waitUntilAsked())
+        questionnaire.tapPrimaryAction { questionnaire.question("day").isAsked }
         // Opening a pill answers it with today or now; the times are then turned to a morning.
         _ = questionnaire.question("day").datePicker
         closePopover()
-        turn(questionnaire.question("moment").datePicker, to: ["7", "30", "AM"])
+        turn(questionnaire.question("moment").datePicker, toHour: "7", minute: "30")
         closePopover()
+        XCTAssert(waitUntil(timeout: 10) { self.isAnswer(of: "moment", morningTime: "7:30") })
         let calendar = questionnaire.question("day-and-moment").datePicker
         // The calendar keeps its time behind a button; tapping it brings the wheels out.
         let time = calendar.buttons.matching(NSPredicate(format: "label CONTAINS ':'")).firstMatch
-        if time.waitForExistence(timeout: 2) {
-            time.tap()
-            turn(calendar, to: ["7", "45", "AM"])
-        }
+        XCTAssert(time.waitForExistence(timeout: 10))
+        time.tap()
+        turn(calendar, toHour: "7", minute: "45")
         closePopover()
+        XCTAssert(waitUntil(timeout: 10) { self.isAnswer(of: "day-and-moment", morningTime: "7:45") })
         sleep(1)
         capture("DatesAndTimes")
-        questionnaire.tapPrimaryAction()
-        XCTAssert(questionnaire.question("rating").waitUntilAsked())
+        questionnaire.tapPrimaryAction { questionnaire.question("rating").isAsked }
         questionnaire.question("rating").moveSlider(to: 0.7)
-        try questionnaire.question("decimal").enterNumber(3.5)
-        try questionnaire.question("count").enterNumber(8)
-        try questionnaire.question("acceleration").enterNumber(9.8)
+        questionnaire.question("decimal").enterNumber(3.5)
+        questionnaire.question("count").enterNumber(8)
+        questionnaire.question("acceleration").enterNumber(9.8)
         sleep(1)
         capture("Numbers")
         questionnaire.closeDiscardingAnswers()
@@ -104,19 +109,24 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         app.descendants(matching: .any)["OpenImageAnnotationEditor"].firstMatch.tap()
         let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
         XCTAssert(canvas.waitForExistence(timeout: 5))
-        app.descendants(matching: .any)["AnnotationRegion:Pain"].firstMatch.tap()
-        // A cross over the left knee.
+        // The canvas takes strokes once the editor has selected a region to draw.
+        let region = app.buttons["AnnotationRegion:Pain"]
+        XCTAssert(waitUntil(timeout: 10) { region.exists && region.isSelected })
+        XCTAssert(canvas.waitUntilSettled(timeout: 10))
+        // One stroke over the left knee: Undo shows that it was recorded, which it could not tell for each of several.
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.45))
             .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.55)))
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.45))
-            .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.55)))
+        // PencilKit reports a stroke late on a slow simulator.
+        let undo = app.buttons["Undo"]
+        XCTAssert(waitUntil(timeout: 20) { app.buttons["Done"].exists && undo.exists && undo.isEnabled })
         sleep(1)
         capture("AnnotateImage")
-        app.buttons["Done"].firstMatch.tap()
+        XCTAssert(questionnaire.tap(app.buttons["Done"].firstMatch) { !canvas.exists })
         questionnaire.closeDiscardingAnswers()
         startExample("Stopwatch")
         XCTAssert(questionnaire.question("t0").waitUntilAsked())
-        app.buttons["StopwatchToggle"].firstMatch.tap()
+        let toggle = app.buttons["StopwatchToggle"].firstMatch
+        XCTAssert(questionnaire.tap(toggle) { toggle.label == "Stop" })
         sleep(3)
         capture("CustomKind")
     }
@@ -125,23 +135,40 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
     @MainActor
     private func closePopover() {
         // A compact date picker can leave its calendar up behind the time wheels; one tap outside closes only the top.
-        let dismissRegion = app.otherElements["PopoverDismissRegion"].firstMatch
-        var attempts = 0
-        repeat {
-            app.navigationBars.firstMatch.tap()
-            sleep(1)
-            attempts += 1
-        } while dismissRegion.exists && attempts < 3
+        // Each layer holds one picker, and the page itself has none.
+        let pickers = app.datePickers
+        XCTAssert(pickers.firstMatch.waitForExistence(timeout: 10))
+        while pickers.firstMatch.exists {
+            let layers = pickers.count
+            XCTAssert(
+                questionnaire.tap(app.navigationBars.firstMatch) { pickers.count < layers },
+                "A tap outside closed no layer of the popover."
+            )
+        }
     }
 
-    /// Turns a wheel picker's wheels to `values`, one per wheel, as far as it has wheels.
+    /// Turns a time picker's wheels to a morning time.
+    ///
+    /// The documentation shows a 12-hour clock, as English (US) has: a wheel for the hour, the minute and AM or PM.
+    /// `Scripts/documentation-screenshots.sh` sets its simulators to English (US); on a simulator whose locale has a
+    /// 24-hour clock the walk fails.
     @MainActor
-    private func turn(_ picker: XCUIElement, to values: [String]) {
+    private func turn(_ picker: XCUIElement, toHour hour: String, minute: String) {
         let wheels = picker.pickerWheels
-        _ = wheels.firstMatch.waitForExistence(timeout: 2)
-        for (index, value) in values.enumerated() where index < wheels.count {
+        guard waitUntil(timeout: 10, { wheels.count == 3 }) else {
+            XCTFail("The walk needs a 12-hour clock, with a wheel for the hour, the minute and AM or PM.")
+            return
+        }
+        for (index, value) in [hour, minute, Self.morning].enumerated() {
             wheels.element(boundBy: index).adjust(toPickerWheelValue: value)
         }
+    }
+
+    /// Whether a date or time question's pill shows `time` in the morning; a pill that is gone for a moment shows nothing.
+    @MainActor
+    private func isAnswer(of linkId: String, morningTime time: String) -> Bool {
+        let pill = (try? questionnaire.question(linkId).element.buttons.firstMatch.snapshot())?.value as? String ?? ""
+        return pill.contains(time) && pill.contains(Self.morning)
     }
 
     /// Announces a state worth a picture; `Scripts/documentation-screenshots.sh` shoots the simulator on this line.

@@ -8,7 +8,7 @@
 
 import XCTest
 import XCTestExtensions
-import XCTGroveQuestionnaire
+@_spi(TestingSupport) import XCTGroveQuestionnaire
 
 
 /// Covers what happens when the app cannot accept the answers it was handed.
@@ -24,11 +24,11 @@ final class FailedSubmissionTests: TestAppUITests, @unchecked Sendable {
 
         questionnaire.question("flavour").select("Mango")
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
-        questionnaire.tapPrimaryAction()
-
+        // Tapped once only: a second submission could report what the first one did not.
+        // A submission the app refused has to be reported.
         let alert = app.alerts.firstMatch
-        XCTAssert(waitUntil(timeout: 10) { alert.exists }, "A submission the app refused has to be reported.")
-        alert.buttons.firstMatch.tap()
+        questionnaire.tapPrimaryAction { alert.exists }
+        XCTAssert(questionnaire.tap(alert.buttons.firstMatch) { !alert.exists })
 
         XCTAssertFalse(questionnaire.waitUntilDismissed(timeout: 2), "The questionnaire should still be open.")
         XCTAssert(

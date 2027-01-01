@@ -8,7 +8,7 @@
 
 import XCTest
 import XCTestExtensions
-import XCTGroveQuestionnaire
+@_spi(TestingSupport) import XCTGroveQuestionnaire
 
 
 /// The one button floating over the foot of a section page: where it sits, what it says, and what
@@ -30,7 +30,7 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         XCTAssertEqual(questionnaire.offeredAction, .continue)
 
         // answering "No" empties the middle page, so the next one is the last
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "thank-you")
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["All Done!"].exists })
         XCTAssert(questionnaire.waitUntilOffering(.submit))
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
@@ -51,7 +51,7 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
 
         let seen = questionnaire.visibleText
         questionnaire.scrollDown()
-        XCTAssertNotEqual(questionnaire.visibleText, seen)
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.visibleText != seen })
         XCTAssertEqual(button.frame, restingFrame)
     }
 
@@ -66,16 +66,14 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         let button = questionnaire.primaryAction
         let restingFrame = button.frame
 
-        field.tap()
+        XCTAssert(questionnaire.tap(field) { field.hasKeyboardFocus })
         let keyboard = app.keyboards.firstMatch
-        let screenBottom = app.windows.firstMatch.frame.maxY
-        // With a hardware keyboard attached, the software one is parked below the screen.
-        guard waitUntil(timeout: 3, { keyboard.exists && keyboard.frame.minY < screenBottom }) else {
-            throw XCTSkip("A hardware keyboard is attached; there is no keyboard to cover the button.")
+        guard try waitForSoftwareKeyboard() else {
+            return
         }
         XCTAssert(waitUntil(timeout: 3) { keyboard.frame.minY < restingFrame.minY }, "the keyboard covers the button")
         XCTAssertEqual(button.frame, restingFrame, "which stays where it was")
-        XCTAssert(questionnaire.question("t1").element.isHittable, "the next question shows above the keyboard")
+        XCTAssert(waitUntil(timeout: 3) { questionnaire.question("t1").element.isHittable }, "the next question shows above the keyboard")
 
         questionnaire.dismissKeyboard()
         XCTAssert(waitUntil(timeout: 3) { button.isHittable })
@@ -93,10 +91,10 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         questionnaire.submit()
 
         XCTAssert(questionnaire.waitUntilAtCompletionPage())
-        XCTAssertEqual(questionnaire.offeredAction, .done)
-        XCTAssertEqual(questionnaire.readiness, .ready)
+        XCTAssert(questionnaire.waitUntilOffering(.done))
+        XCTAssert(questionnaire.waitUntilReadiness(.ready))
         // the completion page is the hand-off, so it offers no way back and no way out
-        XCTAssertFalse(questionnaire.closeButton.isHittable)
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.closeButton.isHittable })
         questionnaire.finish()
 
         XCTAssert(questionnaire.waitUntilDismissed())
@@ -134,9 +132,9 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         questionnaire.scrollDown()
         XCTAssertFalse(questionnaire.question("q1").option("Not at all").isHittable)
 
-        questionnaire.tapPrimaryAction()
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("q1").option("Not at all").isHittable })
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("q1").blockingMark.exists })
+        // The page itself has to bring the first question back; reading its mark would scroll there.
+        questionnaire.tapPrimaryAction { questionnaire.question("q1").option("Not at all").isHittable }
+        XCTAssert(questionnaire.question("q1").blockingMark.exists)
         // every question that blocks is marked, not only the one that was scrolled to
         XCTAssert(questionnaire.question("q2").isMarkedAsBlocking)
         XCTAssertFalse(questionnaire.isAtCompletionPage)
@@ -161,16 +159,13 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         launchAppAndStartExample("Cross-Section Condition", in: .modelValues)
         XCTAssert(questionnaire.question("ice-cream").waitUntilAsked())
 
-        questionnaire.tapPrimaryAction()
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("ice-cream").blockingMark.exists })
+        questionnaire.tapPrimaryAction { questionnaire.question("ice-cream").blockingMark.exists }
         questionnaire.question("ice-cream").answer(true)
         XCTAssert(waitUntil(timeout: 5) { !questionnaire.question("ice-cream").blockingMark.exists })
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "ice-cream-flavor")
 
-        XCTAssert(questionnaire.question("ice-cream-flavor").waitUntilAsked())
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
         XCTAssertFalse(questionnaire.question("ice-cream-flavor").isMarkedAsBlocking)
-        questionnaire.tapPrimaryAction()
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("ice-cream-flavor").blockingMark.exists })
+        questionnaire.tapPrimaryAction { questionnaire.question("ice-cream-flavor").blockingMark.exists }
     }
 }

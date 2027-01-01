@@ -32,7 +32,34 @@ extension XCUIElementQuery {
 }
 
 
+extension XCUIElement {
+    /// What the element holds, or `nil` while it is not there.
+    ///
+    /// Asking a missing element for its `value` fails the test, and a field can be gone for a moment while its page moves.
+    /// An empty text view has no value, which reads as an empty text here.
+    var valueIfPresent: String? {
+        guard let snapshot = try? snapshot() else {
+            return nil
+        }
+        return snapshot.value == nil ? "" : snapshot.value as? String
+    }
+
+    /// Taps the middle of the element.
+    ///
+    /// `tap()` leaves the point to XCTest. When SwiftUI lists a button's text beneath the button, as it can after the
+    /// keyboard has gone, XCTest picks a corner of the frame, which lies outside a button with round ends.
+    func tapMiddle() {
+        coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+}
+
+
 extension XCUIElementSnapshot {
+    /// The identifiers of the questions beneath this element, in order.
+    @MainActor var taskIdentifiersWithin: [String] {
+        (identifier.hasPrefix("Task:") ? [identifier] : []) + children.flatMap(\.taskIdentifiersWithin)
+    }
+
     /// This element if it is a static text, then every static text beneath it, depth first: the
     /// order in which a `staticTexts` query lists them.
     @MainActor var staticTextsWithin: [any XCUIElementSnapshot] {

@@ -8,7 +8,7 @@
 
 import XCTest
 import XCTestExtensions
-import XCTGroveQuestionnaire
+@_spi(TestingSupport) import XCTGroveQuestionnaire
 
 
 /// What a page says about itself: what names it, what heads its content, and how far along it is.
@@ -34,14 +34,18 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
         if editor.frame.maxY > action.frame.minY {
             app.swipeUp()
         }
-        editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(editor.waitUntilSettled(timeout: 5))
         let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(questionnaire.tap(editor) { editor.hasKeyboardFocus })
         let window = app.windows.firstMatch
         XCTAssertTrue(waitUntil(timeout: 5) { window.frame.height > window.frame.width })
         let portrait = window.frame
-        XCTAssertTrue(waitUntil(timeout: 5) { keyboard.exists && portrait.intersects(keyboard.frame) })
+        guard try waitForSoftwareKeyboard() else {
+            return
+        }
         app.typeText("https://example.org")
-        XCTAssertEqual(editor.value as? String, "https://example.org")
+        // The keyboard hands the text over key by key, and is not done when `typeText` returns.
+        XCTAssertTrue(waitUntil(timeout: 10) { editor.holds("https://example.org") })
 
         XCUIDevice.shared.orientation = .landscapeLeft
         let navigationBar = app.navigationBars.firstMatch
@@ -54,11 +58,13 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
         }
         XCTAssertTrue(waitUntil(timeout: 10, editorIsVisible), "The focused answer should remain above the page action.")
         app.typeText("/visit")
-        XCTAssertEqual(editor.value as? String, "https://example.org/visit")
+        XCTAssertTrue(waitUntil(timeout: 10) { editor.holds("https://example.org/visit") })
         XCTAssertTrue(
             waitUntil(timeout: 5, editorIsVisible),
             "Editor \(editor.frame) should remain between navigation \(navigationBar.frame) and action \(action.frame) while typing."
         )
+        questionnaire.dismissKeyboard()
+        XCTAssertTrue(waitUntil(timeout: 10) { editor.holds("https://example.org/visit") }, "The answer stays once editing ends.")
     }
 
     /// In a wide window the questions sit in a readable column, and the margins beside them still scroll the page.
@@ -95,9 +101,9 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
     func testAGroupsShortNameNamesTheBar() {
         startPageShapes(upTo: "morning-note")
 
-        XCTAssert(questionnaire.isTitled("Mornings"))
+        XCTAssert(questionnaire.waitUntilTitled("Mornings"))
         #if os(iOS)
-        XCTAssert(questionnaire.navigationBarShows("Page Titles"))
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.navigationBarShows("Page Titles") })
         #endif
         XCTAssert(questionnaire.showsText("Everything you do before you leave the house"))
         XCTAssertFalse(questionnaire.isTitled("Everything you do before you leave the house"))
@@ -110,7 +116,7 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
     func testWithoutAShortNameTheInstrumentNamesTheBar() {
         startPageShapes(upTo: "evening-note")
 
-        XCTAssert(questionnaire.isTitled("Page Titles"))
+        XCTAssert(questionnaire.waitUntilTitled("Page Titles"))
         XCTAssert(questionnaire.showsText("Evening wind-down"))
         XCTAssertFalse(questionnaire.isTitled("Evening wind-down"))
     }
@@ -125,11 +131,10 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
     func testEachGroupSharingAPageHeadsItself() {
         startPageShapes(upTo: "weekday-note")
 
-        XCTAssert(questionnaire.isTitled("Your Week"))
+        XCTAssert(questionnaire.waitUntilTitled("Your Week"))
         XCTAssert(questionnaire.showsText("Weekdays"))
         XCTAssert(questionnaire.showsText("Weekends"))
-        XCTAssert(questionnaire.sectionIntro.exists)
-        XCTAssertEqual(questionnaire.sectionIntro.label, "How would you describe a normal week for you?")
+        XCTAssert(waitForSectionIntro { $0 == "How would you describe a normal week for you?" })
         XCTAssertFalse(questionnaire.isTitled("How would you describe a normal week for you?"))
     }
 
@@ -144,7 +149,7 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
 
         XCTAssert(questionnaire.showsText("Daytime"))
         XCTAssert(questionnaire.showsText("Sleep"))
-        XCTAssert(questionnaire.isTitled("Page Titles"))
+        XCTAssert(questionnaire.waitUntilTitled("Page Titles"))
     }
 
 
@@ -154,7 +159,7 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
     func testAShortNameIdenticalToTheTitleIsNotRepeatedOnThePage() {
         startPageShapes(upTo: "check-in-note")
 
-        XCTAssert(questionnaire.isTitled("Check-In"))
+        XCTAssert(questionnaire.waitUntilTitled("Check-In"))
         XCTAssertEqual(questionnaire.visibleText.count { $0 == "Check-In" }, 0)
     }
 
@@ -164,8 +169,8 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
     func testAPageWithNothingNamedOnIt() {
         startPageShapes(upTo: "unnamed-note")
 
-        XCTAssert(questionnaire.isTitled("Page Titles"))
-        XCTAssertFalse(questionnaire.sectionIntro.exists)
+        XCTAssert(questionnaire.waitUntilTitled("Page Titles"))
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.sectionIntro.exists })
     }
 
 
@@ -194,7 +199,7 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
         launchAppAndStartExample("Sleep Check-In", in: .swiftDSL)
         XCTAssert(questionnaire.question("sleep-trouble").waitUntilAsked())
 
-        XCTAssertEqual(questionnaire.sectionIntro.label, "Your Week")
+        XCTAssert(waitForSectionIntro { $0 == "Your Week" })
         XCTAssert(questionnaire.sectionIntro.frame.maxY <= questionnaire.question("intro").element.frame.minY)
     }
 
@@ -208,11 +213,11 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
         // the first page holds only the questionnaire's opening note, and has no group of its own
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
         XCTAssertFalse(questionnaire.sectionIntro.exists)
-        questionnaire.advance()
+        // "Do you like ice cream?"
+        questionnaire.advance(toQuestion: "b5098d46-9e1b-45e2-9082-22ed3a9b821c")
 
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.sectionIntro.exists })
-        XCTAssertEqual(questionnaire.sectionIntro.label, "Let's talk about ice cream.")
-        XCTAssert(questionnaire.isTitled("Form Example"))
+        XCTAssert(waitForSectionIntro { $0 == "Let's talk about ice cream." })
+        XCTAssert(questionnaire.waitUntilTitled("Form Example"))
     }
 
 
@@ -222,10 +227,9 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
     func testALongGroupTextHeadsTheContentRatherThanTheBar() {
         launchAppAndStartFHIRExample("Generalized Anxiety Disorder - 7")
 
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.sectionIntro.exists })
-        XCTAssert(questionnaire.sectionIntro.label.hasPrefix("How often have you been bothered"))
+        XCTAssert(waitForSectionIntro { $0.hasPrefix("How often have you been bothered") })
         XCTAssertFalse(questionnaire.isTitled(questionnaire.sectionIntro.label))
-        XCTAssert(questionnaire.isTitled("Generalized Anxiety Disorder - 7"))
+        XCTAssert(questionnaire.waitUntilTitled("Generalized Anxiety Disorder - 7"))
     }
 
 
@@ -260,9 +264,10 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
     private func startPageShapes(upTo linkId: String) {
         let pages = ["morning-note", "evening-note", "weekday-note", "daytime-note", "check-in-note", "unnamed-note", "people-note"]
         launchAppAndStartExample("Page Titles", in: .modelValues, titled: "Mornings")
-        for page in pages.prefix(while: { $0 != linkId }) {
+        let walk = pages.prefix(while: { $0 != linkId })
+        for (page, next) in zip(walk, walk.dropFirst() + [linkId]) {
             XCTAssert(questionnaire.question(page).waitUntilAsked())
-            questionnaire.advance()
+            questionnaire.advance(toQuestion: next)
         }
         XCTAssert(questionnaire.question(linkId).waitUntilAsked())
     }
@@ -280,13 +285,12 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.waitUntilProgress(1 / 6))
         questionnaire.question("slept-well").enterText("A dark room")
         XCTAssert(questionnaire.waitUntilProgress(2 / 6))
-        questionnaire.advance()
-        XCTAssert(questionnaire.question("evening-drink").waitUntilAsked())
+        questionnaire.advance(toQuestion: "evening-drink")
         XCTAssert(questionnaire.waitUntilProgress(0.5))
 
         questionnaire.question("evening-drink").select("Nothing")
         XCTAssert(questionnaire.waitUntilProgress(0.8))
-        try questionnaire.question("screen-minutes").enterNumber(20)
+        questionnaire.question("screen-minutes").enterNumber(20)
         XCTAssert(questionnaire.waitUntilProgress(1))
         questionnaire.submit()
         XCTAssert(questionnaire.waitUntilAtCompletionPage())

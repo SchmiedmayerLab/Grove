@@ -7,6 +7,7 @@
 //
 
 import XCTest
+import XCTestExtensions
 import XCTGroveQuestionnaire
 
 
@@ -23,24 +24,54 @@ final class ValidationTests: TestAppUITests, @unchecked Sendable {
         startQuestionKinds()
 
         questionnaire.question("website").enterText("example dot org")
-        XCTAssert(questionnaire.question("website").showsText(Self.notAWebAddress))
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("website").showsText(Self.notAWebAddress) })
 
         // FHIR regexes are anchored, so a path and a query have to be accepted along with the host
-        try questionnaire.question("website").clearText()
+        questionnaire.question("website").clearText()
         questionnaire.question("website").enterText("https://github.com/test")
-        XCTAssertFalse(questionnaire.question("website").showsText(Self.notAWebAddress))
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
+    }
+
+
+    /// An empty field reads as its placeholder, so an answer that reads like it is typed and deleted with checks between.
+    @MainActor
+    func testAnAnswerLikeThePlaceholderIsTypedAndDeleted() {
+        startQuestionKinds()
+
+        // The message under the question shows, apart from the field, that the text arrived.
+        questionnaire.question("website").enterText("Your answer")
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("website").showsText(Self.notAWebAddress) })
+        questionnaire.question("website").clearText()
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
+
+        // Text typed behind such an answer follows it, and deleting the whole passes through the placeholder.
+        questionnaire.question("website").enterText("Your answer")
+        questionnaire.question("website").enterText("!")
+        XCTAssertEqual(questionnaire.question("website").fieldValue, "Your answer!")
+        questionnaire.question("website").clearText()
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
+
+        // Text that completes the placeholder behind an answer already there. The answer is a word spelled right: a tap on a
+        // word that the spell checker marks selects the word, and what is typed then replaces it.
+        questionnaire.question("website").enterText("Your")
+        questionnaire.question("website").enterText(" answer")
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("website").showsText(Self.notAWebAddress) })
+        questionnaire.question("website").clearText()
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
     }
 
 
     @MainActor
-    func testFreeTextIsRejectedUntilItIsLongEnough() {
+    func testFreeTextIsRejectedUntilItIsLongEnough() throws {
         startQuestionKinds()
 
         questionnaire.question("about").enterText("ab")
-        XCTAssert(questionnaire.question("about").showsText("Length must be between 3 and 280"))
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("about").showsText("Length must be between 3 and 280") })
 
         questionnaire.question("about").enterText("cde")
-        XCTAssertFalse(questionnaire.question("about").showsText("Length must be between 3 and 280"))
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("about").showsText("Length must be between 3 and 280") })
+
+        questionnaire.question("about").clearText()
     }
 
 
@@ -59,13 +90,13 @@ final class ValidationTests: TestAppUITests, @unchecked Sendable {
         questionnaire.question("website").enterText("example dot org")
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
         // the answer is what is wrong, so the page says so under the question rather than asking for one
-        XCTAssert(questionnaire.question("website").showsText(Self.notAWebAddress))
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("website").showsText(Self.notAWebAddress) })
         XCTAssertFalse(questionnaire.question("website").isMarkedAsBlocking)
 
-        try questionnaire.question("website").clearText()
+        questionnaire.question("website").clearText()
         // blank is an answer this question accepts, so the page stops objecting
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
-        XCTAssertFalse(questionnaire.question("website").showsText(Self.notAWebAddress))
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
     }
 
 

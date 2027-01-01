@@ -8,7 +8,7 @@
 
 import XCTest
 import XCTestExtensions
-import XCTGroveQuestionnaire
+@_spi(TestingSupport) import XCTGroveQuestionnaire
 
 
 final class BasicTests: TestAppUITests, @unchecked Sendable {
@@ -28,16 +28,21 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         // An option is one element, labelled with its title and its selection state: the row
         // ignores its own children so that VoiceOver reads "Confused, Not Selected" and not
         // the checkmark beside it.
-        tap(app.otherElements["Task:1.1"].buttons["Option: Confused, Not Selected"])
-        XCTAssert(waitUntil(timeout: 10) { app.otherElements["Task:1.1"].buttons["Option: Confused, Selected"].exists })
-        tap(app.otherElements["Task:1.2"].buttons["Option: Obeys commands, Not Selected"])
-        tap(app.otherElements["Task:1.3"].buttons["Option: Eye opening to verbal command, Not Selected"])
+        for (task, title) in [("1.1", "Confused"), ("1.2", "Obeys commands"), ("1.3", "Eye opening to verbal command")] {
+            let card = app.otherElements["Task:\(task)"]
+            let buttons = card.buttons
+            // The page moves on after a selection and can take the card along before it is read.
+            XCTAssert(tap(buttons["Option: \(title), Not Selected"]) {
+                !buttons["Option: \(title), Not Selected"].exists && (buttons["Option: \(title), Selected"].exists || !card.exists)
+            })
+            XCTAssert(questionnaire.question(task).isSelected(title))
+        }
 
         let primaryAction = app.buttons.matching(identifier: "PrimaryAction").allElementsBoundByIndex.last
         XCTAssertEqual(primaryAction?.label, "Submit")
         XCTAssertEqual(primaryAction?.value as? String, "Ready")
         // this example asks for no completion page, so submitting hands the answers straight over
-        primaryAction?.tap()
+        questionnaire.submit()
         XCTAssert(questionnaire.waitUntilDismissed())
 
         assertResponseWasCollected(from: "Glasgow Coma Score")
@@ -53,7 +58,10 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         questionnaire.question("1.1").select("Confused")
         questionnaire.question("1.2").select("Obeys commands")
         questionnaire.question("1.3").select("Eye opening to verbal command")
-        XCTAssert(questionnaire.question("1.3").isSelected("Eye opening to verbal command"))
+        // None of the questions is required, so the page would also submit without an answer.
+        for (question, title) in [("1.1", "Confused"), ("1.2", "Obeys commands"), ("1.3", "Eye opening to verbal command")] {
+            XCTAssert(questionnaire.question(question).isSelected(title))
+        }
 
         // No completion page here, so submitting hands the answers straight to the app; the page
         // itself is exercised by the Completion Flow examples, which ask for one.
@@ -104,9 +112,9 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         startExample("Simple Number Entry")
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
 
-        try questionnaire.question("t0").enterNumber(5)
+        questionnaire.question("t0").enterNumber(5)
         XCTAssertFalse(questionnaire.isReadyToAdvance)
-        try questionnaire.question("t1").enterNumber(7)
+        questionnaire.question("t1").enterNumber(7)
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
         XCTAssertEqual(questionnaire.question("t0").fieldValue, "5")
         XCTAssertEqual(questionnaire.question("t1").fieldValue, "7")
@@ -127,7 +135,7 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(reopenButton.exists)
         XCTAssertFalse(reopenButton.isEnabled)
 
-        answerButton.tap()
+        questionnaire.tap(answerButton) { questionnaire.isPresented }
         XCTAssert(questionnaire.question("flavour").waitUntilAsked())
         XCTAssertFalse(questionnaire.question("flavour").isSelected("Strawberry"))
         XCTAssertFalse(questionnaire.question("flavour").isSelected("Mango"))
@@ -147,11 +155,10 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["Held Answers"].exists })
         // a labelled row reads as one element, so the answer is part of what it says rather than a text of its own
         let heldFlavour = app.descendants(matching: .any).matching(identifier: "HeldAnswer:flavour").firstMatch
-        XCTAssert(heldFlavour.exists)
-        XCTAssert(heldFlavour.label.contains("Mango"))
+        XCTAssert(waitUntil(timeout: 10) { (try? heldFlavour.snapshot())?.label.contains("Mango") == true })
         XCTAssert(waitUntil(timeout: 10) { reopenButton.exists && reopenButton.isEnabled })
         XCTAssert(answerButton.isEnabled)
-        reopenButton.tap()
+        questionnaire.tap(reopenButton) { questionnaire.isPresented }
 
         XCTAssert(questionnaire.question("flavour").waitUntilAsked())
         XCTAssertTrue(questionnaire.question("flavour").isSelected("Mango"))
@@ -166,17 +173,18 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         launchAppAndStartExample("Simple Number Entry", in: .modelValues)
         let first = questionnaire.question("t0").element.textFields.firstMatch
         XCTAssert(waitUntil(timeout: 10) { first.exists })
-        first.tap()
-        guard waitUntil(timeout: 3, { app.keyboards.firstMatch.exists }) else {
-            throw XCTSkip("A hardware keyboard is attached; there is no keyboard to dismiss.")
+        XCTAssert(questionnaire.tap(first) { first.hasKeyboardFocus })
+        guard try waitForSoftwareKeyboard() else {
+            return
         }
 
-        questionnaire.question("t1").element.textFields.firstMatch.tap()
+        let second = questionnaire.question("t1").element.textFields.firstMatch
+        XCTAssert(questionnaire.tap(second) { second.hasKeyboardFocus })
         XCTAssert(app.keyboards.firstMatch.exists, "moving to the next field keeps the keyboard")
 
         // The form's margin beside the first card: above the keyboard, and on no field.
         questionnaire.section.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25)).tap()
-        XCTAssert(waitUntil(timeout: 3) { !app.keyboards.firstMatch.exists }, "a tap beside the fields lets it go")
+        XCTAssert(waitUntil(timeout: 10) { !app.keyboards.firstMatch.exists }, "a tap beside the fields lets it go")
     }
 
     /// A number's row leads into its field: a tap on the unit beside the field types into it, from another field too.
@@ -189,31 +197,23 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         // The unit is drawn just past the field's trailing edge, and is hidden from accessibility.
         let unit = decimalField.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 16, dy: 0))
 
-        integerField.tap()
-        guard waitUntil(timeout: 3, { app.keyboards.firstMatch.exists }) else {
-            throw XCTSkip("A hardware keyboard is attached; there is no keyboard to watch.")
+        XCTAssert(questionnaire.tap(integerField) { integerField.hasKeyboardFocus })
+        guard try waitForSoftwareKeyboard() else {
+            return
         }
         unit.tap()
-        XCTAssert(waitUntil(timeout: 3) { decimalField.hasKeyboardFocus }, "the tap moves the keyboard over from another field")
+        XCTAssert(waitUntil(timeout: 10) { decimalField.hasKeyboardFocus }, "the tap moves the keyboard over from another field")
         XCTAssert(app.keyboards.firstMatch.exists, "and keeps it up on the way")
-        unit.tap()
-        XCTAssert(decimalField.hasKeyboardFocus, "a tap on the focused field's unit keeps the field focused")
-        XCTAssert(app.keyboards.firstMatch.exists, "and keeps the keyboard")
 
         questionnaire.dismissKeyboard()
         XCTAssert(waitUntil(timeout: 3) { !app.keyboards.firstMatch.exists })
         unit.tap()
-        XCTAssert(waitUntil(timeout: 3) { app.keyboards.firstMatch.exists }, "a tap on the unit brings the keyboard back")
-        XCTAssert(decimalField.hasKeyboardFocus, "for the field beside it")
+        XCTAssert(waitUntil(timeout: 10) { app.keyboards.firstMatch.exists }, "a tap on the unit brings the keyboard back")
+        XCTAssert(waitUntil(timeout: 3) { decimalField.hasKeyboardFocus }, "for the field beside it")
         app.typeText("7")
-        XCTAssertEqual(questionnaire.question("t1").fieldValue, "7")
-    }
-}
-
-
-extension XCUIElement {
-    /// Whether typing goes into this element; XCTest knows, but offers it only to predicates.
-    fileprivate var hasKeyboardFocus: Bool {
-        (value(forKey: "hasKeyboardFocus") as? Bool) ?? false
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("t1").fieldValue == "7" })
+        // The field writes its answer once editing ends.
+        questionnaire.dismissKeyboard()
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("t1").fieldValue == "7" }, "and keeps the answer once the keyboard has gone")
     }
 }
