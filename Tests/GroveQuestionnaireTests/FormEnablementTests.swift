@@ -20,6 +20,16 @@ import Testing
 struct FormEnablementTests {
     private typealias JSONObject = [String: Any]
 
+    private struct FollowUpConfig: QuestionKindConfig {
+        let followUpTasks: [GroveQuestionnaire.Questionnaire.Task]
+    }
+
+    private struct FollowUpKind: QuestionKindDefinition {
+        static func validate(response: QuestionnaireResponses.Response, for config: FollowUpConfig) -> QuestionnaireResponses.ResponseValidationResult {
+            .ok
+        }
+    }
+
     private static func item(_ linkId: String, _ type: String, adding members: JSONObject = [:]) -> JSONObject {
         var item = members
         item["linkId"] = linkId
@@ -386,6 +396,74 @@ struct FormEnablementTests {
         #expect(captions.map { evaluation.storage[$0] != nil } == [true, false])
         // The condition reads the nearest preceding caption, beneath the second attachment, which has no answer.
         #expect(try !responses.shouldEnable(task: Self.task("captioned", in: responses)))
+    }
+
+    // MARK: Containers
+
+    /// An empty container of a custom kind that a view asks about is a scope: `summary` reads the stored container's
+    /// `played`, also in the evaluation with the empty one, so the follow-up in the empty container that reads `summary`
+    /// is enabled. The evaluation is kept for the revision.
+    @Test
+    func anEmptyCustomContainerDoesNotChangeWhatItemsOutsideRead() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "custom", title: "", kind: .custom(FollowUpKind.self, config: FollowUpConfig(followUpTasks: [
+                        .init(id: "played", title: "", kind: .boolean),
+                        .init(id: "note", title: "", kind: .boolean, enabledCondition: .hasResponse(taskId: "summary"))
+                    ]))),
+                    .init(id: "summary", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                        taskId: "played", operator: .equal, value: .bool(true)
+                    ))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["custom"] = .init(value: .string("entries"))
+        let container = { (id: String) in
+            responses.view(appending: .init().appending(taskId: "custom").appending(choiceOption: id))
+        }
+        container("a").responses["played"] = .init(value: .bool(true))
+        responses.responses["summary"] = .init(value: .bool(true))
+        let summary = try Self.task("summary", in: responses)
+        let note = try #require(questionnaire.task(at: ["custom", "note"]))
+        #expect(responses.shouldEnable(task: summary))
+        let evaluations = responses.enablementCache.evaluationCount
+        #expect(container("b").shouldEnable(task: note))
+        #expect(container("b").shouldEnable(task: note))
+        #expect(responses.enablementCache.evaluationCount - evaluations == 1)
+        #expect(responses.shouldEnable(task: summary))
+        #expect(responses.firstUndecidedItem() == nil)
+    }
+
+    /// The container of an option that is not selected holds no occurrence, and asking about it evaluates nothing.
+    @Test
+    func anUnselectedOptionIsNotEvaluated() throws {
+        let options = (0..<100).map { GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option(id: "o\($0)", title: "Option") }
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "pick", title: "", kind: .choice(.init(
+                        options: options,
+                        allowsMultipleSelection: true,
+                        followUpTasks: [.init(id: "detail", title: "", kind: .boolean)]
+                    )))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: ["o0"])))
+        let detail = try #require(questionnaire.task(at: ["pick", "detail"]))
+        let view = { (id: String) in responses.view(appending: .init().appending(taskId: "pick").appending(choiceOption: id)) }
+        #expect(view("o0").shouldEnable(task: detail))
+        for option in options.dropFirst() {
+            #expect(!view(option.id).shouldEnable(task: detail))
+            #expect(view(option.id).isEnablementSettled(for: detail))
+        }
+        #expect(responses.enablementCache.evaluationCount == 1)
+        #expect(responses.enablementCache.observed.isEmpty)
     }
 
     // MARK: Pages

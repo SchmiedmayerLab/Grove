@@ -73,10 +73,13 @@ package struct EnablementInstance<Container> {
         /// The position of the answer among those that count; `nil` beneath a group.
         package let answerIndex: Int?
         package let container: Container
+        /// Whether the answers do not hold the slot, so that its items are candidates only for the items inside it.
+        package let isScope: Bool
 
-        package init(answerIndex: Int?, container: Container) {
+        package init(answerIndex: Int?, container: Container, isScope: Bool = false) {
             self.answerIndex = answerIndex
             self.container = container
+            self.isScope = isScope
         }
     }
 
@@ -132,20 +135,26 @@ package struct EnablementPlacement: Sendable {
         let isAnswered: Bool
         /// The position after the last occurrence beneath this one.
         fileprivate(set) var end: Int
+        /// The innermost scope the occurrence lies in, if any.
+        fileprivate let scope: Int?
     }
 
     private enum Frame<Answers: EnablementAnswers> {
         case level(Answers.Level, items: ArraySlice<Int>, in: Place)
         case instances(Range<Int>, of: Int, Answers.Level, in: Place)
-        case slots(ArraySlice<EnablementInstance<Answers.Container>.Slot>, of: Int)
+        /// The slots of an occurrence still to read, after the scope of the slot read last, if it was one.
+        case slots(ArraySlice<EnablementInstance<Answers.Container>.Slot>, of: Int, closing: Int?)
     }
 
     private struct Place {
         var parent: Int?
         var answerIndex: Int?
+        var scope: Int?
     }
 
     package private(set) var occurrences: [Occurrence] = []
+    /// The occurrences inside each scope.
+    private var scopes: [Range<Int>] = []
     /// The occurrences of each item that has any, so that an evaluation allocates nothing for items it never reaches.
     private var byItem: [Int: [Int]] = [:]
 
@@ -176,7 +185,7 @@ package struct EnablementPlacement: Sendable {
                 stack.append(.instances(positions.dropFirst(), of: item, level, in: place))
                 let instance = try answers.instance(position, of: item, in: level, budget: &budget)
                 byItem[item, default: []].append(occurrences.count)
-                stack.append(.slots(instance.slots[...], of: occurrences.count))
+                stack.append(.slots(instance.slots[...], of: occurrences.count, closing: nil))
                 occurrences.append(Occurrence(
                     item: item,
                     parent: place.parent,
@@ -184,18 +193,26 @@ package struct EnablementPlacement: Sendable {
                     repetition: position,
                     values: instance.values,
                     isAnswered: instance.isAnswered,
-                    end: occurrences.count + 1
+                    end: occurrences.count + 1,
+                    scope: place.scope
                 ))
-            case let .slots(slots, occurrence):
+            case let .slots(slots, occurrence, closing):
+                if let closing {
+                    scopes[closing] = scopes[closing].lowerBound..<occurrences.count
+                }
                 guard let slot = slots.first else {
                     occurrences[occurrence].end = occurrences.count
                     continue
                 }
                 try budget.spend()
-                stack.append(.slots(slots.dropFirst(), of: occurrence))
+                let scope = slot.isScope ? scopes.count : occurrences[occurrence].scope
+                if slot.isScope {
+                    scopes.append(occurrences.count..<occurrences.count)
+                }
+                stack.append(.slots(slots.dropFirst(), of: occurrence, closing: slot.isScope ? scope : nil))
                 let children = rules.items[occurrences[occurrence].item].children
                 let level = try answers.open(slot.container, for: children, budget: &budget)
-                stack.append(.level(level, items: children[...], in: Place(parent: occurrence, answerIndex: slot.answerIndex)))
+                stack.append(.level(level, items: children[...], in: Place(parent: occurrence, answerIndex: slot.answerIndex, scope: scope)))
             }
         }
     }
@@ -211,10 +228,18 @@ package struct EnablementPlacement: Sendable {
         return range.lowerBound
     }
 
+    /// Whether the occurrence `candidate` can be read from `occurrence`: it lies in no scope, or `occurrence` lies in its
+    /// scope as well. Each look is a step.
+    private func isVisible(_ candidate: Int, from occurrence: Int, budget: inout EnablementBudget) throws(EnablementLimit) -> Bool {
+        try budget.spend()
+        return occurrences[candidate].scope.map { scopes[$0].contains(occurrence) } ?? true
+    }
+
     /// The instance of the item `question` that a condition of the occurrence reads.
     ///
     /// Follows FHIR R4 `Questionnaire.item.enableWhen.question`: the nearest occurrence on the ancestor axis,
-    /// then on the preceding axis, then on the following axis. A condition never reads its own item.
+    /// then on the preceding axis, then on the following axis. A condition never reads its own item, nor an occurrence
+    /// inside a scope it is not in.
     func source(of question: Int, from occurrence: Int, budget: inout EnablementBudget) throws(EnablementLimit) -> Int? {
         // Reading the occurrence is a step.
         try budget.spend()
@@ -232,17 +257,20 @@ package struct EnablementPlacement: Sendable {
         // The occurrences beneath an item directly follow it. Fetching the item's occurrences is a step.
         try budget.spend()
         let candidates = byItem[question] ?? []
-        let preceding = try Self.count(of: candidates, before: occurrence, budget: &budget)
-        // Reading the candidate found is a step.
-        if preceding > 0 {
-            try budget.spend()
-            return candidates[preceding - 1]
+        var preceding = try Self.count(of: candidates, before: occurrence, budget: &budget)
+        while preceding > 0 {
+            if try isVisible(candidates[preceding - 1], from: occurrence, budget: &budget) {
+                return candidates[preceding - 1]
+            }
+            preceding -= 1
         }
-        let following = try Self.count(of: candidates, before: occurrences[occurrence].end, budget: &budget)
-        guard following < candidates.count else {
-            return nil
+        var following = try Self.count(of: candidates, before: occurrences[occurrence].end, budget: &budget)
+        while following < candidates.count {
+            if try isVisible(candidates[following], from: occurrence, budget: &budget) {
+                return candidates[following]
+            }
+            following += 1
         }
-        try budget.spend()
-        return candidates[following]
+        return nil
     }
 }

@@ -30,7 +30,8 @@ struct FormAnswers: EnablementAnswers {
 
     private let responses: QuestionnaireResponses.Responses
     private let form: FormEnablementRules
-    /// A container of a custom kind that holds nothing yet, which a view asks about.
+    /// A container of a custom kind that holds nothing yet, which a view asks about. It is a scope: only the items inside it
+    /// read the items in it, so the items outside are decided as without it.
     private let observed: QuestionnaireResponses.ResponsesPath?
     /// Where each occurrence is stored, if it is.
     private(set) var storage: [QuestionnaireResponses.ResponsesPath?] = []
@@ -79,17 +80,35 @@ struct FormAnswers: EnablementAnswers {
         let (selected, options) = try read(response, of: task, item: item, at: path, budget: &budget)
         let values = EnablementValue.answers(of: response.value, for: task, selected: selected)
         let isAnswered = if case .instructional = task.kind.variant { true } else { response.value != .none }
-        let slotCount = if case .custom = task.kind.variant { max(options.count, 1) } else { max(values.count, 1) }
-        let slots = (0..<slotCount).map { index in
-            let followUps = index < options.count
-                ? path.appending(taskId: task.id).appending(choiceOption: options[index])
-                : nil
+        var containers: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID?] = options
+        if case .custom = task.kind.variant {
+            // The items stored next to the task go into a container the answers hold, never into the one a view asks
+            // about, which is a scope; without another, they get a slot of their own, as in the evaluation of the answers.
+            if containers.allSatisfy({ $0.map { isObserved($0, of: task, at: path) } ?? false }) {
+                containers.insert(nil, at: 0)
+            }
+        } else {
+            containers += Array(repeating: nil, count: max(values.count, 1) - min(containers.count, max(values.count, 1)))
+        }
+        let flat = containers.firstIndex { id in id.map { !isObserved($0, of: task, at: path) } ?? true } ?? 0
+        let slots = containers.enumerated().map { index, id in
+            let followUps = id.map { path.appending(taskId: task.id).appending(choiceOption: $0) }
             return EnablementInstance<Container>.Slot(
                 answerIndex: index < values.count ? index : nil,
-                container: Container(followUps: followUps, flat: index == 0 ? path : nil, scope: followUps ?? path)
+                container: Container(followUps: followUps, flat: index == flat ? path : nil, scope: followUps ?? path),
+                isScope: followUps != nil && followUps == observed
             )
         }
         return EnablementInstance(values: values, isAnswered: isAnswered, slots: slots)
+    }
+
+    /// Whether the container of the task with the id is the one a view asks about.
+    private func isObserved(
+        _ id: Questionnaire.Task.Kind.ChoiceConfig.Option.ID,
+        of task: Questionnaire.Task,
+        at path: QuestionnaireResponses.ResponsesPath
+    ) -> Bool {
+        observed.map { path.appending(taskId: task.id).appending(choiceOption: id) == $0 } ?? false
     }
 
     func close(_ item: Int, in level: Container, budget: inout EnablementBudget) {}

@@ -83,8 +83,12 @@ extension QuestionnaireResponses {
         return evaluation
     }
 
-    /// The evaluation that holds the task in this container and its occurrence there. A container of a custom kind that
-    /// holds nothing yet is evaluated of its own.
+    /// The evaluation that holds the task in this container and its occurrence there.
+    ///
+    /// A container of a custom kind that holds nothing yet is evaluated again with the container as a scope of its own,
+    /// with its own limit, and kept for the revision: the items outside it read nothing in it, so they are decided as in
+    /// the evaluation of the answers. It takes no part in completion. Any other container the answers do not hold, such
+    /// as that of an option that is not selected, holds no occurrence.
     private func occurrence(of task: Questionnaire.Task) -> (FormEnablement, Int?)? {
         guard let enablement = keptEnablement() else {
             return nil
@@ -93,10 +97,13 @@ extension QuestionnaireResponses {
         if let occurrence = enablement.lookup[key] {
             return (enablement, occurrence)
         }
-        guard !enablement.isBeyondLimit, pathFromRoot.count >= 2, case .choiceOption = pathFromRoot[pathFromRoot.count - 1] else {
+        let path = pathFromRoot
+        guard !enablement.isBeyondLimit, path.count >= 2, case .choiceOption = path[path.count - 1],
+              case .task(let ownerId) = path[path.count - 2], let owner = enablement.lookup[.init(path: Self.prefix(of: path), taskId: ownerId)],
+              case .task(let ownerTask) = enablementRules.items[enablement.items[owner]], case .custom = ownerTask.kind.variant else {
             return (enablement, nil)
         }
-        guard let observed = keptEnablement(observing: pathFromRoot) else {
+        guard let observed = keptEnablement(observing: path) else {
             return nil
         }
         return (observed, observed.lookup[key])
@@ -197,6 +204,19 @@ extension QuestionnaireResponses {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireResponses {
+    /// The path without its last task and option.
+    private static func prefix(of path: ResponsesPath) -> ResponsesPath {
+        var prefix = ResponsesPath()
+        var index = path.startIndex
+        while index + 2 < path.endIndex {
+            if case .task(let taskId) = path[index], case .choiceOption(let optionId) = path[index + 1] {
+                prefix = prefix.appending(taskId: taskId).appending(choiceOption: optionId)
+            }
+            index += 2
+        }
+        return prefix
+    }
+
     /// The stored answers of the disabled tasks from the occurrence `position` on, in document order.
     private static func disabledAnswers(
         in enablement: FormEnablement,
