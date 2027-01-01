@@ -316,7 +316,7 @@ extension QuestionnaireResponses {
     package func isMissingResponse(for task: Questionnaire.Task) -> Bool {
         // NOTE: on platforms without UIKit (eg macOS, which isn't officially supported yet), a required annotate-image
         // task can never satisfy this check; see the non-UIKit branch of `AnnotateImageQuestionKind.makeView(for:using:response:)` for more info.
-        // A hidden task is never shown, so it can never block completion.
+        // A hidden task is never shown, so its missing answer never blocks completion.
         !task.isOptional && !task.isHidden && shouldEnable(task: task) && !hasResponse(for: task)
     }
     

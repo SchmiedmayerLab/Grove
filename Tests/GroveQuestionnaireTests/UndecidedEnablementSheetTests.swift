@@ -62,19 +62,27 @@ struct UndecidedEnablementSheetTests {
         }
     }
 
-    private static func responses(expression: String) throws -> QuestionnaireResponses {
+    /// A form with the question `only`, which has the expression, and, if `hasGatedQuestion`, the question `hidden`, which
+    /// is disabled while `gate` has no answer.
+    private static func responses(expression: String, hasGatedQuestion: Bool = false) throws -> QuestionnaireResponses {
         let url = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression"
+        let only: [String: Any] = [
+            "linkId": "only", "type": "boolean", "text": "Only question",
+            "extension": [
+                ["url": url, "valueExpression": ["language": "text/fhirpath", "expression": expression]] as [String: Any]
+            ]
+        ]
+        let gated: [[String: Any]] = [
+            ["linkId": "gate", "type": "boolean", "text": "Gate"],
+            [
+                "linkId": "hidden", "type": "string", "text": "Hidden",
+                "enableWhen": [["question": "gate", "operator": "exists", "answerBoolean": true] as [String: Any]]
+            ]
+        ]
         let resource: [String: Any] = [
             "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/undecided", "version": "1.0.0",
             "status": "active", "language": "en-US",
-            "item": [
-                [
-                    "linkId": "only", "type": "boolean", "text": "Only question",
-                    "extension": [
-                        ["url": url, "valueExpression": ["language": "text/fhirpath", "expression": expression]] as [String: Any]
-                    ]
-                ] as [String: Any]
-            ]
+            "item": [only] + (hasGatedQuestion ? gated : [])
         ]
         let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: resource))
         return QuestionnaireResponses(questionnaire: try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock))
@@ -118,16 +126,19 @@ struct UndecidedEnablementSheetTests {
         #expect(QuestionnaireSheet.emptyContent(for: disabled, in: "en-US") == .empty)
     }
 
-    /// An item whose enablement cannot be decided keeps the responses from the result handler and keeps the answers.
+    /// An item whose enablement cannot be decided keeps the responses from the result handler and keeps the answers, also
+    /// the answer of a question that is disabled.
     @Test
     @MainActor
     func anUndecidedFormIsRefusedBeforeTheRemoval() throws {
-        let responses = try Self.responses(expression: "%resource.item.notAFunction()")
+        let responses = try Self.responses(expression: "%resource.item.notAFunction()", hasGatedQuestion: true)
         responses.responses["only"] = .init(value: .bool(true))
+        responses.responses["hidden"] = .init(value: .string("Kept"))
         #expect(throws: (any Error).self) {
             try QuestionnaireSheet.prepare(.completed(responses), of: responses, in: "en-US")
         }
         #expect(responses.responses["only"].value == .bool(true))
+        #expect(responses.responses["hidden"].value == .string("Kept"))
     }
 
     /// An item whose enablement becomes unknown once the answers of disabled questions are removed is refused after the
