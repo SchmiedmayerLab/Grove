@@ -11,7 +11,7 @@ import XCTestExtensions
 @_spi(TestingSupport) import XCTGroveQuestionnaire
 
 // documentation-screenshots: copy Overview Sources/Grove/Grove.docc/Resources/Questionnaire.png
-// documentation-screenshots: launch-arguments -AppleLocale en_US -AppleICUForce24HourTime NO
+// documentation-screenshots: launch-arguments -AppleICUForce24HourTime NO
 
 /// Walks the Heart Check-In, the Sleep Check-In and the question kinds to the states the documentation shows; run through `Scripts/documentation-screenshots.sh`.
 final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
@@ -29,7 +29,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
     func testCaptureDocumentationScreenshots() throws {
         if app.state == .notRunning {
             // The script launches the app with the arguments above; a run without it launches the app the same way.
-            app.launchArguments = ["-AppleLocale", "en_US", "-AppleICUForce24HourTime", "NO"]
+            app.launchArguments = ["-AppleICUForce24HourTime", "NO"]
             app.launch()
         } else if app.state != .runningForeground {
             app.activate()
@@ -150,7 +150,8 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
     /// Turns a time picker's wheels to a morning time.
     ///
     /// The documentation shows a 12-hour clock, as English (US) has: a wheel for the hour, the minute and AM or PM.
-    /// The app is launched in English (US) with the 24-hour setting turned off.
+    /// The app is launched with the 24-hour setting turned off and keeps the simulator's locale, which the test runner
+    /// formats numbers in as well; a locale whose clock has 24 hours fails the walk.
     @MainActor
     private func turn(_ picker: XCUIElement, toHour hour: String, minute: String) {
         let wheels = picker.pickerWheels
