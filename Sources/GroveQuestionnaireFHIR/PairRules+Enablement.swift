@@ -68,7 +68,7 @@ extension PairContext {
                 true
             case .ancestorUnknown:
                 // The enclosing item is reported. What it leaves open here is whether an answer is missing.
-                isRequired && (position >= entries.count || isMissingAnswer(item, in: entries[position].value))
+                reportsMissing && isRequired && (position >= entries.count || isMissingAnswer(item, in: entries[position].value))
             case .unconditional, .conditionsMet, .conditionsNotMet, .ancestorDisabled, .parentUnanswered:
                 false
             }

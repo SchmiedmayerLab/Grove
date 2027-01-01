@@ -260,6 +260,18 @@ struct PairEnablementTests {
         #expect(try Self.issues([parent], answers: isParentPresent ? [["linkId": "parent"]] : []).isEmpty)
     }
 
+    /// Beneath an unanswered question whose enablement is unknown, only the question is reported; an unconditional
+    /// display is not.
+    @Test(arguments: [false, true])
+    func aRequiredDisplayBeneathAnUnknownUnansweredQuestionIsNotReported(isParentPresent: Bool) throws {
+        let help = Self.item("help", "display", adding: ["required": true])
+        let parent = Self.item("parent", "boolean", adding: Self.expression("1 | 2").merging(["item": [help]]) { $1 })
+        #expect(
+            try Self.issues([parent], answers: isParentPresent ? [["linkId": "parent"]] : [])
+                == ["enableWhenEvaluation QuestionnaireResponse.item"]
+        )
+    }
+
     /// A variable that takes the name `resource` binds it for its item only; another item's `%resource` still reads the
     /// response, whichever is evaluated first.
     @Test(arguments: [false, true])
