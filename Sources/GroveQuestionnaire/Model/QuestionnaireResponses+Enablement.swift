@@ -27,13 +27,16 @@ extension QuestionnaireResponses {
     }
 
     /// Evaluates the answers once, with the questionnaire's engine or `expression`.
+    ///
+    /// - parameter answers: Answers to evaluate instead of the stored ones, in a form without expressions.
     func evaluateEnablement(
         observing observed: ResponsesPath? = nil,
+        answers: Responses? = nil,
         expression: ((String, String) -> EnablementExpressionResult)? = nil
     ) -> FormEnablement {
         let root = root
         root.enablementCache.evaluationCount += 1
-        return FormEnablement(form: enablementRules, responses: root.responses, observing: observed) { text, itemId, scope in
+        return FormEnablement(form: enablementRules, responses: answers ?? root.responses, observing: observed) { text, itemId, scope in
             if let expression {
                 return expression(text, itemId)
             }
@@ -158,14 +161,21 @@ extension QuestionnaireResponses {
     /// this ensures that the user doesn't have to re-enter potentially large amounts of data if they (accidentally) change an earlier task's response.
     ///
     /// An answer of a disabled question counts as absent for every condition, so one evaluation decides all removals, which
-    /// are made in one change together with the unused containers. An expression reads the stored answers, so in a form with
-    /// one the answers are removed one at a time: the questions are visited in document order, each removal is followed by a
-    /// new evaluation and the visit continues after the removed answer, and the visits repeat until one removes nothing. A
-    /// removed answer never returns, so this takes at most one evaluation more than there are answers to remove. Nothing is
-    /// removed while the evaluation exceeds a limit, or while it cannot be kept because the answers changed meanwhile.
+    /// are made together with the unused containers. Removing a container of a custom kind that holds nothing more moves the
+    /// items that read it to another container, so the changed answers are evaluated again until nothing more is removed,
+    /// and the answers change once. An expression reads the stored answers, so in a form with one the answers are removed
+    /// one at a time: the questions are visited in document order, each removal is followed by a new evaluation and the
+    /// visit continues after the removed answer, and the visits repeat until one removes nothing. A removed container
+    /// starts the visit again. A removed answer or container never returns, so this takes at most twice as many evaluations
+    /// as there are answers and containers to remove, and one more. Nothing is removed while the evaluation exceeds a limit,
+    /// or while it cannot be kept because the answers changed meanwhile.
     package func purgeResponsesToDisabledTasks() {
         let root = root
         let form = root.enablementRules
+        guard form.hasExpressions else {
+            root.purgeInOneChange(form: form)
+            return
+        }
         let tasks = root.questionnaire.sections.flatMap(\.tasks)
         // A calculated answer can come back once it is removed; it is not removed twice.
         var removed: Set<ResponsePath> = []
@@ -174,29 +184,71 @@ extension QuestionnaireResponses {
         while let enablement = root.keptEnablement(), !enablement.isBeyondLimit {
             let removals = Self.disabledAnswers(in: enablement, form: form, responses: root.responses, from: position)
                 .filter { !removed.contains($0.path) }
-            if form.hasExpressions, removals.isEmpty, removesInThisVisit {
+            if removals.isEmpty, removesInThisVisit {
                 // The visit ends; the next one starts from the beginning with the evaluation already made.
                 position = 0
                 removesInThisVisit = false
                 continue
             }
-            let chosen = form.hasExpressions ? Array(removals.prefix(1)) : removals
             var updated = root.responses
-            // Beneath a removed answer there is nothing left to remove, so the last ones go first.
-            for removal in chosen.reversed() {
+            if let removal = removals.first {
                 updated[removal.path] = .init(value: .none)
                 removed.insert(removal.path)
             }
             Self.removeUnusedContainers(in: &updated, tasks: tasks)
-            if updated != root.responses {
-                root.responses = updated
-            }
-            guard form.hasExpressions, let first = chosen.first else {
+            guard updated != root.responses else {
                 return
             }
-            // Removing an answer changes nothing before its occurrence, so the visit continues there.
-            position = first.occurrence
-            removesInThisVisit = true
+            root.responses = updated
+            if let removal = removals.first {
+                // Removing an answer changes nothing before its occurrence, so the visit continues there.
+                position = removal.occurrence
+                removesInThisVisit = true
+            } else {
+                // A removed container can change what any expression reads.
+                position = 0
+                removesInThisVisit = false
+            }
+        }
+    }
+
+    /// Removes the answers of the disabled tasks of a form without expressions, and the unused containers, in one change.
+    ///
+    /// A container that holds nothing once an answer is removed disappears; only then is the result evaluated again, since
+    /// the containers of a custom kind place the items beneath it. The last evaluation of the result is kept for it.
+    private func purgeInOneChange(form: FormEnablementRules) {
+        let tasks = questionnaire.sections.flatMap(\.tasks)
+        var updated = responses
+        var evaluated: FormEnablement?
+        while let enablement = evaluated ?? keptEnablement(), !enablement.isBeyondLimit {
+            let removals = Self.disabledAnswers(in: enablement, form: form, responses: updated, from: 0)
+            var next = updated
+            // Beneath a removed answer there is nothing left to remove, so the last ones go first.
+            for removal in removals.reversed() {
+                next[removal.path] = .init(value: .none)
+            }
+            let movesItems = removals.contains { removal in
+                removal.path.container.container.map { next[$0.response].nestedResponses[.choiceOption($0.optionId)] == nil } ?? false
+            }
+            Self.removeUnusedContainers(in: &next, tasks: tasks)
+            guard next != updated else {
+                break
+            }
+            updated = next
+            guard movesItems else {
+                evaluated = nil
+                break
+            }
+            evaluated = evaluateEnablement(answers: updated)
+        }
+        guard updated != responses else {
+            return
+        }
+        responses = updated
+        if let evaluated {
+            enablementCache.evaluation = evaluated
+            enablementCache.observed = [:]
+            enablementCache.revision = revision
         }
     }
 }

@@ -43,6 +43,14 @@ extension QuestionnaireResponses {
         public var endIndex: Int {
             components.endIndex
         }
+
+        /// The response and option whose container this is; `nil` for the outermost container.
+        package var container: (response: ResponsePath, optionId: Questionnaire.Task.Kind.ChoiceConfig.Option.ID)? {
+            guard case .choiceOption(let optionId) = components.last else {
+                return nil
+            }
+            return (ResponsePath(components.dropLast()), optionId)
+        }
         
         init() {
             self.init(EmptyCollection())
@@ -79,6 +87,11 @@ extension QuestionnaireResponses {
         }
         public var endIndex: Int {
             components.endIndex
+        }
+
+        /// The container that holds the response.
+        package var container: ResponsesPath {
+            ResponsesPath(components.dropLast())
         }
         
         package init(taskId: Questionnaire.Task.ID) {

@@ -291,6 +291,97 @@ struct FormEnablementTests {
         #expect(responses.responses["rounds"].value == .choice(.init(selectedOptions: ["b"])))
     }
 
+    /// Removing the last answer of a container of a custom kind removes the container, which moves what later items read:
+    /// `summary` reads the unanswered `played` of `b` until `detail` is removed from it, then the answered one of `a`, which
+    /// disables it. Its answer goes in the same change.
+    @Test
+    func removingTheLastAnswerOfACustomContainerIsEvaluatedAgain() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "custom", title: "", kind: .custom(FollowUpKind.self, config: FollowUpConfig(followUpTasks: [
+                        .init(id: "played", title: "", kind: .boolean),
+                        .init(id: "detail", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "played"))
+                    ]))),
+                    .init(id: "summary", title: "", kind: .freeText(.init()), enabledCondition: .not(.hasResponse(taskId: "played")))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["custom"] = .init(value: .string("entries"))
+        let container = { (id: String) in
+            responses.view(appending: .init().appending(taskId: "custom").appending(choiceOption: id))
+        }
+        container("a").responses["played"] = .init(value: .bool(true))
+        container("b").responses["detail"] = .init(value: .string("Detail"))
+        responses.responses["summary"] = .init(value: .string("Summary"))
+        #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)))
+        // The first check, the evaluation after the container went, and the check after the removal.
+        #expect(Self.submit(responses) == 3)
+        #expect(responses.responses["custom"].nestedResponses.keys.map(\.self) == [.choiceOption("a")])
+        #expect(responses.responses["summary"].value == .none)
+        #expect(container("a").responses["played"].value == .bool(true))
+        #expect(responses.firstUndecidedItem() == nil)
+    }
+
+    /// Removing an unused container changes what an expression reads, so the removal goes on after it: `asked` is enabled
+    /// while `rounds` holds the container of an option that is no longer selected, and its answer goes once the container
+    /// has gone.
+    @Test
+    func removingAnUnusedContainerContinuesTheRemoval() throws {
+        final class ContainerEngine: QuestionnaireExpressionEngine {
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                nil
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                !responses.responses["rounds"].nestedResponses.isEmpty
+            }
+        }
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "rounds", title: "", kind: .choice(.init(
+                        options: [.init(id: "a", title: "A"), .init(id: "b", title: "B")],
+                        allowsMultipleSelection: false,
+                        followUpTasks: [.init(id: "played", title: "", kind: .boolean)]
+                    ))),
+                    .init(id: "asked", title: "", kind: .freeText(.init()), enabledCondition: .expression("containers"))
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = ContainerEngine()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["rounds"] = .init(value: .choice(.init(selectedOptions: ["a"])))
+        responses.view(appending: .init().appending(taskId: "rounds").appending(choiceOption: "a")).responses["played"] = .init(value: .bool(true))
+        responses.responses["rounds"].value = .choice(.init(selectedOptions: ["b"]))
+        responses.responses["asked"] = .init(value: .string("Asked"))
+        #expect(try responses.shouldEnable(task: Self.task("asked", in: responses)))
+        // The first check, one after the container went, one after the answer went, which the last check uses.
+        #expect(Self.submit(responses) == 3)
+        #expect(responses.responses["rounds"].nestedResponses.isEmpty)
+        #expect(responses.responses["asked"].value == .none)
+        #expect(responses.firstUndecidedItem() == nil)
+    }
+
     // MARK: Completed export
 
     /// The completed export evaluates the response it builds: here `authored` and the status enable a group around a
