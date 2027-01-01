@@ -93,6 +93,9 @@ public struct QuestionnaireSheet: View {
                     try refuseUndecidedEnablement(of: result)
                     try await resultHandler(result)
                 }
+            } else if let explanation = Self.undecidedExplanation(for: responses, in: questionnaire.renderingLanguage(for: locale)) {
+                // No page is shown, but an item whose enablement cannot be decided keeps the questionnaire from completing.
+                ContentUnavailableView(explanation, systemImage: "exclamationmark.triangle")
             } else {
                 ContentUnavailableView(
                     LocalizedStringResource("Questionnaire is Empty", bundle: .module),
@@ -191,17 +194,24 @@ extension QuestionnaireSheet {
         return range.lowerBound + fraction * (range.upperBound - range.lowerBound)
     }
 
+    /// Why the responses cannot be submitted while whether an item is asked cannot be decided, naming the first such item in
+    /// `language`; `nil` when every item is decided.
+    nonisolated static func undecidedExplanation(for responses: QuestionnaireResponses, in language: String?) -> String? {
+        guard let item = responses.firstUndecidedItem() else {
+            return nil
+        }
+        let title = item.title.resolved(in: language)
+        let name = title.isEmpty ? item.id : title
+        return String(localized: "Whether “\(name)” is asked cannot be decided, so the questionnaire cannot be submitted.", bundle: .module)
+    }
+
     /// Refuses to submit the responses while whether an item is asked cannot be decided, naming the first such item.
     private func refuseUndecidedEnablement(of result: Result) throws {
-        guard case .completed = result, let item = responses.firstUndecidedItem() else {
+        guard case .completed = result,
+              let explanation = Self.undecidedExplanation(for: responses, in: questionnaire.renderingLanguage(for: locale)) else {
             return
         }
-        let title = item.title.resolved(in: questionnaire.renderingLanguage(for: locale))
-        let name = title.isEmpty ? item.id : title
-        throw UndecidedEnablementError(errorDescription: String(
-            localized: "Whether “\(name)” is asked cannot be decided, so the questionnaire cannot be submitted.",
-            bundle: .module
-        ))
+        throw UndecidedEnablementError(errorDescription: explanation)
     }
 }
 
