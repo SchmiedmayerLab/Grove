@@ -491,6 +491,6 @@ extension ModelsR4.QuestionnaireResponse {
                 "Whether item '\(item.id)' is enabled cannot be decided, so the response cannot be \(status.rawValue)."
             )
         }
-        try Self.refuseEncodedAnswersTheFormDoesNotRead(in: responses, status: status)
+        try refuseEncodedAnswersTheFormDoesNotRead(in: responses, status: status)
     }
 }

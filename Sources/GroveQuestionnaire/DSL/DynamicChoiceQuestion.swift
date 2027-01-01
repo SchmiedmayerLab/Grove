@@ -108,21 +108,23 @@ public struct DynamicChoiceQuestion: TypedQuestion {
     /// The stored option ids for answers, each a code: the id of the first declared choice with exactly that code, when
     /// every choice with it is the same coding, listed again. A code of different codings, such as in two systems, or of
     /// none is kept as it is, so the form reads it as a token that names no option for certain, leaves the enablement of a
-    /// condition on it unknown, and the export refuses it; if an option has it as its id, it is kept behind a NUL
-    /// character, which no id or FHIR code contains, so that it selects no other answer. The codes are indexed once.
+    /// condition on it unknown, and the export refuses it; if an option has it as its id, also in another Unicode
+    /// normalization, it is kept behind a NUL character, which no id or FHIR code contains, so that it selects no other
+    /// answer and names no option in other characters. The codes are indexed once.
     func optionIds(for codes: [String]) -> [Questionnaire.Task.Kind.ChoiceConfig.Option.ID] {
         let options = options
         var positions: [ExactText: [Int]] = [:]
         for (position, choice) in choices.enumerated() {
             positions[ExactText(choice.code), default: []].append(position)
         }
-        let ids = Set(options.map { ExactText($0.id) })
+        // Canonical, as the questionnaire's check finds the option a condition names.
+        let ids = Set(options.map(\.id))
         return codes.map { code in
             if let matching = positions[ExactText(code)], let first = matching.first,
                matching.allSatisfy({ options[$0].fhirCoding == options[first].fhirCoding }) {
                 return options[first].id
             }
-            return ids.contains(ExactText(code)) ? "\u{0}\(code)" : code
+            return ids.contains(code) ? "\u{0}\(code)" : code
         }
     }
 

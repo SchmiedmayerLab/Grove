@@ -275,7 +275,8 @@ extension Questionnaire.Task.Kind.ChoiceConfig {
         public let subtitle: Questionnaire.LocalizedText
         /// The option's FHIR coding, if it was created from one.
         public let fhirCoding: FHIRCoding?
-        /// The option's non-coding FHIR value, if it was created from one.
+        /// The option's non-coding FHIR value, if it was created from one. An option has a coding or such a value, not both;
+        /// the questionnaire's check refuses one with both.
         public let answerValue: AnswerValue?
         /// The option's scoring weight: FHIR `itemWeight`, else R4's `ordinalValue`.
         public let weight: Decimal?

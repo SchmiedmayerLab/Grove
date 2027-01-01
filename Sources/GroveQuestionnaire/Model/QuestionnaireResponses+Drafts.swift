@@ -47,6 +47,9 @@ extension QuestionnaireResponses {
         /// The draft names a task with characters that are canonically equivalent to its id but not the same, which the
         /// responses could not hold apart from it.
         case differentlyWrittenTaskId(String)
+        /// The draft holds follow-up responses under two keys that are canonically equivalent but not the same once each
+        /// is read as the option it names, which the responses could not hold apart.
+        case differentlyWrittenOptionKey(String)
     }
 
     /// Restores previously collected responses from a draft.
@@ -54,8 +57,10 @@ extension QuestionnaireResponses {
     /// - Throws: ``DraftError/questionnaireMismatch`` when the draft was taken from a
     ///     different questionnaire or version, also one written in other characters, ``DraftError/nestedTooDeeply`` when its responses nest deeper than
     ///     any questionnaire can, and ``DraftError/conflictingFollowUpResponses(optionId:)`` when it holds follow-up
-    ///     answers to the same question under an option's id and under its code, and
-    ///     ``DraftError/differentlyWrittenTaskId(_:)`` when it names a task in other characters than its id.
+    ///     answers to the same question under an option's id and under its code,
+    ///     ``DraftError/differentlyWrittenTaskId(_:)`` when it names a task in other characters than its id, and
+    ///     ``DraftError/differentlyWrittenOptionKey(_:)`` when two keys of follow-up responses differ only in their Unicode
+    ///     normalization once read as options.
     public convenience init(questionnaire: Questionnaire, resuming draft: Draft) throws {
         // The id and the version as written: in other characters they name another questionnaire.
         guard FHIRComparison.isSameText(draft.questionnaireId, questionnaire.id),
@@ -216,7 +221,8 @@ extension QuestionnaireResponses {
         }
 
         /// The nested responses of `task` at `level`, each under the id of the option its key names; containers under an
-        /// option's id and under its code are combined, unless both answer a question.
+        /// option's id and under its code are combined, unless both answer a question. Keys are combined only when they are
+        /// the same characters once read: the responses key containers by canonical equivalence.
         private func restoredNestedResponses(
             level: Int,
             task: Questionnaire.Task?,
@@ -224,12 +230,18 @@ extension QuestionnaireResponses {
             id: (String) -> String
         ) throws -> [Response.NestedResponseIdentifier: Responses] {
             var nested: [Response.NestedResponseIdentifier: Responses] = [:]
+            var written: [Response.NestedResponseIdentifier: ExactText] = [:]
             for (token, responses) in nestedResponses {
-                let key = Response.NestedResponseIdentifier.choiceOption(id(token))
+                let optionId = id(token)
+                let key = Response.NestedResponseIdentifier.choiceOption(optionId)
                 let restored = try responses.restored(level: level + 1, tasks: task.map(questionnaire.followUpTasks(of:)) ?? [], of: questionnaire)
                 guard var merged = nested[key] else {
                     nested[key] = restored
+                    written[key] = ExactText(optionId)
                     continue
+                }
+                guard written[key] == ExactText(optionId) else {
+                    throw DraftError.differentlyWrittenOptionKey(optionId)
                 }
                 for (taskId, response) in restored {
                     guard merged[taskId].value == .none, merged[taskId].nestedResponses.isEmpty else {

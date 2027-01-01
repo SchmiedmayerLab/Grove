@@ -685,42 +685,32 @@ struct FHIRChoiceFeatureTests {
     /// is imported, and its export has unique linkIds.
     @Test
     func helpStaysAnItemWhenItsFootersLinkIdIsTaken() throws {
-        var help = ModelsR4.QuestionnaireItem(linkId: "hint".asFHIRStringPrimitive(), type: .init(.display))
-        help.text = "Count every drink.".asFHIRStringPrimitive()
-        help.extension = [itemControl("help")]
-        var question = ModelsR4.QuestionnaireItem(linkId: "q1".asFHIRStringPrimitive(), type: .init(.integer))
-        question.text = "Drinks per week?".asFHIRStringPrimitive()
-        question.item = [help]
-        let other = ModelsR4.QuestionnaireItem(linkId: "q1-help".asFHIRStringPrimitive(), type: .init(.boolean))
-        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [question, other]), clock: questionnaireResponseTestClock)
-        let tasks = questionnaire.sections.flatMap(\.tasks)
-        #expect(tasks.map(\.id) == ["q1", "hint", "q1-help"])
-        #expect(tasks.first?.footer.base.isEmpty == true)
-        let hint = try #require(tasks.first { $0.id == "hint" })
-        #expect(hint.parentTaskId == "q1")
-        guard case .instructional(let text) = hint.kind.variant else {
-            Issue.record("The help stays a display")
-            return
+        // The footer's linkId is taken as written, or canonically: `K-help` collides with the Kelvin sign's `\u{212A}-help`.
+        for (questionId, otherId) in [("q1", "q1-help"), ("\u{212A}", "K-help")] {
+            var help = ModelsR4.QuestionnaireItem(linkId: "hint".asFHIRStringPrimitive(), type: .init(.display))
+            help.text = "Count every drink.".asFHIRStringPrimitive()
+            help.extension = [itemControl("help")]
+            var question = ModelsR4.QuestionnaireItem(linkId: questionId.asFHIRStringPrimitive(), type: .init(.integer))
+            question.text = "Drinks per week?".asFHIRStringPrimitive()
+            question.item = [help]
+            let other = ModelsR4.QuestionnaireItem(linkId: otherId.asFHIRStringPrimitive(), type: .init(.boolean))
+            let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [question, other]), clock: questionnaireResponseTestClock)
+            let tasks = questionnaire.sections.flatMap(\.tasks)
+            #expect(tasks.map { Array($0.id.utf8) } == [questionId, "hint", otherId].map { Array($0.utf8) })
+            #expect(tasks.first?.footer.base.isEmpty == true)
+            let hint = try #require(tasks.first { $0.id == "hint" })
+            #expect(hint.parentTaskId?.utf8.elementsEqual(questionId.utf8) == true)
+            guard case .instructional(let text) = hint.kind.variant else {
+                Issue.record("The help stays a display")
+                continue
+            }
+            #expect(text.base == "Count every drink.")
+            let fhir = try ModelsR4.Questionnaire(questionnaire)
+            #expect(fhir.item?.map { Array(($0.linkId.value?.string ?? "").utf8) } == [questionId, otherId].map { Array($0.utf8) })
+            let nested = try #require(fhir.item?.first?.item)
+            #expect(nested.map(\.linkId.value?.string) == ["hint"])
+            #expect(nested.first?.text?.value?.string == "Count every drink.")
+            #expect(nested.first?.type.value == .display)
         }
-        #expect(text.base == "Count every drink.")
-        let fhir = try ModelsR4.Questionnaire(questionnaire)
-        let nested = try #require(fhir.item?.first { $0.linkId.value?.string == "q1" }?.item)
-        #expect(nested.map(\.linkId.value?.string) == ["hint"])
-        #expect(nested.first?.text?.value?.string == "Count every drink.")
-        #expect(nested.first?.type.value == .display)
-        var linkIds: [String] = []
-        var pending = fhir.item ?? []
-        while let item = pending.popLast() {
-            linkIds.append(item.linkId.value?.string ?? "")
-            pending += item.item ?? []
-        }
-        #expect(Set(linkIds).count == linkIds.count)
-        #expect(Set(linkIds) == ["q1", "hint", "q1-help"])
-        // The help item may also be written in another normalization of the footer's linkId: the check reserves that too.
-        var kelvin = question
-        kelvin.linkId = "\u{212A}".asFHIRStringPrimitive()
-        let otherKelvin = ModelsR4.QuestionnaireItem(linkId: "K-help".asFHIRStringPrimitive(), type: .init(.boolean))
-        let imported = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [kelvin, otherKelvin]), clock: questionnaireResponseTestClock)
-        #expect(imported.sections.flatMap(\.tasks).map(\.id) == ["\u{212A}", "hint", "K-help"])
     }
 }

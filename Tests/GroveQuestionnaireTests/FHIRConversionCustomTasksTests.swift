@@ -688,6 +688,42 @@ struct FHIRConversionCustomTasksTests {
         #expect(try export(status: .inProgress).item?.first?.answer?.count == 2)
     }
 
+    /// An answer whose kind writes no FHIR answer with a value for it, while the form counts it as an answer, refuses a
+    /// completed or amended response when a condition reads it; one in progress is exported without it.
+    @Test
+    func anAnswerWrittenWithoutAValueRefusesTheCompletedResponse() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: URL(string: "https://example.org/fhir/Questionnaire/unwritten")!,
+            version: "1.0.0",
+            language: "en-US",
+            title: "Unwritten"
+        ) {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "height", title: "Height", kind: .custom(FeetAndInchesQuestionKind.self, config: .init())),
+                .init(id: "unmeasured", title: "Unmeasured", kind: .boolean, isOptional: true, enabledCondition: .not(.hasResponse(taskId: "height")))
+            ])
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["height"] = .init(value: .quantity(70, unitCode: "[in_i]"))
+        #expect(responses.firstUndecidedItem() == nil)
+        func export(status: QuestionnaireResponseStatus) throws -> ModelsR4.QuestionnaireResponse {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: status,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
+                _ = try export(status: status)
+            }
+            #expect(error?.errorDescription?.hasPrefix("The condition of 'unmeasured' reads the answer of 'height'") == true)
+        }
+        #expect(try export(status: .inProgress).item?.contains { $0.linkId.value?.string == "height" && $0.answer?.isEmpty == false } != true)
+    }
+
     /// A view of follow-up answers is written as the whole response it belongs to, which the completed check reads: the
     /// answered gate keeps the section with an expression nobody can evaluate disabled in the written response as well.
     @Test
@@ -727,15 +763,19 @@ struct FHIRConversionCustomTasksTests {
             authored: questionnaireResponseTestAuthoredAt,
             authoredTimeZone: questionnaireResponseTestTimeZone
         )
-        var linkIds: [String] = []
-        var pending = exported.item ?? []
-        while let item = pending.popLast() {
-            linkIds.append(item.linkId.value?.string ?? "")
-            pending += item.item ?? []
-            pending += (item.answer ?? []).flatMap { $0.item ?? [] }
+        let items = exported.item ?? []
+        #expect(items.map(\.linkId.value?.string) == ["gate", "rounds"])
+        #expect(items.first?.answer?.map(\.value) == [.boolean(true)])
+        let rounds = try #require(items.last?.answer)
+        #expect(rounds.count == 1)
+        guard case .coding(let coding)? = rounds.first?.value else {
+            Issue.record("The choice is written as its coding")
+            return
         }
-        #expect(Set(linkIds).isSuperset(of: ["gate", "rounds", "detail"]))
-        #expect(!linkIds.contains("computed"))
+        #expect(coding.system?.value?.url.absoluteString == "urn:rounds" && coding.code?.value?.string == "a")
+        let detail = try #require(rounds.first?.item)
+        #expect(detail.map(\.linkId.value?.string) == ["detail"])
+        #expect(detail.first?.answer?.map(\.value) == [.string("Detail")])
     }
 
     /// A kind that doesn't say how its questions are written into FHIR still can't be exported, as before.

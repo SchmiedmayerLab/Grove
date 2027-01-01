@@ -43,6 +43,9 @@ extension Questionnaire {
         /// A condition names a task, or an option of a choice task, in other characters than its identifier, such as in
         /// another Unicode normalization; identifiers are compared as written.
         case differentlyWrittenReference(reference: String, conditionOn: String)
+        /// An option states both a coding and another answer value; the export, the form and a response would each take
+        /// one of them.
+        case conflictingOptionValues(taskId: String, optionId: String)
 
         public var description: String {
             switch self {
@@ -72,6 +75,8 @@ extension Questionnaire {
                 "Task '\(taskId)' has several options for id '\(optionId)'"
             case let .differentlyWrittenReference(reference, conditionOn):
                 "The condition of '\(conditionOn)' names '\(reference)' in other characters than its identifier"
+            case let .conflictingOptionValues(taskId, optionId):
+                "Option '\(optionId)' of task '\(taskId)' states both a coding and another answer value"
             }
         }
     }
@@ -281,6 +286,9 @@ extension Questionnaire {
             }
             var options: [String: Task.Kind.ChoiceConfig.Option] = [:]
             for option in config.options {
+                if option.fhirCoding != nil, option.answerValue != nil {
+                    throw .conflictingOptionValues(taskId: task.id, optionId: option.id)
+                }
                 if let first = options[option.id], !first.isListedAgain(as: option) {
                     throw .duplicateOption(taskId: task.id, optionId: option.id)
                 }
@@ -294,16 +302,25 @@ extension Questionnaire {
     private func validateReferences(among tasks: [Task]) throws(IntegrityError) {
         // Identifiers are unique also canonically, so each finds the one it could be confused with.
         let declared = Dictionary(tasks.map { ($0.id, $0) }) { first, _ in first }
+        // The first option with each id of the choices that conditions name, built once per choice.
+        var optionsByTask: [String: [String: Task.Kind.ChoiceConfig.Option]] = [:]
+        func option(_ optionId: String, of taskId: String) -> Task.Kind.ChoiceConfig.Option? {
+            if let options = optionsByTask[taskId] {
+                return options[optionId]
+            }
+            guard case .choice(let config)? = declared[taskId]?.kind.variant else {
+                return nil
+            }
+            let options = Dictionary(config.options.map { ($0.id, $0) }) { first, _ in first }
+            optionsByTask[taskId] = options
+            return options[optionId]
+        }
         for (owner, condition) in ownedConditions(among: tasks) {
             let misnamedTask = condition.firstReference { taskId, _ in
                 declared[taskId].map { !$0.id.utf8.elementsEqual(taskId.utf8) } ?? false
             }
             let misnamedOption = condition.firstComparedOption { taskId, optionId in
-                guard case .choice(let config)? = declared[taskId]?.kind.variant,
-                      let option = config.options.first(where: { $0.id == optionId }) else {
-                    return false
-                }
-                return !option.id.utf8.elementsEqual(optionId.utf8)
+                option(optionId, of: taskId).map { !$0.id.utf8.elementsEqual(optionId.utf8) } ?? false
             }
             if let misnamed = misnamedTask ?? misnamedOption?.optionId {
                 throw .differentlyWrittenReference(reference: misnamed, conditionOn: owner)

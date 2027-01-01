@@ -526,6 +526,24 @@ struct InstrumentDeclarationTests {
         #expect(thrown.map { String(describing: $0).utf8.elementsEqual(String(describing: error).utf8) } == true)
     }
 
+    /// An option states one answer: with both a coding and another value, the export, the form and a response would each
+    /// take one of them, so the check refuses it.
+    @Test
+    func anOptionWithACodingAndAnotherValueIsRefused() throws {
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "values", url: nil, title: "Values", explainer: "")
+        let system = try #require(URL(string: "urn:s"))
+        let option = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option(
+            id: "urn:s|red",
+            title: "Red",
+            fhirCoding: .init(system: system, code: "red"),
+            answerValue: .integer(7)
+        )
+        let task = GroveQuestionnaire.Questionnaire.Task(id: "c1", title: "", kind: .choice(.init(options: [option], allowsMultipleSelection: false)))
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.conflictingOptionValues(taskId: "c1", optionId: "urn:s|red")) {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: [task])])
+        }
+    }
+
     /// A section's group may have the section's id as written; with the same characters in another Unicode normalization
     /// it is another linkId, which collides with the section's.
     @Test

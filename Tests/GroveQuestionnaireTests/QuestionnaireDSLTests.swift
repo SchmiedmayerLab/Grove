@@ -451,13 +451,15 @@ struct QuestionnaireDSLTests {
     }
 
     /// A typed code selects only a choice with that code: one of different codings, or one no choice has, selects no other
-    /// answer through an id with its characters, so a condition on it stays unknown and the export refuses it; the same
-    /// coding listed again selects its first choice.
-    @Test(arguments: ["shared", "absent", "repeated"])
+    /// answer through an id with its characters, also canonically, so a condition on it stays unknown and the export refuses
+    /// it; the same coding listed again selects its first choice.
+    @Test(arguments: ["shared", "absent", "repeated", "kelvin"])
     func aTypedCodeSelectsNoOtherAnswer(kind: String) throws {
-        let escaped = Choice("50%", "Half")
+        // With `kelvin`, the code is the Kelvin sign, the code of two codings and, canonically, the id `K` of the first.
+        let code = kind == "kelvin" ? "\u{212A}" : "50%25"
+        let escaped = kind == "kelvin" ? Choice("K", "K") : Choice("50%", "Half")
         let choices = switch kind {
-        case "shared": [escaped, Choice("50%25", "A", system: URL(string: "urn:a")), Choice("50%25", "B", system: URL(string: "urn:b"))]
+        case "shared", "kelvin": [escaped, Choice(code, "A", system: URL(string: "urn:a")), Choice(code, "B", system: URL(string: "urn:b"))]
         case "absent": [escaped]
         default: [escaped, Choice("50%25", "Quarter"), Choice("50%25", "Quarter again")]
         }
@@ -472,40 +474,65 @@ struct QuestionnaireDSLTests {
             Section("s1") {
                 single
                 multiple
-                TextQuestion("on-single", "On single").enabledWhen(single.selected("50%25")).optional()
-                TextQuestion("on-multiple", "On multiple").enabledWhen(multiple.selected("50%25")).optional()
+                TextQuestion("on-single", "On single").enabledWhen(single.selected(code)).optional()
+                TextQuestion("on-multiple", "On multiple").enabledWhen(multiple.selected(code)).optional()
             }
         }
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        responses[single] = "50%25"
-        responses[multiple] = ["50%25"]
+        func export(status: QuestionnaireResponseStatus = .inProgress) throws -> ModelsR4.QuestionnaireResponse {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: status,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        func states() throws -> [EnablementEvaluation.State] {
+            let evaluation = responses.evaluateEnablement()
+            return try ["on-single", "on-multiple"].map { id in
+                try #require(evaluation.lookup[.init(path: .init(), taskId: id)].map { evaluation.states[$0] })
+            }
+        }
+        responses[single] = code
+        responses[multiple] = [code]
         let tasks = questionnaire.sections.flatMap(\.tasks)
         let gated = try ["on-single", "on-multiple"].map { id in try #require(tasks.first { $0.id == id }) }
-        if kind == "repeated" {
+        guard kind != "repeated" else {
             #expect(responses.responses["single"].value.choiceValue.selectedOptions == ["50%2525"])
             #expect(responses.responses["multiple"].value.choiceValue.selectedOptions == ["50%2525"])
             #expect(responses[single] == "50%25")
             #expect(responses[multiple] == ["50%25"])
             #expect(gated.allSatisfy { responses.shouldEnable(task: $0) })
             #expect(responses.firstUndecidedItem() == nil)
-        } else {
-            #expect(responses[single] == nil)
-            #expect(responses[multiple] == nil)
-            let evaluation = responses.evaluateEnablement()
-            for id in ["on-single", "on-multiple"] {
-                let occurrence = try #require(evaluation.lookup[.init(path: .init(), taskId: id)])
-                #expect(evaluation.states[occurrence] == .unknown, "\(id)")
+            let items = try export(status: .completed).item ?? []
+            for id in ["single", "multiple"] {
+                let answers = (items + items.flatMap { $0.item ?? [] }).filter { $0.linkId.value?.string == id }.flatMap { $0.answer ?? [] }
+                guard answers.count == 1, case .coding(let coding)? = answers.first?.value else {
+                    Issue.record("\(id) is written as one coding")
+                    continue
+                }
+                #expect(coding.system == nil && coding.code?.value?.string == "50%25")
             }
-            #expect(throws: FHIRResponseConversionError.self) {
-                try ModelsR4.QuestionnaireResponse(
-                    responses,
-                    status: .inProgress,
-                    renderedIn: questionnaireResponseTestLocale,
-                    authored: questionnaireResponseTestAuthoredAt,
-                    authoredTimeZone: questionnaireResponseTestTimeZone
-                )
-            }
+            return
         }
+        #expect(responses[single] == nil)
+        #expect(responses[multiple] == nil)
+        #expect(try states() == [.unknown, .unknown])
+        // Each unresolved selection alone is refused by the export.
+        let unresolved = responses.responses["multiple"]
+        responses.responses["multiple"] = .init(value: .none)
+        #expect(throws: FHIRResponseConversionError.self) { try export() }
+        responses.responses["multiple"] = unresolved
+        responses.responses["single"] = .init(value: .none)
+        #expect(throws: FHIRResponseConversionError.self) { try export() }
+        // The conditions name no option either: selecting the first choice by its id leaves them unknown too.
+        let first = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "single" }.flatMap { task in
+            if case .choice(let config) = task.kind.variant { config.options.first?.id } else { nil }
+        })
+        responses.responses["single"] = .init(value: .choice(.init(selectedOptions: [first])))
+        responses.responses["multiple"] = .init(value: .choice(.init(selectedOptions: [first])))
+        #expect(try states() == [.unknown, .unknown])
     }
 
     /// A code with `|` in it is found among the declared choices as written, with a system or without one, and read

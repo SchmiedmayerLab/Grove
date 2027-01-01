@@ -256,6 +256,51 @@ struct DraftLifecycleTests {
         #expect(nested[.choiceOption(id)]?["detail"].value == QuestionnaireResponses.Response.Value.string("Keep me"))
     }
 
+    /// A key that names no option is not combined with an option's container whose id it equals only canonically: the
+    /// responses could not hold the two apart, so the draft is refused rather than attaching one container to the other.
+    @Test
+    func followUpsUnderAKeyWrittenOtherwiseAreNotCombined() throws {
+        let kelvin = "\u{212A}"
+        let system = try #require(URL(string: "https://example.org/colors"))
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "codes", url: nil, version: "1.0.0", title: "Codes", explainer: ""),
+            sections: [
+                .init(id: "s1", tasks: [
+                    .init(id: "color", title: "Color", kind: .choice(.init(
+                        options: [.init(id: kelvin, title: "Red", fhirCoding: .init(system: system, code: "red"))],
+                        allowsMultipleSelection: false,
+                        followUpTasks: [
+                            .init(id: "detail", title: "Detail", kind: .freeText(.init())),
+                            .init(id: "extra", title: "Extra", kind: .freeText(.init()))
+                        ]
+                    )))
+                ])
+            ]
+        )
+        var byCode = QuestionnaireResponses.Responses()
+        byCode["detail"] = QuestionnaireResponses.Response(value: .string("Keep"))
+        var unrelated = QuestionnaireResponses.Responses()
+        unrelated["extra"] = QuestionnaireResponses.Response(value: .string("Unrelated"))
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["color"] = QuestionnaireResponses.Response(
+            value: .choice(.init(selectedOptions: ["red"])),
+            nestedResponses: [
+                QuestionnaireResponses.Response.NestedResponseIdentifier.choiceOption("red"): byCode,
+                QuestionnaireResponses.Response.NestedResponseIdentifier.choiceOption("K"): unrelated
+            ]
+        )
+        #expect(responses.responses["color"].nestedResponses.count == 2)
+        let draft = try responses.draft()
+        let error = #expect(throws: QuestionnaireResponses.DraftError.self) {
+            try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
+        }
+        guard case .differentlyWrittenOptionKey(let key)? = error else {
+            Issue.record("The draft is refused for the key written otherwise")
+            return
+        }
+        #expect(key.utf8.elementsEqual(kelvin.utf8) || key.utf8.elementsEqual("K".utf8))
+    }
+
     @Test
     func draftRefusesDifferentQuestionnaireVersion() throws {
         let responses = QuestionnaireResponses(questionnaire: makeQuestionnaire(version: "1.0.0"))

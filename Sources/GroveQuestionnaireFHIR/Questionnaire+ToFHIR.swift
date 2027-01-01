@@ -28,11 +28,19 @@ struct FHIRExportContext {
     /// Every task in the questionnaire, follow-ups included, keyed by its id; a condition names a task by its exact
     /// characters, as the form reads it.
     private let tasksById: [ExactText: GroveQuestionnaire.Questionnaire.Task]
+    /// The first option with each id, by its exact characters, of every choice task, keyed by the task's id.
+    private let optionsByTask: [ExactText: [ExactText: GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option]]
     let questionnaire: GroveQuestionnaire.Questionnaire
 
     init(_ questionnaire: GroveQuestionnaire.Questionnaire) {
         self.questionnaire = questionnaire
         tasksById = Dictionary(questionnaire.allTasks.map { (ExactText($0.id), $0) }) { first, _ in first }
+        optionsByTask = tasksById.compactMapValues { task in
+            guard case .choice(let config) = task.kind.variant else {
+                return nil
+            }
+            return Dictionary(config.options.map { (ExactText($0.id), $0) }) { first, _ in first }
+        }
     }
 
     /// The option with the id of the given choice question.
@@ -40,10 +48,7 @@ struct FHIRExportContext {
         _ optionId: String,
         ofTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID
     ) -> GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option? {
-        guard case .choice(let config)? = tasksById[ExactText(taskId)]?.kind.variant else {
-            return nil
-        }
-        return config.options.first { $0.id.utf8.elementsEqual(optionId.utf8) }
+        optionsByTask[ExactText(taskId)]?[ExactText(optionId)]
     }
 
     /// Whether FHIR records the answers of the given question as `dateTime`.

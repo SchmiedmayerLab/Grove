@@ -44,7 +44,9 @@ public struct DynamicMultiChoiceQuestion: TypedQuestion {
             return nil
         }
         let tokens = ChoiceOptionTokens(single.options)
-        return Set(selected.compactMap { single.code(of: $0, in: tokens) })
+        let codes = Set(selected.compactMap { single.code(of: $0, in: tokens) })
+        // A selection of which no token names an option for certain is no answer, as for a single choice.
+        return codes.isEmpty ? nil : codes
     }
 
     /// Bounds the number of selections (`questionnaire-minOccurs`/`maxOccurs`).

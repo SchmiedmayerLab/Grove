@@ -119,7 +119,7 @@ struct FormEnablementTests {
     /// Makes the evaluations a submission makes: the check for an undecided item, the removal of the answers of disabled
     /// questions, and the check again. It does not stop where the sheet would, so a test of a successful submission checks
     /// the undecided items itself. Returns how many evaluations it made.
-    private static func submit(_ responses: QuestionnaireResponses) -> Int {
+    private static func countSubmissionEvaluations(_ responses: QuestionnaireResponses) -> Int {
         let evaluations = responses.enablementCache.evaluationCount
         _ = responses.firstUndecidedItem()
         #expect(responses.purgeResponsesToDisabledTasks())
@@ -279,7 +279,7 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
         // The evaluation the lookups made, one after each of the two removals, and none for the checks around them.
         #expect(responses.enablementCache.evaluationCount == 1)
-        #expect(Self.submit(responses) == 2)
+        #expect(Self.countSubmissionEvaluations(responses) == 2)
         #expect(responses.responses["removed"].value == .none)
         #expect(responses.responses["present"].value == .none)
         #expect(try responses.shouldEnable(task: Self.task("absent-before", in: responses)))
@@ -305,7 +305,7 @@ struct FormEnablementTests {
         responses.responses["second"] = .init(value: .string("Second"))
         #expect(try responses.shouldEnable(task: Self.task("kept", in: responses)))
         // The checks and the first visit use the kept evaluation; each removal makes one more.
-        #expect(Self.submit(responses) == 2)
+        #expect(Self.countSubmissionEvaluations(responses) == 2)
         #expect(responses.responses["kept"].value == .string("Kept"))
         #expect(responses.responses["first"].value == .none)
         #expect(responses.responses["second"].value == .none)
@@ -321,7 +321,7 @@ struct FormEnablementTests {
         ]))
         responses.responses["gate"] = .init(value: .bool(true))
         responses.responses["asked"] = .init(value: .string("Asked"))
-        #expect(Self.submit(responses) == 1)
+        #expect(Self.countSubmissionEvaluations(responses) == 1)
         #expect(responses.responses["asked"].value == .string("Asked"))
     }
 
@@ -354,7 +354,7 @@ struct FormEnablementTests {
         responses.view(appending: .init().appending(taskId: "rounds").appending(choiceOption: "a")).responses["played"] = .init(value: .bool(true))
         responses.responses["rounds"].value = .choice(.init(selectedOptions: ["b"]))
         // One evaluation for the first check and the removals, and one for the check after them.
-        #expect(Self.submit(responses) == 2)
+        #expect(Self.countSubmissionEvaluations(responses) == 2)
         #expect(responses.responses["first"].value == .none)
         // An answer of a disabled question counts as absent, so the question it enables is disabled as well.
         #expect(responses.responses["second"].value == .none)
@@ -392,7 +392,7 @@ struct FormEnablementTests {
         #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)) == isNegated)
         // The first check uses the evaluation made for the lookup; one follows when the container went, and after removing
         // `summary` one more is made for the check after the removal, which otherwise uses the one before.
-        #expect(Self.submit(responses) == (isNegated ? 2 : 1))
+        #expect(Self.countSubmissionEvaluations(responses) == (isNegated ? 2 : 1))
         #expect(responses.responses["custom"].nestedResponses.keys.map(\.self) == [.choiceOption("a")])
         #expect(responses.responses["summary"].value == (isNegated ? .none : .string("Summary")))
         #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)) == !isNegated)
@@ -619,7 +619,7 @@ struct FormEnablementTests {
         #expect(try responses.shouldEnable(task: Self.task("asked", in: responses)))
         // The first check uses the evaluation made for the lookup; one follows when the container went, and one when the
         // answer went, which the last check uses.
-        #expect(Self.submit(responses) == 2)
+        #expect(Self.countSubmissionEvaluations(responses) == 2)
         #expect(responses.responses["rounds"].nestedResponses.isEmpty)
         #expect(responses.responses["asked"].value == .none)
         #expect(responses.firstUndecidedItem() == nil)
@@ -689,7 +689,7 @@ struct FormEnablementTests {
             responses.responses[id] = .init(value: .string(id))
         }
         #expect(try responses.shouldEnable(task: Self.task("C", in: responses)))
-        _ = Self.submit(responses)
+        _ = Self.countSubmissionEvaluations(responses)
         #expect(responses.responses["rounds"].nestedResponses.isEmpty)
         #expect(responses.responses["A"].value == .none)
         #expect(responses.responses["B"].value == .none)
@@ -756,7 +756,7 @@ struct FormEnablementTests {
         responses.responses["A"] = .init(value: .string("A"))
         responses.responses["C"] = .init(value: .string("C"))
         #expect(try responses.shouldEnable(task: Self.task("C", in: responses)))
-        _ = Self.submit(responses)
+        _ = Self.countSubmissionEvaluations(responses)
         #expect(responses.responses["B"].value == .none)
         #expect(responses.responses["B"].nestedResponses.isEmpty)
         #expect(responses.responses["A"].value == .none)
@@ -823,7 +823,7 @@ struct FormEnablementTests {
         responses.responses["after"] = .init(value: .string("After"))
         #expect(responses.responses["F"].value == .bool(false))
         #expect(try responses.shouldEnable(task: Self.task("after", in: responses)) == !afterIsEnabledWhen)
-        _ = Self.submit(responses)
+        _ = Self.countSubmissionEvaluations(responses)
         #expect(responses.responses["P"].value == .none)
         #expect(responses.responses["F"].value == .bool(true))
         #expect(try responses.shouldEnable(task: Self.task("after", in: responses)) == afterIsEnabledWhen)
@@ -896,7 +896,7 @@ struct FormEnablementTests {
         kept.responses["d"] = .init(value: .string("Keep"))
         #expect(responses.responses["Q"].value.choiceValue.selectedOptions.count == 3)
         #expect(try responses.shouldEnable(task: Self.task("C", in: responses)))
-        _ = Self.submit(responses)
+        _ = Self.countSubmissionEvaluations(responses)
         #expect(responses.responses["B"].value == .none)
         #expect(responses.responses["A"].value == .none)
         #expect(responses.responses["C"].value == .string("C"))
