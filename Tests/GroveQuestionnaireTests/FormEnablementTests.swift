@@ -88,6 +88,21 @@ struct FormEnablementTests {
         try #require(responses.questionnaire.task(withId: id))
     }
 
+    /// The reason `body` refuses with, or `nil` when it succeeds or fails for another reason.
+    private static func refusal(_ body: () throws -> some Any) -> String? {
+        do {
+            _ = try body()
+            return nil
+        } catch {
+            return (error as? FHIRResponseConversionError)?.errorDescription
+        }
+    }
+
+    /// Whether `reason` is the refusal of a response because whether item `id` is enabled cannot be decided.
+    private static func isUndecided(_ id: String, _ reason: String?) -> Bool {
+        reason?.hasPrefix("Whether item '\(id)' is enabled cannot be decided") == true
+    }
+
     private static func export(
         _ responses: QuestionnaireResponses,
         status: QuestionnaireResponseStatus = .completed
@@ -614,7 +629,8 @@ struct FormEnablementTests {
 
     /// A calculated answer that changes the number of occurrences before the removed answer starts the visit again: `Q`
     /// selects three options while `B` has an answer and one otherwise, so removing `B` moves `A` to where `B` was. `A` is
-    /// removed before `C`, whose expression holds again once `A` is gone, so the answer of `C` is kept.
+    /// removed before `C`, whose expression holds again once `A` is gone, so the answer of `C` is kept, as is the follow-up
+    /// answer beneath `o1`, which stays selected.
     @Test
     func aRecalculationThatMovesOccurrencesStartsTheVisitAgain() throws {
         final class ShiftingEngine: QuestionnaireExpressionEngine {
@@ -668,12 +684,17 @@ struct FormEnablementTests {
         for id in ["B", "A", "C"] {
             responses.responses[id] = .init(value: .string(id))
         }
+        let kept = responses.view(appending: .init().appending(taskId: "Q").appending(choiceOption: "o1"))
+        kept.responses["d"] = .init(value: .string("Keep"))
         #expect(responses.responses["Q"].value.choiceValue.selectedOptions.count == 3)
         #expect(try responses.shouldEnable(task: Self.task("C", in: responses)))
         _ = Self.submit(responses)
         #expect(responses.responses["B"].value == .none)
         #expect(responses.responses["A"].value == .none)
         #expect(responses.responses["C"].value == .string("C"))
+        // The follow-up answer of the option that stays selected is kept with it.
+        #expect(responses.responses["Q"].value.choiceValue.selectedOptions == ["o1"])
+        #expect(kept.responses["d"].value == .string("Keep"))
     }
 
     /// A calculation that changes another answer while the answers are recalculated after a removal stops the removal, and
@@ -846,12 +867,9 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
         #expect(try !responses.shouldEnable(task: Self.task("target", in: responses)))
         _ = try Self.export(responses, status: .inProgress)
-        #expect(throws: FHIRResponseConversionError.self) {
-            try Self.export(responses)
-        }
-        #expect(throws: FHIRResponseConversionError.self) {
-            try Self.export(responses, status: .amended)
-        }
+        // The group is enabled; only the question inside it is undecided.
+        #expect(Self.isUndecided("target", Self.refusal { try Self.export(responses) }))
+        #expect(Self.isUndecided("target", Self.refusal { try Self.export(responses, status: .amended) }))
     }
 
     /// Only the FHIRPath engine reads the exported response, so the completed export counts an expression evaluated by
@@ -900,9 +918,7 @@ struct FormEnablementTests {
         // While answering, the forwarded engine decides the group.
         #expect(responses.firstUndecidedItem() == nil)
         _ = try Self.export(responses, status: .inProgress)
-        #expect(throws: FHIRResponseConversionError.self) {
-            try Self.export(responses)
-        }
+        #expect(Self.isUndecided("group", Self.refusal { try Self.export(responses) }))
     }
 
     /// The completed export evaluates the response with its writer context: a group that the writer context enables holds
@@ -932,13 +948,13 @@ struct FormEnablementTests {
             )
         }
         if refusesWithContext {
-            #expect(throws: FHIRResponseConversionError.self) { try export(with: context) }
+            #expect(Self.isUndecided("target", Self.refusal { try export(with: context) }))
             let exported = try export(with: nil)
             #expect(exported.extension?.contains { $0.url.value?.url.absoluteString == url } != true)
         } else {
             let exported = try export(with: context)
             #expect(exported.extension?.contains { $0.url.value?.url.absoluteString == url } == true)
-            #expect(throws: FHIRResponseConversionError.self) { try export(with: nil) }
+            #expect(Self.isUndecided("target", Self.refusal { try export(with: nil) }))
         }
     }
 

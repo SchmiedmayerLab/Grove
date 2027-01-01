@@ -1157,7 +1157,8 @@ struct EnableWhenTests {
         #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(all.questionnaire) }
         let uncoded = Set(cases.filter { $0.question == "dose" }.map(\.id) + ["dose"])
         let exported = try responses(to: targets.filter { !uncoded.contains($0.linkId.value?.string ?? "") })
-        #expect(try disagreements(answeringEnabled: cases.map(\.id).filter { !uncoded.contains($0) }, in: exported).isEmpty)
+        let undecided: Set = ["unit-text", "other-system", "without-unit", "other-unit-option"]
+        #expect(try disagreements(answeringEnabled: cases.map(\.id).filter { !uncoded.contains($0) }, undecided: undecided, in: exported).isEmpty)
     }
 
     /// A date-time condition keeps the offset and the fraction of a second it is written with, on import and on
@@ -1191,7 +1192,8 @@ struct EnableWhenTests {
         for entry in cases {
             #expect(try enabled(entry.id, in: responses) == entry.enabled, "\(entry.id)")
         }
-        #expect(try disagreements(answeringEnabled: cases.map(\.id), in: responses).isEmpty)
+        let undecided: Set = ["not-before-a-fraction-later", "not-a-fraction-later", "not-other-than-a-fraction-later"]
+        #expect(try disagreements(answeringEnabled: cases.map(\.id), undecided: undecided, in: responses).isEmpty)
         let exported = try ModelsR4.Questionnaire(questionnaire)
         let karachi = exported.item?.first { $0.linkId.value?.string == "after-ten-in-karachi" }?.enableWhen?.first?.answer
         guard case .dateTime(let value)? = karachi else {
@@ -1231,7 +1233,7 @@ struct EnableWhenTests {
             let occurrence = try #require(enablement.lookup[.init(path: .init(), taskId: entry.id)])
             #expect(enablement.states[occurrence] == .unknown, "\(entry.id)")
         }
-        #expect(try disagreements(answeringEnabled: cases.map(\.id), in: responses).isEmpty)
+        #expect(try disagreements(answeringEnabled: cases.map(\.id), undecided: Set(cases.map(\.id) + ["cycle-a", "cycle-b"]), in: responses).isEmpty)
     }
 
     /// Exported answers follow the order of the options, which is the order conditions read them in.
@@ -1311,12 +1313,19 @@ extension EnableWhenTests {
     /// Answers every enabled one of the boolean `targets` and returns the pair issues that disagree with the
     /// enablement on the device: an exported item that is disabled, or an enabled required item that is missing.
     ///
-    /// The form leaves an item undecided, so the completed export is refused. The pair rules check a response that the
-    /// test builds: the answers exported in progress, stated as completed.
-    private func disagreements(answeringEnabled targets: [String], in responses: QuestionnaireResponses) throws -> [ValidationIssue] {
+    /// The form leaves exactly the items `undecided` undecided, so the completed export is refused, and the pair rules
+    /// report exactly those as undecidable. The pair rules check a response that the test builds: the answers exported in
+    /// progress, stated as completed.
+    private func disagreements(
+        answeringEnabled targets: [String],
+        undecided: Set<String>,
+        in responses: QuestionnaireResponses
+    ) throws -> [ValidationIssue] {
         for target in targets where try enabled(target, in: responses) {
             responses.responses[target] = .init(value: .bool(true))
         }
+        let unsettled = responses.questionnaire.sections.flatMap(\.tasks).filter { !responses.isEnablementSettled(for: $0) }
+        #expect(Set(unsettled.map(\.id)) == undecided)
         #expect(responses.firstUndecidedItem() != nil)
         #expect(throws: FHIRResponseConversionError.self) {
             try ModelsR4.QuestionnaireResponse(
@@ -1336,8 +1345,12 @@ extension EnableWhenTests {
             authoredTimeZone: questionnaireResponseTestTimeZone
         )
         response.status = FHIRPrimitive(.completed)
-        return PairValidator().issues(questionnaire: questionnaire, response: response)
-            .filter { [.itemDisabled, .requiredItem, .answerUnit].contains($0.code) }
+        let issues = PairValidator().issues(questionnaire: questionnaire, response: response)
+        let undecidable = issues.filter { $0.code == .enableWhenEvaluation }.compactMap { issue in
+            issue.message.split(separator: "'").dropFirst().first.map(String.init)
+        }
+        #expect(Set(undecidable) == undecided)
+        return issues.filter { [.itemDisabled, .requiredItem, .answerUnit].contains($0.code) }
     }
 
     private func enabled(_ taskId: String, in responses: QuestionnaireResponses) throws -> Bool {

@@ -267,7 +267,13 @@ public final class QuestionnaireResponses: Identifiable {
                     continue
                 }
                 if updated[task.id].value != value {
-                    updated[task.id] = .init(value: value)
+                    // The follow-up answers of the options that stay selected stay with them.
+                    let kept = updated[task.id].nestedResponses.filter { identifier, _ in
+                        switch identifier {
+                        case .choiceOption(let optionId): value.choiceValue.selectedOptions.contains(optionId)
+                        }
+                    }
+                    updated[task.id] = .init(value: value, nestedResponses: kept)
                     isChanged = true
                 }
             } catch {

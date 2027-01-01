@@ -13,6 +13,8 @@ private struct FormRulesBuilder {
     private struct Place {
         let parent: Int?
         let isFollowUp: Bool
+        /// Whether a hidden task encloses the place, which then hides what it holds, also follow-up tasks.
+        var isWithinHidden = false
     }
 
     /// Tasks still to add: a list of tasks, or siblings whose first `depth` groups are already added, with the tasks of
@@ -34,6 +36,8 @@ private struct FormRulesBuilder {
     private(set) var hasExpressions = false
     /// The items of the tasks with follow-up tasks, whose list a custom kind may compute each time it is asked.
     private(set) var hasFollowUps: Set<Int> = []
+    /// The items of the tasks that are hidden, or enclosed by a hidden task, a hidden group or a hidden section.
+    private var hidden: Set<Int> = []
     /// The compiled options of each choice, by its item.
     private(set) var choices: [Int: FormChoiceOptions] = [:]
     /// The first unit option with each code, by the item of its quantity question.
@@ -73,16 +77,18 @@ private struct FormRulesBuilder {
                     // Taken last to first: the follow-up tasks, the nested tasks, then the siblings that remain.
                     pending.append(.siblings(siblings.dropFirst(), depth: depth, place, byParent: byParent))
                     let nested = byParent[task.id, default: []][...]
-                    let beneath = Place(parent: index, isFollowUp: place.isFollowUp)
+                    let isHidden = place.isWithinHidden || task.isHidden
+                    let beneath = Place(parent: index, isFollowUp: place.isFollowUp, isWithinHidden: isHidden)
                     pending.append(.siblings(nested, depth: task.groupPath.count, beneath, byParent: byParent))
-                    pending.append(.tasks(followUps, Place(parent: index, isFollowUp: true)))
+                    pending.append(.tasks(followUps, Place(parent: index, isFollowUp: true, isWithinHidden: isHidden)))
                     continue
                 }
                 let group = task.groupPath[depth]
                 let members = siblings.prefix { $0.groupPath.count > depth && $0.groupPath[depth].id == group.id }
                 let index = append(.group(group), condition: group.condition, place)
                 pending.append(.siblings(siblings.dropFirst(members.count), depth: depth, place, byParent: byParent))
-                pending.append(.siblings(members, depth: depth + 1, Place(parent: index, isFollowUp: place.isFollowUp), byParent: byParent))
+                let inside = Place(parent: index, isFollowUp: place.isFollowUp, isWithinHidden: place.isWithinHidden)
+                pending.append(.siblings(members, depth: depth + 1, inside, byParent: byParent))
             }
         }
     }
@@ -91,6 +97,9 @@ private struct FormRulesBuilder {
     /// which are returned, since a custom kind may compute them each time it is asked.
     private mutating func append(_ task: Questionnaire.Task, _ place: Place) -> (index: Int, followUps: [Questionnaire.Task]) {
         let index = append(.task(task), condition: task.enabledCondition, place)
+        if place.isWithinHidden || task.isHidden {
+            hidden.insert(index)
+        }
         if tasks[ExactText(task.id)] == nil {
             tasks[ExactText(task.id)] = index
         }
@@ -180,8 +189,10 @@ private struct FormRulesBuilder {
             guard let question = tasks[ExactText(taskId)], case .task(let task) = items[question] else {
                 return .unknown
             }
-            // An optional or hidden question is never missing.
-            return task.isOptional || task.isHidden ? (isNegated ? .all([]) : .any([])) : test(.missingResponse, question, isNegated)
+            // An optional or hidden question is never missing, also a follow-up question of a hidden one.
+            return task.isOptional || hidden.contains(question)
+                ? (isNegated ? .all([]) : .any([]))
+                : test(.missingResponse, question, isNegated)
         case let .responseValueComparison(taskId, operation, value):
             return comparison(taskId, operation, value, isNegated: isNegated)
         case .expression(let expression):

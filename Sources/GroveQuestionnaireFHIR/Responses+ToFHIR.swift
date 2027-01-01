@@ -381,14 +381,10 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
             }
             return .integer(FHIRPrimitive(FHIRInteger(value)))
         case .date(let components):
-            guard let year = components.year else {
-                throw FHIRResponseConversionError("Date answer option is missing a year")
+            guard let date = components.optionFHIRDate else {
+                throw FHIRResponseConversionError("Date answer option is missing a year or has a month or day out of range")
             }
-            return .date(FHIRPrimitive(FHIRDate(
-                year: year,
-                month: components.month.map(numericCast),
-                day: components.day.map(numericCast)
-            )))
+            return .date(FHIRPrimitive(date))
         case .time(let components):
             return .time(FHIRPrimitive(FHIRTime(timeOf: components)))
         case nil:

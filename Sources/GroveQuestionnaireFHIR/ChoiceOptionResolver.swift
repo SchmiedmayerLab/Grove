@@ -40,7 +40,7 @@ enum ChoiceOptionResolver {
         /// The position of the first option without a coding or an answer value with each id.
         private let plain: [String: Int]
 
-        init(_ options: [Option]) {
+        init(_ options: [Option], tokens: ChoiceOptionTokens? = nil) {
             var coded: [URL: [String: Int]] = [:]
             var plain: [String: Int] = [:]
             for (position, option) in options.enumerated() {
@@ -52,7 +52,7 @@ enum ChoiceOptionResolver {
                 }
             }
             self.options = options
-            self.tokens = ChoiceOptionTokens(options)
+            self.tokens = tokens ?? ChoiceOptionTokens(options)
             self.coded = coded
             self.plain = plain
         }

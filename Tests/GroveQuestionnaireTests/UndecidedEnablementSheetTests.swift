@@ -109,6 +109,17 @@ struct UndecidedEnablementSheetTests {
         return responses
     }
 
+    /// The explanation that submitting `responses` is refused with, or `nil` when they are submitted.
+    @MainActor
+    private static func refusal(of responses: QuestionnaireResponses) -> String? {
+        do {
+            try QuestionnaireSheet.prepare(.completed(responses), of: responses, in: "en-US")
+            return nil
+        } catch {
+            return (error as? any LocalizedError)?.errorDescription ?? "\(error)"
+        }
+    }
+
     /// A form whose only item has an expression that fails shows no page and explains which item keeps it from completing;
     /// a form whose only item is disabled shows that it is empty.
     @Test
@@ -134,9 +145,8 @@ struct UndecidedEnablementSheetTests {
         let responses = try Self.responses(expression: "%resource.item.notAFunction()", hasGatedQuestion: true)
         responses.responses["only"] = .init(value: .bool(true))
         responses.responses["hidden"] = .init(value: .string("Kept"))
-        #expect(throws: (any Error).self) {
-            try QuestionnaireSheet.prepare(.completed(responses), of: responses, in: "en-US")
-        }
+        let explanation = try #require(QuestionnaireSheet.undecidedExplanation(for: responses, in: "en-US"))
+        #expect(Self.refusal(of: responses) == explanation)
         #expect(responses.responses["only"].value == .bool(true))
         #expect(responses.responses["hidden"].value == .string("Kept"))
     }
@@ -148,11 +158,11 @@ struct UndecidedEnablementSheetTests {
     func anItemThatTheRemovalLeavesUndecidedIsRefused() throws {
         let responses = Self.removal(changesAnswers: false)
         #expect(responses.firstUndecidedItem() == nil)
-        #expect(throws: (any Error).self) {
-            try QuestionnaireSheet.prepare(.completed(responses), of: responses, in: "en-US")
-        }
+        let reason = Self.refusal(of: responses)
         #expect(responses.responses["B"].value == .none)
         #expect(responses.firstUndecidedItem()?.id == "checked")
+        #expect(reason != nil)
+        #expect(reason == QuestionnaireSheet.undecidedExplanation(for: responses, in: "en-US"))
     }
 
     /// Answers that change while the removal evaluates them stop the removal, with `D` still answered, and the responses
@@ -162,9 +172,7 @@ struct UndecidedEnablementSheetTests {
     func aRemovalThatTheAnswersInterruptIsRefused() throws {
         let responses = Self.removal(changesAnswers: true)
         #expect(responses.firstUndecidedItem() == nil)
-        #expect(throws: (any Error).self) {
-            try QuestionnaireSheet.prepare(.completed(responses), of: responses, in: "en-US")
-        }
+        #expect(Self.refusal(of: responses) == "The answers changed while they were checked, so the questionnaire was not submitted.")
         #expect(responses.responses["note"].value == .string("Changed"))
         #expect(responses.responses["D"].value == .string("D"))
         #expect(responses.firstUndecidedItem() == nil)

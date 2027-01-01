@@ -49,8 +49,9 @@ extension QuestionnaireResponses {
     /// Restores previously collected responses from a draft.
     ///
     /// - Throws: ``DraftError/questionnaireMismatch`` when the draft was taken from a
-    ///     different questionnaire or version, and ``DraftError/nestedTooDeeply`` when its responses nest deeper than
-    ///     any questionnaire can.
+    ///     different questionnaire or version, ``DraftError/nestedTooDeeply`` when its responses nest deeper than
+    ///     any questionnaire can, and ``DraftError/conflictingFollowUpResponses(optionId:)`` when it holds follow-up
+    ///     answers to the same question under an option's id and under its code.
     public convenience init(questionnaire: Questionnaire, resuming draft: Draft) throws {
         guard draft.questionnaireId == questionnaire.id,
               draft.questionnaireVersion == questionnaire.metadata.version else {

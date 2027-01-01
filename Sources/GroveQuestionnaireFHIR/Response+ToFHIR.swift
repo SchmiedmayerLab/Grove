@@ -53,6 +53,8 @@ extension QuestionnaireResponses.Response {
         default:
             break
         }
+        // The index of a choice's options and the answer of each selected option, kept for the follow-up answers.
+        var choice: (tokens: ChoiceOptionTokens, answerIndices: [Int: Int])?
         switch self.value {
         case .none:
             guard nestedResponses.isEmpty else {
@@ -116,7 +118,9 @@ extension QuestionnaireResponses.Response {
                 return position
             })
             // Answers follow the order of the options, which is the document order enableWhen reads them in.
-            var answers = try selected.sorted().map { position in
+            let positions = selected.sorted()
+            choice = (tokens, Dictionary(uniqueKeysWithValues: positions.enumerated().map { ($1, $0) }))
+            var answers = try positions.map { position in
                 QuestionnaireResponseItemAnswer(value: try config.options[position].toFHIRAnswerValue(displayed: context.inBaseLanguage))
             }
             if let otherText = response.freeTextOtherResponse {
@@ -147,14 +151,9 @@ extension QuestionnaireResponses.Response {
             return responseItem
         }
         switch task.kind.variant {
-        case .choice(let taskConfig):
+        case .choice:
             // The answers follow the order of the selected options, so each option's answer is found by its position.
-            let tokens = ChoiceOptionTokens(taskConfig.options)
-            let selected = Set(self.value.choiceValue.selectedOptions.compactMap { token in
-                if case .option(let position) = tokens.match(token) { position } else { nil }
-            })
-            let answerIndices = Dictionary(uniqueKeysWithValues: selected.sorted().enumerated().map { ($1, $0) })
-            guard var answers = responseItem.answer else {
+            guard let (tokens, answerIndices) = choice, var answers = responseItem.answer else {
                 throw FHIRResponseConversionError("Unable to find answer for choice option")
             }
             for (nestingId, responses) in nestedResponses {
@@ -165,6 +164,10 @@ extension QuestionnaireResponses.Response {
                     }
                     guard let answerIdx = answerIndices[position] else {
                         throw FHIRResponseConversionError("Found a nested answer for a choice option that isn't selected ('\(optionId)')")
+                    }
+                    // Only an answer that is a coding carries items beneath it.
+                    guard case .coding = answers[answerIdx].value else {
+                        throw FHIRResponseConversionError("Unable to find answer for choice option")
                     }
                     answers[answerIdx].item = try responses.toFHIR(
                         using: .init(allTasks: task.kind.followUpTasks, inBaseLanguage: context.inBaseLanguage)

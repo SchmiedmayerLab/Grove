@@ -93,11 +93,13 @@ struct DraftLifecycleTests {
         }
         let url = directory.appending(path: "gone.txt")
         try Data("gone".utf8).write(to: url)
+        // The attachment keeps a copy of the file, which is what the draft names and what is removed.
+        let attachment = try QuestionnaireResponses.CollectedAttachment(url: url)
         var container = QuestionnaireResponses.Responses()
         container["q\(levels)"] = .init(value: .bool(true))
         for level in (1..<levels).reversed() {
             let value: QuestionnaireResponses.Response.Value = level == levels - 1
-                ? .attachments([try QuestionnaireResponses.CollectedAttachment(url: url)])
+                ? .attachments([attachment])
                 : .choice(.init(selectedOptions: ["yes"]))
             var next = QuestionnaireResponses.Responses()
             next["q\(level)"] = .init(value: value, nestedResponses: [.choiceOption("yes"): container])
@@ -107,10 +109,12 @@ struct DraftLifecycleTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses = container
         let draft = try responses.draft()
-        try FileManager.default.removeItem(at: url)
+        try FileManager.default.removeItem(at: attachment.url)
+        #expect(!FileManager.default.fileExists(atPath: attachment.url.path()))
         #expect(throws: QuestionnaireResponses.DraftError.nestedTooDeeply) {
             try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
         }
+        withExtendedLifetime(attachment) {}
     }
 
     /// A selection stored as the bare code of an option, and a follow-up container keyed by it, are resumed as the option's

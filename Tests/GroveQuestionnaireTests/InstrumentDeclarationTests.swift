@@ -219,20 +219,83 @@ struct InstrumentDeclarationTests {
         }
     }
 
-    /// A task nested beneath another is placed in that task's groups: its group path is empty or starts with them.
-    @Test(arguments: [[], ["g"], ["g", "h"], ["h"], ["h", "g"]])
-    func aNestedTaskStaysInTheGroupsOfItsParent(path: [String]) throws {
+    /// A task nested beneath another is placed in that task's groups: its group path is empty or starts with all of them,
+    /// declared alike.
+    @Test(arguments: [
+        ([String](), true), (["g", "k"], true), (["g", "k", "h"], true), (["g"], false), (["h"], false), (["g*", "k"], false)
+    ])
+    func aNestedTaskStaysInTheGroupsOfItsParent(path: [String], isAccepted: Bool) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "groups", url: nil, title: "Groups", explainer: "")
-        let groups = path.map { Task.Group(id: $0, condition: $0 == "h" ? .hasResponse(taskId: "gate") : .none) }
+        // `g*` is `g` with a condition of its own.
+        let groups = path.map { id in
+            Task.Group(id: id == "g*" ? "g" : id, condition: id == "g*" || id == "h" ? .hasResponse(taskId: "gate") : .none)
+        }
         let tasks = [
             Task(id: "gate", title: "", kind: .boolean),
-            Task(id: "P", title: "", kind: .boolean, groupPath: [Task.Group(id: "g")]),
+            Task(id: "P", title: "", kind: .boolean, groupPath: [Task.Group(id: "g"), Task.Group(id: "k")]),
             Task(id: "C", title: "", kind: .boolean, groupPath: groups, parentTaskId: "P")
         ]
         let sections = [GroveQuestionnaire.Questionnaire.Section(id: "section", tasks: tasks)]
-        if path.first.map({ $0 != "g" }) ?? false {
+        if isAccepted {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
+        } else {
             #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.groupPathOutsideParent(taskId: "C", parentId: "P")) {
+                _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
+            }
+        }
+    }
+
+    /// A group is one group of the export: tasks in it are next to each other and declare it alike, and a section's group
+    /// has a linkId of its own.
+    @Test(arguments: ["separate runs", "different definitions", "section group id", "one run"])
+    func aGroupIsOneGroupOfTheExport(kind: String) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "groups", url: nil, title: "Groups", explainer: "")
+        let group = Task.Group(id: "g")
+        let tasks: [Task] = switch kind {
+        case "separate runs":
+            [
+                Task(id: "A", title: "", kind: .boolean, groupPath: [group]),
+                Task(id: "between", title: "", kind: .boolean),
+                Task(id: "B", title: "", kind: .boolean, groupPath: [group])
+            ]
+        case "different definitions":
+            [
+                Task(id: "A", title: "", kind: .boolean, groupPath: [group]),
+                Task(id: "B", title: "", kind: .boolean, groupPath: [Task.Group(id: "g", condition: .hasResponse(taskId: "A"))])
+            ]
+        case "section group id":
+            [Task(id: "g", title: "", kind: .boolean)]
+        default:
+            [
+                Task(id: "A", title: "", kind: .boolean, groupPath: [group]),
+                Task(id: "B", title: "", kind: .boolean, groupPath: [group])
+            ]
+        }
+        let sections = [
+            GroveQuestionnaire.Questionnaire.Section(id: "section", tasks: tasks, fhirGroupId: kind == "section group id" ? "g" : nil)
+        ]
+        if kind == "one run" {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
+        } else {
+            let expected: GroveQuestionnaire.Questionnaire.IntegrityError = kind == "section group id" ? .duplicateTask(id: "g") : .duplicateGroup(id: "g")
+            #expect(throws: expected) {
+                _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
+            }
+        }
+    }
+
+    /// A question with a footer is exported with a display item beneath it, which needs a level of its own.
+    @Test(arguments: [0, 1])
+    func aFooterNeedsALevelOfItsOwn(beyond: Int) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "help", url: nil, title: "Help", explainer: "")
+        let level = GroveQuestionnaire.Questionnaire.maximumItemNesting - 1 + beyond
+        let task = Task(id: "t", title: "", footer: "Help", kind: .boolean, groupPath: (1..<level).map { Task.Group(id: "g\($0)") })
+        let sections = [GroveQuestionnaire.Questionnaire.Section(id: "section", tasks: [task])]
+        if beyond > 0 {
+            #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.taskNestedTooDeeply(taskId: "t")) {
                 _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
             }
         } else {
@@ -240,14 +303,19 @@ struct InstrumentDeclarationTests {
         }
     }
 
-    /// Follow-up tasks that a custom kind computes without end are refused at the first level beyond the limit, without
-    /// asking for more.
-    @Test
-    func endlessFollowUpTasksAreRefusedAtTheLimit() {
+    /// Follow-up tasks that a custom kind computes without end are refused at the first level beyond the limit, counting
+    /// the groups of the first task, without asking for more.
+    @Test(arguments: [0, GroveQuestionnaire.Questionnaire.maximumItemNesting - 1])
+    func endlessFollowUpTasksAreRefusedAtTheLimit(groups: Int) {
         let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "endless", url: nil, title: "Endless", explainer: "")
-        let first = GroveQuestionnaire.Questionnaire.Task(id: "q1", title: "", kind: .custom(EndlessKind.self, config: EndlessConfig(level: 1)))
-        let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
-        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.taskNestedTooDeeply(taskId: "q\(limit + 1)")) {
+        let first = GroveQuestionnaire.Questionnaire.Task(
+            id: "q1",
+            title: "",
+            kind: .custom(EndlessKind.self, config: EndlessConfig(level: 1)),
+            groupPath: (0..<groups).map { GroveQuestionnaire.Questionnaire.Task.Group(id: "g\($0)") }
+        )
+        let deepest = GroveQuestionnaire.Questionnaire.maximumItemNesting - groups + 1
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.taskNestedTooDeeply(taskId: "q\(deepest)")) {
             _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: [first])])
         }
     }

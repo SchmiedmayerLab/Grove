@@ -318,7 +318,8 @@ content built from data — an imported FHIR resource, sections assembled at run
 
 Items nest at most ``Questionnaire/maximumItemNesting`` levels: each group a task is placed
 in, each task it is nested beneath and each task whose follow-up it is adds a level, as does
-a section that is a FHIR group, such as one with a condition. A task nested beneath another
+a section that is a FHIR group, such as one with a condition, and a question with a footer
+needs one more level for the help item it is exported with. A task nested beneath another
 is placed in that task's groups, so its own group path is empty or starts with them. A deeper
 task is reported as ``Questionnaire/IntegrityError/taskNestedTooDeeply(taskId:)``, a group
 path that leaves the parent's groups as

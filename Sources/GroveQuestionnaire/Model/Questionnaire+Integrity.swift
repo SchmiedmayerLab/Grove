@@ -13,7 +13,8 @@ extension Questionnaire {
     public enum IntegrityError: Error, Hashable, CustomStringConvertible, Sendable {
         /// Two sections share an identifier.
         case duplicateSection(id: String)
-        /// A group shares an identifier with another group or with a section.
+        /// A group shares an identifier with another group, a section or a section's group, is declared with different
+        /// definitions, or encloses tasks that are not next to each other, which the export would make two groups.
         case duplicateGroup(id: String)
         /// A task shares an identifier with another task, a group, or a section.
         case duplicateTask(id: String)
@@ -107,11 +108,30 @@ extension Questionnaire {
     /// The level of `child`, nested beneath `parent` at `parentLevel`: the form places it inside the parent's groups, so the
     /// groups its path starts with are those, and each further group adds a level.
     private static func level(of child: Task, beneath parent: Task, at parentLevel: Int) throws(IntegrityError) -> Int {
-        let shared = min(child.groupPath.count, parent.groupPath.count)
-        guard child.groupPath.prefix(shared).map(\.id) == parent.groupPath.prefix(shared).map(\.id) else {
+        guard child.groupPath.isEmpty || child.groupPath.starts(with: parent.groupPath) else {
             throw .groupPathOutsideParent(taskId: child.id, parentId: parent.id)
         }
         return parentLevel + max(0, child.groupPath.count - parent.groupPath.count) + 1
+    }
+
+    /// The deepest level the export of `task` at `level` reaches: a question's footer is a display item beneath it.
+    private static func deepestExportedLevel(of task: Task, at level: Int) -> Int {
+        let isDisplay = if case .instructional = task.kind.variant { true } else { false }
+        return task.footer.base.isEmpty || isDisplay ? level : level + 1
+    }
+
+    /// The groups that `tasks`, in order, open beyond the first `depth` groups of their paths, as the form and the export
+    /// place them: a task opens the groups of its path after those it shares with the task before it.
+    private static func openedGroups(by tasks: [Task], beyond depth: Int) -> [Task.Group] {
+        var opened: [Task.Group] = []
+        var previous: [Task.Group] = []
+        for task in tasks {
+            let path = Array(task.groupPath.dropFirst(depth))
+            let shared = zip(previous, path).prefix { $0.id == $1.id }.count
+            opened += path[shared...]
+            previous = path
+        }
+        return opened
     }
 
     /// Sections, groups and tasks are addressed by linkId alike, so they share one namespace
@@ -123,7 +143,15 @@ extension Questionnaire {
                 throw .duplicateSection(id: section.id)
             }
         }
-        let tasks = try boundedTasks()
+        // The group of a section has its own linkId.
+        for section in sections {
+            if let groupId = section.fhirGroupId, groupId != section.id, !seen.insert(groupId).inserted {
+                throw .duplicateGroup(id: groupId)
+            }
+        }
+        // Every task, its level checked before its follow-up tasks are asked for, since a custom kind may compute them
+        // without end.
+        let tasks = try validateParents()
         // Every task inside a group carries it on its path, so only a group's first sighting is new.
         var groups: Set<String> = []
         for group in tasks.lazy.flatMap(\.groupPath) where groups.insert(group.id).inserted {
@@ -136,23 +164,35 @@ extension Questionnaire {
                 throw .duplicateTask(id: task.id)
             }
         }
-        try validateParents()
+        try validateGroups(in: tasks)
         try validateDisplays(in: tasks)
     }
 
-    /// Every task, as ``allTasks`` lists them, refusing a follow-up list nested so deep that its tasks lie beyond
-    /// ``maximumItemNesting`` levels before its follow-up tasks are asked for, since a custom kind may compute them without end.
-    private func boundedTasks() throws(IntegrityError) -> [Task] {
-        var tasks: [Task] = []
-        var pending = sections.flatMap(\.tasks).reversed().map { (task: $0, followUpLevel: 0) }
-        while let (task, followUpLevel) = pending.popLast() {
-            guard followUpLevel < Self.maximumItemNesting else {
-                throw .taskNestedTooDeeply(taskId: task.id)
+    /// Each group is one group of the export: every task that names it declares it alike, the tasks in it are next to each
+    /// other.
+    private func validateGroups(in tasks: [Task]) throws(IntegrityError) {
+        var definitions: [String: Task.Group] = [:]
+        for group in tasks.lazy.flatMap(\.groupPath) {
+            if let definition = definitions[group.id], definition != group {
+                throw .duplicateGroup(id: group.id)
             }
-            tasks.append(task)
-            pending.append(contentsOf: task.kind.followUpTasks.reversed().map { ($0, followUpLevel + 1) })
+            definitions[group.id] = group
         }
-        return tasks
+        var opened: Set<String> = []
+        for section in sections {
+            let byParent = Dictionary(grouping: section.tasks.filter { $0.parentTaskId != nil }) { $0.parentTaskId ?? "" }
+            var runs = Self.openedGroups(by: section.tasks.filter { $0.parentTaskId == nil }, beyond: 0)
+            for parent in section.tasks {
+                if let children = byParent[parent.id] {
+                    runs += Self.openedGroups(by: children, beyond: parent.groupPath.count)
+                }
+            }
+            for group in runs {
+                guard opened.insert(group.id).inserted else {
+                    throw .duplicateGroup(id: group.id)
+                }
+            }
+        }
     }
 
     /// No instructional task has a calculated expression, and no condition asks whether one has a response.
@@ -175,9 +215,12 @@ extension Questionnaire {
     /// places it, and the tasks of a follow-up list are nested beneath none and placed in no group, since the exported
     /// questionnaire and response list them without groups. No task lies deeper than ``maximumItemNesting`` levels, counted
     /// as the form places it: a task is a level beneath the task it is nested beneath or whose follow-up it is, and each
-    /// group it is placed in adds one, as does the group of its section. A task nested beneath another has either no group
+    /// group it is placed in adds one, as does the group of its section; a question with a footer needs one more level for
+    /// the display item it is exported with. A task nested beneath another has either no group
     /// path or one that starts with the groups of that task. The lists still to check are kept in an array.
-    private func validateParents() throws(IntegrityError) {
+    /// Returns every task it checked.
+    private func validateParents() throws(IntegrityError) -> [Task] {
+        var reached: [Task] = []
         // A section with a group, such as one with a condition, is an item level of its own.
         var lists = sections.map { (tasks: $0.tasks, isFollowUp: false, level: $0.fhirGroupId == nil ? 0 : 1) }
         while let (tasks, isFollowUp, level) = lists.popLast() {
@@ -207,13 +250,16 @@ extension Questionnaire {
             }
             for task in tasks {
                 let taskLevel = levels[task.id] ?? 0
-                guard taskLevel <= Self.maximumItemNesting else {
+                guard Self.deepestExportedLevel(of: task, at: taskLevel) <= Self.maximumItemNesting else {
                     throw .taskNestedTooDeeply(taskId: task.id)
                 }
-                if !task.kind.followUpTasks.isEmpty {
-                    lists.append((task.kind.followUpTasks, true, taskLevel))
+                reached.append(task)
+                let followUps = task.kind.followUpTasks
+                if !followUps.isEmpty {
+                    lists.append((followUps, true, taskLevel))
                 }
             }
         }
+        return reached
     }
 }

@@ -44,6 +44,26 @@ struct FormEnablementWorkTests {
         }
     }
 
+    /// A custom config whose follow-up tasks, once armed, change an answer of `target` the next time they are asked for.
+    private struct EditingConfig: QuestionKindConfig {
+        nonisolated(unsafe) static weak var target: QuestionnaireResponses?
+        nonisolated(unsafe) static var isArmed = false
+
+        var followUpTasks: [Task] {
+            if Self.isArmed {
+                Self.isArmed = false
+                Self.target?.responses["note"] = .init(value: .string("New"))
+            }
+            return [.init(id: "played", title: "", kind: .boolean)]
+        }
+    }
+
+    private struct EditingKind: QuestionKindDefinition {
+        static func validate(response: QuestionnaireResponses.Response, for config: EditingConfig) -> QuestionnaireResponses.ResponseValidationResult {
+            .ok
+        }
+    }
+
     private static func questionnaire(_ tasks: [Task]) -> GroveQuestionnaire.Questionnaire {
         GroveQuestionnaire.Questionnaire(metadata: .init(id: "", url: nil, title: "", explainer: ""), sections: [.init(id: "section", tasks: tasks)])
     }
@@ -101,6 +121,60 @@ struct FormEnablementWorkTests {
         _ = responses.evaluateEnablement()
         _ = responses.evaluateEnablement()
         #expect(CountingConfig.calls == calls)
+    }
+
+    /// An answer that a custom config changes while the removal asks it for its follow-up tasks stops the removal and is
+    /// kept.
+    @Test
+    func anAnswerChangedByAFollowUpListDuringTheRemovalIsKept() {
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            .init(id: "custom", title: "", kind: .custom(EditingKind.self, config: EditingConfig())),
+            .init(id: "gate", title: "", kind: .boolean),
+            .init(id: "B", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "gate")),
+            .init(id: "note", title: "", kind: .freeText(.init())),
+            // An expression makes the removal go one answer at a time.
+            .init(id: "X", title: "", kind: .boolean, enabledCondition: .expression("true"))
+        ]))
+        var response = QuestionnaireResponses.Response(value: .string("entries"))
+        var container = QuestionnaireResponses.Responses()
+        container["played"] = .init(value: .bool(true))
+        response.nestedResponses[.choiceOption("c")] = container
+        responses.responses["custom"] = response
+        responses.responses["B"] = .init(value: .string("B"))
+        responses.responses["note"] = .init(value: .string("Old"))
+        _ = responses.evaluateEnablement()
+        EditingConfig.target = responses
+        EditingConfig.isArmed = true
+        let isComplete = responses.purgeResponsesToDisabledTasks()
+        #expect(!EditingConfig.isArmed)
+        #expect(!isComplete)
+        #expect(responses.responses["note"].value == .string("New"))
+    }
+
+    /// A required follow-up question of a hidden question, or of a question in a hidden section, is hidden too, so it is
+    /// never missing.
+    @Test(arguments: [false, true])
+    func aFollowUpOfAHiddenQuestionIsNeverMissing(isSectionHidden: Bool) throws {
+        let kind = Task.Kind.choice(.init(
+            options: [.init(id: "yes", title: "Yes")],
+            allowsMultipleSelection: false,
+            followUpTasks: [.init(id: "F", title: "", kind: .boolean)]
+        ))
+        let choice = Task(id: "P", title: "", kind: kind, isHidden: !isSectionHidden)
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "hidden", tasks: [choice], isHidden: isSectionHidden),
+                .init(id: "visible", tasks: [.init(id: "X", title: "", kind: .boolean, enabledCondition: .isMissingResponse(taskId: "F"))])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["P"] = .init(value: .choice(.init(selectedOptions: ["yes"])))
+        let evaluation = responses.evaluateEnablement()
+        let target = try #require(evaluation.lookup[.init(path: .init(), taskId: "X")])
+        let followUp = try #require(evaluation.lookup[.init(path: .init().appending(taskId: "P").appending(choiceOption: "yes"), taskId: "F")])
+        #expect(evaluation.states[followUp] == .enabled)
+        #expect(evaluation.states[target] == .disabled)
     }
 
     /// A choice with a great many options and one selected reads only that one: the evaluation takes as many steps as with
@@ -238,16 +312,20 @@ struct FormEnablementWorkTests {
         let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([task]))
         responses.responses = container
         let evaluation = responses.evaluateEnablement()
-        responses.purgeResponsesToDisabledTasks()
-        var path = QuestionnaireResponses.ResponsesPath()
-        for index in 0..<(depth - 1) {
-            path = path.appending(taskId: "c\(index)").appending(choiceOption: "yes")
-        }
+        #expect(responses.purgeResponsesToDisabledTasks())
         #expect(!evaluation.isBeyondLimit)
         #expect(evaluation.states.count == depth + 1)
         #expect(evaluation.states.dropLast().allSatisfy { $0 == .enabled })
         #expect(evaluation.states.last == .disabled)
-        #expect(responses.responses[path.appending(taskId: "c\(depth - 1)")].nestedResponses.isEmpty)
+        // Every enabled choice keeps its selection and the container beneath it, except the deepest container, which held
+        // only the disabled answer.
+        var path = QuestionnaireResponses.ResponsesPath()
+        for index in 0..<depth {
+            let stored = responses.responses[path.appending(taskId: "c\(index)")]
+            #expect(stored.value == .choice(.init(selectedOptions: ["yes"])))
+            #expect(Array(stored.nestedResponses.keys) == (index < depth - 1 ? [.choiceOption("yes")] : []))
+            path = path.appending(taskId: "c\(index)").appending(choiceOption: "yes")
+        }
     }
 
     /// Past the limit, every item is unknown and the responses cannot be submitted.
@@ -345,7 +423,8 @@ struct FormEnablementWorkTests {
         responses.responses["n0"] = .init(value: .bool(true))
         #expect(responses.enablementRules.items.count == depth + (depth - 1) + 1 + depth)
         #expect(responses.shouldEnable(task: chain[1]))
-        // Beneath the unanswered second task.
+        // Beneath the unanswered second task, decided as disabled.
         #expect(!responses.shouldEnable(task: chain[depth - 1]))
+        #expect(responses.isEnablementSettled(for: chain[depth - 1]))
     }
 }

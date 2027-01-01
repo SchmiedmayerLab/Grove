@@ -423,9 +423,15 @@ struct FHIRConversionCustomTasksTests {
         responses.responses["height"] = .init(value: .number(73))
         if owner == "discarded" {
             try export(responses)
+            try export(responses, status: .amended)
         } else {
-            #expect(throws: FHIRResponseConversionError.self) {
-                try export(responses)
+            for status in [QuestionnaireResponseStatus.completed, .amended] {
+                let error = #expect(throws: FHIRResponseConversionError.self) {
+                    try export(responses, status: status)
+                }
+                #expect(error?.errorDescription?.hasPrefix(
+                    "The condition of '\(owner == "task" ? "tall" : "more")' compares the answer of 'height'"
+                ) == true)
             }
         }
         try export(responses, status: .inProgress)

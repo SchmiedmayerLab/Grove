@@ -215,10 +215,12 @@ extension QuestionnaireResponses {
     /// one at a time: the questions are visited in document order, each removal is followed by a new evaluation and the
     /// visit continues after the removed answer, and the visits repeat until one removes nothing. A removed container,
     /// also one that the removed answer leaves empty, and a calculated answer that changes with a removal start the visit
-    /// again. Each stored answer is removed at most once, also a calculated one that comes back, and a removal of only
-    /// containers that finds containers to remove again stops, so this takes at most twice as many evaluations as there
-    /// are answers and containers to remove, and one more. A form without an expression whose calculated answer changes
-    /// with the removal in one change continues in the same way, since the changed answer can disable more questions.
+    /// again. In this removal one at a time, each answer path is removed at most once, also a calculated one that comes
+    /// back, and a removal of only containers that finds containers to remove again stops, so it takes at most twice as
+    /// many evaluations as there are answers and containers to remove, and one more. A form without an expression whose
+    /// calculated answer changes with the removal in one change continues with a removal one at a time, since the changed
+    /// answer can disable more questions; a calculated answer that came back after the removal in one change may then be
+    /// removed once more.
     /// Nothing is removed while the evaluation exceeds a limit.
     ///
     /// - returns: `false` if the removal stopped because the answers changed while they were evaluated or recalculated, or
@@ -259,6 +261,8 @@ extension QuestionnaireResponses {
             guard !enablement.isBeyondLimit else {
                 return true
             }
+            // A custom kind asked for its follow-up tasks while unused containers are found may change the answers.
+            let revision = root.revision
             let removals = Self.disabledAnswers(in: enablement, form: form, responses: root.responses, from: position)
                 .filter { !removed.contains($0.path) }
             if removals.isEmpty, removesInThisVisit {
@@ -272,13 +276,13 @@ extension QuestionnaireResponses {
                 removed.insert(removal.path)
             }
             guard let (updated, removesContainer) = Self.removing(removal?.path, from: root.responses, tasks: tasks) else {
-                return true
+                return root.revision == revision
             }
             guard removal != nil || !removesOnlyContainers else {
                 return false
             }
             removesOnlyContainers = removal == nil
-            let outcome = root.assign(updated)
+            let outcome = root.assign(updated, at: revision)
             guard outcome != .interrupted else {
                 return false
             }
@@ -292,10 +296,13 @@ extension QuestionnaireResponses {
         }
     }
 
-    /// Stores `updated` as the answers, which recalculates the calculated answers.
-    private func assign(_ updated: Responses) -> OneChangeOutcome {
+    /// Stores `updated`, made from the answers at `before`, as the answers, which recalculates the calculated answers;
+    /// nothing is stored if the answers changed since.
+    private func assign(_ updated: Responses, at before: Revision) -> OneChangeOutcome {
+        guard revision == before else {
+            return .interrupted
+        }
         let interruptions = interruptedRecalculations
-        let before = revision
         responses = updated
         guard interruptedRecalculations == interruptions else {
             return .interrupted
@@ -307,17 +314,14 @@ extension QuestionnaireResponses {
     /// The last evaluation of the result is kept for it, unless a calculated answer changes with it.
     private func purgeInOneChange(form: FormEnablementRules) -> OneChangeOutcome {
         let start = revision
-        guard let (updated, evaluated) = removalsInOneChange(form: form) else {
+        guard let (updated, evaluated) = removalsInOneChange(form: form), revision == start else {
             return .interrupted
         }
         guard let updated else {
             return .complete
         }
-        guard revision == start else {
-            return .interrupted
-        }
         // A calculated answer that changes with the removal makes a revision of its own, which the evaluation does not describe.
-        let outcome = assign(updated)
+        let outcome = assign(updated, at: start)
         guard outcome == .complete else {
             return outcome
         }

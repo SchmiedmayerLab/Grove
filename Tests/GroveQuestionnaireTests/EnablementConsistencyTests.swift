@@ -288,9 +288,87 @@ struct EnablementConsistencyTests {
 
     // MARK: Nested conditions
 
-    /// A questionnaire that nests as deep as the limit is imported again from its FHIR export, also when a section with a
-    /// condition adds the level of its group.
-    @Test(arguments: ["parent", "group", "conditional section"])
+    /// Follow-up answers are exported beneath a selected option that is a coding; beneath an integer or string option, which
+    /// has no items, the response is refused.
+    @Test(arguments: ["coding", "integer", "string"])
+    func followUpAnswersNeedACodedOption(kind: String) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let system = try #require(URL(string: "https://example.org/codes"))
+        let option: Task.Kind.ChoiceConfig.Option = switch kind {
+        case "integer": .init(id: "o", title: "Seven", answerValue: .integer(7))
+        case "string": .init(id: "o", title: "Seven", answerValue: .string("seven"))
+        default: .init(id: "o", title: "Seven", fhirCoding: .init(system: system, code: "seven"))
+        }
+        let pick = Task(id: "pick", title: "Pick", kind: .choice(.init(
+            options: [option],
+            allowsMultipleSelection: false,
+            followUpTasks: [Task(id: "detail", title: "Detail", kind: .freeText(.init()))]
+        )))
+        let questionnaire = try GroveQuestionnaire.Questionnaire.validated(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/follow-ups",
+                url: URL(string: "https://example.org/fhir/Questionnaire/follow-ups"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Follow-ups",
+                explainer: ""
+            ),
+            sections: [.init(id: "section", tasks: [pick])]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: ["o"])))
+        responses.view(appending: .init().appending(taskId: "pick").appending(choiceOption: "o")).responses["detail"] = .init(value: .string("Detail"))
+        let export = {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: .inProgress,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        if kind == "coding" {
+            let answer = try #require(try export().item?.first?.answer?.first)
+            #expect(answer.item?.first?.linkId.value?.string == "detail")
+        } else {
+            #expect(throws: FHIRResponseConversionError.self) {
+                _ = try export()
+            }
+        }
+    }
+
+    /// A date option whose month or day is out of range is refused on export, also when only a condition names it.
+    @Test(arguments: [DateComponents(year: 2026, month: -1, day: 1), DateComponents(year: 2026, month: 2, day: 300)])
+    func aDateOptionOutOfRangeIsRefusedOnExport(components: DateComponents) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let tasks = [
+            Task(id: "gated", title: "Gated", kind: .boolean, enabledCondition: .responseValueComparison(
+                taskId: "day", operator: .equal, value: .SCMCOption(id: "d")
+            )),
+            Task(id: "day", title: "Day", kind: .choice(.init(
+                options: [.init(id: "d", title: "Day", answerValue: .date(components))],
+                allowsMultipleSelection: false
+            )))
+        ]
+        let questionnaire = try GroveQuestionnaire.Questionnaire.validated(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/dates",
+                url: URL(string: "https://example.org/fhir/Questionnaire/dates"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Dates",
+                explainer: ""
+            ),
+            sections: [.init(id: "section", tasks: tasks)]
+        )
+        #expect(throws: (any Error).self) {
+            try ModelsR4.Questionnaire(questionnaire)
+        }
+    }
+
+    /// A questionnaire that nests as deep as the limit is imported again from its FHIR export with its structure, also when a
+    /// section with a condition adds the level of its group, or a footer the level of its help item.
+    @Test(arguments: ["parent", "group", "conditional section", "footer"])
     func aQuestionnaireAtTheLimitRoundTrips(kind: String) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let levels = GroveQuestionnaire.Questionnaire.maximumItemNesting
@@ -303,6 +381,8 @@ struct EnablementConsistencyTests {
             [.init(id: "section", tasks: chain(1))]
         case "group":
             [.init(id: "section", tasks: [Task(id: "t\(levels)", title: "T", kind: .boolean, groupPath: (1..<levels).map { Task.Group(id: "g\($0)") })])]
+        case "footer":
+            [.init(id: "section", tasks: [Task(id: "t\(levels)", title: "T", footer: "Help", kind: .boolean, groupPath: (2..<levels).map { Task.Group(id: "g\($0)") })])]
         default:
             [
                 .init(id: "gate", tasks: [Task(id: "t1", title: "T", kind: .boolean)]),
@@ -323,7 +403,14 @@ struct EnablementConsistencyTests {
         let exported = try JSONEncoder().encode(ModelsR4.Questionnaire(questionnaire))
         let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: exported)
         let imported = try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
-        #expect(imported.task(withId: "t\(levels)") != nil)
+        let structure = { (questionnaire: GroveQuestionnaire.Questionnaire) in
+            questionnaire.sections.flatMap(\.tasks).map { "\($0.id) \($0.parentTaskId ?? "-") \($0.groupPath.map(\.id))" }
+        }
+        #expect(structure(imported) == structure(questionnaire))
+        #expect(imported.sections.map { $0.enabledCondition == .none } == questionnaire.sections.map { $0.enabledCondition == .none })
+        if kind == "footer" {
+            #expect(imported.task(withId: "t\(levels)")?.footer.base == "Help")
+        }
     }
 
     /// A nested question keeps the condition it states; the questions enclosing it keep theirs.

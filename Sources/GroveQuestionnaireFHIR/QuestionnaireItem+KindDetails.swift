@@ -345,18 +345,32 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
             }
             return .integer(FHIRPrimitive(FHIRInteger(value)))
         case .date(let components):
-            guard let year = components.year else {
-                throw ExportError("Choice option '\(id)' on '\(taskId)' is missing a year")
+            guard let date = components.optionFHIRDate else {
+                throw ExportError("Choice option '\(id)' on '\(taskId)' is missing a year or has a month or day out of range")
             }
-            return .date(FHIRPrimitive(FHIRDate(
-                year: year,
-                month: components.month.map { UInt8(clamping: $0) },
-                day: components.day.map { UInt8(clamping: $0) }
-            )))
+            return .date(FHIRPrimitive(date))
         case .time(let components):
             return .time(FHIRPrimitive(FHIRTime(timeOf: components)))
         case nil:
             throw ExportError("Choice option '\(id)' on '\(taskId)' has no coding; declare a system")
         }
+    }
+}
+
+
+extension DateComponents {
+    /// The FHIR date of a date answer option: its year, and its month and day if given, each within its range; `nil` when
+    /// the year is missing or a month or day is out of range, or a day is given without a month.
+    var optionFHIRDate: FHIRDate? {
+        guard let year else {
+            return nil
+        }
+        guard let month else {
+            return day == nil ? FHIRDate(year: year, month: nil, day: nil) : nil
+        }
+        guard (1...12).contains(month), day.map({ (1...31).contains($0) }) ?? true else {
+            return nil
+        }
+        return FHIRDate(year: year, month: UInt8(month), day: day.map { UInt8($0) })
     }
 }

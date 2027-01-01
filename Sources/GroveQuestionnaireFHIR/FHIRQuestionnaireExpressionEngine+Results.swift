@@ -97,7 +97,7 @@ extension FHIRQuestionnaireExpressionEngine {
     ) throws -> QuestionnaireResponses.Response.Value? {
         var selected: Set<String> = []
         let tokens = ChoiceOptionTokens(options)
-        let codings = ChoiceOptionResolver.Codings(options)
+        let codings = ChoiceOptionResolver.Codings(options, tokens: tokens)
         for value in result {
             switch value {
             case .object(let node):
