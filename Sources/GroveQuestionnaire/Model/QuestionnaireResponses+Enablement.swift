@@ -151,39 +151,45 @@ extension QuestionnaireResponses {
     /// this ensures that the user doesn't have to re-enter potentially large amounts of data if they (accidentally) change an earlier task's response.
     ///
     /// An answer of a disabled question counts as absent for every condition, so one evaluation decides all removals, which
-    /// are made in one change. An expression reads the stored answers, so in a form with one the answers are removed one at a
-    /// time, in document order, each after a new evaluation, until no answer of a disabled task is left. A removed answer never
-    /// returns, so this takes at most one evaluation more than there are answers to remove. Nothing is removed while the
-    /// evaluation exceeds a limit.
+    /// are made in one change together with the unused containers. An expression reads the stored answers, so in a form with
+    /// one the answers are removed one at a time: the questions are visited in document order, each removal is followed by a
+    /// new evaluation and the visit continues after the removed answer, and the visits repeat until one removes nothing. A
+    /// removed answer never returns, so this takes at most one evaluation more than there are answers to remove. Nothing is
+    /// removed while the evaluation exceeds a limit, or while it cannot be kept because the answers changed meanwhile.
     package func purgeResponsesToDisabledTasks() {
         let root = root
         let form = root.enablementRules
+        let tasks = root.questionnaire.sections.flatMap(\.tasks)
         // A calculated answer can come back once it is removed; it is not removed twice.
         var removed: Set<ResponsePath> = []
-        while true {
-            let enablement = root.evaluateEnablement()
-            guard !enablement.isBeyondLimit else {
-                return
+        var position = 0
+        var removesInThisVisit = false
+        while let enablement = root.keptEnablement(), !enablement.isBeyondLimit {
+            let removals = Self.disabledAnswers(in: enablement, form: form, responses: root.responses, from: position)
+                .filter { !removed.contains($0.path) }
+            if form.hasExpressions, removals.isEmpty, removesInThisVisit {
+                // The visit ends; the next one starts from the beginning with the evaluation already made.
+                position = 0
+                removesInThisVisit = false
+                continue
             }
-            let removals = Self.disabledAnswers(in: enablement, form: form, responses: root.responses).filter { !removed.contains($0) }
-            guard let first = removals.first else {
-                break
-            }
+            let chosen = form.hasExpressions ? Array(removals.prefix(1)) : removals
             var updated = root.responses
             // Beneath a removed answer there is nothing left to remove, so the last ones go first.
-            for path in form.hasExpressions ? [first] : removals.reversed() {
-                updated[path] = .init(value: .none)
-                removed.insert(path)
+            for removal in chosen.reversed() {
+                updated[removal.path] = .init(value: .none)
+                removed.insert(removal.path)
             }
-            root.responses = updated
-            guard form.hasExpressions else {
-                break
+            Self.removeUnusedContainers(in: &updated, tasks: tasks)
+            if updated != root.responses {
+                root.responses = updated
             }
-        }
-        var updated = root.responses
-        Self.removeUnusedContainers(in: &updated, at: .init(), tasks: root.questionnaire.sections.flatMap(\.tasks))
-        if updated != root.responses {
-            root.responses = updated
+            guard form.hasExpressions, let first = chosen.first else {
+                return
+            }
+            // Removing an answer changes nothing before its occurrence, so the visit continues there.
+            position = first.occurrence
+            removesInThisVisit = true
         }
     }
 }
@@ -191,38 +197,46 @@ extension QuestionnaireResponses {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireResponses {
-    /// The stored answers of the disabled tasks, in document order.
-    private static func disabledAnswers(in enablement: FormEnablement, form: FormEnablementRules, responses: Responses) -> [ResponsePath] {
-        enablement.items.indices.compactMap { occurrence in
+    /// The stored answers of the disabled tasks from the occurrence `position` on, in document order.
+    private static func disabledAnswers(
+        in enablement: FormEnablement,
+        form: FormEnablementRules,
+        responses: Responses,
+        from position: Int
+    ) -> [(occurrence: Int, path: ResponsePath)] {
+        enablement.items.indices[min(position, enablement.items.count)...].compactMap { occurrence in
             guard enablement.states[occurrence] == .disabled, let path = enablement.storage[occurrence],
                   case .task(let task) = form.items[enablement.items[occurrence]] else {
                 return nil
             }
             let response = responses[path][task.id]
-            return response.value != .none || !response.nestedResponses.isEmpty ? path.appending(taskId: task.id) : nil
+            return response.value != .none || !response.nestedResponses.isEmpty ? (occurrence, path.appending(taskId: task.id)) : nil
         }
     }
 
     /// Removes what no task asks for: the response of a display, and the follow-up responses of an option that is not
-    /// selected or of a task without follow-up tasks.
-    private static func removeUnusedContainers(in responses: inout Responses, at path: ResponsesPath, tasks: [Questionnaire.Task]) {
-        for task in tasks {
-            let response = responses[path][task.id]
-            if case .instructional = task.kind.variant, response.value != .none {
-                responses[path.appending(taskId: task.id)] = .init(value: .none)
-                continue
-            }
-            for case .choiceOption(let optionId) in response.nestedResponses.keys {
-                let isKept = switch task.kind.variant {
-                case .choice: response.value.choiceValue.selectedOptions.contains(optionId) && !task.kind.followUpTasks.isEmpty
-                case .custom: !task.kind.followUpTasks.isEmpty
-                case .instructional, .boolean, .freeText, .dateTime, .numeric, .fileAttachment: false
+    /// selected or of a task without follow-up tasks. The containers still to visit are kept in an array, so that deep
+    /// follow-ups cannot overflow the stack.
+    private static func removeUnusedContainers(in responses: inout Responses, tasks: [Questionnaire.Task]) {
+        var pending: [(path: ResponsesPath, tasks: [Questionnaire.Task])] = [(.init(), tasks)]
+        while let (path, tasks) = pending.popLast() {
+            for task in tasks {
+                let response = responses[path][task.id]
+                if case .instructional = task.kind.variant, response.value != .none {
+                    responses[path.appending(taskId: task.id)] = .init(value: .none)
+                    continue
                 }
-                let container = path.appending(taskId: task.id).appending(choiceOption: optionId)
-                if isKept {
-                    removeUnusedContainers(in: &responses, at: container, tasks: task.kind.followUpTasks)
-                } else {
-                    responses[path.appending(taskId: task.id)].nestedResponses[.choiceOption(optionId)] = nil
+                for case .choiceOption(let optionId) in response.nestedResponses.keys {
+                    let isKept = switch task.kind.variant {
+                    case .choice: response.value.choiceValue.selectedOptions.contains(optionId) && !task.kind.followUpTasks.isEmpty
+                    case .custom: !task.kind.followUpTasks.isEmpty
+                    case .instructional, .boolean, .freeText, .dateTime, .numeric, .fileAttachment: false
+                    }
+                    if isKept {
+                        pending.append((path.appending(taskId: task.id).appending(choiceOption: optionId), task.kind.followUpTasks))
+                    } else {
+                        responses[path.appending(taskId: task.id)].nestedResponses[.choiceOption(optionId)] = nil
+                    }
                 }
             }
         }

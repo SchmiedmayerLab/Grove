@@ -62,6 +62,16 @@ struct FormEnablementTests {
         )
     }
 
+    /// Submits as the sheet does: the check for an undecided item, the removal of the answers of disabled questions, and the
+    /// check again. Returns how many evaluations it made.
+    private static func submit(_ responses: QuestionnaireResponses) -> Int {
+        let evaluations = responses.enablementCache.evaluationCount
+        _ = responses.firstUndecidedItem()
+        responses.purgeResponsesToDisabledTasks()
+        _ = responses.firstUndecidedItem()
+        return responses.enablementCache.evaluationCount - evaluations
+    }
+
     // MARK: Expressions
 
     /// Exactly one true enables; exactly one false or an empty result disables; every other result and a failure leave the
@@ -134,15 +144,52 @@ struct FormEnablementTests {
         #expect(try responses.shouldEnable(task: Self.task("present", in: responses)))
         #expect(try !responses.shouldEnable(task: Self.task("absent-before", in: responses)))
         #expect(responses.firstUndecidedItem() == nil)
-        let evaluations = responses.enablementCache.evaluationCount
-        responses.purgeResponsesToDisabledTasks()
-        // Two answers removed, and one evaluation that finds none left.
-        #expect(responses.enablementCache.evaluationCount - evaluations == 3)
+        // The evaluation the lookups made, one after each of the two removals, and none for the checks around them.
+        #expect(responses.enablementCache.evaluationCount == 1)
+        #expect(Self.submit(responses) == 2)
         #expect(responses.responses["removed"].value == .none)
         #expect(responses.responses["present"].value == .none)
         #expect(try responses.shouldEnable(task: Self.task("absent-before", in: responses)))
         #expect(try responses.shouldEnable(task: Self.task("absent-after", in: responses)))
         #expect(responses.firstUndecidedItem()?.id == "undecided")
+        #expect(responses.enablementCache.evaluationCount == 3)
+    }
+
+    /// The visit continues after a removed answer instead of starting over: `kept` is enabled while `first` or `second` is
+    /// absent, so removing `first` disables it only until `second` is removed as well, and its answer stays.
+    @Test
+    func theRemovalContinuesAfterTheRemovedAnswer() throws {
+        let answered = { (linkId: String) in "%resource.item.where(linkId = '\(linkId)').answer" }
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("gate", "boolean"),
+            Self.item("kept", "string", adding: Self.expression("\(answered("first")).exists() or \(answered("second")).empty()")),
+            Self.item("first", "string", adding: Self.when("gate", "=", "answerBoolean", true)),
+            Self.item("second", "string", adding: Self.when("gate", "=", "answerBoolean", true))
+        ]))
+        responses.responses["gate"] = .init(value: .bool(false))
+        responses.responses["kept"] = .init(value: .string("Kept"))
+        responses.responses["first"] = .init(value: .string("First"))
+        responses.responses["second"] = .init(value: .string("Second"))
+        #expect(try responses.shouldEnable(task: Self.task("kept", in: responses)))
+        // The checks and the first visit use the kept evaluation; each removal makes one more.
+        #expect(Self.submit(responses) == 2)
+        #expect(responses.responses["kept"].value == .string("Kept"))
+        #expect(responses.responses["first"].value == .none)
+        #expect(responses.responses["second"].value == .none)
+        #expect(try responses.shouldEnable(task: Self.task("kept", in: responses)))
+    }
+
+    /// Nothing to remove takes no evaluation beyond the one the checks share.
+    @Test
+    func submittingWithNothingToRemoveEvaluatesOnce() throws {
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("gate", "boolean"),
+            Self.item("asked", "string", adding: Self.expression("%resource.item.where(linkId = 'gate').answer.value = true"))
+        ]))
+        responses.responses["gate"] = .init(value: .bool(true))
+        responses.responses["asked"] = .init(value: .string("Asked"))
+        #expect(Self.submit(responses) == 1)
+        #expect(responses.responses["asked"].value == .string("Asked"))
     }
 
     /// Without expressions, one evaluation decides every removal, and the containers of options that are no longer selected
@@ -173,9 +220,8 @@ struct FormEnablementTests {
         responses.responses["rounds"] = .init(value: .choice(.init(selectedOptions: ["a"])))
         responses.view(appending: .init().appending(taskId: "rounds").appending(choiceOption: "a")).responses["played"] = .init(value: .bool(true))
         responses.responses["rounds"].value = .choice(.init(selectedOptions: ["b"]))
-        let evaluations = responses.enablementCache.evaluationCount
-        responses.purgeResponsesToDisabledTasks()
-        #expect(responses.enablementCache.evaluationCount - evaluations == 1)
+        // One evaluation for the first check and the removals, and one for the check after them.
+        #expect(Self.submit(responses) == 2)
         #expect(responses.responses["first"].value == .none)
         // An answer of a disabled question counts as absent, so the question it enables is disabled as well.
         #expect(responses.responses["second"].value == .none)
