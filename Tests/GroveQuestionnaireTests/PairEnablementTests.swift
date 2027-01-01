@@ -293,6 +293,35 @@ struct PairEnablementTests {
         #expect(try Self.issues(items, answers: answers) == ["itemDisabled QuestionnaireResponse.item[\(isReversed ? 0 : 1)]"])
     }
 
+    /// A variable named `resource`, which the Questionnaire must not declare, binds it for the enablement expression of its
+    /// item only, so a later target constraint's `%resource` reads the response (S1 I).
+    @Test
+    func aVariableNamedResourceLeavesTargetConstraintsWithTheResponse() throws {
+        let variable: JSONObject = [
+            "url": "http://hl7.org/fhir/StructureDefinition/variable",
+            "valueExpression": ["name": "resource", "language": "text/fhirpath", "expression": "%qitem"]
+        ]
+        var first = Self.item("a", "string", adding: Self.expression("%resource.descendants().count() >= 0"))
+        first["extension"] = (first["extension"] as? [JSONObject] ?? []) + [variable]
+        let constraint: JSONObject = [
+            "url": "http://hl7.org/fhir/StructureDefinition/targetConstraint",
+            "extension": [
+                ["url": "key", "valueId": "b-present"],
+                ["url": "severity", "valueCode": "error"],
+                ["url": "human", "valueString": "b is present"],
+                [
+                    "url": "expression",
+                    "valueExpression": ["language": "text/fhirpath", "expression": "%resource.descendants().where(linkId = 'b').exists()"]
+                ]
+            ] as [JSONObject]
+        ]
+        let second = Self.item("b", "string", adding: ["extension": [constraint]])
+        let answers = ["a", "b"].map { linkID -> JSONObject in ["linkId": linkID, "answer": [["valueString": "text"]]] }
+        let issues = try Self.issues([first, second], answers: answers, including: [.expressionShape, .targetConstraint])
+        #expect(issues.contains { $0.hasPrefix("expressionShape ") })
+        #expect(!issues.contains { $0.hasPrefix("targetConstraint ") })
+    }
+
     /// Two sibling definitions with the same linkId both read the response's item and are evaluated separately, so the
     /// conditional one reports the item disabled.
     @Test

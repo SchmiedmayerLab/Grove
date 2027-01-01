@@ -378,11 +378,15 @@ public struct QuestionnaireEnablement: Sendable {
         guard let parsed = try? LosslessJSONValue(parsing: answers, maximumDepth: Self.maximumNesting), case .array = parsed else {
             throw .unreadableAnswers
         }
+        var budget = EnablementBudget(occurrences: min(maximumOccurrences, EnablementBudget.maximumOccurrences))
+        guard let response = try? PairRules.foundationValue(parsed, budget: &budget) else {
+            throw .tooManyOccurrences
+        }
         let placed = PairOccurrences(
             rules: rules,
             layout: layout,
-            response: PairRules.foundationValue(parsed),
-            budget: .init(occurrences: min(maximumOccurrences, EnablementBudget.maximumOccurrences)),
+            response: response,
+            budget: budget,
             reportsConditions: true,
             expression: nil
         )

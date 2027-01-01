@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveFHIRContract
 import GroveQuestionnaire
 
 
@@ -316,6 +317,39 @@ struct PairAnswers: EnablementAnswers {
     ) throws(EnablementLimit) {
         if (answer["item"] as? [Any])?.isEmpty == false {
             try report(.itemsNotEvaluated, at: paths.add(".item[0]", after: path), budget: &budget)
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension PairRules {
+    /// The Foundation value of parsed answers, as the evaluation reads them. Each value is a step, and so is each 64 bytes
+    /// of a member's name or a number's digits, which are hashed or parsed; the nesting is bounded by the parser.
+    static func foundationValue(
+        _ value: LosslessJSONValue,
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) -> Any {
+        try budget.spend()
+        switch value {
+        case let .object(members):
+            var object: [String: Any] = [:]
+            for (name, member) in members {
+                try budget.spend(steps: name.utf8.count / 64)
+                object[name] = try foundationValue(member, budget: &budget)
+            }
+            return object
+        case let .array(elements):
+            var array: [Any] = []
+            for element in elements {
+                try array.append(foundationValue(element, budget: &budget))
+            }
+            return array
+        case let .number(digits):
+            try budget.spend(steps: digits.utf8.count / 64)
+            return foundationValue(value)
+        case .string, .boolean, .null:
+            return foundationValue(value)
         }
     }
 }
