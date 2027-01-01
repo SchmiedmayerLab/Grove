@@ -174,7 +174,8 @@ struct FormEnablementWorkTests {
             _ = target.purgeResponsesToDisabledTasks()
             _ = target.firstUndecidedItem()
         }
-        #expect(responses.firstUndecidedItem() == nil)
+        // `X`'s expression has no engine, so it is the undecided item.
+        #expect(responses.firstUndecidedItem()?.id == "X")
         #expect(responses.purgeResponsesToDisabledTasks())
         _ = responses.evaluateEnablement()
         #expect(actions == 0)
