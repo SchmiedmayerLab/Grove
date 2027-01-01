@@ -125,7 +125,7 @@ struct EnablementWorkTests {
     func anAnswerIsTranslatedOnce() {
         func steps(digits: Int) -> Int {
             let answer: JSONObject = ["valueTime": "12:00:00." + String(repeating: "1", count: digits)]
-            let rules = PairEnableWhenRules(definitions: Array(repeating: item("q", "time"), count: 100))
+            let rules = PairEnableWhenRules(definitions: Array(repeating: Self.item("q", "time"), count: 100))
             let evaluated = PairOccurrences(
                 rules: rules.compiled,
                 layout: PairLayout(rules),
