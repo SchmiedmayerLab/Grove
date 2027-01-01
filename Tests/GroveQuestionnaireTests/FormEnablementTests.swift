@@ -106,7 +106,7 @@ struct FormEnablementTests {
     private static func submit(_ responses: QuestionnaireResponses) -> Int {
         let evaluations = responses.enablementCache.evaluationCount
         _ = responses.firstUndecidedItem()
-        responses.purgeResponsesToDisabledTasks()
+        #expect(responses.purgeResponsesToDisabledTasks())
         _ = responses.firstUndecidedItem()
         return responses.enablementCache.evaluationCount - evaluations
     }
@@ -211,8 +211,16 @@ struct FormEnablementTests {
     func anExpressionWithoutTextIsRefused() throws {
         let url = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression"
         let malformed: JSONObject = ["extension": [["url": url, "valueExpression": ["language": "text/fhirpath"]] as JSONObject]]
-        #expect(throws: (any Error).self) {
-            try Self.questionnaire([Self.item("note", "string", adding: malformed)])
+        let resource: JSONObject = [
+            "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/form-enablement", "version": "1.0.0",
+            "status": "active", "language": "en-US", "item": [Self.item("note", "string", adding: malformed)]
+        ]
+        let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: resource))
+        do {
+            _ = try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
+            Issue.record("The questionnaire was imported")
+        } catch GroveQuestionnaire.Questionnaire.ConversionError.other(let message) {
+            #expect(message == "Item 'note' has an enableWhenExpression without expression text")
         }
     }
 
@@ -604,6 +612,190 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
     }
 
+    /// A calculated answer that changes the number of occurrences before the removed answer starts the visit again: `Q`
+    /// selects three options while `B` has an answer and one otherwise, so removing `B` moves `A` to where `B` was. `A` is
+    /// removed before `C`, whose expression holds again once `A` is gone, so the answer of `C` is kept.
+    @Test
+    func aRecalculationThatMovesOccurrencesStartsTheVisitAgain() throws {
+        final class ShiftingEngine: QuestionnaireExpressionEngine {
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                .choice(.init(selectedOptions: responses.responses["B"].value == .none ? ["o1"] : ["o1", "o2", "o3"]))
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                responses.responses["B"].value != .none || responses.responses["A"].value == .none
+            }
+        }
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "gate", title: "", kind: .boolean),
+                    .init(
+                        id: "Q",
+                        title: "",
+                        kind: .choice(.init(
+                            options: ["o1", "o2", "o3"].map { .init(id: $0, title: "\($0)") },
+                            allowsMultipleSelection: true,
+                            followUpTasks: [.init(id: "d", title: "", kind: .freeText(.init()), isOptional: true)]
+                        )),
+                        calculatedExpression: "q"
+                    ),
+                    .init(id: "B", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "gate")),
+                    .init(id: "A", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "gate")),
+                    .init(id: "C", title: "", kind: .freeText(.init()), enabledCondition: .expression("c"))
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = ShiftingEngine()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        for id in ["B", "A", "C"] {
+            responses.responses[id] = .init(value: .string(id))
+        }
+        #expect(responses.responses["Q"].value.choiceValue.selectedOptions.count == 3)
+        #expect(try responses.shouldEnable(task: Self.task("C", in: responses)))
+        _ = Self.submit(responses)
+        #expect(responses.responses["B"].value == .none)
+        #expect(responses.responses["A"].value == .none)
+        #expect(responses.responses["C"].value == .string("C"))
+    }
+
+    /// A calculation that changes another answer while the answers are recalculated after a removal stops the removal, and
+    /// the changed answer is kept.
+    @Test
+    func anAnswerChangedByACalculationDuringTheRemovalStopsIt() throws {
+        final class ChangingEngine: QuestionnaireExpressionEngine, @unchecked Sendable {
+            private var hasChanged = false
+
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                guard responses.responses["P"].value == .none else {
+                    return .bool(false)
+                }
+                if !hasChanged {
+                    hasChanged = true
+                    responses.responses["note"] = .init(value: .string("Changed"))
+                }
+                return .bool(true)
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                nil
+            }
+        }
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "gate", title: "", kind: .boolean),
+                    .init(id: "P", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "gate")),
+                    .init(id: "F", title: "", kind: .boolean, calculatedExpression: "P.empty()"),
+                    .init(id: "note", title: "", kind: .freeText(.init()))
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = ChangingEngine()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["P"] = .init(value: .string("P"))
+        #expect(responses.firstUndecidedItem() == nil)
+        #expect(!responses.purgeResponsesToDisabledTasks())
+        #expect(responses.responses["note"].value == .string("Changed"))
+    }
+
+    /// A selected token that names no option is an answer that cannot be read: it exists, and every comparison with it is
+    /// unknown, so the question that depends on it keeps its answer.
+    @Test(arguments: ["exists", "equal", "notEqual"])
+    func anUnknownSelectedTokenIsAnUnreadableAnswer(condition: String) throws {
+        typealias Condition = GroveQuestionnaire.Questionnaire.Condition
+        let gate: Condition = switch condition {
+        case "exists": .hasResponse(taskId: "color")
+        case "equal": .responseValueComparison(taskId: "color", operator: .equal, value: .SCMCOption(id: "red"))
+        default: .responseValueComparison(taskId: "color", operator: .notEqual, value: .SCMCOption(id: "red"))
+        }
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "color", title: "Color", kind: .choice(.init(options: [.init(id: "red", title: "Red")], allowsMultipleSelection: false))),
+                    .init(id: "more", title: "More", kind: .freeText(.init()), enabledCondition: gate)
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["color"] = .init(value: .choice(.init(selectedOptions: ["gone"])))
+        responses.responses["more"] = .init(value: .string("More"))
+        if condition == "exists" {
+            #expect(try responses.shouldEnable(task: Self.task("more", in: responses)))
+            #expect(responses.firstUndecidedItem() == nil)
+            #expect(responses.purgeResponsesToDisabledTasks())
+        } else {
+            #expect(responses.firstUndecidedItem()?.id == "more")
+            responses.purgeResponsesToDisabledTasks()
+        }
+        #expect(responses.responses["more"].value == .string("More"))
+    }
+
+    /// An option whose id is any text, also one that looks like an internal name, holds its own follow-up answers: the
+    /// free-text answer after it has none, so a later condition on the follow-up question reads the same as for any id.
+    @Test(arguments: ["plain", "\u{1F}free-text"])
+    func theFreeTextAnswerHoldsNoFollowUpAnswers(optionId: String) throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "pick", title: "Pick", kind: .choice(.init(
+                        options: [.init(id: optionId, title: "Option")],
+                        hasFreeTextOtherOption: true,
+                        allowsMultipleSelection: true,
+                        followUpTasks: [.init(id: "detail", title: "Detail", kind: .freeText(.init()))]
+                    ))),
+                    .init(id: "later", title: "Later", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "detail"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: [optionId], freeTextOtherResponse: "Other")))
+        responses.view(appending: .init().appending(taskId: "pick").appending(choiceOption: optionId)).responses["detail"] =
+            .init(value: .string("Detail"))
+        let evaluation = responses.evaluateEnablement()
+        let form = responses.enablementRules
+        let details = evaluation.items.indices.filter { form.items[evaluation.items[$0]].id == "detail" }
+        #expect(details.map { evaluation.storage[$0] != nil } == [true, false])
+        #expect(try !responses.shouldEnable(task: Self.task("later", in: responses)))
+        #expect(responses.firstUndecidedItem() == nil)
+    }
+
     /// A selection given as the bare code of an option names it in the form as in the exported response; a code that two
     /// options share names neither for certain, so what depends on it is unknown, and the export refuses it.
     @Test(arguments: [false, true])
@@ -622,7 +814,8 @@ struct FormEnablementTests {
         responses.responses["color"] = .init(value: .choice(.init(selectedOptions: ["red"])))
         if isShared {
             #expect(responses.firstUndecidedItem()?.id == "more")
-            #expect(throws: (any Error).self) {
+            let ids = systems.map { "\($0)|red" }.sorted()
+            #expect(throws: ChoiceOptionResolver.ResolutionError.ambiguousCode(code: "red", optionIDs: ids)) {
                 try Self.export(responses, status: .inProgress)
             }
         } else {
@@ -773,6 +966,7 @@ struct FormEnablementTests {
         responses.responses["source"] = .init(value: .string(composed))
         #expect(!responses.shouldEnable(task: target))
         #expect(responses.isEnablementSettled(for: target))
+        #expect(responses.firstUndecidedItem() == nil)
     }
 
     /// Expressions that differ only in canonically equivalent characters have results of their own, whichever comes first:
@@ -833,6 +1027,7 @@ struct FormEnablementTests {
         #expect(captions.map { evaluation.storage[$0] != nil } == [true, false])
         // The condition reads the nearest preceding caption, beneath the second attachment, which has no answer.
         #expect(try !responses.shouldEnable(task: Self.task("captioned", in: responses)))
+        #expect(responses.firstUndecidedItem() == nil)
     }
 
     // MARK: Containers

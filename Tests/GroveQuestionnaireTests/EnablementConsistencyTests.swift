@@ -288,10 +288,49 @@ struct EnablementConsistencyTests {
 
     // MARK: Nested conditions
 
+    /// A questionnaire that nests as deep as the limit is imported again from its FHIR export, also when a section with a
+    /// condition adds the level of its group.
+    @Test(arguments: ["parent", "group", "conditional section"])
+    func aQuestionnaireAtTheLimitRoundTrips(kind: String) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let levels = GroveQuestionnaire.Questionnaire.maximumItemNesting
+        let chain = { (first: Int) in
+            [Task(id: "t\(first)", title: "T", kind: .boolean)]
+                + (first + 1...levels).map { Task(id: "t\($0)", title: "T", kind: .boolean, parentTaskId: "t\($0 - 1)") }
+        }
+        let sections: [GroveQuestionnaire.Questionnaire.Section] = switch kind {
+        case "parent":
+            [.init(id: "section", tasks: chain(1))]
+        case "group":
+            [.init(id: "section", tasks: [Task(id: "t\(levels)", title: "T", kind: .boolean, groupPath: (1..<levels).map { Task.Group(id: "g\($0)") })])]
+        default:
+            [
+                .init(id: "gate", tasks: [Task(id: "t1", title: "T", kind: .boolean)]),
+                .init(id: "section", enabledCondition: .hasResponse(taskId: "t1"), tasks: chain(2))
+            ]
+        }
+        let questionnaire = try GroveQuestionnaire.Questionnaire.validated(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/deep",
+                url: URL(string: "https://example.org/fhir/Questionnaire/deep"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Deep",
+                explainer: ""
+            ),
+            sections: sections
+        )
+        let exported = try JSONEncoder().encode(ModelsR4.Questionnaire(questionnaire))
+        let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: exported)
+        let imported = try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
+        #expect(imported.task(withId: "t\(levels)") != nil)
+    }
+
     /// A nested question keeps the condition it states; the questions enclosing it keep theirs.
     @Test
     func nestedQuestionsKeepTheirOwnConditions() throws {
         let tasks = try Self.form([Self.nestedQuestions(8)]).sections.flatMap(\.tasks)
+        #expect(tasks.map(\.id) == (0..<8).map { "q\($0)" })
         for (level, task) in tasks.enumerated() {
             let expected: Condition = level == 0 ? .none : .responseValueComparison(taskId: "q\(level - 1)", operator: .equal, value: .bool(true))
             #expect(task.enabledCondition.simplified() == expected.simplified(), "q\(level)")
