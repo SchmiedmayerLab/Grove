@@ -109,8 +109,9 @@ public final class QuestionnaireResponses: Identifiable {
     /// logged) instead of being read as "the condition did not hold". Each expression is
     /// recorded once. Not observed — conditions are evaluated while views render.
     @ObservationIgnored public private(set) var expressionFailures: [ExpressionFailure] = []
-    /// The item and expression of each of ``expressionFailures``, so that recording one again is a lookup.
-    @ObservationIgnored private var recordedFailures: Set<[String?]> = []
+    /// The item and the exact text of the expression of each of ``expressionFailures``, so that recording one again is a
+    /// lookup; canonically equivalent expressions can differ.
+    @ObservationIgnored private var recordedFailures: Set<[ExactText?]> = []
     
     var pathFromRoot: ResponsesPath {
         switch _variant {
@@ -271,7 +272,7 @@ extension QuestionnaireResponses {
     func recordExpressionFailure(_ expression: String, for taskId: Questionnaire.Task.ID?, error: some Error) {
         switch _variant {
         case .root:
-            guard recordedFailures.insert([taskId, expression]).inserted else {
+            guard recordedFailures.insert([taskId.map(ExactText.init), ExactText(expression)]).inserted else {
                 return
             }
             let reason = String(describing: error)

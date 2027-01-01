@@ -49,8 +49,9 @@ private final class ResponseState: Sendable {
     private struct Results {
         /// The questionnaire-level variables, by whether they read primitives without a value.
         var globals: [Bool: [String: [FHIRPathValue]]] = [:]
-        var booleans: [GroveQuestionnaire.Questionnaire.ExpressionScope: [String: GroveQuestionnaire.Questionnaire.ExpressionBoolean]] = [:]
-        var values: [GroveQuestionnaire.Questionnaire.ExpressionScope: [String: QuestionnaireResponses.Response.Value?]] = [:]
+        /// The results by the exact text of the expression: canonically equivalent expressions can differ.
+        var booleans: [GroveQuestionnaire.Questionnaire.ExpressionScope: [ExactText: GroveQuestionnaire.Questionnaire.ExpressionBoolean]] = [:]
+        var values: [GroveQuestionnaire.Questionnaire.ExpressionScope: [ExactText: QuestionnaireResponses.Response.Value?]] = [:]
     }
 
     let revision: QuestionnaireResponses.Revision?
@@ -102,12 +103,13 @@ private final class ResponseState: Sendable {
         in scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
         _ evaluate: () throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean
     ) rethrows -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
-        if let known = results.withLock({ $0.booleans[scope]?[expression] }) {
+        let key = ExactText(expression)
+        if let known = results.withLock({ $0.booleans[scope]?[key] }) {
             return known
         }
         let result = try evaluate()
         results.withLock {
-            $0.booleans[scope, default: [:]][expression] = result
+            $0.booleans[scope, default: [:]][key] = result
         }
         return result
     }
@@ -117,12 +119,13 @@ private final class ResponseState: Sendable {
         in scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
         _ evaluate: () throws -> QuestionnaireResponses.Response.Value?
     ) rethrows -> QuestionnaireResponses.Response.Value? {
-        if let known = results.withLock({ $0.values[scope]?[expression] }) {
+        let key = ExactText(expression)
+        if let known = results.withLock({ $0.values[scope]?[key] }) {
             return known
         }
         let result = try evaluate()
         results.withLock {
-            $0.values[scope, default: [:]][expression] = result
+            $0.values[scope, default: [:]][key] = result
         }
         return result
     }

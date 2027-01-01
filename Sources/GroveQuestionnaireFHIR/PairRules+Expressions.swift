@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveQuestionnaire
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension PairRules {

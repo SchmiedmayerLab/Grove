@@ -291,6 +291,61 @@ struct FormEnablementTests {
         }
     }
 
+    // MARK: Exact texts
+
+    /// Two comparisons with canonically equivalent texts stay two, in either order: the composed answer equals only one of
+    /// them, so the conjunction does not hold.
+    @Test(arguments: [false, true])
+    func canonicallyEquivalentValuesStayTwoConditions(isReversed: Bool) throws {
+        let composed = "\u{e9}", decomposed = "e\u{301}"
+        let values = isReversed ? [decomposed, composed] : [composed, decomposed]
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("source", "string"),
+            Self.item("target", "string", adding: [
+                "enableWhen": values.map { ["question": "source", "operator": "=", "answerString": $0] as JSONObject },
+                "enableBehavior": "all"
+            ])
+        ]))
+        let target = try Self.task("target", in: responses)
+        guard case .all(let conditions) = target.enabledCondition else {
+            Issue.record("Expected a conjunction, not \(target.enabledCondition)")
+            return
+        }
+        #expect(conditions.count == 2)
+        responses.responses["source"] = .init(value: .string(composed))
+        #expect(!responses.shouldEnable(task: target))
+        #expect(responses.isEnablementSettled(for: target))
+    }
+
+    /// Expressions that differ only in canonically equivalent characters have results of their own, whichever comes first:
+    /// the Kelvin sign does not match `^K$`. Their failures are recorded apart as well.
+    @Test(arguments: [false, true])
+    func canonicallyEquivalentExpressionsHaveTheirOwnResults(isReversed: Bool) throws {
+        func constraint(_ expression: String) -> JSONObject {
+            [
+                "url": "http://hl7.org/fhir/StructureDefinition/targetConstraint",
+                "extension": [
+                    ["url": "expression", "valueExpression": ["language": "text/fhirpath", "expression": expression]] as JSONObject,
+                    ["url": "human", "valueString": "Rejected by \(expression)"]
+                ]
+            ]
+        }
+        let matching = ["'K'.matches('^K$')", "'\u{212A}'.matches('^K$')"]
+        let failing = ["'\u{e9}'.notAFunction()", "'e\u{301}'.notAFunction()"]
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("code", "string", adding: ["extension": (isReversed ? matching.reversed() : matching).map(constraint)]),
+            Self.item("failing", "string", adding: ["extension": (isReversed ? failing.reversed() : failing).map(constraint)])
+        ]))
+        responses.responses["code"] = .init(value: .string("K"))
+        responses.responses["failing"] = .init(value: .string("K"))
+        guard case .invalid = responses.validateResponse(for: try Self.task("code", in: responses)) else {
+            Issue.record("Expected the constraint with the Kelvin sign to reject the answer")
+            return
+        }
+        _ = responses.validateResponse(for: try Self.task("failing", in: responses))
+        #expect(responses.expressionFailures.count == 2)
+    }
+
     // MARK: Placement
 
     /// A question beneath an attachment question occurs beneath each attachment; the form stores it beneath the first.

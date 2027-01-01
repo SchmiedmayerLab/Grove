@@ -292,8 +292,55 @@ extension Questionnaire {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
+extension Questionnaire.Condition.Value {
+    /// The value with its texts as exact characters.
+    private enum Exact: Hashable {
+        case bool(Bool)
+        case integer(Int)
+        case decimal(Decimal)
+        case string(ExactText)
+        case temporal(Questionnaire.Condition.Temporal)
+        case quantity(value: Decimal, system: ExactText?, code: ExactText?, unit: ExactText?)
+        case option(ExactText)
+        case coding(system: ExactText?, code: ExactText)
+    }
+
+    private var exact: Exact {
+        switch self {
+        case .bool(let value): .bool(value)
+        case .integer(let value): .integer(value)
+        case .decimal(let value): .decimal(value)
+        case .string(let value): .string(ExactText(value))
+        case .temporal(let value): .temporal(value)
+        case let .quantity(value, system, code, unit):
+            .quantity(
+                value: value,
+                system: system.map { ExactText($0.absoluteString) },
+                code: code.map(ExactText.init),
+                unit: unit.map(ExactText.init)
+            )
+        case .SCMCOption(let id): .option(ExactText(id))
+        case let .coding(system, code): .coding(system: system.map(ExactText.init), code: ExactText(code))
+        }
+    }
+
+    /// Whether the values are the same, with texts of the same characters: canonically equivalent texts can differ, as FHIR
+    /// compares strings.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.exact == rhs.exact
+    }
+
+    /// Hashes the value with its texts as exact characters.
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(exact)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire.Condition: Hashable {
-    /// Determines whether two conditions are semantically equivalent.
+    /// Determines whether two conditions are semantically equivalent. Task ids, values and expressions compare by their exact
+    /// characters.
     public static func == (lhs: Self, rhs: Self) -> Bool {
         SimplifiedCondition(lhs) == SimplifiedCondition(rhs)
     }
@@ -322,10 +369,6 @@ extension Questionnaire.Condition {
         } else {
             [self]
         }
-    }
-
-    mutating func simplify() {
-        self = self.simplified()
     }
 
     package func simplified() -> Self {

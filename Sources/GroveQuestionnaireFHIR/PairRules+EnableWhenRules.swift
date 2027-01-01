@@ -10,18 +10,6 @@ import Foundation
 import GroveQuestionnaire
 
 
-/// A text as a key that equals only the same characters, as FHIR compares strings.
-///
-/// Swift strings are also equal when they are canonically equivalent, such as `é` and `e` with a combining accent.
-struct ExactText: Hashable, Sendable {
-    private let bytes: [UInt8]
-
-    init(_ text: String) {
-        bytes = Array(text.utf8)
-    }
-}
-
-
 /// The items of a Questionnaire with the `enableWhen` conditions that can be evaluated, and the items that depend on
 /// themselves.
 @available(iOS 18, macOS 15, watchOS 11, *)

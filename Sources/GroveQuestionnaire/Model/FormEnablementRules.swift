@@ -9,22 +9,14 @@
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct FormRulesBuilder {
-    /// A task id by its UTF-8 bytes, so that two ids that differ only in their Unicode normalization stay two.
-    struct TaskKey: Hashable {
-        let bytes: [UInt8]
-
-        init(_ id: String) {
-            bytes = Array(id.utf8)
-        }
-    }
-
     private(set) var items: [FormEnablementRules.Item] = []
     private(set) var isFollowUp: [Bool] = []
     private(set) var tests: [(test: FormEnablementRules.Test, isNegated: Bool)] = []
     private(set) var hasExpressions = false
     private var parents: [Int?] = []
     private var conditions: [Questionnaire.Condition] = []
-    private var tasks: [TaskKey: Int] = [:]
+    /// The first task with each id, by its exact characters.
+    private var tasks: [ExactText: Int] = [:]
 
     mutating func add(_ section: Questionnaire.Section) {
         var parent: Int?
@@ -55,8 +47,8 @@ private struct FormRulesBuilder {
             guard task.groupPath.count > depth else {
                 remaining.removeFirst()
                 let index = append(.task(task), condition: task.enabledCondition, parent: parent, isFollowUp: isFollowUp)
-                if tasks[TaskKey(task.id)] == nil {
-                    tasks[TaskKey(task.id)] = index
+                if tasks[ExactText(task.id)] == nil {
+                    tasks[ExactText(task.id)] = index
                 }
                 add(task.kind.followUpTasks, parent: index, isFollowUp: true)
                 let nested = byParent[task.id, default: []]
@@ -124,9 +116,9 @@ private struct FormRulesBuilder {
             let operands = conditions.map { compile($0, isNegated: isNegated, into: &nodes) }
             node = isNegated ? .all(operands) : .any(operands)
         case .hasResponse(let taskId):
-            node = tasks[TaskKey(taskId)].map { .comparison(question: $0, .exists, .boolean(!isNegated)) } ?? .unknown
+            node = tasks[ExactText(taskId)].map { .comparison(question: $0, .exists, .boolean(!isNegated)) } ?? .unknown
         case .isMissingResponse(let taskId):
-            if let question = tasks[TaskKey(taskId)], case .task(let task) = items[question] {
+            if let question = tasks[ExactText(taskId)], case .task(let task) = items[question] {
                 // An optional or hidden question is never missing.
                 node = task.isOptional || task.isHidden ? (isNegated ? .all([]) : .any([])) : test(.missingResponse, question, isNegated)
             } else {
@@ -149,7 +141,7 @@ private struct FormRulesBuilder {
         _ value: Questionnaire.Condition.Value,
         isNegated: Bool
     ) -> EnablementRules.Node {
-        guard let question = tasks[TaskKey(taskId)], case .task(let task) = items[question] else {
+        guard let question = tasks[ExactText(taskId)], case .task(let task) = items[question] else {
             return .unknown
         }
         if case .custom = task.kind.variant {
