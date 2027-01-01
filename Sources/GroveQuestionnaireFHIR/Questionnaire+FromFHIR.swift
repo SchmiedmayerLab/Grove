@@ -19,6 +19,7 @@ public import ModelsR4
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 private typealias ConversionError = GroveQuestionnaire.Questionnaire.ConversionError
+private typealias Option = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -958,7 +959,7 @@ extension ModelsR4.QuestionnaireItem {
                         let system = coding.system?.value?.url
                         options.append(.init(
                             // system|code token, so identical codes from different systems stay distinct
-                            id: system.map { "\($0.absoluteString)|\(code)" } ?? code,
+                            id: system.map { "\($0.absoluteString)|\(Option.token(code))" } ?? code,
                             title: title(.init(coding.display) ?? .init(code)),
                             subtitle: "", // could supply this via an extension
                             fhirCoding: system.map { .init(system: $0, code: code) },
@@ -971,7 +972,7 @@ extension ModelsR4.QuestionnaireItem {
                             throw .other("Invalid string value for answer option")
                         }
                         // The base value is the answer a response stores; a translation only changes what is displayed.
-                        options.append(.init(id: "string|\(string)", title: title(.init(string, translations: value.translations)), answerValue: .string(string)))
+                        options.append(.init(id: "string|\(Option.token(string))", title: title(.init(string, translations: value.translations)), answerValue: .string(string)))
                     case .integer(let value):
                         guard let integer = value.value?.integer else {
                             throw .other("Invalid integer value for answer option")
@@ -1004,10 +1005,16 @@ extension ModelsR4.QuestionnaireItem {
                 }
             }
             // Distinct answers can be given the same id, such as a code with a system and its token as a code without one;
-            // a selection could then not name either.
-            var optionIds: Set<String> = []
-            for option in options where !optionIds.insert(option.id).inserted {
-                throw .other("Two answer options of item '\((try? getLinkId()) ?? "?")' have the id '\(option.id)'")
+            // a selection could then not name either. The same answer listed twice is selected by its first option.
+            var answers: [ExactText: Option] = [:]
+            for option in options {
+                if let first = answers[ExactText(option.id)] {
+                    guard first.fhirCoding == option.fhirCoding, first.answerValue == option.answerValue else {
+                        throw .other("Two answer options of item '\((try? getLinkId()) ?? "?")' have the id '\(option.id)'")
+                    }
+                } else {
+                    answers[ExactText(option.id)] = option
+                }
             }
             let orientation: GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Orientation
             if case .code(let code)? = extensions(
@@ -1250,7 +1257,7 @@ extension ModelsR4.ValueSet {
                     throw .other("ValueSet expansion entry without system and code")
                 }
                 options.append(.init(
-                    id: "\(system.absoluteString)|\(code)",
+                    id: "\(system.absoluteString)|\(Option.token(code))",
                     title: .init(entry.display) ?? .init(code),
                     subtitle: "",
                     fhirCoding: .init(system: system, code: code),
@@ -1276,7 +1283,7 @@ extension ModelsR4.ValueSet {
                     throw .other("Invalid Concept in answer option")
                 }
                 options.append(.init(
-                    id: "\(system.absoluteString)|\(code)",
+                    id: "\(system.absoluteString)|\(Option.token(code))",
                     title: .init(option.display) ?? .init(code),
                     subtitle: "", // could supply this via an extension
                     fhirCoding: .init(system: system, code: code),

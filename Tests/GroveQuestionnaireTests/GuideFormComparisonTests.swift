@@ -177,12 +177,23 @@ struct GuideFormComparisonTests {
     /// Whether the form enables the gated item for the pre-filled answers; `nil` when that is unknown.
     private static func outcome(in responses: QuestionnaireResponses) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         let target = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "target" })
-        if responses.firstUndecidedItem()?.id == "target" {
-            // An item whose enablement is unknown is not shown.
+        // The evaluation stays within its limits, and reads an enabled source.
+        let evaluation = responses.evaluateEnablement()
+        #expect(!evaluation.isBeyondLimit)
+        let form = responses.enablementRules
+        let state = { (id: String) in evaluation.items.indices.first { form.items[evaluation.items[$0]].id == id }.map { evaluation.states[$0] } }
+        #expect(state("source") == .enabled)
+        switch try #require(state("target")) {
+        case .unknown:
+            // An item whose enablement is unknown is not shown, and is the first undecided item.
             #expect(!responses.shouldEnable(task: target))
+            #expect(responses.firstUndecidedItem()?.id == "target")
             return nil
+        case let decided:
+            #expect(responses.firstUndecidedItem() == nil)
+            #expect(responses.shouldEnable(task: target) == (decided == .enabled))
+            return decided == .enabled
         }
-        return responses.shouldEnable(task: target)
     }
 
     /// How the form takes the case, and what it gives the gated item.

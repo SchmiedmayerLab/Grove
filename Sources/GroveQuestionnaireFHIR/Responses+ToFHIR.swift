@@ -250,6 +250,7 @@ extension ModelsR4.QuestionnaireResponse {
         for section in other.questionnaire.sections {
             let sectionItems = try other.responses.toFHIR(
                 section: section,
+                of: other.questionnaire,
                 inBaseLanguage: inBaseLanguage,
                 droppingUnconvertibleAnswers: droppingUnconvertibleAnswers
             )
@@ -281,6 +282,7 @@ extension QuestionnaireResponses.Responses {
         /// For non-nested tasks, this simply contains all root-level tasks in the questionnaire.
         /// For nested tasks, this contains all nested tasks for the nested task's parent task.
         let allTasks: [GroveQuestionnaire.Questionnaire.Task]
+        let questionnaire: GroveQuestionnaire.Questionnaire
         let inBaseLanguage: Bool
     }
 
@@ -291,7 +293,7 @@ extension QuestionnaireResponses.Responses {
             guard let task = context.allTasks.first(where: { $0.id == taskId }) else {
                 throw FHIRResponseConversionError("Unable to find task '\(taskId)'")
             }
-            return try response.toFHIR(using: .init(task: task, inBaseLanguage: context.inBaseLanguage))
+            return try response.toFHIR(using: .init(task: task, questionnaire: context.questionnaire, inBaseLanguage: context.inBaseLanguage))
         }
         // sort the items by task
         let tasksIdsByOverallPosition: [String: Int] = context.allTasks
@@ -313,6 +315,7 @@ extension QuestionnaireResponses.Responses {
     /// ``Questionnaire/Section/itemTree(makeItem:makeGroup:)``).
     fileprivate func toFHIR(
         section: GroveQuestionnaire.Questionnaire.Section,
+        of questionnaire: GroveQuestionnaire.Questionnaire,
         inBaseLanguage: Bool,
         droppingUnconvertibleAnswers: Bool
     ) throws -> [QuestionnaireResponseItem] {
@@ -320,7 +323,7 @@ extension QuestionnaireResponses.Responses {
             var item: QuestionnaireResponseItem?
             do {
                 // The subscript yields an empty response for unanswered tasks; toFHIR maps those to nil.
-                item = try self[task.id].toFHIR(using: .init(task: task, inBaseLanguage: inBaseLanguage))
+                item = try self[task.id].toFHIR(using: .init(task: task, questionnaire: questionnaire, inBaseLanguage: inBaseLanguage))
             } catch {
                 guard droppingUnconvertibleAnswers else {
                     throw error

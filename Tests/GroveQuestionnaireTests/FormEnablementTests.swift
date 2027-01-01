@@ -558,9 +558,76 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
     }
 
-    /// The evaluation made while removing answers is kept only for the answers it evaluated: removing `P` and its follow-up
-    /// makes the calculated `F` true, which enables `after` when it asks for a true `F`. The evaluation that still read the
-    /// old `F` is not kept. When `after` asks for a false `F`, the changed answer disables it, and its answer is removed too.
+    /// The containers of a removed answer count as removed containers: `B` is disabled by its gate and holds an unused
+    /// container, which `A` and `C` read. Removing `B` removes the container too, so the visit starts again, and `A` goes
+    /// first, which enables `C` again, so its answer stays.
+    @Test
+    func theContainersOfARemovedAnswerStartTheVisitAgain() throws {
+        final class OwnContainerEngine: QuestionnaireExpressionEngine {
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                nil
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                let hasContainer = !responses.responses["B"].nestedResponses.isEmpty
+                return expression == "A" ? hasContainer : hasContainer || responses.responses["A"].value == .none
+            }
+        }
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "gate", title: "", kind: .boolean),
+                    .init(id: "A", title: "", kind: .freeText(.init()), enabledCondition: .expression("A")),
+                    .init(
+                        id: "B",
+                        title: "",
+                        kind: .choice(.init(
+                            options: [.init(id: "a", title: "A"), .init(id: "b", title: "B")],
+                            allowsMultipleSelection: false,
+                            followUpTasks: [.init(id: "played", title: "", kind: .boolean)]
+                        )),
+                        enabledCondition: .hasResponse(taskId: "gate")
+                    ),
+                    .init(id: "C", title: "", kind: .freeText(.init()), enabledCondition: .expression("C"))
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = OwnContainerEngine()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["B"] = .init(value: .choice(.init(selectedOptions: ["a"])))
+        responses.view(appending: .init().appending(taskId: "B").appending(choiceOption: "a")).responses["played"] = .init(value: .bool(true))
+        responses.responses["B"].value = .choice(.init(selectedOptions: ["b"]))
+        responses.responses["A"] = .init(value: .string("A"))
+        responses.responses["C"] = .init(value: .string("C"))
+        #expect(try responses.shouldEnable(task: Self.task("C", in: responses)))
+        _ = Self.submit(responses)
+        #expect(responses.responses["B"].value == .none)
+        #expect(responses.responses["B"].nestedResponses.isEmpty)
+        #expect(responses.responses["A"].value == .none)
+        #expect(responses.responses["C"].value == .string("C"))
+        #expect(responses.firstUndecidedItem() == nil)
+    }
+
+    /// A form with a calculation removes answers one at a time: removing `P` and its follow-up makes the calculated `F`
+    /// true, which enables `after` when it asks for a true `F`, so its answer, given while `F` was false, is kept. When
+    /// `after` asks for a false `F`, the changed answer disables it, and its answer is removed too.
     @Test(arguments: [true, false])
     func aCalculatedAnswerThatChangesWithTheRemovalIsEvaluatedAgain(afterIsEnabledWhen: Bool) throws {
         final class AbsenceEngine: QuestionnaireExpressionEngine {
@@ -614,16 +681,14 @@ struct FormEnablementTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["P"] = .init(value: .choice(.init(selectedOptions: ["yes"])))
         responses.view(appending: .init().appending(taskId: "P").appending(choiceOption: "yes")).responses["detail"] = .init(value: .string("Detail"))
-        if !afterIsEnabledWhen {
-            responses.responses["after"] = .init(value: .string("After"))
-        }
+        responses.responses["after"] = .init(value: .string("After"))
         #expect(responses.responses["F"].value == .bool(false))
         #expect(try responses.shouldEnable(task: Self.task("after", in: responses)) == !afterIsEnabledWhen)
         _ = Self.submit(responses)
         #expect(responses.responses["P"].value == .none)
         #expect(responses.responses["F"].value == .bool(true))
         #expect(try responses.shouldEnable(task: Self.task("after", in: responses)) == afterIsEnabledWhen)
-        #expect(responses.responses["after"].value == .none)
+        #expect(responses.responses["after"].value == (afterIsEnabledWhen ? .string("After") : .none))
         #expect(responses.firstUndecidedItem() == nil)
     }
 
@@ -791,6 +856,65 @@ struct FormEnablementTests {
         }
         #expect(responses.responses["more"].value == .string("More"))
         #expect(responses.responses["color"].value == .choice(.init(selectedOptions: ["gone"])))
+    }
+
+    /// Follow-up answers are stored under the id of their option, which the evaluation and the export read; a container
+    /// under the option's code belongs to no option, so the evaluation reads nothing in it and the removal takes it away,
+    /// with the answer that depends on it. Beneath the id, the same answer is read, kept and exported.
+    @Test(arguments: ["red", "o1"])
+    func aContainerUnderAnOptionsCodeBelongsToNoOption(key: String) throws {
+        let system = try #require(URL(string: "urn:colors"))
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/containers",
+                url: URL(string: "https://example.org/fhir/Questionnaire/containers"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Containers",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "Q", title: "Q", kind: .choice(.init(
+                        options: [.init(id: "o1", title: "Red", fhirCoding: .init(system: system, code: "red"))],
+                        allowsMultipleSelection: false,
+                        followUpTasks: [.init(id: "d", title: "D", kind: .freeText(.init()), isOptional: true)]
+                    ))),
+                    .init(id: "summary", title: "Summary", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "d"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        var container = QuestionnaireResponses.Responses()
+        container["d"] = .init(value: .string("Keep"))
+        responses.responses["Q"] = .init(value: .choice(.init(selectedOptions: ["o1"])), nestedResponses: [.choiceOption(key): container])
+        responses.responses["summary"] = .init(value: .string("Summary"))
+        let isUnderId = key == "o1"
+        #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)) == isUnderId)
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(responses.responses["Q"].value == .choice(.init(selectedOptions: ["o1"])))
+        let kept = responses.responses["Q"].nestedResponses
+        #expect(Array(kept.keys) == (isUnderId ? [.choiceOption("o1")] : []))
+        #expect(kept[.choiceOption("o1")]?["d"].value == (isUnderId ? .string("Keep") : nil))
+        #expect(responses.responses["summary"].value == (isUnderId ? .string("Summary") : .none))
+        let exported = try Self.export(responses)
+        let answer = try #require(exported.item?.first { $0.linkId.value?.string == "Q" }?.answer?.first)
+        guard case .coding(let coding) = answer.value else {
+            Issue.record("The selection exports as its coding")
+            return
+        }
+        #expect(coding.system?.value?.url == system)
+        #expect(coding.code?.value?.string == "red")
+        let nested = answer.item?.map { ($0.linkId.value?.string, $0.answer?.first?.value) }
+        if isUnderId {
+            #expect(nested?.count == 1)
+            #expect(nested?.first?.0 == "d")
+            #expect(nested?.first?.1 == .string("Keep"))
+        } else {
+            #expect(nested == nil)
+        }
+        let summary = exported.item?.first { $0.linkId.value?.string == "summary" }?.answer?.first?.value
+        #expect(summary == (isUnderId ? .string("Summary") : nil))
     }
 
     /// An option whose id is any text, also one that looks like an internal name, holds its own follow-up answers: the

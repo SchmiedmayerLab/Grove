@@ -463,10 +463,10 @@ struct EnablementConsistencyTests {
         }
     }
 
-    /// Follow-up tasks that a custom kind computes deeper after validation are not exported: the export reads them down to
-    /// the nesting limit, counting the groups of the first task, and refuses the task at the limit that has more.
-    @Test(arguments: [0, 11])
-    func followUpTasksComputedAfterValidationAreRefusedOnExport(groups: Int) throws {
+    /// The follow-up tasks a custom kind computes after validation are never asked for: the export writes what validation
+    /// read, also beneath ten groups, where more tasks would lie beyond the nesting limit.
+    @Test(arguments: [0, 10])
+    func followUpTasksComputedAfterValidationAreNotExported(groups: Int) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let record = GrowingRecord()
         let first = Task(
@@ -486,12 +486,50 @@ struct EnablementConsistencyTests {
             ),
             sections: [.init(id: "section", tasks: [first])]
         )
-        #expect(record.timesAsked == 1)
-        let error = #expect(throws: ExportError.self) {
-            try ModelsR4.Questionnaire(questionnaire)
+        let exported = try ModelsR4.Questionnaire(questionnaire)
+        var item = try #require(exported.item?.first)
+        for _ in 0..<groups {
+            item = try #require(item.item?.first)
         }
-        let deepest = GroveQuestionnaire.Questionnaire.maximumItemNesting - groups
-        #expect(error?.errorDescription == "The follow-up tasks of 'q\(deepest)' nest deeper than 12 levels")
+        #expect(item.linkId.value?.string == "q1")
+        #expect(item.item == nil)
+        #expect(record.timesAsked == 1)
+    }
+
+    /// A condition names its question by its exact characters, as the form reads it: naming a choice in another
+    /// normalization of its id, it names no question, so no option's value can be written for it.
+    @Test(arguments: ["\u{e9}", "e\u{301}"])
+    func aConditionOnAnotherNormalizationOfAChoiceIsNotExported(reference: String) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let system = try #require(URL(string: "urn:colors"))
+        let questionnaire = try GroveQuestionnaire.Questionnaire.validated(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/exact",
+                url: URL(string: "https://example.org/fhir/Questionnaire/exact"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Exact",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "section", tasks: [
+                    Task(id: "\u{e9}", title: "Color", kind: .choice(.init(
+                        options: [.init(id: "o1", title: "Red", fhirCoding: .init(system: system, code: "red"))],
+                        allowsMultipleSelection: false
+                    ))),
+                    Task(id: "shown", title: "Shown", kind: .boolean, enabledCondition: .responseValueComparison(
+                        taskId: reference, operator: .equal, value: .SCMCOption(id: "o1")
+                    ))
+                ])
+            ]
+        )
+        if reference == "\u{e9}" {
+            let exported = try ModelsR4.Questionnaire(questionnaire)
+            #expect(exported.item?.last?.enableWhen?.first?.question.value?.string == "\u{e9}")
+        } else {
+            let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
+            #expect(error?.errorDescription == "The condition on question '\(reference)' names option 'o1', which the question does not offer")
+        }
     }
 
     /// A conditional section after questions outside any section group is imported again from its export, also when its id

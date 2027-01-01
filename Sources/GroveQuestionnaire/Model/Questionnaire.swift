@@ -63,6 +63,9 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
     /// Wired up by the FHIR conversion layer when the source questionnaire uses
     /// expression-based features; excluded from equality and hashing.
     public var expressionEngine: (any QuestionnaireExpressionEngine)?
+    /// The follow-up tasks of each task that has them, read once when the questionnaire is checked; everything reads them
+    /// from here, so a custom kind whose list changes later changes nothing. Excluded from equality and hashing.
+    private(set) var followUps: [Task.ID: [Task]] = [:]
 
     public var id: String {
         metadata.id
@@ -77,7 +80,7 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
     public init(metadata: Metadata, sections: [Section]) {
         self.init(unchecked: metadata, sections: sections)
         do {
-            try validate()
+            followUps = try validate()
         } catch {
             preconditionFailure(error.description)
         }
@@ -91,8 +94,8 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
     /// Creates a questionnaire from content that may fail the integrity check, reporting the
     /// ``IntegrityError`` instead of trapping on it.
     public static func validated(metadata: Metadata, sections: [Section]) throws(IntegrityError) -> Self {
-        let questionnaire = Self(unchecked: metadata, sections: sections)
-        try questionnaire.validate()
+        var questionnaire = Self(unchecked: metadata, sections: sections)
+        questionnaire.followUps = try questionnaire.validate()
         return questionnaire
     }
 
@@ -145,7 +148,7 @@ extension Questionnaire {
             return nil
         }
         while let nextId = iterator.next() {
-            guard let nextTask = current.kind.followUpTasks.first(where: { $0.id == nextId }) else {
+            guard let nextTask = followUpTasks(of: current).first(where: { $0.id == nextId }) else {
                 return nil
             }
             current = nextTask

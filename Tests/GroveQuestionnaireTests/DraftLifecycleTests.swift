@@ -117,6 +117,27 @@ struct DraftLifecycleTests {
         withExtendedLifetime(attachment) {}
     }
 
+    /// A draft that names a task with characters canonically equivalent to its id, but not the same, is refused, since the
+    /// responses could not hold that answer apart from the task's own; the exact id resumes.
+    @Test(arguments: ["\u{e9}", "e\u{301}"])
+    func aDraftNamesEachTaskByItsExactId(key: String) throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "exact", url: nil, version: "1.0.0", title: "Exact", explainer: ""),
+            sections: [.init(id: "s1", tasks: [.init(id: "\u{e9}", title: "Seen?", kind: .boolean)])]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses[key] = .init(value: .bool(true))
+        let draft = try responses.draft()
+        if key == "\u{e9}" {
+            let resumed = try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
+            #expect(resumed.responses["\u{e9}"].value == .bool(true))
+        } else {
+            #expect(throws: QuestionnaireResponses.DraftError.differentlyWrittenTaskId(key)) {
+                try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
+            }
+        }
+    }
+
     /// A selection stored as the bare code of an option, and a follow-up container keyed by it, are resumed as the option's
     /// id: the follow-up answer is kept when the answers of disabled questions are removed, and it is exported beneath the
     /// selected option.

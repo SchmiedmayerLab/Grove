@@ -193,9 +193,38 @@ struct FHIRChoiceFeatureTests {
             try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [choice]), clock: questionnaireResponseTestClock)
         }
         #expect(error?.localizedDescription.contains("Two answer options of item 'c1' have the id 'https://example.org/opts|red'") == true)
-        choice.answerOption = [option("red"), option("blue")]
+        // The same answer listed twice is kept, and selected by its first option.
+        choice.answerOption = [option("red"), option("blue"), option("red")]
         let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [choice]), clock: questionnaireResponseTestClock)
-        #expect(try choiceConfig(of: questionnaire).options.map(\.id) == ["https://example.org/opts|red", "https://example.org/opts|blue"])
+        #expect(try choiceConfig(of: questionnaire).options.map(\.id) == [
+            "https://example.org/opts|red", "https://example.org/opts|blue", "https://example.org/opts|red"
+        ])
+    }
+
+    /// Answer texts that differ only in their Unicode normalization are different answers: their options have different
+    /// ids, written in ASCII, so a selection holds each apart, and each exports its own text.
+    @Test
+    func answersInAnotherNormalizationAreDifferentOptions() throws {
+        var choice = ModelsR4.QuestionnaireItem(linkId: "c1", type: FHIRPrimitive(QuestionnaireItemType.choice))
+        choice.repeats = true
+        choice.answerOption = ["caf\u{e9}", "cafe\u{301}", "100%"].map { QuestionnaireItemAnswerOption(value: .string($0.asFHIRStringPrimitive())) }
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [choice]), clock: questionnaireResponseTestClock)
+        let ids = try choiceConfig(of: questionnaire).options.map(\.id)
+        #expect(ids == ["string|caf%C3%A9", "string|cafe%CC%81", "string|100%25"])
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["c1"] = .init(value: .choice(.init(selectedOptions: Set(ids.prefix(2)))))
+        #expect(responses.responses["c1"].value.choiceValue.selectedOptions.count == 2)
+        let exported = try ModelsR4.QuestionnaireResponse(
+            responses,
+            status: .completed,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let answers = (exported.item?.first?.answer ?? []).map { answer -> [UInt8] in
+            if case .string(let text) = answer.value { Array((text.value?.string ?? "").utf8) } else { [] }
+        }
+        #expect(answers == [Array("caf\u{e9}".utf8), Array("cafe\u{301}".utf8)])
     }
 
     // MARK: Unit Options

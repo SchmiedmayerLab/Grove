@@ -46,7 +46,7 @@ public struct Choice: Hashable, Sendable {
     func option(defaultSystem: URL?) -> Questionnaire.Task.Kind.ChoiceConfig.Option {
         let system = system ?? defaultSystem
         return .init(
-            id: system.map { "\($0.absoluteString)|\(code)" } ?? code,
+            id: system.map { "\($0.absoluteString)|\(Questionnaire.Task.Kind.ChoiceConfig.Option.token(code))" } ?? code,
             title: .init(title),
             fhirCoding: system.map { .init(system: $0, code: code) },
             weight: weight,

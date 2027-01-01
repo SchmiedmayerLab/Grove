@@ -11,8 +11,8 @@ import Foundation
 
 /// How the selected tokens of a choice name its options, compiled once: a token is the id of an option, or, if it is not
 /// qualified with `|`, the code of exactly one option, counting an option whose id is that code. A code that more than one
-/// option has names none of them for certain. The form, the exported response and the expression engine read a selection
-/// through this one resolution.
+/// option has names none of them for certain. Ids and codes compare by their exact characters. The form, the exported
+/// response and the expression engine read a selection through this one resolution.
 @available(iOS 18, macOS 15, watchOS 11, *)
 package struct ChoiceOptionTokens: Sendable {
     /// The options a token names.
@@ -26,19 +26,20 @@ package struct ChoiceOptionTokens: Sendable {
     }
 
     /// The position of the first option with each id.
-    private let ids: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID: Int]
+    private let ids: [ExactText: Int]
     /// The positions of the options with each code, or with it as their id.
-    private let codes: [String: [Int]]
+    private let codes: [ExactText: [Int]]
 
     package init(_ options: [Questionnaire.Task.Kind.ChoiceConfig.Option]) {
-        var ids: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID: Int] = [:]
-        var codes: [String: [Int]] = [:]
+        var ids: [ExactText: Int] = [:]
+        var codes: [ExactText: [Int]] = [:]
         for (position, option) in options.enumerated() {
-            if ids[option.id] == nil {
-                ids[option.id] = position
+            let id = ExactText(option.id)
+            if ids[id] == nil {
+                ids[id] = position
             }
-            codes[option.id, default: []].append(position)
-            if let code = option.fhirCoding?.code, code != option.id {
+            codes[id, default: []].append(position)
+            if let code = option.fhirCoding.map({ ExactText($0.code) }), code != id {
                 codes[code, default: []].append(position)
             }
         }
@@ -57,20 +58,20 @@ package struct ChoiceOptionTokens: Sendable {
 
     /// The position of the first option with the id.
     package func position(ofId id: Questionnaire.Task.Kind.ChoiceConfig.Option.ID) -> Int? {
-        ids[id]
+        ids[ExactText(id)]
     }
 
     /// The positions of the options with the code, or with it as their id.
     package func positions(ofCode code: String) -> [Int] {
-        codes[code] ?? []
+        codes[ExactText(code)] ?? []
     }
 
     /// The options that `token` names.
     package func match(_ token: String) -> Match {
-        if let position = ids[token] {
+        if let position = ids[ExactText(token)] {
             return .option(position)
         }
-        guard !token.contains("|"), let candidates = codes[token] else {
+        guard !token.contains("|"), let candidates = codes[ExactText(token)] else {
             return .none
         }
         return candidates.count == 1 ? .option(candidates[0]) : .ambiguous(candidates)

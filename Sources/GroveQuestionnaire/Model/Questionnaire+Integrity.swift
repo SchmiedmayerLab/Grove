@@ -7,16 +7,6 @@
 //
 
 
-/// A task of a questionnaire with the follow-up tasks it was asked for, down to the nesting limit.
-@available(iOS 18, macOS 15, watchOS 11, *)
-package struct ExpandedTask {
-    package let task: Questionnaire.Task
-    /// Whether the task was asked for its follow-up tasks: not at the nesting limit.
-    package let isExpanded: Bool
-    package let followUps: [Questionnaire.Task]
-}
-
-
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire {
     /// A structural problem that keeps a questionnaire from its integrity check: an ambiguous identifier, a task placed or
@@ -76,9 +66,9 @@ extension Questionnaire {
         }
     }
 
-    /// Every task in the questionnaire, follow-ups included, in questionnaire order, as ``expandedTasks()`` lists them.
+    /// Every task in the questionnaire, follow-ups included, in questionnaire order.
     package var allTasks: [Task] {
-        expandedTasks().map(\.task)
+        sections.flatMap(tasks(of:))
     }
 
     /// Every linkId the questionnaire contains: sections, groups, tasks and follow-up tasks.
@@ -95,30 +85,6 @@ extension Questionnaire {
             ids.formUnion(task.groupPath.map(\.id))
         }
         return ids
-    }
-
-    /// The tasks of `section`, as ``expandedTasks()`` lists them.
-    package static func expandedTasks(of section: Section) -> [ExpandedTask] {
-        var expanded: [ExpandedTask] = []
-        let base = section.fhirGroupId == nil ? 0 : 1
-        var levels: [Task.ID: Int] = [:]
-        var tasksById: [Task.ID: Task] = [:]
-        for task in section.tasks {
-            tasksById[task.id] = tasksById[task.id] ?? task
-            levels[task.id] = if let parentId = task.parentTaskId, let parent = tasksById[parentId], let parentLevel = levels[parentId] {
-                parentLevel + max(0, task.groupPath.count - parent.groupPath.count) + 1
-            } else {
-                base + task.groupPath.count + 1
-            }
-        }
-        var pending = section.tasks.reversed().map { (task: $0, level: levels[$0.id] ?? 1) }
-        while let (task, level) = pending.popLast() {
-            let isExpanded = level < Self.maximumItemNesting
-            let followUps = isExpanded ? task.kind.followUpTasks : []
-            expanded.append(ExpandedTask(task: task, isExpanded: isExpanded, followUps: followUps))
-            pending += followUps.reversed().map { (task: $0, level: level + 1) }
-        }
-        return expanded
     }
 
     /// The level of `child`, nested beneath `parent` at `parentLevel`: the form places it inside the parent's groups, so the
@@ -155,15 +121,6 @@ extension Questionnaire {
         return opened
     }
 
-    /// Every task in the questionnaire, follow-ups included, in questionnaire order, with the follow-up tasks it was asked
-    /// for: those of a task above ``maximumItemNesting`` levels, counting its section's group, its groups, the tasks it is
-    /// nested beneath and the follow-up lists it is in; a task at the limit is not asked, since a custom kind could compute
-    /// follow-up tasks without end. The tasks still to visit are kept in an array, so that deep follow-up tasks cannot
-    /// overflow the stack.
-    package func expandedTasks() -> [ExpandedTask] {
-        sections.flatMap(Self.expandedTasks(of:))
-    }
-
     /// Every condition with the id of its item: each section with a group, and each of `tasks` and their groups, as the
     /// form compiles it and the export writes it, so without the parts that simplification leaves out. `tasks` are every
     /// task, already listed, since a custom kind may compute its follow-up tasks anew each time.
@@ -181,9 +138,26 @@ extension Questionnaire {
         return owned
     }
 
+    /// The tasks of `section`, follow-ups included, in questionnaire order. The tasks still to visit are kept in an array, so
+    /// that deep follow-up tasks cannot overflow the stack.
+    package func tasks(of section: Section) -> [Task] {
+        var tasks: [Task] = []
+        var pending = Array(section.tasks.reversed())
+        while let task = pending.popLast() {
+            tasks.append(task)
+            pending += followUpTasks(of: task).reversed()
+        }
+        return tasks
+    }
+
+    /// The follow-up tasks of `task`, as they were read when the questionnaire was checked.
+    package func followUpTasks(of task: Task) -> [Task] {
+        followUps[task.id] ?? []
+    }
+
     /// Sections, groups, tasks and the help items of footers are addressed by linkId alike, so they share one namespace
     /// and a collision anywhere makes an identifier ambiguous.
-    func validate() throws(IntegrityError) {
+    func validate() throws(IntegrityError) -> [Task.ID: [Task]] {
         var seen: Set<String> = []
         for section in sections {
             guard seen.insert(section.id).inserted else {
@@ -193,7 +167,7 @@ extension Questionnaire {
         try validateSectionGroups(seen: &seen)
         // Every task, its level checked before its follow-up tasks are asked for, since a custom kind may compute them
         // without end.
-        let tasks = try validateParents()
+        let (tasks, followUps) = try validateParents()
         // Every task inside a group carries it on its path, so only a group's first sighting is new.
         var groups: Set<String> = []
         for group in tasks.lazy.flatMap(\.groupPath) where groups.insert(group.id).inserted {
@@ -214,6 +188,7 @@ extension Questionnaire {
         }
         try validateGroups(in: tasks)
         try validateDisplays(in: tasks)
+        return followUps
     }
 
     /// The group of a section holds a task, and has its own linkId.
@@ -279,9 +254,10 @@ extension Questionnaire {
     /// group it is placed in adds one, as does the group of its section; a question with a footer needs one more level for
     /// the display item it is exported with. A task nested beneath another has either no group
     /// path or one that starts with the groups of that task. The lists still to check are kept in an array.
-    /// Returns every task it checked.
-    private func validateParents() throws(IntegrityError) -> [Task] {
+    /// Returns every task it checked, and the follow-up tasks of each task that has them, read once.
+    private func validateParents() throws(IntegrityError) -> (tasks: [Task], followUps: [Task.ID: [Task]]) {
         var reached: [Task] = []
+        var snapshot: [Task.ID: [Task]] = [:]
         // A section with a group, such as one with a condition, is an item level of its own.
         var lists = sections.map { (tasks: $0.tasks, isFollowUp: false, level: $0.fhirGroupId == nil ? 0 : 1) }
         while let (tasks, isFollowUp, level) = lists.popLast() {
@@ -317,10 +293,11 @@ extension Questionnaire {
                 reached.append(task)
                 let followUps = task.kind.followUpTasks
                 if !followUps.isEmpty {
+                    snapshot[task.id] = followUps
                     lists.append((followUps, true, taskLevel))
                 }
             }
         }
-        return reached
+        return (reached, snapshot)
     }
 }

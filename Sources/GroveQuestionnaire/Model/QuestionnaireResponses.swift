@@ -116,7 +116,14 @@ public final class QuestionnaireResponses: Identifiable {
     /// participant did: the evaluator refuses to guess, so the failure is kept here (and
     /// logged) instead of being read as "the condition did not hold". Each expression is
     /// recorded once. Not observed — conditions are evaluated while views render.
-    @ObservationIgnored public private(set) var expressionFailures: [ExpressionFailure] = []
+    public var expressionFailures: [ExpressionFailure] {
+        root.describeExpressionFailures()
+        return root.describedFailures
+    }
+    @ObservationIgnored private var describedFailures: [ExpressionFailure] = []
+    /// The failures recorded but not yet described: an error's description can be of any size, so it is made after the
+    /// evaluation that met the failure, outside its steps.
+    @ObservationIgnored private var undescribedFailures: [(failure: ExpressionFailure, error: any Error)] = []
     /// The item and the exact text of the expression of each of ``expressionFailures``, so that recording one again is a
     /// lookup; canonically equivalent expressions can differ.
     @ObservationIgnored private var recordedFailures: Set<[ExactText?]> = []
@@ -314,16 +321,27 @@ extension QuestionnaireResponses {
             guard recordedFailures.insert([taskId.map(ExactText.init), ExactText(expression)]).inserted else {
                 return
             }
+            undescribedFailures.append((.init(taskId: taskId, expression: expression, reason: ""), error))
+        case .view(let parent, pathFromParent: _):
+            parent.recordExpressionFailure(expression, for: taskId, error: error)
+        }
+    }
+
+    /// Describes and logs the failures recorded since the last description.
+    func describeExpressionFailures() {
+        let root = root
+        let failures = root.undescribedFailures
+        root.undescribedFailures = []
+        for (failure, error) in failures {
+            let (taskId, expression) = (failure.taskId, failure.expression)
             let reason = String(describing: error)
-            expressionFailures.append(.init(taskId: taskId, expression: expression, reason: reason))
+            root.describedFailures.append(.init(taskId: taskId, expression: expression, reason: reason))
             let owner = taskId ?? questionnaire.id
             #if canImport(os)
             Self.logger.error("Expression on '\(owner, privacy: .public)' failed: \(expression, privacy: .public) — \(reason, privacy: .public)")
             #else
             Self.logger.error("Expression on '\(owner)' failed: \(expression) — \(reason)")
             #endif
-        case .view(let parent, pathFromParent: _):
-            parent.recordExpressionFailure(expression, for: taskId, error: error)
         }
     }
 }

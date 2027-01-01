@@ -36,19 +36,19 @@ enum ChoiceOptionResolver {
         private let options: [Option]
         private let tokens: ChoiceOptionTokens
         /// The position of the first option with each coding, by its system and code.
-        private let coded: [URL: [String: Int]]
+        private let coded: [URL: [ExactText: Int]]
         /// The position of the first option without a coding or an answer value with each id.
-        private let plain: [String: Int]
+        private let plain: [ExactText: Int]
 
         init(_ options: [Option], tokens: ChoiceOptionTokens? = nil) {
-            var coded: [URL: [String: Int]] = [:]
-            var plain: [String: Int] = [:]
+            var coded: [URL: [ExactText: Int]] = [:]
+            var plain: [ExactText: Int] = [:]
             for (position, option) in options.enumerated() {
-                if let coding = option.fhirCoding, coded[coding.system]?[coding.code] == nil {
-                    coded[coding.system, default: [:]][coding.code] = position
+                if let coding = option.fhirCoding, coded[coding.system]?[ExactText(coding.code)] == nil {
+                    coded[coding.system, default: [:]][ExactText(coding.code)] = position
                 }
-                if option.fhirCoding == nil, option.answerValue == nil, plain[option.id] == nil {
-                    plain[option.id] = position
+                if option.fhirCoding == nil, option.answerValue == nil, plain[ExactText(option.id)] == nil {
+                    plain[ExactText(option.id)] = position
                 }
             }
             self.options = options
@@ -62,9 +62,9 @@ enum ChoiceOptionResolver {
         /// decide, since an option with that id may carry another code.
         func option(system: URL?, code: String) throws -> Option? {
             if let system {
-                return coded[system]?[code].map { options[$0] }
+                return coded[system]?[ExactText(code)].map { options[$0] }
             }
-            if let position = plain[code] {
+            if let position = plain[ExactText(code)] {
                 return options[position]
             }
             let candidates = tokens.positions(ofCode: code)

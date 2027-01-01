@@ -25,35 +25,14 @@ public struct ExportError: LocalizedError {
 /// What the export needs to know about the questionnaire beyond the item being written.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct FHIRExportContext {
-    /// Every task in the questionnaire, follow-ups included, keyed by its id.
-    private let tasksById: [GroveQuestionnaire.Questionnaire.Task.ID: GroveQuestionnaire.Questionnaire.Task]
-
-    /// The follow-up tasks of each task, read once, down to the nesting limit.
-    private let followUps: [GroveQuestionnaire.Questionnaire.Task.ID: [GroveQuestionnaire.Questionnaire.Task]]
+    /// Every task in the questionnaire, follow-ups included, keyed by its id; a condition names a task by its exact
+    /// characters, as the form reads it.
+    private let tasksById: [ExactText: GroveQuestionnaire.Questionnaire.Task]
+    let questionnaire: GroveQuestionnaire.Questionnaire
 
     init(_ questionnaire: GroveQuestionnaire.Questionnaire) {
-        var tasksById: [GroveQuestionnaire.Questionnaire.Task.ID: GroveQuestionnaire.Questionnaire.Task] = [:]
-        var followUps: [GroveQuestionnaire.Questionnaire.Task.ID: [GroveQuestionnaire.Questionnaire.Task]] = [:]
-        for expanded in questionnaire.expandedTasks() {
-            tasksById[expanded.task.id] = expanded.task
-            if expanded.isExpanded {
-                followUps[expanded.task.id] = expanded.followUps
-            }
-        }
-        self.tasksById = tasksById
-        self.followUps = followUps
-    }
-
-    /// The follow-up tasks of `task`, as they were read for the whole questionnaire; a task at the nesting limit with
-    /// follow-up tasks, which a custom kind computed after validation, is refused.
-    func followUps(of task: GroveQuestionnaire.Questionnaire.Task) throws -> [GroveQuestionnaire.Questionnaire.Task] {
-        if let taskFollowUps = followUps[task.id] {
-            return taskFollowUps
-        }
-        guard task.kind.followUpTasks.isEmpty else {
-            throw ExportError("The follow-up tasks of '\(task.id)' nest deeper than \(GroveQuestionnaire.Questionnaire.maximumItemNesting) levels")
-        }
-        return []
+        self.questionnaire = questionnaire
+        tasksById = Dictionary(questionnaire.allTasks.map { (ExactText($0.id), $0) }) { first, _ in first }
     }
 
     /// The option with the id of the given choice question.
@@ -61,15 +40,15 @@ struct FHIRExportContext {
         _ optionId: String,
         ofTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID
     ) -> GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option? {
-        guard case .choice(let config)? = tasksById[taskId]?.kind.variant else {
+        guard case .choice(let config)? = tasksById[ExactText(taskId)]?.kind.variant else {
             return nil
         }
-        return config.options.first { $0.id == optionId }
+        return config.options.first { $0.id.utf8.elementsEqual(optionId.utf8) }
     }
 
     /// Whether FHIR records the answers of the given question as `dateTime`.
     func recordsDateTime(inTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) -> Bool {
-        guard case .dateTime(let config)? = tasksById[taskId]?.kind.variant else {
+        guard case .dateTime(let config)? = tasksById[ExactText(taskId)]?.kind.variant else {
             return false
         }
         return config.style == .dateAndTime
@@ -105,7 +84,7 @@ struct FHIRExportContext {
         unit: String?,
         forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID
     ) -> Quantity {
-        let recorded = if case .numeric(let config)? = tasksById[taskId]?.kind.variant {
+        let recorded = if case .numeric(let config)? = tasksById[ExactText(taskId)]?.kind.variant {
             config.recordedUnit(ofConditionWith: system, code: code, text: unit)
         } else {
             RecordedQuantityUnit(system: system, code: code, text: unit)
@@ -114,7 +93,7 @@ struct FHIRExportContext {
     }
 
     private func unitSystem(ofUnit code: String, forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) -> URL? {
-        guard case .numeric(let config)? = tasksById[taskId]?.kind.variant else {
+        guard case .numeric(let config)? = tasksById[ExactText(taskId)]?.kind.variant else {
             return nil
         }
         return config.unitOptions.first { $0.code == code }?.system ?? config.unitSystem

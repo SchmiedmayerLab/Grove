@@ -58,7 +58,9 @@ extension QuestionnaireResponses {
     ) -> FormEnablement {
         let root = root
         root.enablementCache.evaluationCount += 1
-        return FormEnablement(form: enablementRules, responses: answers ?? root.responses, expression: root.expression(expression))
+        let evaluation = FormEnablement(form: enablementRules, responses: answers ?? root.responses, expression: root.expression(expression))
+        root.describeExpressionFailures()
+        return evaluation
     }
 
     /// Evaluates `answers`, or the stored answers with `expression`, as ``keptEnablement(observing:)`` does, without keeping
@@ -94,8 +96,9 @@ extension QuestionnaireResponses {
             do {
                 return try engine.evaluateEnablement(text, scope: .item(itemId), in: view).map { .value($0) } ?? .empty
             } catch {
+                // The failure is described after the evaluation; the outcome is all the evaluation reads.
                 view.recordExpressionFailure(text, for: itemId, error: error)
-                return .failed(reason: "\(error)")
+                return .failed(reason: nil)
             }
         }
     }
@@ -232,16 +235,14 @@ extension QuestionnaireResponses {
     /// An answer of a disabled question counts as absent for every condition, so one evaluation decides all removals, which
     /// are made together with the unused containers. Removing a container of a custom kind that holds nothing more moves the
     /// items that read it to another container, so the changed answers are evaluated again until nothing more is removed,
-    /// and the answers change once. An expression reads the stored answers, so in a form with one the answers are removed
-    /// one at a time: the questions are visited in document order, each removal is followed by a new evaluation and the
+    /// and the answers change once. An expression and a calculation read the stored answers, so in a form with either the
+    /// answers are removed one at a time: the questions are visited in document order, each removal is followed by a new evaluation and the
     /// visit continues after the removed answer, and the visits repeat until one removes nothing. A removed container,
     /// also one that the removed answer leaves empty, and a calculated answer that changes with a removal start the visit
     /// again. In this removal one at a time, each answer path is removed at most once, also a calculated one that comes
     /// back, and a removal of only containers that finds containers to remove again stops, so it takes at most twice as
-    /// many evaluations as there are answers and containers to remove, and one more. A form without an expression whose
-    /// calculated answer changes with the removal in one change continues with a removal one at a time, since the changed
-    /// answer can disable more questions; a calculated answer that came back after the removal in one change may then be
-    /// removed once more.
+    /// many evaluations as there are answers and containers to remove, and one more. Each evaluation costs up to the whole
+    /// form, so the removal in one change is kept for the forms whose enablement no removal can change otherwise.
     /// Nothing is removed while the evaluation exceeds a limit.
     ///
     /// - returns: `false` if the removal stopped because the answers changed while they were evaluated or recalculated, or
@@ -263,14 +264,10 @@ extension QuestionnaireResponses {
         guard root.revision == revision else {
             return false
         }
-        // A calculated answer that changes with a removal in one change can disable more questions; then they are removed
+        // An expression or a calculation can read a removed answer and change what is enabled; then the answers are removed
         // one at a time.
-        if !form.hasExpressions {
-            switch root.purgeInOneChange(form: form) {
-            case .complete: return true
-            case .interrupted: return false
-            case .recalculated: break
-            }
+        guard form.hasExpressions || form.hasCalculations else {
+            return root.purgeInOneChange(form: form) == .complete
         }
         return root.purgeOneAtATime(form: form)
     }
@@ -279,7 +276,6 @@ extension QuestionnaireResponses {
     /// with an expression.
     private func purgeOneAtATime(form: FormEnablementRules) -> Bool {
         let root = self
-        let tasks = root.questionnaire.sections.flatMap(\.tasks)
         // A calculated answer can come back once it is removed; it is not removed twice.
         var removed: Set<ResponsePath> = []
         var position = 0
@@ -308,7 +304,7 @@ extension QuestionnaireResponses {
             if let removal {
                 removed.insert(removal.path)
             }
-            guard let (updated, removesContainer) = Self.removing(removal?.path, from: root.responses, tasks: tasks) else {
+            guard let (updated, removesContainer) = Self.removing(removal?.path, from: root.responses, of: root.questionnaire) else {
                 return root.revision == revision
             }
             guard removal != nil || !removesOnlyContainers else {
@@ -319,9 +315,9 @@ extension QuestionnaireResponses {
             guard outcome != .interrupted else {
                 return false
             }
-            // Removing an answer changes nothing before its occurrence, so the visit continues there; a removed container
-            // can change what any expression reads, and a calculated answer that changed with the removal can move every
-            // occurrence after it, so then the visit starts again.
+            // Removing an answer keeps the positions of the occurrences before it, so the visit continues there, and the next
+            // visit looks at their enablement again; a removed container can move occurrences anywhere, and a calculated
+            // answer that changed with the removal can move every occurrence after it, so then the visit starts again.
             let continuesVisit = outcome == .complete && !removesContainer
                 && removal.map { !Self.removesItsContainer($0.path, from: updated) } ?? false
             position = continuesVisit ? removal?.occurrence ?? 0 : 0
@@ -343,8 +339,8 @@ extension QuestionnaireResponses {
         return revision.isSuccessor(of: before) ? .complete : .recalculated
     }
 
-    /// Removes the answers of the disabled tasks of a form without expressions, and the unused containers, in one change.
-    /// The last evaluation of the result is kept for it, unless a calculated answer changes with it.
+    /// Removes the answers of the disabled tasks of a form without expressions and calculations, and the unused containers,
+    /// in one change. The last evaluation of the result is kept for it.
     private func purgeInOneChange(form: FormEnablementRules) -> OneChangeOutcome {
         let start = revision
         guard let (updated, evaluated) = removalsInOneChange(form: form), revision == start else {
@@ -353,7 +349,6 @@ extension QuestionnaireResponses {
         guard let updated else {
             return .complete
         }
-        // A calculated answer that changes with the removal makes a revision of its own, which the evaluation does not describe.
         let outcome = assign(updated, at: start)
         guard outcome == .complete else {
             return outcome
@@ -372,7 +367,6 @@ extension QuestionnaireResponses {
     /// A container that disappears, because it is unused or because it holds nothing once an answer is removed, can move the
     /// items of a custom kind placed beneath it; only then is the result evaluated again.
     private func removalsInOneChange(form: FormEnablementRules) -> (updated: Responses?, evaluated: FormEnablement?)? {
-        let tasks = questionnaire.sections.flatMap(\.tasks)
         var updated: Responses?
         var evaluated: FormEnablement?
         while true {
@@ -388,7 +382,7 @@ extension QuestionnaireResponses {
             for removal in removals.reversed() {
                 next[removal.path] = .init(value: .none)
             }
-            let cleanup = Self.removeUnusedContainers(in: &next, tasks: tasks)
+            let cleanup = Self.removeUnusedContainers(in: &next, of: questionnaire)
             guard !removals.isEmpty || cleanup.isChanged else {
                 return (updated, evaluated)
             }
@@ -414,17 +408,20 @@ extension QuestionnaireResponses {
     private static func removing(
         _ path: ResponsePath?,
         from responses: Responses,
-        tasks: [Questionnaire.Task]
+        of questionnaire: Questionnaire
     ) -> (responses: Responses, removesContainer: Bool)? {
         var updated = responses
+        // The containers of the removed answer go with it.
+        var removesContainer = false
         if let path {
+            removesContainer = !updated[path].nestedResponses.isEmpty
             updated[path] = .init(value: .none)
         }
-        let cleanup = removeUnusedContainers(in: &updated, tasks: tasks)
+        let cleanup = removeUnusedContainers(in: &updated, of: questionnaire)
         guard path != nil || cleanup.isChanged else {
             return nil
         }
-        return (updated.sanitized().responses, cleanup.removesContainer)
+        return (updated.sanitized().responses, removesContainer || cleanup.removesContainer)
     }
 
     /// Whether the container that holds the answer at `path` is gone from `responses`, which are sanitized.
@@ -454,11 +451,11 @@ extension QuestionnaireResponses {
     /// follow-ups cannot overflow the stack. Returns whether anything was removed, and whether a container was.
     private static func removeUnusedContainers(
         in responses: inout Responses,
-        tasks: [Questionnaire.Task]
+        of questionnaire: Questionnaire
     ) -> (isChanged: Bool, removesContainer: Bool) {
         var isChanged = false
         var removesContainer = false
-        var pending: [(path: ResponsesPath, tasks: [Questionnaire.Task])] = [(.init(), tasks)]
+        var pending: [(path: ResponsesPath, tasks: [Questionnaire.Task])] = [(.init(), questionnaire.sections.flatMap(\.tasks))]
         while let (path, tasks) = pending.popLast() {
             for task in tasks {
                 let response = responses[path][task.id]
@@ -476,14 +473,15 @@ extension QuestionnaireResponses {
                 } else {
                     nil
                 }
+                let followUps = questionnaire.followUpTasks(of: task)
                 for case .choiceOption(let optionId) in response.nestedResponses.keys {
                     let isKept = switch task.kind.variant {
-                    case .choice: choice.map { $0.tokens.isSelected(optionId, among: $0.selected) } == true && !task.kind.followUpTasks.isEmpty
-                    case .custom: !task.kind.followUpTasks.isEmpty
+                    case .choice: choice.map { $0.tokens.isSelected(optionId, among: $0.selected) } == true && !followUps.isEmpty
+                    case .custom: !followUps.isEmpty
                     case .instructional, .boolean, .freeText, .dateTime, .numeric, .fileAttachment: false
                     }
                     if isKept {
-                        pending.append((path.appending(taskId: task.id).appending(choiceOption: optionId), task.kind.followUpTasks))
+                        pending.append((path.appending(taskId: task.id).appending(choiceOption: optionId), followUps))
                     } else {
                         responses[path.appending(taskId: task.id)].nestedResponses[.choiceOption(optionId)] = nil
                         isChanged = true

@@ -24,8 +24,9 @@ extension Questionnaire {
     /// unknown task cannot be evaluated. A task whose enablement is unknown is not shown, and the responses cannot be
     /// submitted while any enablement is unknown.
     ///
-    /// A follow-up task occurs once for every selected option of its choice task, and once without answers while
-    /// the choice task has no selection or is disabled. A condition reads the
+    /// A follow-up task occurs once for every option its choice task's stored answer selects, also while the choice task is
+    /// disabled, and once without answers while it has no selection; beneath a disabled choice task every occurrence is
+    /// disabled, and its answers count as absent for conditions that read them. A condition reads the
     /// occurrence FHIR R4 names for `enableWhen.question`: the nearest occurrence on the ancestor axis,
     /// then on the preceding axis, then on the following axis, in document order, where the follow-up
     /// tasks of the selected options follow their choice task in the order of the options.

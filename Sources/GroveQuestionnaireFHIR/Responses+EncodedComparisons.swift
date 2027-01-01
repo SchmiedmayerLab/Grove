@@ -16,8 +16,9 @@ extension ModelsR4.QuestionnaireResponse {
     /// The form compares the kind's Swift values, and the encoded answer can compare otherwise, or not at all, for the pair.
     static func comparedCustomAnswer(in responses: GroveQuestionnaire.QuestionnaireResponses) -> (owner: String, taskId: String)? {
         let tasks = responses.questionnaire.allTasks
-        // References name questions by their exact characters, as the form reads them.
-        let encoded = Set(tasks.lazy.filter(\.hasOwnFHIREncoding).map { ExactText($0.id) })
+        // Stored answers are found by the ids of their questions as the responses hold them, and references name questions by
+        // their exact characters, as the form reads them.
+        let encoded = Dictionary(tasks.lazy.filter(\.hasOwnFHIREncoding).map { ($0.id, $0.id) }) { first, _ in first }
         guard !encoded.isEmpty else {
             return nil
         }
@@ -31,17 +32,18 @@ extension ModelsR4.QuestionnaireResponse {
         return nil
     }
 
-    /// The tasks among `ids` that have an answer in `responses` or in a container beneath it.
+    /// The declared ids of the tasks among `ids`, keyed as the responses hold them, that have an answer in `responses` or in
+    /// a container beneath it.
     private static func answeredTasks(
-        among ids: Set<ExactText>,
+        among ids: [String: String],
         in responses: GroveQuestionnaire.QuestionnaireResponses.Responses
     ) -> Set<ExactText> {
         var answered: Set<ExactText> = []
         var containers = [responses]
         while let container = containers.popLast() {
             for (taskId, response) in container {
-                if ids.contains(ExactText(taskId)), response.value != .none {
-                    answered.insert(ExactText(taskId))
+                if let declared = ids[taskId], response.value != .none {
+                    answered.insert(ExactText(declared))
                 }
                 containers.append(contentsOf: response.nestedResponses.values)
             }

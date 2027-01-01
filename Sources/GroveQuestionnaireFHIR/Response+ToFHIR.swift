@@ -15,6 +15,8 @@ import ModelsR4
 extension QuestionnaireResponses.Response {
     struct FHIRConversionContext { // maybe also use this for the CustomResponseValue conversion?
         let task: GroveQuestionnaire.Questionnaire.Task
+        /// The questionnaire, whose follow-up tasks were read once.
+        let questionnaire: GroveQuestionnaire.Questionnaire
         /// Whether the response is rendered in the questionnaire's base language, the only one in which items carry
         /// their question text and codings their display.
         let inBaseLanguage: Bool
@@ -26,7 +28,8 @@ extension QuestionnaireResponses.Response {
         // QUESTION do we need to place responses to tasks contained in a FHIR group in an empty QuestionnaireResponseItem?
         // (RKoF currently doesn't)
         let task = context.task
-        if !nestedResponses.isEmpty, task.kind.followUpTasks.isEmpty {
+        let followUps = context.questionnaire.followUpTasks(of: task)
+        if !nestedResponses.isEmpty, followUps.isEmpty {
             throw FHIRResponseConversionError("Unexpectedly found nested responses in task without nested tasks")
         }
         var responseItem = QuestionnaireResponseItem(
@@ -170,7 +173,7 @@ extension QuestionnaireResponses.Response {
                         throw FHIRResponseConversionError("Only an option with a coding holds follow-up answers ('\(optionId)')")
                     }
                     answers[answerIdx].item = try responses.toFHIR(
-                        using: .init(allTasks: task.kind.followUpTasks, inBaseLanguage: context.inBaseLanguage)
+                        using: .init(allTasks: followUps, questionnaire: context.questionnaire, inBaseLanguage: context.inBaseLanguage)
                     )
                 }
             }

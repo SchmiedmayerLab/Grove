@@ -375,12 +375,16 @@ struct InstrumentDeclarationTests {
         ]
         let questionnaire = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
         #expect(record.timesAsked == 1)
-        // The tasks it computes afterwards go beyond the limit, so the form asks for them down to the limit alone and
-        // decides no item.
+        // The tasks it would compute afterwards are never asked for: the form, the removal, the task lookup and the
+        // localization read what validation read, which is none.
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        #expect(responses.firstUndecidedItem()?.id == "heading")
-        #expect(record.deepestAsked == GroveQuestionnaire.Questionnaire.maximumItemNesting)
-        #expect(questionnaire.allTasks.count == GroveQuestionnaire.Questionnaire.maximumItemNesting + 1)
+        responses.responses["q1"] = .init(value: .string("Answer"))
+        #expect(responses.firstUndecidedItem() == nil)
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(questionnaire.task(at: ["q1", "q2"]) == nil)
+        #expect(questionnaire.allTasks.map(\.id) == ["heading", "q1"])
+        #expect(questionnaire.languages.isEmpty)
+        #expect(record.timesAsked == 1)
     }
 
     /// A section that is a group, such as one with a condition, holds a task, beside an ordinary section; the export writes

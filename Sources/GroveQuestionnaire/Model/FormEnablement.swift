@@ -164,9 +164,6 @@ struct FormEnablement {
         var budget = EnablementBudget()
         var answers = FormAnswers(form: form)
         do {
-            guard !form.isBeyondNesting else {
-                throw EnablementLimit.steps
-            }
             let placement = try EnablementPlacement(
                 rules: form.rules,
                 answers: &answers,

@@ -264,7 +264,8 @@ extension Questionnaire.Task.Kind.ChoiceConfig {
         ///
         /// Option identifiers must be unique within a single task. Options created from
         /// FHIR codings use the `system|code` token (or the bare code when the coding
-        /// has no system) so that identical codes from different systems stay distinct.
+        /// has no system) so that identical codes from different systems stay distinct. In a token, the code, and the value
+        /// of an option created from another FHIR value, are written as ``token(_:)`` writes them.
         public let id: String
         /// The option's user-displayed title (FHIR `answerOption` display).
         public let title: Questionnaire.LocalizedText
@@ -295,5 +296,32 @@ extension Questionnaire.Task.Kind.ChoiceConfig {
             self.weight = weight
             self.isExclusive = isExclusive
         }
+
+        /// `text` as it is written in an option's identifier: every byte outside printable ASCII, and `%`, is written as `%`
+        /// and two hexadecimal digits. The identifier then holds only ASCII, whose canonical equivalence is its identity, so
+        /// options whose texts differ only in their Unicode normalization keep different identifiers in every set of
+        /// selected options.
+        public static func token(_ text: String) -> String {
+            guard text.utf8.contains(where: { $0 < 0x20 || $0 > 0x7E || $0 == UInt8(ascii: "%") }) else {
+                return text
+            }
+            var token = ""
+            for byte in text.utf8 {
+                if byte < 0x20 || byte > 0x7E || byte == UInt8(ascii: "%") {
+                    token += "%" + String(byte, radix: 16, uppercase: true).leftPadded(to: 2)
+                } else {
+                    token.unicodeScalars.append(Unicode.Scalar(byte))
+                }
+            }
+            return token
+        }
+    }
+}
+
+
+extension String {
+    /// The string with leading zeros up to `length` characters.
+    fileprivate func leftPadded(to length: Int) -> String {
+        String(repeating: "0", count: max(0, length - count)) + self
     }
 }
