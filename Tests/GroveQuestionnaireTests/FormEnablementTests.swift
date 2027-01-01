@@ -315,6 +315,57 @@ struct FormEnablementTests {
         }
     }
 
+    /// Only the FHIRPath engine reads the exported response, so the completed export counts an expression evaluated by
+    /// another engine as unknown, also one that passes every call on to the FHIRPath engine.
+    @Test
+    func theCompletedExportRefusesExpressionsOfAnotherEngine() throws {
+        final class Forwarding: QuestionnaireExpressionEngine {
+            let engine: any QuestionnaireExpressionEngine
+
+            init(_ engine: any QuestionnaireExpressionEngine) {
+                self.engine = engine
+            }
+
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                try engine.evaluateBoolean(expression, scope: scope, in: responses)
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                try engine.evaluateValue(expression, for: task, in: responses)
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                try engine.evaluateEnablement(expression, scope: scope, in: responses)
+            }
+        }
+        var questionnaire = try Self.questionnaire([
+            Self.item("note", "string"),
+            Self.item("group", "group", adding: Self.expression("%resource.authored.exists()").merging([
+                "item": [Self.item("target", "string")]
+            ]) { $1 })
+        ])
+        questionnaire.expressionEngine = try Forwarding(#require(questionnaire.expressionEngine))
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        // While answering, the forwarded engine decides the group.
+        #expect(responses.firstUndecidedItem() == nil)
+        _ = try Self.export(responses, status: .inProgress)
+        #expect(throws: FHIRResponseConversionError.self) {
+            try Self.export(responses)
+        }
+    }
+
     /// The completed export evaluates the response with its writer context: a group that the writer context enables holds
     /// a question whose enablement is unknown, and a group that it disables holds one only without it.
     @Test(arguments: [(".exists()", true), (".empty()", false)])

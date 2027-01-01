@@ -455,12 +455,13 @@ extension GroveQuestionnaire.QuestionnaireResponses {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ModelsR4.QuestionnaireResponse {
     /// Refuses the response while the enablement of an item is unknown. Its expressions read this response, with its status,
-    /// `authored` and everything else it states.
+    /// `authored` and everything else it states; only the FHIRPath engine can read it, so with another engine, or none, every
+    /// expression is unknown.
     private func refuseUndecidedEnablement(
         of responses: GroveQuestionnaire.QuestionnaireResponses,
         status: QuestionnaireResponseStatus
     ) throws {
-        let expression: ((String, String) -> EnablementExpressionResult)?
+        let expression: (String, String) -> EnablementExpressionResult
         if let engine = responses.questionnaire.expressionEngine as? FHIRQuestionnaireExpressionEngine {
             let evaluator = try engine.pairEvaluator(response: self)
             expression = { text, itemId in
@@ -471,8 +472,7 @@ extension ModelsR4.QuestionnaireResponse {
                 }
             }
         } else {
-            // Another engine reads the answers themselves.
-            expression = nil
+            expression = { _, _ in .unavailable }
         }
         if let item = responses.firstUndecidedItem(evaluatingExpressionsWith: expression) {
             throw FHIRResponseConversionError(
