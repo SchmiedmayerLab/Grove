@@ -38,12 +38,12 @@ public struct DynamicMultiChoiceQuestion: TypedQuestion {
     // `Answer?` is the TypedQuestion contract: nil means the participant has not answered,
     // which an empty selection does not.
     // swiftlint:disable:next identifier_name discouraged_optional_collection
-    public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Set<String>? {
+    public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Set<String>? {
         let selected = value.choiceValue.selectedOptions
         guard !selected.isEmpty else {
             return nil
         }
-        return Set(selected.map(DynamicChoiceQuestion.code(of:)))
+        return Set(selected.compactMap(single.code(of:)))
     }
 
     /// Bounds the number of selections (`questionnaire-minOccurs`/`maxOccurs`).

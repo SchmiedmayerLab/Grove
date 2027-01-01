@@ -401,6 +401,26 @@ extension Questionnaire.Condition {
         return nil
     }
 
+    /// The first option a comparison names, with its task, for which `matches` holds.
+    package func firstComparedOption(where matches: (Questionnaire.Task.ID, String) -> Bool) -> (taskId: Questionnaire.Task.ID, optionId: String)? {
+        var pending = [self]
+        while let condition = pending.popLast() {
+            switch condition {
+            case .not(let nested):
+                pending.append(nested)
+            case .any(let nested), .all(let nested):
+                pending.append(contentsOf: nested)
+            case let .responseValueComparison(taskId, _, .SCMCOption(optionId)):
+                if matches(taskId, optionId) {
+                    return (taskId, optionId)
+                }
+            case .hasResponse, .isMissingResponse, .responseValueComparison, .expression:
+                break
+            }
+        }
+        return nil
+    }
+
     package func simplified() -> Self {
         SimplifiedCondition(self).condition
     }

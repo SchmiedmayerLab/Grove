@@ -39,14 +39,14 @@ public struct BooleanQuestion: TypedQuestion {
     }
 
     // `Answer?` is the TypedQuestion contract: nil means the participant has not answered.
-    // swiftlint:disable:next identifier_name discouraged_optional_boolean
-    public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Bool? {
-        value.boolValue
-    }
-
     /// A condition comparing this question's answer to a value.
     public static func == (question: Self, value: Bool) -> Questionnaire.Condition {
         .responseValueComparison(taskId: question.id, operator: .equal, value: .bool(value))
+    }
+
+    // swiftlint:disable:next identifier_name discouraged_optional_boolean
+    public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Bool? {
+        value.boolValue
     }
 
     public func _storeAnswer(_ answer: Bool) -> QuestionnaireResponses.Response.Value { // swiftlint:disable:this identifier_name
@@ -77,10 +77,6 @@ public struct TextQuestion: TypedQuestion {
     public init(_ id: Questionnaire.Task.ID, _ title: String) {
         self.id = id
         self.title = title
-    }
-
-    public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> String? { // swiftlint:disable:this identifier_name
-        value.stringValue
     }
 
     /// A condition comparing this question's answer to a value.
@@ -115,6 +111,10 @@ public struct TextQuestion: TypedQuestion {
         var copy = self
         copy.config.isMultiline = isMultiline
         return copy
+    }
+
+    public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> String? { // swiftlint:disable:this identifier_name
+        value.stringValue
     }
 
     public func _storeAnswer(_ answer: String) -> QuestionnaireResponses.Response.Value { // swiftlint:disable:this identifier_name
@@ -169,7 +169,7 @@ public struct DateQuestion: TypedQuestion {
     }
 
     // swiftlint:disable:next identifier_name
-    public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> DateComponents? {
+    public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> DateComponents? {
         value.dateValue
     }
 
@@ -252,10 +252,6 @@ public struct NumberQuestion: TypedQuestion {
         return question
     }
 
-    public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Double? { // swiftlint:disable:this identifier_name
-        value.numberValue
-    }
-
     public static func == (question: Self, value: Double) -> Questionnaire.Condition {
         .responseValueComparison(taskId: question.id, operator: .equal, value: question.conditionValue(value))
     }
@@ -304,6 +300,10 @@ public struct NumberQuestion: TypedQuestion {
         var copy = self
         copy.unitOptions = options
         return copy
+    }
+
+    public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Double? { // swiftlint:disable:this identifier_name
+        value.numberValue
     }
 
     public func _storeAnswer(_ answer: Double) -> QuestionnaireResponses.Response.Value { // swiftlint:disable:this identifier_name

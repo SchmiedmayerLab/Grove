@@ -284,8 +284,9 @@ extension ModelsR4.QuestionnaireItem {
             ))
         case .date(let components):
             return try initialDate(components, for: task)
-        case .choice(let choice):
-            return try initialCoding(forOption: choice.selectedOptions.first, of: task)
+        case .choice:
+            // A choice with options writes its initial selection on them; one without has no option to select.
+            throw ExportError("Initial choice on '\(task.id)' selects no option of its question")
         case .attachments, .custom:
             throw ExportError("Initial value on '\(task.id)' is not exportable")
         }
@@ -318,20 +319,6 @@ extension ModelsR4.QuestionnaireItem {
         return QuestionnaireItemInitial(value: value.initialValue)
     }
 
-    /// The coding of the option with exactly the id `optionId`, as the option states it; its id writes the code as a token.
-    private static func initialCoding(
-        forOption optionId: String?,
-        of task: GroveQuestionnaire.Questionnaire.Task
-    ) throws -> QuestionnaireItemInitial {
-        guard let optionId, case .choice(let config) = task.kind.variant,
-              let coding = config.options.first(where: { $0.id.utf8.elementsEqual(optionId.utf8) })?.fhirCoding else {
-            throw ExportError("Initial choice on '\(task.id)' must reference a coded option")
-        }
-        return QuestionnaireItemInitial(value: .coding(Coding(
-            code: coding.code.asFHIRStringPrimitive(),
-            system: coding.system.asFHIRURIPrimitive()
-        )))
-    }
 
     // MARK: Core Fields
 

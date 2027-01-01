@@ -43,18 +43,18 @@ public struct DynamicChoiceQuestion: TypedQuestion {
         self.choices = choices
     }
 
-    public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> String? { // swiftlint:disable:this identifier_name
-        value.choiceValue.selectedOptions.first.map(code(of:))
+    public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> String? { // swiftlint:disable:this identifier_name
+        value.choiceValue.selectedOptions.first.flatMap(code(of:))
     }
 
-    /// The answer code an option id names: the code of a `system|code` id is written as a token, a bare code as it is.
-    static func code(of optionId: Questionnaire.Task.Kind.ChoiceConfig.Option.ID) -> String {
-        // The separator is found by its byte: a combining mark after it would make it part of another character.
-        guard let separator = optionId.utf8.firstIndex(of: UInt8(ascii: "|")) else {
-            return optionId
+    /// The code of the declared choice that `token` selects, as the form resolves it: by its option's id, else by a code
+    /// no other choice has; `nil` for a token that selects none, or several.
+    func code(of token: String) -> String? {
+        let options = choices.map { $0.option(defaultSystem: system) }
+        guard case .option(let position) = ChoiceOptionTokens(options).match(token) else {
+            return nil
         }
-        let token = String(decoding: optionId.utf8[optionId.utf8.index(after: separator)...], as: UTF8.self)
-        return Questionnaire.Task.Kind.ChoiceConfig.Option.text(ofToken: token)
+        return choices[position].code
     }
 
     /// Adds a free-text "Other" option (FHIR item type `open-choice`).
@@ -100,14 +100,16 @@ public struct DynamicChoiceQuestion: TypedQuestion {
         .choice(.init(selectedOptions: [optionId(for: answer)]))
     }
 
-    /// The stored option id for an answer code: options are identified by their
-    /// `system|code` token, so a bare code is resolved against the declared choices.
+    /// The stored option id for an answer: an option's id as it is, else the id of the one declared choice with exactly
+    /// that code. A code that several choices have, such as in two systems, names none of them and is kept as it is, so
+    /// the form leaves its enablement unknown and the export refuses it.
     func optionId(for code: String) -> Questionnaire.Task.Kind.ChoiceConfig.Option.ID {
-        guard !code.utf8.contains(UInt8(ascii: "|")) else {
+        let options = choices.map { $0.option(defaultSystem: system) }
+        if options.contains(where: { $0.id.utf8.elementsEqual(code.utf8) }) {
             return code
         }
-        // Codes compare by their exact characters, as the form compares them.
-        return choices.first { $0.code.utf8.elementsEqual(code.utf8) }?.option(defaultSystem: system).id ?? code
+        let matching = choices.indices.filter { choices[$0].code.utf8.elementsEqual(code.utf8) }
+        return matching.count == 1 ? options[matching[0]].id : code
     }
 
     func makeConfig() -> Questionnaire.Task.Kind.ChoiceConfig {

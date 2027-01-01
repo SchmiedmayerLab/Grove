@@ -42,7 +42,8 @@ struct FormChoiceOptions {
     init(_ config: Questionnaire.Task.Kind.ChoiceConfig) {
         tokens = ChoiceOptionTokens(config.options)
         values = config.options.map { EnablementValue($0) }
-        offered = Set(config.options.map { OptionType($0.answerValue) })
+        // A choice without options offers codings, as the pair rules read a choice without `answerOption`.
+        offered = config.options.isEmpty ? [.coding] : Set(config.options.map { OptionType($0.answerValue) })
         hasFreeText = config.hasFreeTextOtherOption
     }
 

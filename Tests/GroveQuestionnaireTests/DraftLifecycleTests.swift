@@ -54,6 +54,27 @@ struct DraftLifecycleTests {
         #expect(resumed.responses["weight"].value == .number(72.5))
     }
 
+    /// A draft resumes only into the questionnaire and version it was taken from as written: an id or a version with the
+    /// same characters in another Unicode normalization is another questionnaire.
+    @Test(arguments: [false, true])
+    func aDraftResumesOnlyIntoItsQuestionnaireAsWritten(isVersion: Bool) throws {
+        func questionnaire(id: String, version: String) -> GroveQuestionnaire.Questionnaire {
+            GroveQuestionnaire.Questionnaire(
+                metadata: .init(id: id, url: nil, version: version, title: "Draft", explainer: ""),
+                sections: [.init(id: "s1", tasks: [.init(id: "q", title: "Q", kind: .boolean)])]
+            )
+        }
+        let saved = questionnaire(id: "study-\u{e9}", version: "caf\u{e9}")
+        let other = isVersion ? questionnaire(id: "study-\u{e9}", version: "cafe\u{301}") : questionnaire(id: "study-e\u{301}", version: "caf\u{e9}")
+        let responses = QuestionnaireResponses(questionnaire: saved)
+        responses.responses["q"] = .init(value: .bool(true))
+        let draft = try responses.draft()
+        #expect(try QuestionnaireResponses(questionnaire: saved, resuming: draft).responses["q"].value == .bool(true))
+        #expect(throws: QuestionnaireResponses.DraftError.questionnaireMismatch) {
+            _ = try QuestionnaireResponses(questionnaire: other, resuming: draft)
+        }
+    }
+
     /// A draft whose responses nest as deep as a questionnaire allows is restored; one level deeper is refused.
     @Test(arguments: [GroveQuestionnaire.Questionnaire.maximumItemNesting, GroveQuestionnaire.Questionnaire.maximumItemNesting + 1])
     func draftsNestAsDeepAsQuestionnaires(levels: Int) throws {

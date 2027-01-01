@@ -55,10 +55,16 @@ extension ModelsR4.QuestionnaireItem {
         extensions: inout [Extension]
     ) throws {
         self.repeats = config.allowsMultipleSelection ? FHIRPrimitive(FHIRBool(true)) : nil
-        let preSelected: Set<String> = if case .choice(let choice)? = task.initialValue {
-            choice.selectedOptions
-        } else {
-            []
+        // Each initial token selects its option as the form resolves it; one that selects none, or several, is refused.
+        var preSelected: Set<Int> = []
+        if case .choice(let choice)? = task.initialValue {
+            let tokens = ChoiceOptionTokens(config.options)
+            for token in choice.selectedOptions {
+                guard case .option(let position) = tokens.match(token) else {
+                    throw ExportError("The initial choice '\(token)' on '\(task.id)' selects no single option")
+                }
+                preSelected.insert(position)
+            }
         }
         let answerOptions = try config.answerOptions(preSelected: preSelected, on: task.id)
         self.answerOption = answerOptions.isEmpty ? nil : answerOptions
@@ -249,14 +255,14 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig {
-    /// The `answerOption` list, each option carrying its pre-selection, exclusivity and weight.
+    /// The `answerOption` list, each option carrying its pre-selection, by position, exclusivity and weight.
     fileprivate func answerOptions(
-        preSelected: Set<Option.ID>,
+        preSelected: Set<Int>,
         on taskId: GroveQuestionnaire.Questionnaire.Task.ID
     ) throws -> [QuestionnaireItemAnswerOption] {
-        try options.map { option in
+        try options.enumerated().map { position, option in
             var answerOption = QuestionnaireItemAnswerOption(value: try option.answerOptionValue(on: taskId))
-            if preSelected.contains(option.id) {
+            if preSelected.contains(position) {
                 answerOption.initialSelected = FHIRPrimitive(FHIRBool(true))
             }
             var optionExtensions: [Extension] = []

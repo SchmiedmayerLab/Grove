@@ -15,8 +15,11 @@ public protocol TypedQuestion<Answer>: QuestionnaireComponent, Hashable, Identif
     var id: Questionnaire.Task.ID { get }
 
     /// Reads a typed answer from a stored response value; public for protocol conformance.
+    ///
+    /// An instance method because reading can depend on the question: a choice question finds the code of the option its
+    /// own options identify by the stored token.
     @_documentation(visibility: internal)
-    static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Answer? // swiftlint:disable:this identifier_name
+    func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Answer? // swiftlint:disable:this identifier_name
     /// Stores a typed answer as a response value; public for protocol conformance.
     ///
     /// An instance method because the stored form can depend on the question: a choice
@@ -51,7 +54,7 @@ extension QuestionnaireResponses {
     /// compiles and then quietly answers `nil` forever. Catch it on first access instead.
     private func assertBelongsToQuestionnaire(_ question: some TypedQuestion) {
         assert(
-            questionnaire.allLinkIDs.contains(question.id),
+            questionnaire.allLinkIDs.contains { $0.utf8.elementsEqual(question.id.utf8) },
             "'\(question.id)' is not part of '\(questionnaire.metadata.title.base)'; this access always sees no answer"
         )
     }
@@ -64,7 +67,7 @@ extension QuestionnaireResponses {
     public subscript<Question: TypedQuestion>(question: Question) -> Question.Answer? {
         get {
             assertBelongsToQuestionnaire(question)
-            return Question._extractAnswer(from: responses[question.id].value)
+            return question._extractAnswer(from: responses[question.id].value)
         }
         set {
             assertBelongsToQuestionnaire(question)

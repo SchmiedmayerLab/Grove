@@ -399,6 +399,127 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
     }
 
+    /// An answer left in a container only by a display, such as one a draft restored, does not keep the container: the
+    /// displays' answers go first, the result is evaluated, and `summary`, which then reads the answered `played` of `a`,
+    /// keeps its answer.
+    @Test
+    func aDisplaysAnswerDoesNotKeepAContainerDuringTheRemoval() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "custom", title: "", kind: .custom(FollowUpKind.self, config: FollowUpConfig(followUpTasks: [
+                        .init(id: "played", title: "", kind: .boolean),
+                        .init(id: "detail", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "played")),
+                        .init(id: "heading", title: "", kind: .instructional(""))
+                    ]))),
+                    .init(id: "summary", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "played"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["custom"] = .init(value: .string("entries"))
+        let container = { (id: String) in
+            responses.view(appending: .init().appending(taskId: "custom").appending(choiceOption: id))
+        }
+        container("a").responses["played"] = .init(value: .bool(true))
+        container("b").responses["detail"] = .init(value: .string("Detail"))
+        container("b").responses["heading"] = .init(value: .string("Old heading"))
+        responses.responses["summary"] = .init(value: .string("Summary"))
+        #expect(try !responses.shouldEnable(task: Self.task("summary", in: responses)))
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(responses.responses["custom"].nestedResponses.keys.map(\.self) == [.choiceOption("a")])
+        #expect(responses.responses["summary"].value == .string("Summary"))
+        #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)))
+        #expect(responses.firstUndecidedItem() == nil)
+    }
+
+    /// A calculated answer of a custom kind that changes, also only in its Unicode normalization, keeps the containers
+    /// stored beneath it, which name no option; the removal that recalculates it keeps them too.
+    @Test
+    func aRecalculatedCustomAnswerKeepsItsContainers() throws {
+        final class Calculation: QuestionnaireExpressionEngine, @unchecked Sendable {
+            var value = "caf\u{e9}"
+
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                .string(value)
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                nil
+            }
+        }
+        let engine = Calculation()
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(
+                        id: "custom",
+                        title: "",
+                        kind: .custom(FollowUpKind.self, config: FollowUpConfig(followUpTasks: [.init(id: "played", title: "", kind: .boolean)])),
+                        calculatedExpression: "calculation"
+                    ),
+                    .init(id: "other", title: "", kind: .freeText(.init()), isOptional: true),
+                    .init(id: "gated", title: "", kind: .freeText(.init()), enabledCondition: .not(.hasResponse(taskId: "other")))
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = engine
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let container = responses.view(appending: .init().appending(taskId: "custom").appending(choiceOption: "a"))
+        container.responses["played"] = .init(value: .bool(true))
+        engine.value = "cafe\u{301}"
+        responses.responses["other"] = .init(value: .string("Changed"))
+        guard case .string(let calculated) = responses.responses["custom"].value else {
+            Issue.record("The calculated answer is a text")
+            return
+        }
+        #expect(Array(calculated.utf8) == Array("cafe\u{301}".utf8))
+        #expect(container.responses["played"].value == .bool(true))
+        engine.value = "caf\u{e9}"
+        responses.responses["gated"] = .init(value: .string("Removed"))
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(responses.responses["gated"].value == .none)
+        #expect(container.responses["played"].value == .bool(true))
+    }
+
+    /// A choice without options offers codings, as the pair rules read it: a comparison with a coding is decided, and
+    /// holds for `notEqual` while the choice is unanswered.
+    @Test
+    func aChoiceWithoutOptionsComparesCodings() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "choice", title: "", kind: .choice(.init(options: [], allowsMultipleSelection: false)), isOptional: true),
+                    .init(id: "gated", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                        taskId: "choice", operator: .notEqual, value: .coding(system: "urn:s", code: "red")
+                    ))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        #expect(try responses.shouldEnable(task: Self.task("gated", in: responses)))
+        #expect(responses.firstUndecidedItem() == nil)
+    }
+
     /// The evaluation made once a container went is guarded as every other one: a comparison that changes an answer while
     /// it is made stops the removal, which then changes nothing and keeps the changed answer.
     @Test
@@ -917,6 +1038,8 @@ struct FormEnablementTests {
         }
         #expect(coding.system?.value?.url == system)
         #expect(coding.code?.value?.string.utf8.elementsEqual(code.utf8) == true)
+        // Without nested answers the answer has no item array at all; an empty one is not valid FHIR.
+        #expect((answer.item == nil) == !isUnderId)
         let nested = answer.item ?? []
         #expect(nested.map(\.linkId.value?.string) == (isUnderId ? ["d"] : []))
         #expect(nested.map { $0.answer?.count ?? 0 } == (isUnderId ? [1] : []))

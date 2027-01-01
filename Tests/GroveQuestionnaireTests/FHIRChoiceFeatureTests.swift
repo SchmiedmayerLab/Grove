@@ -263,13 +263,18 @@ struct FHIRChoiceFeatureTests {
             ),
             sections: [
                 .init(id: "section", tasks: [
-                    .init(id: "c1", title: "Pick", kind: .choice(.init(
-                        options: [
-                            .init(id: "one", title: .init(composed), answerValue: .string(composed)),
-                            .init(id: "two", title: .init(composed), answerValue: .string(decomposed))
-                        ],
-                        allowsMultipleSelection: false
-                    ))),
+                    .init(
+                        id: "c1",
+                        title: "Pick",
+                        kind: .choice(.init(
+                            options: [
+                                .init(id: "one", title: .init(composed), answerValue: .string(composed)),
+                                .init(id: "two", title: .init(composed), answerValue: .string(decomposed))
+                            ],
+                            allowsMultipleSelection: false
+                        )),
+                        initialValue: .choice(.init(selectedOptions: ["two"]))
+                    ),
                     .init(id: "gated", title: "Gated", kind: .freeText(.init()), isOptional: true, enabledCondition: .responseValueComparison(
                         taskId: "c1", operator: .equal, value: .SCMCOption(id: "two")
                     ))
@@ -280,6 +285,7 @@ struct FHIRChoiceFeatureTests {
             let responses = QuestionnaireResponses(questionnaire: questionnaire)
             responses.responses["c1"] = .init(value: .choice(.init(selectedOptions: [id])))
             let gated = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "gated" })
+            #expect(responses.firstUndecidedItem() == nil)
             return responses.shouldEnable(task: gated)
         }
         #expect(try isGateEnabled(in: questionnaire, selecting: "two"))
@@ -291,11 +297,97 @@ struct FHIRChoiceFeatureTests {
             if case .string(let text) = option.value { Array((text.value?.string ?? "").utf8) } else { [] }
         }
         #expect(values == [Array(composed.utf8), Array(decomposed.utf8)])
+        #expect(item.answerOption?.map { $0.initialSelected?.value?.bool == true } == [false, true])
         let reimported = try GroveQuestionnaire.Questionnaire(fhir, clock: questionnaireResponseTestClock)
         let ids = try choiceConfig(of: reimported).options.map(\.id)
         #expect(ids == ["string|caf%C3%A9", "string|cafe%CC%81"])
+        // The initial selection starts the reimported responses on the second answer, which enables the gate.
+        let started = QuestionnaireResponses(questionnaire: reimported)
+        #expect(started.responses["c1"].value.choiceValue.selectedOptions.map { Array($0.utf8) } == [Array(ids[1].utf8)])
+        let gated = try #require(reimported.sections.flatMap(\.tasks).first { $0.id == "gated" })
+        #expect(started.shouldEnable(task: gated))
+        #expect(started.firstUndecidedItem() == nil)
         #expect(try isGateEnabled(in: reimported, selecting: ids[1]))
         #expect(try !isGateEnabled(in: reimported, selecting: ids[0]))
+    }
+
+    /// The questionnaire export writes an initial selection on the option the form resolves it to: a token of an option's
+    /// code selects that option, a repeated answer its first option, and an id selects only the option with exactly that
+    /// id; a token that selects no option, or several, is refused.
+    @Test(arguments: ["code", "repeated", "normalization", "unresolved", "ambiguous"])
+    func initialSelectionsAreWrittenOnTheResolvedOption(kind: String) throws {
+        typealias Option = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option
+        let colors = try #require(URL(string: "urn:colors"))
+        let other = try #require(URL(string: "urn:other"))
+        // No selection flags: the export is refused.
+        struct Case {
+            let options: [Option]
+            let selected: String
+            let flags: [Bool]
+        }
+        let testCase: Case = switch kind {
+        case "code":
+            Case(options: [.init(id: "o1", title: "Red", fhirCoding: .init(system: colors, code: "red"))], selected: "red", flags: [true])
+        case "repeated":
+            Case(
+                options: [
+                    .init(id: "urn:colors|red", title: "Red", fhirCoding: .init(system: colors, code: "red")),
+                    .init(id: "urn:colors|blue", title: "Blue", fhirCoding: .init(system: colors, code: "blue")),
+                    .init(id: "urn:colors|red", title: "Red again", fhirCoding: .init(system: colors, code: "red"))
+                ],
+                selected: "urn:colors|red",
+                flags: [true, false, false]
+            )
+        case "normalization":
+            Case(
+                options: [
+                    .init(id: "\u{e9}", title: "One", fhirCoding: .init(system: colors, code: "one")),
+                    .init(id: "o2", title: "Two", fhirCoding: .init(system: colors, code: "two"))
+                ],
+                selected: "\u{e9}",
+                flags: [true, false]
+            )
+        case "unresolved":
+            Case(options: [.init(id: "o1", title: "Red", fhirCoding: .init(system: colors, code: "red"))], selected: "green", flags: [])
+        default:
+            Case(
+                options: [
+                    .init(id: "o1", title: "Red", fhirCoding: .init(system: colors, code: "red")),
+                    .init(id: "o2", title: "Other red", fhirCoding: .init(system: other, code: "red"))
+                ],
+                selected: "red",
+                flags: []
+            )
+        }
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/initial",
+                url: URL(string: "https://example.org/fhir/Questionnaire/initial"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Initial",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(
+                        id: "c1",
+                        title: "Pick",
+                        kind: .choice(.init(options: testCase.options, allowsMultipleSelection: false)),
+                        initialValue: .choice(.init(selectedOptions: [testCase.selected]))
+                    )
+                ])
+            ]
+        )
+        guard !testCase.flags.isEmpty else {
+            #expect(throws: (any Error).self) {
+                try ModelsR4.Questionnaire(questionnaire)
+            }
+            return
+        }
+        let fhir = try ModelsR4.Questionnaire(questionnaire)
+        let item = try #require(fhir.item?.first { $0.linkId.value?.string == "c1" })
+        #expect(item.answerOption?.map { $0.initialSelected?.value?.bool == true } == testCase.flags)
     }
 
     // MARK: Unit Options
@@ -371,6 +463,36 @@ struct FHIRChoiceFeatureTests {
         #expect(quantity.code?.value?.string.utf8.elementsEqual(decomposed.utf8) == true)
         #expect(quantity.unit?.value?.string == "second")
         #expect(quantity.system?.value?.url.absoluteString == "urn:second")
+
+        // The form reads the answer in the second unit, with its system: a condition in it holds, one in the first does not.
+        let first = try #require(URL(string: "urn:first"))
+        let second = try #require(URL(string: "urn:second"))
+        let native = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "units", url: nil, title: "Units", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "length", title: "Length", kind: .numeric(.init(
+                        inputMode: .numberPad(.decimal),
+                        unitSystem: nil,
+                        unitCode: nil,
+                        valueKind: .quantity,
+                        unitOptions: [.init(display: "first", system: first, code: composed), .init(display: "second", system: second, code: decomposed)]
+                    ))),
+                    .init(id: "in-second", title: "", kind: .boolean, isOptional: true, enabledCondition: .responseValueComparison(
+                        taskId: "length", operator: .equal, value: .quantity(value: 2, system: second, code: decomposed)
+                    )),
+                    .init(id: "in-first", title: "", kind: .boolean, isOptional: true, enabledCondition: .responseValueComparison(
+                        taskId: "length", operator: .equal, value: .quantity(value: 2, system: first, code: composed)
+                    ))
+                ])
+            ]
+        )
+        let answers = QuestionnaireResponses(questionnaire: native)
+        answers.responses["length"] = .init(value: .quantity(2, unitCode: decomposed))
+        let tasks = native.sections.flatMap(\.tasks)
+        #expect(answers.shouldEnable(task: try #require(tasks.first { $0.id == "in-second" })))
+        #expect(!answers.shouldEnable(task: try #require(tasks.first { $0.id == "in-first" })))
+        #expect(answers.firstUndecidedItem() == nil)
     }
 
     /// An answer states its unit by code and system. An option without a system takes the question's in both

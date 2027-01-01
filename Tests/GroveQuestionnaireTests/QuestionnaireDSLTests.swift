@@ -325,12 +325,17 @@ struct QuestionnaireDSLTests {
         let onComposed = try #require(tasks.first { $0.id == "on-composed" })
         let onDecomposed = try #require(tasks.first { $0.id == "on-decomposed" })
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        for (code, token) in [(decomposed, "cafe%CC%81"), (composed, "caf%C3%A9")] {
+            responses[choice] = code
+            let selected = try #require(responses.responses["choice"].value.choiceValue.selectedOptions.first)
+            #expect(Array(selected.utf8) == Array("\(system.absoluteString)|\(token)".utf8))
+            #expect(responses[choice].map { Array($0.utf8) } == Array(code.utf8))
+            let isDecomposed = code.utf8.elementsEqual(decomposed.utf8)
+            #expect(responses.shouldEnable(task: onDecomposed) == isDecomposed)
+            #expect(responses.shouldEnable(task: onComposed) == !isDecomposed)
+            #expect(responses.firstUndecidedItem() == nil)
+        }
         responses[choice] = decomposed
-        let selected = try #require(responses.responses["choice"].value.choiceValue.selectedOptions.first)
-        #expect(Array(selected.utf8) == Array("\(system.absoluteString)|cafe%CC%81".utf8))
-        #expect(responses[choice].map { Array($0.utf8) } == Array(decomposed.utf8))
-        #expect(responses.shouldEnable(task: onDecomposed))
-        #expect(!responses.shouldEnable(task: onComposed))
         let fhir = try ModelsR4.Questionnaire(questionnaire)
         let exported = try #require(fhir.item?.first?.item?.first { $0.linkId.value?.string == "on-decomposed" })
         guard case .coding(let coding)? = exported.enableWhen?.first?.answer else {
@@ -338,6 +343,71 @@ struct QuestionnaireDSLTests {
             return
         }
         #expect(coding.code?.value?.string.utf8.elementsEqual(decomposed.utf8) == true)
+    }
+
+    /// A code that choices in two systems share names neither of them: stored as it is, it leaves the enablement of a
+    /// condition on it unknown, in either order of the declarations.
+    @Test(arguments: [false, true])
+    func aCodeOfTwoSystemsNamesNoOption(isReversed: Bool) throws {
+        let first = Choice("red", "First", system: URL(string: "urn:a"))
+        let second = Choice("red", "Second", system: URL(string: "urn:b"))
+        let single = DynamicChoiceQuestion("single", "Single", choices: isReversed ? [second, first] : [first, second])
+        let multiple = DynamicMultiChoiceQuestion("multiple", "Multiple", choices: isReversed ? [second, first] : [first, second])
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/shared-code")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Shared code"
+        ) {
+            Section("s1") {
+                single
+                multiple
+                TextQuestion("on-red", "On red").enabledWhen(single.selected("red")).optional()
+                TextQuestion("on-many-red", "On many red").enabledWhen(multiple.selected("red")).optional()
+            }
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses[single] = "red"
+        responses[multiple] = ["red"]
+        #expect(responses.responses["single"].value.choiceValue.selectedOptions == ["red"])
+        #expect(responses.responses["multiple"].value.choiceValue.selectedOptions == ["red"])
+        #expect(responses[single] == nil)
+        #expect(responses.firstUndecidedItem()?.id == "on-red")
+        responses[single] = "urn:b|red"
+        #expect(responses[single] == "red")
+    }
+
+    /// A code with `|` in it is found among the declared choices as written, with a system or without one, and read
+    /// back as written.
+    @Test
+    func codesWithABarAreReadBackAsWritten() throws {
+        let system = try #require(URL(string: "urn:s"))
+        let codes = ["a|\u{301}b", "a|%41"]
+        let coded = DynamicChoiceQuestion("coded", "Coded", system: system, choices: codes.map { Choice($0, $0) })
+        let bare = DynamicChoiceQuestion("bare", "Bare", choices: codes.map { Choice($0, $0) })
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/bars")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Bars"
+        ) {
+            Section("s1") {
+                coded
+                bare
+                TextQuestion("on-coded", "On coded").enabledWhen(coded.selected(codes[0])).optional()
+            }
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        for code in codes {
+            responses[coded] = code
+            responses[bare] = code
+            #expect(responses[coded].map { Array($0.utf8) } == Array(code.utf8))
+            #expect(responses[bare].map { Array($0.utf8) } == Array(code.utf8))
+        }
+        responses[coded] = codes[0]
+        let onCoded = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "on-coded" })
+        #expect(responses.shouldEnable(task: onCoded))
+        #expect(responses.firstUndecidedItem() == nil)
     }
 
     @Test

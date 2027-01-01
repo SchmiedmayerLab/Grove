@@ -52,13 +52,14 @@ extension QuestionnaireResponses {
     /// Restores previously collected responses from a draft.
     ///
     /// - Throws: ``DraftError/questionnaireMismatch`` when the draft was taken from a
-    ///     different questionnaire or version, ``DraftError/nestedTooDeeply`` when its responses nest deeper than
+    ///     different questionnaire or version, also one written in other characters, ``DraftError/nestedTooDeeply`` when its responses nest deeper than
     ///     any questionnaire can, and ``DraftError/conflictingFollowUpResponses(optionId:)`` when it holds follow-up
     ///     answers to the same question under an option's id and under its code, and
     ///     ``DraftError/differentlyWrittenTaskId(_:)`` when it names a task in other characters than its id.
     public convenience init(questionnaire: Questionnaire, resuming draft: Draft) throws {
-        guard draft.questionnaireId == questionnaire.id,
-              draft.questionnaireVersion == questionnaire.metadata.version else {
+        // The id and the version as written: in other characters they name another questionnaire.
+        guard FHIRComparison.isSameText(draft.questionnaireId, questionnaire.id),
+              FHIRComparison.isSameText(draft.questionnaireVersion, questionnaire.metadata.version) else {
             throw DraftError.questionnaireMismatch
         }
         self.init(id: draft.responsesId, questionnaire: questionnaire)

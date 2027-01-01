@@ -315,28 +315,6 @@ extension Questionnaire.Task.Kind.ChoiceConfig {
             }
             return token
         }
-
-        /// The text that ``token(_:)`` wrote as `token`: each `%` and two hexadecimal digits is the byte they name. A `%`
-        /// that does not start such a sequence, or bytes that are no UTF-8 text, are kept as written.
-        public static func text(ofToken token: String) -> String {
-            guard token.utf8.contains(UInt8(ascii: "%")) else {
-                return token
-            }
-            let bytes = Array(token.utf8)
-            var decoded: [UInt8] = []
-            var index = 0
-            while index < bytes.count {
-                if bytes[index] == UInt8(ascii: "%"), index + 2 < bytes.count,
-                   let byte = UInt8(String(decoding: bytes[index + 1...index + 2], as: UTF8.self), radix: 16) {
-                    decoded.append(byte)
-                    index += 3
-                } else {
-                    decoded.append(bytes[index])
-                    index += 1
-                }
-            }
-            return String(validating: decoded, as: UTF8.self) ?? token
-        }
     }
 }
 

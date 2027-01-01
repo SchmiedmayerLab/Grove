@@ -30,8 +30,8 @@ public struct MultiChoiceQuestion<Option: QuestionnaireOption>: TypedQuestion {
     // `Answer?` is the TypedQuestion contract: nil means the participant has not answered,
     // which an empty selection does not.
     // swiftlint:disable:next identifier_name discouraged_optional_collection
-    public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Set<Option>? {
-        let codes = DynamicMultiChoiceQuestion._extractAnswer(from: value) ?? []
+    public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Set<Option>? {
+        let codes = coded._extractAnswer(from: value) ?? []
         // The cases with exactly the codes: a raw value in another normalization names another option.
         let options = Set(codes.compactMap { code in Option.allCases.first { $0.rawValue.utf8.elementsEqual(code.utf8) } })
         return options.isEmpty ? nil : options

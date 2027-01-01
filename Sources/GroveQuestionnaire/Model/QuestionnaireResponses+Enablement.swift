@@ -345,9 +345,11 @@ extension QuestionnaireResponses {
     /// the evaluation of the result if one was made; `nil` if the answers changed while they were evaluated.
     ///
     /// A container that disappears, because it is unused, because it goes with a removed answer or because it holds nothing
-    /// once an answer is removed, can move the occurrences that later conditions read; the removals stop after it, and the
-    /// result is evaluated again before the next ones. Each further evaluation takes a container away, so there are at
-    /// most as many as there are containers, and one more.
+    /// once an answer is removed, can move the occurrences that later conditions read. The unused containers and the
+    /// answers of instructional tasks are removed first, and the result evaluated; the removals then stop after a removal
+    /// that takes a container away, and the result is evaluated again before the next ones. Each further evaluation
+    /// follows the first cleanup or takes a container away, so there are at most as many as there are containers, and two
+    /// more.
     private func removalsInOneChange(form: FormEnablementRules) -> (updated: Responses?, evaluated: FormEnablement?)? {
         var updated: Responses?
         var evaluated: FormEnablement?
@@ -359,6 +361,17 @@ extension QuestionnaireResponses {
                 return (updated, evaluated)
             }
             var next = updated ?? responses
+            // The unused containers and the answers of instructional tasks go first: they can leave a container empty,
+            // which moves occurrences, so the removals wait for the evaluation of the result.
+            if Self.removeUnusedContainers(in: &next, of: questionnaire).isChanged {
+                let sanitized = next.sanitized().responses
+                updated = sanitized
+                guard let evaluation = guardedEnablement(answers: sanitized) else {
+                    return nil
+                }
+                evaluated = evaluation
+                continue
+            }
             // In document order, up to a removal that takes a container away, with its own answer or by leaving the one
             // that holds it empty: that can move the occurrences a later question reads, so the rest waits for the next
             // evaluation.
@@ -443,52 +456,5 @@ extension QuestionnaireResponses {
             let response = responses[path][task.id]
             return response.value != .none || !response.nestedResponses.isEmpty ? (occurrence, path.appending(taskId: task.id)) : nil
         }
-    }
-
-    /// Removes what no task asks for: the response of a display, and the follow-up responses of an option that is not
-    /// selected or of a task without follow-up tasks. The containers still to visit are kept in an array, so that deep
-    /// follow-ups cannot overflow the stack. Returns whether anything was removed, and whether a container was.
-    private static func removeUnusedContainers(
-        in responses: inout Responses,
-        of questionnaire: Questionnaire
-    ) -> (isChanged: Bool, removesContainer: Bool) {
-        var isChanged = false
-        var removesContainer = false
-        var pending: [(path: ResponsesPath, tasks: [Questionnaire.Task])] = [(.init(), questionnaire.sections.flatMap(\.tasks))]
-        while let (path, tasks) = pending.popLast() {
-            for task in tasks {
-                let response = responses[path][task.id]
-                if case .instructional = task.kind.variant, response.value != .none {
-                    responses[path.appending(taskId: task.id)] = .init(value: .none)
-                    isChanged = true
-                    continue
-                }
-                guard !response.nestedResponses.isEmpty else {
-                    continue
-                }
-                // A container is kept under the id of an option the answer selects, by its id or its code.
-                let choice: (tokens: ChoiceOptionTokens, selected: Set<Int>)? = if case .choice(let config) = task.kind.variant {
-                    ChoiceOptionTokens.selection(of: response.value, options: config.options)
-                } else {
-                    nil
-                }
-                let followUps = questionnaire.followUpTasks(of: task)
-                for case .choiceOption(let optionId) in response.nestedResponses.keys {
-                    let isKept = switch task.kind.variant {
-                    case .choice: choice.map { $0.tokens.isSelected(optionId, among: $0.selected) } == true && !followUps.isEmpty
-                    case .custom: !followUps.isEmpty
-                    case .instructional, .boolean, .freeText, .dateTime, .numeric, .fileAttachment: false
-                    }
-                    if isKept {
-                        pending.append((path.appending(taskId: task.id).appending(choiceOption: optionId), followUps))
-                    } else {
-                        responses[path.appending(taskId: task.id)].nestedResponses[.choiceOption(optionId)] = nil
-                        isChanged = true
-                        removesContainer = true
-                    }
-                }
-            }
-        }
-        return (isChanged, removesContainer)
     }
 }

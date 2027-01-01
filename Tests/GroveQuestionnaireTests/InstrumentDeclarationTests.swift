@@ -122,6 +122,25 @@ struct InstrumentDeclarationTests {
         #expect(mismatch?.unexpected.contains("added-by-the-server") == true)
     }
 
+    /// A declared linkId matches only the linkId written with the same characters: one in another Unicode normalization
+    /// is reported missing, since typed access and drafts name the task as declared.
+    @Test
+    func aLinkIdInAnotherNormalizationIsMissing() throws {
+        enum Declared: DeclaredInstrument {
+            static let declaredLinkIDs = ["caf\u{e9}"]
+        }
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "declared", url: nil, title: "Declared", explainer: "")
+        func questionnaire(_ id: String) -> GroveQuestionnaire.Questionnaire {
+            GroveQuestionnaire.Questionnaire(metadata: metadata, sections: [.init(id: "section", tasks: [.init(id: id, title: "", kind: .boolean)])])
+        }
+        try questionnaire("caf\u{e9}").checkDeclaration(of: Declared.self)
+        let mismatch = #expect(throws: GroveQuestionnaire.Questionnaire.DeclarationMismatch.self) {
+            try questionnaire("cafe\u{301}").checkDeclaration(of: Declared.self)
+        }
+        #expect(mismatch?.missing.map { Array($0.utf8) } == [Array("caf\u{e9}".utf8)])
+        #expect(mismatch?.unexpected.contains { $0.utf8.elementsEqual("cafe\u{301}".utf8) } == true)
+    }
+
     /// Hostile content used to trip a `precondition` and take the app with it.
     @Test
     func collidingIdentifiersAreReportedRatherThanTrapped() throws {
@@ -407,7 +426,7 @@ struct InstrumentDeclarationTests {
     }
 
     /// A condition names a task by its exact characters, as the form reads it: a reference in another normalization of
-    /// a display's id names no display.
+    /// a display's id is refused as written otherwise, and one as written as a question about the display.
     @Test
     func aReferenceNamesADisplayByItsExactCharacters() throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
@@ -416,11 +435,95 @@ struct InstrumentDeclarationTests {
             Task(id: "\u{e9}", title: "Heading", kind: .instructional("")),
             Task(id: "asked", title: "", kind: .boolean, enabledCondition: .hasResponse(taskId: "e\u{301}"))
         ]
-        _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.differentlyWrittenReference(reference: "e\u{301}", conditionOn: "asked")) {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
+        }
         #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.responseOfInstructionalTask(taskId: "\u{e9}", conditionOn: "asked")) {
             let asked = Task(id: "asked", title: "", kind: .boolean, enabledCondition: .hasResponse(taskId: "\u{e9}"))
             _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: [tasks[0], asked])])
         }
+    }
+
+    /// Identifiers are compared as written, so a valid questionnaire has no two of one kind with the same characters in
+    /// another Unicode normalization, no two options with one id for different answers, and names each task and option as
+    /// it is written; every lookup then finds the same item, by its characters or by its bytes.
+    @Test(arguments: ["task", "group", "option", "repeated option", "parent", "condition task", "condition option"])
+    func identifiersInAnotherNormalizationAreRefused(kind: String) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        typealias IntegrityError = GroveQuestionnaire.Questionnaire.IntegrityError
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "written", url: nil, title: "Written", explainer: "")
+        let composed = "\u{e9}"
+        let decomposed = "e\u{301}"
+        let system = try #require(URL(string: "urn:s"))
+        func validate(_ tasks: [Task]) throws {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
+        }
+        func pick(_ options: [Task.Kind.ChoiceConfig.Option]) -> Task {
+            Task(id: "pick", title: "", kind: .choice(.init(options: options, allowsMultipleSelection: false)))
+        }
+        func grouped(_ id: String, in group: String) -> Task {
+            Task(id: id, title: "", kind: .boolean, groupPath: [.init(id: group, title: "Group")])
+        }
+        struct Case {
+            let accepted: [Task]
+            let refused: [Task]
+            let error: IntegrityError
+        }
+        func asking(_ condition: GroveQuestionnaire.Questionnaire.Condition) -> Task {
+            Task(id: "asked", title: "", kind: .boolean, enabledCondition: condition)
+        }
+        let question = Task(id: composed, title: "", kind: .boolean)
+        let coded = Task.Kind.ChoiceConfig.Option(id: "urn:s|50%25", title: "A", fhirCoding: .init(system: system, code: "50%"))
+        let testCase: Case = switch kind {
+        case "task":
+            Case(accepted: [question], refused: [question, Task(id: decomposed, title: "", kind: .boolean)], error: .duplicateTask(id: decomposed))
+        case "group":
+            Case(
+                accepted: [grouped("a", in: composed), grouped("b", in: composed)],
+                refused: [grouped("a", in: composed), grouped("b", in: decomposed)],
+                error: .duplicateGroup(id: decomposed)
+            )
+        case "option":
+            Case(
+                accepted: [pick([.init(id: composed, title: "A")])],
+                refused: [pick([.init(id: composed, title: "A"), .init(id: decomposed, title: "B")])],
+                error: .duplicateOption(taskId: "pick", optionId: decomposed)
+            )
+        case "repeated option":
+            // The Swift declarations of a code with a system and of its id as a code without one give one id to two answers;
+            // one answer listed twice is accepted.
+            Case(
+                accepted: [pick([coded, .init(id: "urn:s|50%25", title: "Again", fhirCoding: .init(system: system, code: "50%"))])],
+                refused: [pick([coded, .init(id: "urn:s|50%25", title: "B")])],
+                error: .duplicateOption(taskId: "pick", optionId: "urn:s|50%25")
+            )
+        case "parent":
+            Case(
+                accepted: [question, Task(id: "child", title: "", kind: .boolean, parentTaskId: composed)],
+                refused: [question, Task(id: "child", title: "", kind: .boolean, parentTaskId: decomposed)],
+                error: .unresolvedParent(taskId: "child", parentId: decomposed)
+            )
+        case "condition task":
+            Case(
+                accepted: [question, asking(.hasResponse(taskId: composed))],
+                refused: [question, asking(.hasResponse(taskId: decomposed))],
+                error: .differentlyWrittenReference(reference: decomposed, conditionOn: "asked")
+            )
+        default:
+            Case(
+                accepted: [pick([.init(id: composed, title: "A")]), asking(.responseValueComparison(taskId: "pick", operator: .equal, value: .SCMCOption(id: composed)))],
+                refused: [pick([.init(id: composed, title: "A")]), asking(.responseValueComparison(taskId: "pick", operator: .equal, value: .SCMCOption(id: decomposed)))],
+                error: .differentlyWrittenReference(reference: decomposed, conditionOn: "asked")
+            )
+        }
+        let (accepted, refused, error) = (testCase.accepted, testCase.refused, testCase.error)
+        try validate(accepted)
+        let thrown = #expect(throws: IntegrityError.self) {
+            try validate(refused)
+        }
+        // Errors compare their identifiers canonically, so the one written is checked by its bytes.
+        #expect(thrown == error)
+        #expect(thrown.map { String(describing: $0).utf8.elementsEqual(String(describing: error).utf8) } == true)
     }
 
     /// A display holds no answer: an instructional task cannot be calculated, and no condition, also one nested in others,

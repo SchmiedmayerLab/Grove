@@ -276,15 +276,15 @@ public final class QuestionnaireResponses: Identifiable {
                     continue
                 }
                 if !isWritten(value, as: updated[task.id].value) {
-                    // The follow-up answers of an option, stored under its id, stay while any token selects it.
-                    var options: [Questionnaire.Task.Kind.ChoiceConfig.Option] = []
+                    // The follow-up answers of a choice option, stored under its id, stay while any token selects it; the
+                    // containers of a custom kind name no option and stay, until sanitizing takes those of an empty value.
+                    var kept = updated[task.id].nestedResponses
                     if case .choice(let config) = task.kind.variant {
-                        options = config.options
-                    }
-                    let (tokens, selected) = ChoiceOptionTokens.selection(of: value, options: options)
-                    let kept = updated[task.id].nestedResponses.filter { identifier, _ in
-                        switch identifier {
-                        case .choiceOption(let optionId): tokens.isSelected(optionId, among: selected)
+                        let (tokens, selected) = ChoiceOptionTokens.selection(of: value, options: config.options)
+                        kept = kept.filter { identifier, _ in
+                            switch identifier {
+                            case .choiceOption(let optionId): tokens.isSelected(optionId, among: selected)
+                            }
                         }
                     }
                     updated[task.id] = .init(value: value, nestedResponses: kept)

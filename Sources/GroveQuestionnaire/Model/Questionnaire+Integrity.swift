@@ -37,6 +37,12 @@ extension Questionnaire {
         case groupPathOutsideParent(taskId: String, parentId: String)
         /// A section that is a FHIR group, such as one with a condition, has no tasks; the export writes no empty group.
         case emptySectionGroup(sectionId: String)
+        /// Two options of a choice task have identifiers with the same characters in another Unicode normalization, or the
+        /// same identifier for different answers; a selection could not name each of them.
+        case duplicateOption(taskId: String, optionId: String)
+        /// A condition names a task, or an option of a choice task, in other characters than its identifier, such as in
+        /// another Unicode normalization; identifiers are compared as written.
+        case differentlyWrittenReference(reference: String, conditionOn: String)
 
         public var description: String {
             switch self {
@@ -62,6 +68,10 @@ extension Questionnaire {
                 "Task '\(taskId)' is nested beneath '\(parentId)' but placed in groups other than those of '\(parentId)'"
             case .emptySectionGroup(let sectionId):
                 "Section '\(sectionId)' is a group, such as one with a condition, but has no tasks"
+            case let .duplicateOption(taskId, optionId):
+                "Task '\(taskId)' has several options for id '\(optionId)'"
+            case let .differentlyWrittenReference(reference, conditionOn):
+                "The condition of '\(conditionOn)' names '\(reference)' in other characters than its identifier"
             }
         }
     }
@@ -121,6 +131,15 @@ extension Questionnaire {
         return opened
     }
 
+    /// Every parent a task of `tasks` names is a task of `tasks` with exactly that identifier; in other characters, it is
+    /// not its parent.
+    private static func requireWrittenParents(in tasks: [Task]) throws(IntegrityError) {
+        let ids = Set(tasks.map { ExactText($0.id) })
+        if let orphan = tasks.first(where: { $0.parentTaskId.map { !ids.contains(ExactText($0)) } ?? false }), let parentId = orphan.parentTaskId {
+            throw .unresolvedParent(taskId: orphan.id, parentId: parentId)
+        }
+    }
+
     /// Every condition with the id of its item: each section with a group, and each of `tasks` and their groups, as the
     /// form compiles it and the export writes it, so without the parts that simplification leaves out. `tasks` are every
     /// task, already listed, since a custom kind may compute its follow-up tasks anew each time.
@@ -156,7 +175,9 @@ extension Questionnaire {
     }
 
     /// Sections, groups, tasks and the help items of footers are addressed by linkId alike, so they share one namespace
-    /// and a collision anywhere makes an identifier ambiguous.
+    /// and a collision anywhere makes an identifier ambiguous. Identifiers collide when they have the same characters,
+    /// also in another Unicode normalization, and a reference names an identifier exactly as it is written; so every
+    /// identifier of a valid questionnaire is found alike by its characters and by its bytes.
     func validate() throws(IntegrityError) -> [Task.ID: [Task]] {
         var seen: Set<String> = []
         for section in sections {
@@ -169,8 +190,9 @@ extension Questionnaire {
         // without end.
         let (tasks, followUps) = try validateParents()
         // Every task inside a group carries it on its path, so only a group's first sighting is new.
-        var groups: Set<String> = []
-        for group in tasks.lazy.flatMap(\.groupPath) where groups.insert(group.id).inserted {
+        // A group written in other characters is another group, which then collides with the first.
+        var groups: Set<ExactText> = []
+        for group in tasks.lazy.flatMap(\.groupPath) where groups.insert(ExactText(group.id)).inserted {
             guard seen.insert(group.id).inserted else {
                 throw .duplicateGroup(id: group.id)
             }
@@ -188,6 +210,8 @@ extension Questionnaire {
         }
         try validateGroups(in: tasks)
         try validateDisplays(in: tasks)
+        try validateOptions(of: tasks)
+        try validateReferences(among: tasks)
         return followUps
     }
 
@@ -208,7 +232,7 @@ extension Questionnaire {
     private func validateGroups(in tasks: [Task]) throws(IntegrityError) {
         var definitions: [String: Task.Group] = [:]
         for group in tasks.lazy.flatMap(\.groupPath) {
-            if let definition = definitions[group.id], definition != group {
+            if let definition = definitions[group.id], definition != group || !definition.id.utf8.elementsEqual(group.id.utf8) {
                 throw .duplicateGroup(id: group.id)
             }
             definitions[group.id] = group
@@ -247,6 +271,45 @@ extension Questionnaire {
         }
     }
 
+    /// The options of each choice task have identifiers that differ also in a Unicode normalization; one listed twice with
+    /// the same answer is selected by its first option.
+    private func validateOptions(of tasks: [Task]) throws(IntegrityError) {
+        for task in tasks {
+            guard case .choice(let config) = task.kind.variant else {
+                continue
+            }
+            var options: [String: Task.Kind.ChoiceConfig.Option] = [:]
+            for option in config.options {
+                if let first = options[option.id], !first.isListedAgain(as: option) {
+                    throw .duplicateOption(taskId: task.id, optionId: option.id)
+                }
+                options[option.id] = options[option.id] ?? option
+            }
+        }
+    }
+
+    /// Every task and option a condition names is named as its identifier is written. One named in other characters that
+    /// are canonically equivalent would be found by some lookups and missed by others.
+    private func validateReferences(among tasks: [Task]) throws(IntegrityError) {
+        // Identifiers are unique also canonically, so each finds the one it could be confused with.
+        let declared = Dictionary(tasks.map { ($0.id, $0) }) { first, _ in first }
+        for (owner, condition) in ownedConditions(among: tasks) {
+            let misnamedTask = condition.firstReference { taskId, _ in
+                declared[taskId].map { !$0.id.utf8.elementsEqual(taskId.utf8) } ?? false
+            }
+            let misnamedOption = condition.firstComparedOption { taskId, optionId in
+                guard case .choice(let config)? = declared[taskId]?.kind.variant,
+                      let option = config.options.first(where: { $0.id == optionId }) else {
+                    return false
+                }
+                return !option.id.utf8.elementsEqual(optionId.utf8)
+            }
+            if let misnamed = misnamedTask ?? misnamedOption?.optionId {
+                throw .differentlyWrittenReference(reference: misnamed, conditionOn: owner)
+            }
+        }
+    }
+
     /// Every task nested beneath another is reached from a task of its own list that is nested beneath none, so the form
     /// places it, and the tasks of a follow-up list are nested beneath none and placed in no group, since the exported
     /// questionnaire and response list them without groups. No task lies deeper than ``maximumItemNesting`` levels, counted
@@ -273,6 +336,7 @@ extension Questionnaire {
             for task in tasks where task.parentTaskId == nil {
                 levels[task.id] = level + task.groupPath.count + 1
             }
+            try Self.requireWrittenParents(in: tasks)
             let byParent = Dictionary(grouping: tasks.filter { $0.parentTaskId != nil }) { $0.parentTaskId ?? "" }
             var pending = tasks.filter { $0.parentTaskId == nil }
             while let parent = pending.popLast() {
@@ -299,5 +363,20 @@ extension Questionnaire {
             }
         }
         return (reached, snapshot)
+    }
+}
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension Questionnaire.Task.Kind.ChoiceConfig.Option {
+    /// Whether `other` is this answer listed again, with the same identifier and answer as written.
+    fileprivate func isListedAgain(as other: Self) -> Bool {
+        guard id.utf8.elementsEqual(other.id.utf8), fhirCoding?.system == other.fhirCoding?.system,
+              FHIRComparison.isSameText(fhirCoding?.code, other.fhirCoding?.code) else {
+            return false
+        }
+        return switch (answerValue, other.answerValue) {
+        case let (.string(lhs)?, .string(rhs)?): lhs.utf8.elementsEqual(rhs.utf8)
+        default: answerValue == other.answerValue
+        }
     }
 }
