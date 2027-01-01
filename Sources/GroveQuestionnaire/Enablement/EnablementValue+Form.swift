@@ -46,26 +46,20 @@ struct FormChoiceOptions {
         hasFreeText = config.hasFreeTextOtherOption
     }
 
-    /// The positions of the options the selection names, in their order, and whether a token names more than one option,
-    /// which leaves its value unknown.
-    func positions(of selection: Set<Questionnaire.Task.Kind.ChoiceConfig.Option.ID>) -> (positions: [Int], isAmbiguous: Bool) {
+    /// The positions of the options the selection names, in their order, and their values; a token that names more than
+    /// one option adds a value that compares as unknown.
+    func selection(of tokens: Set<Questionnaire.Task.Kind.ChoiceConfig.Option.ID>) -> (positions: [Int], values: [EnablementValue]) {
         var positions: Set<Int> = []
         var isAmbiguous = false
-        for token in selection {
-            switch tokens.match(token) {
+        for token in tokens {
+            switch self.tokens.match(token) {
             case .option(let position): positions.insert(position)
             case .ambiguous: isAmbiguous = true
             case .none: break
             }
         }
-        return (positions.sorted(), isAmbiguous)
-    }
-
-    /// The values of the options the selection names, in their order; a token that names more than one option adds a value
-    /// that compares as unknown.
-    func values(of selection: Set<Questionnaire.Task.Kind.ChoiceConfig.Option.ID>) -> [EnablementValue] {
-        let (positions, isAmbiguous) = positions(of: selection)
-        return positions.map { values[$0] } + (isAmbiguous ? [.other] : [])
+        let sorted = positions.sorted()
+        return (sorted, sorted.map { values[$0] } + (isAmbiguous ? [.other] : []))
     }
 }
 

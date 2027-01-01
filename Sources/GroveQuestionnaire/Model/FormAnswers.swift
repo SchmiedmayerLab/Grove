@@ -162,17 +162,17 @@ struct FormAnswers: EnablementAnswers {
         switch task.kind.variant {
         case .choice(let config):
             let choice = response.value.choiceValue
-            // Each token is hashed and searched for a qualifier, each 64 bytes of it a step.
-            let textSteps = choice.selectedOptions.reduce(0) { $0 + $1.utf8.count / 64 }
-            try budget.spend(steps: Self.steps(reading: choice.selectedOptions.count) + textSteps)
+            // The count is paid for before the tokens are visited; then each token is hashed and searched for a qualifier,
+            // each 64 bytes of it a step.
+            try budget.spend(steps: Self.steps(reading: choice.selectedOptions.count))
+            try budget.spend(steps: choice.selectedOptions.reduce(0) { $0 + $1.utf8.count / 64 })
             guard let options = form.choices[item] else {
                 return ([], [])
             }
-            let (positions, isAmbiguous) = options.positions(of: choice.selectedOptions)
-            let containers = task.kind.followUpTasks.isEmpty ? [] : positions.map { config.options[$0].id }
+            let selection = options.selection(of: choice.selectedOptions)
+            let containers = task.kind.followUpTasks.isEmpty ? [] : selection.positions.map { config.options[$0].id }
                 + (choice.freeTextOtherResponse == nil ? [] : [QuestionnaireResponses.freeTextContainerId])
-            // A token that names more than one option has an unknown value.
-            return (positions.map { options.values[$0] } + (isAmbiguous ? [.other] : []), containers)
+            return (selection.values, containers)
         case .custom:
             try budget.spend(steps: Self.steps(reading: response.nestedResponses.count))
             guard !task.kind.followUpTasks.isEmpty else {

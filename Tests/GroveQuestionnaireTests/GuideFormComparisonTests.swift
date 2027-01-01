@@ -34,8 +34,8 @@ struct GuideFormComparisonTests {
         case evaluated
         /// The form decides the gated item otherwise, for the reason given: enabled, disabled, or unknown for `nil`.
         case knownLimit(String, outcome: Bool?) // swiftlint:disable:this discouraged_optional_boolean
-        /// The import refuses the questionnaire, because no answer can decide the condition.
-        case refused
+        /// The import refuses the questionnaire, because no answer can decide the condition of `target`, for the problem.
+        case refused(QuestionnaireEnablement.Condition.Problem)
         /// FHIRModels cannot decode the questionnaire.
         case undecodable
         /// The form cannot hold the answers of the case, for the reason given.
@@ -45,7 +45,7 @@ struct GuideFormComparisonTests {
             switch self {
             case .evaluated: "evaluated"
             case let .knownLimit(_, outcome): "known limit: \(outcome.map(String.init) ?? "unknown")"
-            case .refused: "refused at import"
+            case .refused(let problem): "refused at import: \(problem)"
             case .undecodable: "not decodable"
             case .exception(let reason): "exception: \(reason)"
             }
@@ -58,6 +58,8 @@ struct GuideFormComparisonTests {
 
     private static let leapSecond = "A dateTime answer is an instant, which has no leap second."
     private static let nineDigits = "A time answer keeps nine digits of its fraction."
+    private static let droppedFraction =
+        "The form restates an initial dateTime in the device's zone through its calendar components, which drop the fraction."
     private static let otherOffset = "The form restates an initial dateTime in the device's zone, here UTC, which moves it to the day of the condition."
     private static let routes: [String: Route] = [
         "date-time-leap-second-offset-equivalence": .knownLimit(leapSecond, outcome: false),
@@ -70,28 +72,25 @@ struct GuideFormComparisonTests {
         "quantity-comparator-answer-order-is-indeterminate": .exception("An initial quantity has no comparator."),
         "time-long-fraction-differs-after-a-halfway-digit": .knownLimit(nineDigits, outcome: nil),
         "time-long-fraction-differs-in-the-last-digit": .knownLimit(nineDigits, outcome: nil),
-        "date-time-long-fraction-compares-every-digit": .knownLimit(nineDigits, outcome: nil),
-        "date-time-fraction-equal-across-offsets": .knownLimit(
-            "The form restates an initial dateTime in the device's zone through its calendar components, which drop the fraction.",
-            outcome: nil
-        ),
+        "date-time-long-fraction-compares-every-digit": .knownLimit(droppedFraction, outcome: nil),
+        "date-time-fraction-equal-across-offsets": .knownLimit(droppedFraction, outcome: nil),
         "malformed-temporal-answer-keeps-inequality-indeterminate": .knownLimit(
             "The import reads the initial time 23:59:60.0 as valid.",
             outcome: true
         ),
         "quantity-equality-uses-uncoded-display-unit": .knownLimit(
-            "An initial quantity whose unit is only text becomes a number, which no quantity equals.",
+            "An initial quantity whose unit is only text loses that unit, so the form compares it as a quantity without one.",
             outcome: false
         ),
         "fractional-leap-second-is-not-admitted": .undecodable,
-        "leap-second-with-zero-fraction-is-invalid": .refused,
-        "date-and-date-time-are-not-interchangeable": .refused,
-        "strings-do-not-use-lexical-order": .refused,
-        "invalid-calendar-date-is-indeterminate": .refused,
-        "quantity-comparator-condition-is-indeterminate": .refused,
-        "quantity-comparator-condition-order-is-indeterminate": .refused,
-        "quantity-condition-without-system-is-indeterminate": .refused,
-        "quantity-condition-without-system-order-is-indeterminate": .refused
+        "leap-second-with-zero-fraction-is-invalid": .refused(.answerUnreadable),
+        "date-and-date-time-are-not-interchangeable": .refused(.answerTypeMismatch),
+        "strings-do-not-use-lexical-order": .refused(.answerUnordered),
+        "invalid-calendar-date-is-indeterminate": .refused(.answerUnreadable),
+        "quantity-comparator-condition-is-indeterminate": .refused(.answerWithComparator),
+        "quantity-comparator-condition-order-is-indeterminate": .refused(.answerWithComparator),
+        "quantity-condition-without-system-is-indeterminate": .refused(.answerUnitWithoutSystem),
+        "quantity-condition-without-system-order-is-indeterminate": .refused(.answerUnitWithoutSystem)
     ]
 
     /// What the form gives where it cannot hold the answers of a case as the guide states them.
@@ -203,8 +202,9 @@ struct GuideFormComparisonTests {
         let responses: QuestionnaireResponses
         do {
             responses = QuestionnaireResponses(questionnaire: try GroveQuestionnaire.Questionnaire(resource, clock: questionnaireResponseTestClock))
-        } catch is GroveQuestionnaire.Questionnaire.ConversionError {
-            return .refused
+        } catch let GroveQuestionnaire.Questionnaire.ConversionError.unevaluableCondition(taskLinkId, question, problem)
+                    where taskLinkId == "target" && question == "source" {
+            return .refused(problem)
         }
         let source = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "source" })
         let value = responses.responses["source"].value
@@ -212,7 +212,7 @@ struct GuideFormComparisonTests {
         var units: [String: GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig.UnitOption] = [:]
         switch source.kind.variant {
         case .choice(let config):
-            selected = FormChoiceOptions(config).values(of: value.choiceValue.selectedOptions)
+            selected = FormChoiceOptions(config).selection(of: value.choiceValue.selectedOptions).values
         case .numeric(let config):
             units = Dictionary(config.unitOptions.map { ($0.code, $0) }) { first, _ in first }
         default:

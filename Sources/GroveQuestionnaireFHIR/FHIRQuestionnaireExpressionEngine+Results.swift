@@ -96,6 +96,7 @@ extension FHIRQuestionnaireExpressionEngine {
         options: [GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option]
     ) throws -> QuestionnaireResponses.Response.Value? {
         var selected: Set<String> = []
+        let tokens = ChoiceOptionTokens(options)
         for value in result {
             switch value {
             case .object(let node):
@@ -110,7 +111,7 @@ extension FHIRQuestionnaireExpressionEngine {
                     selected.insert(match.id)
                 }
             case .string(let string):
-                if let match = try ChoiceOptionResolver.token(string, in: options) {
+                if let match = try ChoiceOptionResolver.token(string, in: tokens, options: options) {
                     selected.insert(match.id)
                 }
             default:

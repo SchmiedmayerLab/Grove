@@ -45,7 +45,12 @@ enum ChoiceOptionResolver {
     /// Resolves a native option token as the form does: a token containing `|` is already qualified and therefore only
     /// matches an exact option id; a bare token is the id of an option, or otherwise a code-only input.
     static func token(_ token: String, in options: [Option]) throws -> Option? {
-        switch ChoiceOptionTokens(options).match(token) {
+        try self.token(token, in: ChoiceOptionTokens(options), options: options)
+    }
+
+    /// Resolves a native option token with the tokens of `options`, compiled once for all the tokens of a choice.
+    static func token(_ token: String, in tokens: ChoiceOptionTokens, options: [Option]) throws -> Option? {
+        switch tokens.match(token) {
         case .option(let position):
             return options[position]
         case .ambiguous(let positions):
