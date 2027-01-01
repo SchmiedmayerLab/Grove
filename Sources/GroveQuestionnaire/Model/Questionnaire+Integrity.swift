@@ -21,6 +21,8 @@ extension Questionnaire {
         case unresolvedParent(taskId: String, parentId: String)
         /// A follow-up task is nested beneath another task of its list; the tasks of a follow-up list are not nested.
         case nestedFollowUpTask(taskId: String, parentId: String)
+        /// A follow-up task is placed in a group; the tasks of a follow-up list are exported without groups.
+        case groupedFollowUpTask(taskId: String, groupId: String)
 
         public var description: String {
             switch self {
@@ -34,6 +36,8 @@ extension Questionnaire {
                 "Task '\(taskId)' is nested beneath '\(parentId)', which is not a task of its list or is nested beneath it"
             case let .nestedFollowUpTask(taskId, parentId):
                 "Follow-up task '\(taskId)' is nested beneath '\(parentId)'; the tasks of a follow-up list are not nested"
+            case let .groupedFollowUpTask(taskId, groupId):
+                "Follow-up task '\(taskId)' is placed in group '\(groupId)'; the tasks of a follow-up list are not grouped"
             }
         }
     }
@@ -92,13 +96,17 @@ extension Questionnaire {
     }
 
     /// Every task nested beneath another is reached from a task of its own list that is nested beneath none, so the form
-    /// places it, and the tasks of a follow-up list are nested beneath none. The lists still to check are kept in an array,
+    /// places it, and the tasks of a follow-up list are nested beneath none and placed in no group, since the exported
+    /// questionnaire and response list them without groups. The lists still to check are kept in an array,
     /// so that deep follow-up tasks cannot overflow the stack.
     private func validateParents() throws(IntegrityError) {
         var lists = sections.map { (tasks: $0.tasks, isFollowUp: false) }
         while let (tasks, isFollowUp) = lists.popLast() {
             if isFollowUp, let nested = tasks.first(where: { $0.parentTaskId != nil }), let parentId = nested.parentTaskId {
                 throw .nestedFollowUpTask(taskId: nested.id, parentId: parentId)
+            }
+            if isFollowUp, let grouped = tasks.first(where: { !$0.groupPath.isEmpty }), let group = grouped.groupPath.first {
+                throw .groupedFollowUpTask(taskId: grouped.id, groupId: group.id)
             }
             var reached = Set(tasks.lazy.filter { $0.parentTaskId == nil }.map(\.id))
             let byParent = Dictionary(grouping: tasks.filter { $0.parentTaskId != nil }) { $0.parentTaskId ?? "" }

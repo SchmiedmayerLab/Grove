@@ -147,6 +147,10 @@ struct InstrumentDeclarationTests {
             _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: pick([parent, child]))
         }
         _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: pick([parent]))
+        let grouped = Task(id: "grouped", title: "Grouped", kind: .boolean, groupPath: [.init(id: "g", title: "Group")])
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.groupedFollowUpTask(taskId: "grouped", groupId: "g")) {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: pick([parent, grouped]))
+        }
     }
 
     /// The builders take components and nothing else, and every block has to produce one.
