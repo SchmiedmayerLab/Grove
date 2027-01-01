@@ -123,8 +123,35 @@ struct FormEnablementWorkTests {
             responses.responses["custom"] = response
             return responses.evaluateEnablement().spentSteps
         }
-        // Each id is charged as often as the reading of two containers, three times.
-        #expect(steps(prefix) - steps("") == 2 * 1_000 * 3)
+        // Each id is charged as often as the reading of two containers, three times, then once for the path of its container
+        // and once for the lookup of the answer in it.
+        #expect(steps(prefix) - steps("") == 2 * 1_000 * (3 + 1 + 1))
+    }
+
+    /// A selected option is hashed by its id before it is found, so each 64 bytes of the id is paid for, also without a
+    /// follow-up whose path would pay for it.
+    @Test
+    func longSelectedOptionIdsArePaidFor() {
+        func steps(_ id: String) -> Int {
+            let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+                .init(id: "pick", title: "", kind: .choice(.init(options: [.init(id: id, title: "Long")], allowsMultipleSelection: false)))
+            ]))
+            responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: [id])))
+            return responses.evaluateEnablement().spentSteps
+        }
+        #expect(steps(String(repeating: "o", count: 64_000)) - steps("o") == 1_000)
+    }
+
+    /// The text of an expression is read again to record its failure, so each 64 bytes of it is paid for.
+    @Test
+    func longExpressionsArePaidFor() {
+        func steps(_ expression: String) -> Int {
+            let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+                .init(id: "asked", title: "", kind: .boolean, enabledCondition: .expression(expression))
+            ]))
+            return responses.evaluateEnablement { _, _ in .failed(reason: "Refused") }.spentSteps
+        }
+        #expect(steps(String(repeating: "e", count: 64_000)) - steps("e") == 1_000)
     }
 
     /// An empty container of a custom kind has limits of its own: with the evaluation of the answers a step short of the

@@ -162,7 +162,9 @@ struct FormAnswers: EnablementAnswers {
         switch task.kind.variant {
         case .choice(let config):
             let choice = response.value.choiceValue
-            try budget.spend(steps: Self.steps(reading: choice.selectedOptions.count))
+            // Each token is hashed before it is found, each 64 bytes of it a step.
+            let textSteps = choice.selectedOptions.reduce(0) { $0 + $1.utf8.count / 64 }
+            try budget.spend(steps: Self.steps(reading: choice.selectedOptions.count) + textSteps)
             guard let options = form.choices[item] else {
                 return ([], [])
             }

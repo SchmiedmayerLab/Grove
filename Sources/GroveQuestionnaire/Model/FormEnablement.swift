@@ -52,7 +52,10 @@ private struct Tests {
         try budget.spend()
         let outcome: EnablementOutcome
         if case .expression(let text) = test {
-            let result = expression(text, form.items[placement.occurrences[request.occurrence].item].id, scopes[request.occurrence])
+            let itemId = form.items[placement.occurrences[request.occurrence].item].id
+            // The text and the item's id are read again to record a failure, each 64 bytes a step.
+            try budget.spend(steps: (text.utf8.count + itemId.utf8.count) / 64)
+            let result = expression(text, itemId, scopes[request.occurrence])
             if case .empty = result {
                 emptyExpressions.insert(ExpressionKey(occurrence: request.occurrence, key: request.key))
             }
