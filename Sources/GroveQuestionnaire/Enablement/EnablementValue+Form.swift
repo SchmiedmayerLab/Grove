@@ -89,7 +89,8 @@ extension EnablementValue {
         switch (task.kind.variant, value) {
         case let (.boolean, .bool(value)):
             self = .boolean(value)
-        case let (.freeText, .string(value)):
+        case let (.freeText(config), .string(value)) where !config.expectsURL:
+            // A URL question is exported as `url`, whose answers the pair rules only test for existence.
             self = .string(value)
         case let (.choice, .SCMCOption(id)):
             guard let options, let position = options.positions[id] else {

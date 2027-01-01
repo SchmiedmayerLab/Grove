@@ -107,6 +107,27 @@ struct FormEnablementTests {
         #expect((responses.firstUndecidedItem()?.id == "target") == (state == .unknown))
     }
 
+    /// A URL question is exported as `url`, which the pair rules only test for existence, so a comparison with text is
+    /// unknown in the form as well; existence still decides.
+    @Test
+    func aURLQuestionIsOnlyTestedForExistence() {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "site", title: "", kind: .freeText(.init(expectsURL: true))),
+                    .init(id: "compared", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                        taskId: "site", operator: .equal, value: .string("https://example.org")
+                    )),
+                    .init(id: "answered", title: "", kind: .boolean, enabledCondition: .hasResponse(taskId: "site"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["site"] = .init(value: .string("https://example.org"))
+        #expect(responses.evaluateEnablement().states == [.enabled, .unknown, .enabled])
+    }
+
     /// A boolean element with extensions and no value is no boolean, so the enablement stays unknown, as the pair rules
     /// decide it.
     @Test
