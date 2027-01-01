@@ -381,10 +381,20 @@ struct FHIRConversionCustomTasksTests {
     }
 
     /// A condition that compares the answer of a kind with its own FHIR encoding is decided by the kind's Swift comparison,
-    /// which the exported answer need not agree with, so a completed response with such an answer is refused; an unanswered
-    /// question, which both read as absent, and a response in progress are exported.
-    @Test
-    func aComparedAnswerOfAnEncodedKindRefusesTheCompletedResponse() throws {
+    /// which the exported answer need not agree with, so a completed response with such an answer is refused, also when a
+    /// section's condition compares it; an unanswered question, which both read as absent, a response in progress, and a
+    /// comparison that simplification leaves out of the condition are exported.
+    @Test(arguments: ["task", "section", "discarded"])
+    func aComparedAnswerOfAnEncodedKindRefusesTheCompletedResponse(owner: String) throws {
+        typealias Condition = GroveQuestionnaire.Questionnaire.Condition
+        let comparison = Condition.responseValueComparison(
+            taskId: "height", operator: .equal, value: .quantity(value: 73, system: URL(string: "http://unitsofmeasure.org"), code: "[in_i]")
+        )
+        let tall: Condition = switch owner {
+        case "task": comparison
+        case "discarded": .any([true, comparison])
+        default: .none
+        }
         let questionnaire = GroveQuestionnaire.Questionnaire(
             url: URL(string: "https://example.org/fhir/Questionnaire/height")!,
             version: "1.0.0",
@@ -393,9 +403,10 @@ struct FHIRConversionCustomTasksTests {
         ) {
             GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
                 .init(id: "height", title: "Height", kind: .custom(FeetAndInchesQuestionKind.self, config: .init())),
-                .init(id: "tall", title: "Tall", kind: .boolean, enabledCondition: .responseValueComparison(
-                    taskId: "height", operator: .equal, value: .quantity(value: 73, system: URL(string: "http://unitsofmeasure.org"), code: "[in_i]")
-                ))
+                .init(id: "tall", title: "Tall", kind: .boolean, enabledCondition: tall)
+            ])
+            GroveQuestionnaire.Questionnaire.Section(id: "more", enabledCondition: owner == "section" ? comparison : .none, tasks: [
+                .init(id: "weight", title: "Weight", kind: .boolean)
             ])
         }
         func export(_ responses: QuestionnaireResponses, status: QuestionnaireResponseStatus = .completed) throws {
@@ -410,8 +421,12 @@ struct FHIRConversionCustomTasksTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         try export(responses)
         responses.responses["height"] = .init(value: .number(73))
-        #expect(throws: FHIRResponseConversionError.self) {
+        if owner == "discarded" {
             try export(responses)
+        } else {
+            #expect(throws: FHIRResponseConversionError.self) {
+                try export(responses)
+            }
         }
         try export(responses, status: .inProgress)
     }

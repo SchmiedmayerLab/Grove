@@ -47,8 +47,9 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
 
     /// How many levels of items a questionnaire may nest, a top-level item being the first.
     ///
-    /// Each group a task is placed in, each task it is nested beneath and each task whose follow-up it is adds a level; a
-    /// section does not. A questionnaire and its responses are read, changed and released by code that follows their
+    /// Each group a task is placed in, each task it is nested beneath and each task whose follow-up it is adds a level, as
+    /// does a section that is a FHIR group, such as one with a condition, so every questionnaire that passes the check is
+    /// also imported again from its FHIR export. A questionnaire and its responses are read, changed and released by code that follows their
     /// nesting, so the limit bounds the stack this needs. It also keeps every exported response readable: FHIRModels
     /// decodes elements up to 64 steps beneath the resource, and each question beneath an answer takes four of them.
     public static var maximumItemNesting: Int { 12 }
@@ -67,11 +68,12 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
         metadata.id
     }
 
-    /// Creates a questionnaire whose identifiers are known to be unique.
+    /// Creates a questionnaire that is known to pass the integrity check.
     ///
-    /// Authored questionnaires are checked at compile time by ``Instrument()``, so a
-    /// collision here is a programmer error and traps. Use ``validated(metadata:sections:)``
-    /// for content assembled from data, such as an imported FHIR resource.
+    /// The check covers unique identifiers, the placement of nested and follow-up tasks, the nesting limit
+    /// ``maximumItemNesting`` and conditions on instructional tasks; a questionnaire that fails it is a programmer error
+    /// and traps. Use ``validated(metadata:sections:)`` for content assembled from data, such as an imported FHIR resource,
+    /// which reports each ``IntegrityError`` instead.
     public init(metadata: Metadata, sections: [Section]) {
         self.init(unchecked: metadata, sections: sections)
         do {
@@ -86,8 +88,8 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
         self.sections = sections
     }
 
-    /// Creates a questionnaire from content whose identifiers may collide, reporting the
-    /// collision instead of trapping on it.
+    /// Creates a questionnaire from content that may fail the integrity check, reporting the
+    /// ``IntegrityError`` instead of trapping on it.
     public static func validated(metadata: Metadata, sections: [Section]) throws(IntegrityError) -> Self {
         let questionnaire = Self(unchecked: metadata, sections: sections)
         try questionnaire.validate()

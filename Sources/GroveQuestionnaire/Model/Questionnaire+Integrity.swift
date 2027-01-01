@@ -30,6 +30,9 @@ extension Questionnaire {
         /// A condition asks whether an instructional task has a response; a display holds no answer, and FHIR's `exists`
         /// refers only to questions.
         case responseOfInstructionalTask(taskId: String, conditionOn: String)
+        /// A task nested beneath another is placed in groups other than those of that task, which the form and the export
+        /// would leave out.
+        case groupPathOutsideParent(taskId: String, parentId: String)
 
         public var description: String {
             switch self {
@@ -51,6 +54,8 @@ extension Questionnaire {
                 "Instructional task '\(taskId)' has a calculated expression, but a display holds no answer"
             case let .responseOfInstructionalTask(taskId, conditionOn):
                 "The condition of '\(conditionOn)' asks whether instructional task '\(taskId)' has a response, but a display holds none"
+            case let .groupPathOutsideParent(taskId, parentId):
+                "Task '\(taskId)' is nested beneath '\(parentId)' but placed in groups other than those of '\(parentId)'"
             }
         }
     }
@@ -83,6 +88,32 @@ extension Questionnaire {
         return ids
     }
 
+    /// Every condition with the id of its item: each section with a group, task and group, as the form compiles it and the
+    /// export writes it, so without the parts that simplification leaves out.
+    package var ownedConditions: [(owner: String, condition: Condition)] {
+        var owned = sections.compactMap { section in
+            section.enabledCondition == .none ? nil : (section.fhirGroupId ?? section.id, section.enabledCondition.simplified())
+        }
+        var groups: Set<String> = []
+        for task in allTasks {
+            owned.append((task.id, task.enabledCondition.simplified()))
+            for group in task.groupPath where groups.insert(group.id).inserted {
+                owned.append((group.id, group.condition.simplified()))
+            }
+        }
+        return owned
+    }
+
+    /// The level of `child`, nested beneath `parent` at `parentLevel`: the form places it inside the parent's groups, so the
+    /// groups its path starts with are those, and each further group adds a level.
+    private static func level(of child: Task, beneath parent: Task, at parentLevel: Int) throws(IntegrityError) -> Int {
+        let shared = min(child.groupPath.count, parent.groupPath.count)
+        guard child.groupPath.prefix(shared).map(\.id) == parent.groupPath.prefix(shared).map(\.id) else {
+            throw .groupPathOutsideParent(taskId: child.id, parentId: parent.id)
+        }
+        return parentLevel + max(0, child.groupPath.count - parent.groupPath.count) + 1
+    }
+
     /// Sections, groups and tasks are addressed by linkId alike, so they share one namespace
     /// and a collision anywhere makes an identifier ambiguous.
     func validate() throws(IntegrityError) {
@@ -92,7 +123,7 @@ extension Questionnaire {
                 throw .duplicateSection(id: section.id)
             }
         }
-        let tasks = allTasks
+        let tasks = try boundedTasks()
         // Every task inside a group carries it on its path, so only a group's first sighting is new.
         var groups: Set<String> = []
         for group in tasks.lazy.flatMap(\.groupPath) where groups.insert(group.id).inserted {
@@ -109,6 +140,21 @@ extension Questionnaire {
         try validateDisplays(in: tasks)
     }
 
+    /// Every task, as ``allTasks`` lists them, refusing a follow-up list nested so deep that its tasks lie beyond
+    /// ``maximumItemNesting`` levels before its follow-up tasks are asked for, since a custom kind may compute them without end.
+    private func boundedTasks() throws(IntegrityError) -> [Task] {
+        var tasks: [Task] = []
+        var pending = sections.flatMap(\.tasks).reversed().map { (task: $0, followUpLevel: 0) }
+        while let (task, followUpLevel) = pending.popLast() {
+            guard followUpLevel < Self.maximumItemNesting else {
+                throw .taskNestedTooDeeply(taskId: task.id)
+            }
+            tasks.append(task)
+            pending.append(contentsOf: task.kind.followUpTasks.reversed().map { ($0, followUpLevel + 1) })
+        }
+        return tasks
+    }
+
     /// No instructional task has a calculated expression, and no condition asks whether one has a response.
     private func validateDisplays(in tasks: [Task]) throws(IntegrityError) {
         let displays = Set(tasks.lazy.filter { if case .instructional = $0.kind.variant { true } else { false } }.map(\.id))
@@ -118,22 +164,9 @@ extension Questionnaire {
         guard !displays.isEmpty else {
             return
         }
-        let owners = tasks.map { ($0.id, $0.enabledCondition) } + tasks.flatMap(\.groupPath).map { ($0.id, $0.condition) }
-        for (owner, condition) in owners {
-            var pending = [condition]
-            while let condition = pending.popLast() {
-                switch condition {
-                case .not(let nested):
-                    pending.append(nested)
-                case .any(let conditions), .all(let conditions):
-                    pending.append(contentsOf: conditions)
-                case .hasResponse(let taskId), .isMissingResponse(let taskId):
-                    if displays.contains(taskId) {
-                        throw .responseOfInstructionalTask(taskId: taskId, conditionOn: owner)
-                    }
-                case .responseValueComparison, .expression:
-                    break
-                }
+        for (owner, condition) in ownedConditions {
+            if let taskId = condition.firstReference(where: { taskId, isComparison in !isComparison && displays.contains(taskId) }) {
+                throw .responseOfInstructionalTask(taskId: taskId, conditionOn: owner)
             }
         }
     }
@@ -142,9 +175,11 @@ extension Questionnaire {
     /// places it, and the tasks of a follow-up list are nested beneath none and placed in no group, since the exported
     /// questionnaire and response list them without groups. No task lies deeper than ``maximumItemNesting`` levels, counted
     /// as the form places it: a task is a level beneath the task it is nested beneath or whose follow-up it is, and each
-    /// group it is placed in adds one. The lists still to check are kept in an array.
+    /// group it is placed in adds one, as does the group of its section. A task nested beneath another has either no group
+    /// path or one that starts with the groups of that task. The lists still to check are kept in an array.
     private func validateParents() throws(IntegrityError) {
-        var lists = sections.map { (tasks: $0.tasks, isFollowUp: false, level: 0) }
+        // A section with a group, such as one with a condition, is an item level of its own.
+        var lists = sections.map { (tasks: $0.tasks, isFollowUp: false, level: $0.fhirGroupId == nil ? 0 : 1) }
         while let (tasks, isFollowUp, level) = lists.popLast() {
             if isFollowUp, let nested = tasks.first(where: { $0.parentTaskId != nil }), let parentId = nested.parentTaskId {
                 throw .nestedFollowUpTask(taskId: nested.id, parentId: parentId)
@@ -163,7 +198,7 @@ extension Questionnaire {
             while let parent = pending.popLast() {
                 let parentLevel = levels[parent.id] ?? 0
                 for child in byParent[parent.id, default: []] where levels[child.id] == nil {
-                    levels[child.id] = parentLevel + max(0, child.groupPath.count - parent.groupPath.count) + 1
+                    levels[child.id] = try Self.level(of: child, beneath: parent, at: parentLevel)
                     pending.append(child)
                 }
             }

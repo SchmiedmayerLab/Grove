@@ -317,8 +317,12 @@ content built from data — an imported FHIR resource, sections assembled at run
 ``Questionnaire/IntegrityError`` instead of trapping.
 
 Items nest at most ``Questionnaire/maximumItemNesting`` levels: each group a task is placed
-in, each task it is nested beneath and each task whose follow-up it is adds a level. A deeper
-task is reported as ``Questionnaire/IntegrityError/taskNestedTooDeeply(taskId:)``, and a
+in, each task it is nested beneath and each task whose follow-up it is adds a level, as does
+a section that is a FHIR group, such as one with a condition. A task nested beneath another
+is placed in that task's groups, so its own group path is empty or starts with them. A deeper
+task is reported as ``Questionnaire/IntegrityError/taskNestedTooDeeply(taskId:)``, a group
+path that leaves the parent's groups as
+``Questionnaire/IntegrityError/groupPathOutsideParent(taskId:parentId:)``, and a
 draft whose responses nest deeper is refused with
 ``QuestionnaireResponses/DraftError/nestedTooDeeply``.
 

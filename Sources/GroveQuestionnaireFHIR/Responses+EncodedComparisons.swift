@@ -26,9 +26,9 @@ extension ModelsR4.QuestionnaireResponse {
             return nil
         }
         let answered = answeredTasks(among: encoded, in: responses.responses)
-        let owners = tasks.map { ($0.id, $0.enabledCondition) } + tasks.flatMap(\.groupPath).map { ($0.id, $0.condition) }
-        for (owner, condition) in owners {
-            if let taskId = comparedTask(in: condition, among: answered) {
+        // The conditions as the form compiles them and the export writes them, sections included.
+        for (owner, condition) in responses.questionnaire.ownedConditions {
+            if let taskId = condition.firstReference(where: { taskId, isComparison in isComparison && answered.contains(taskId) }) {
                 return (owner, taskId)
             }
         }
@@ -51,24 +51,6 @@ extension ModelsR4.QuestionnaireResponse {
             }
         }
         return answered
-    }
-
-    /// The first task among `ids` whose answer `condition` compares.
-    private static func comparedTask(in condition: GroveQuestionnaire.Questionnaire.Condition, among ids: Set<String>) -> String? {
-        var conditions = [condition]
-        while let condition = conditions.popLast() {
-            switch condition {
-            case .not(let nested):
-                conditions.append(nested)
-            case .any(let nested), .all(let nested):
-                conditions.append(contentsOf: nested)
-            case let .responseValueComparison(taskId, _, _) where ids.contains(taskId):
-                return taskId
-            case .responseValueComparison, .hasResponse, .isMissingResponse, .expression:
-                break
-            }
-        }
-        return nil
     }
 }
 

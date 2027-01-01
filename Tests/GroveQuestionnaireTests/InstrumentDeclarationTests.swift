@@ -11,6 +11,24 @@ import Foundation
 import Testing
 
 
+@available(iOS 18, macOS 15, watchOS 11, *)
+private struct EndlessConfig: QuestionKindConfig {
+    let level: Int
+    var followUpTasks: [GroveQuestionnaire.Questionnaire.Task] {
+        [.init(id: "q\(level + 1)", title: "", kind: .custom(EndlessKind.self, config: EndlessConfig(level: level + 1)))]
+    }
+}
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+private struct EndlessKind: QuestionKindDefinition {
+    static func validate(
+        response: QuestionnaireResponses.Response,
+        for config: EndlessConfig
+    ) -> QuestionnaireResponses.ResponseValidationResult {
+        .ok
+    }
+}
+
 @Instrument
 @available(iOS 18, macOS 15, watchOS 11, *)
 private enum Screener {
@@ -155,8 +173,8 @@ struct InstrumentDeclarationTests {
 
     /// A task may lie as deep as the nesting limit, counting the tasks it is nested beneath, the groups it is placed in and
     /// the tasks whose follow-up it is; one level deeper is refused. A task nested beneath another is placed inside the
-    /// groups of that task, also when it names none of them.
-    @Test(arguments: ["parent", "group", "follow-up", "parent in groups"], [0, 1])
+    /// groups of that task, also when it names none of them. A section with a condition is a FHIR group and a level.
+    @Test(arguments: ["parent", "group", "follow-up", "parent in groups", "conditional section"], [0, 1])
     func tasksNestAsDeepAsTheLimit(kind: String, beyond: Int) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let levels = GroveQuestionnaire.Questionnaire.maximumItemNesting + beyond
@@ -167,6 +185,9 @@ struct InstrumentDeclarationTests {
                 + (2...levels).map { Task(id: "t\($0)", title: "", kind: .boolean, parentTaskId: "t\($0 - 1)") }
         case "group":
             [Task(id: "t\(levels)", title: "", kind: .boolean, groupPath: (1..<levels).map { Task.Group(id: "g\($0)") })]
+        case "conditional section":
+            [Task(id: "t2", title: "", kind: .boolean)]
+                + (3...levels).map { Task(id: "t\($0)", title: "", kind: .boolean, parentTaskId: "t\($0 - 1)") }
         case "parent in groups":
             [
                 Task(id: "parent", title: "", kind: .boolean, groupPath: (2..<levels).map { Task.Group(id: "g\($0)") }),
@@ -183,7 +204,12 @@ struct InstrumentDeclarationTests {
                 }
             ]
         }
-        let sections = [GroveQuestionnaire.Questionnaire.Section(id: "section", tasks: tasks)]
+        let sections: [GroveQuestionnaire.Questionnaire.Section] = kind == "conditional section"
+            ? [
+                .init(id: "gate", tasks: [Task(id: "t1", title: "", kind: .boolean)]),
+                .init(id: "section", enabledCondition: .hasResponse(taskId: "t1"), tasks: tasks)
+            ]
+            : [.init(id: "section", tasks: tasks)]
         if beyond > 0 {
             #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.taskNestedTooDeeply(taskId: "t\(levels)")) {
                 _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
@@ -193,8 +219,41 @@ struct InstrumentDeclarationTests {
         }
     }
 
+    /// A task nested beneath another is placed in that task's groups: its group path is empty or starts with them.
+    @Test(arguments: [[], ["g"], ["g", "h"], ["h"], ["h", "g"]])
+    func aNestedTaskStaysInTheGroupsOfItsParent(path: [String]) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "groups", url: nil, title: "Groups", explainer: "")
+        let groups = path.map { Task.Group(id: $0, condition: $0 == "h" ? .hasResponse(taskId: "gate") : .none) }
+        let tasks = [
+            Task(id: "gate", title: "", kind: .boolean),
+            Task(id: "P", title: "", kind: .boolean, groupPath: [Task.Group(id: "g")]),
+            Task(id: "C", title: "", kind: .boolean, groupPath: groups, parentTaskId: "P")
+        ]
+        let sections = [GroveQuestionnaire.Questionnaire.Section(id: "section", tasks: tasks)]
+        if path.first.map({ $0 != "g" }) ?? false {
+            #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.groupPathOutsideParent(taskId: "C", parentId: "P")) {
+                _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
+            }
+        } else {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
+        }
+    }
+
+    /// Follow-up tasks that a custom kind computes without end are refused at the first level beyond the limit, without
+    /// asking for more.
+    @Test
+    func endlessFollowUpTasksAreRefusedAtTheLimit() {
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "endless", url: nil, title: "Endless", explainer: "")
+        let first = GroveQuestionnaire.Questionnaire.Task(id: "q1", title: "", kind: .custom(EndlessKind.self, config: EndlessConfig(level: 1)))
+        let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.taskNestedTooDeeply(taskId: "q\(limit + 1)")) {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: [first])])
+        }
+    }
+
     /// A display holds no answer: an instructional task cannot be calculated, and no condition, also one nested in others,
-    /// asks whether it has a response.
+    /// asks whether it has a response. This holds for the conditions of sections as well.
     @Test
     func displaysHoldNoAnswer() throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
@@ -212,6 +271,14 @@ struct InstrumentDeclarationTests {
             try validate([heading, gated])
         }
         try validate([heading, Task(id: "asked", title: "Asked", kind: .boolean)])
+        for condition: GroveQuestionnaire.Questionnaire.Condition in [.hasResponse(taskId: "heading"), .isMissingResponse(taskId: "heading")] {
+            #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.responseOfInstructionalTask(taskId: "heading", conditionOn: "page")) {
+                _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [
+                    .init(id: "section", tasks: [heading]),
+                    .init(id: "page", enabledCondition: condition, tasks: [Task(id: "asked", title: "Asked", kind: .boolean)])
+                ])
+            }
+        }
     }
 
     /// The builders take components and nothing else, and every block has to produce one.

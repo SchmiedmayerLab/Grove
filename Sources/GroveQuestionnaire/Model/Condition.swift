@@ -372,6 +372,31 @@ extension Questionnaire.Condition {
         }
     }
 
+    /// The first task whose response the condition reads that `matches`, given whether the condition compares its value
+    /// rather than asking whether it has one. The conditions still to visit are kept in an array.
+    package func firstReference(where matches: (Questionnaire.Task.ID, _ isComparison: Bool) -> Bool) -> Questionnaire.Task.ID? {
+        var pending = [self]
+        while let condition = pending.popLast() {
+            switch condition {
+            case .not(let nested):
+                pending.append(nested)
+            case .any(let nested), .all(let nested):
+                pending.append(contentsOf: nested)
+            case .hasResponse(let taskId), .isMissingResponse(let taskId):
+                if matches(taskId, false) {
+                    return taskId
+                }
+            case let .responseValueComparison(taskId, _, _):
+                if matches(taskId, true) {
+                    return taskId
+                }
+            case .expression:
+                break
+            }
+        }
+        return nil
+    }
+
     package func simplified() -> Self {
         SimplifiedCondition(self).condition
     }
