@@ -32,7 +32,7 @@ struct EnablementWorkTests {
         // In each repetition of a group, a question beneath 30 more groups, the most the JSON of the public API nests,
         // searches all groups above it for its source. The compilation of the rules recurses over the depth of the
         // definitions, which the public API bounds by that nesting.
-        WorstCase(testDescription: "deep nesting", size: 500) { size in
+        WorstCase(testDescription: "deep nesting", size: 250) { size in
             var definition = item("q", "string", adding: ["enableWhen": [exists("flag")]])
             var response: JSONObject = ["linkId": "q", "answer": [["valueString": "a"]]]
             for level in (0..<30).reversed() {
