@@ -182,48 +182,38 @@ struct FormEnablementWorkTests {
         #expect(empty.isEnablementSettled(for: played))
     }
 
-    /// Follow-up tasks of selected options nested hundreds of levels deep are read, evaluated and removed without recursion,
-    /// also on a thread with a small stack: the deepest answer is disabled and goes, with the container that held it.
+    /// Follow-up tasks of selected options nested as deep as a questionnaire allows are read, evaluated and removed: the
+    /// deepest answer is disabled and goes, with the container that held it.
     @Test
-    func deepSelectedFollowUpsNeedNoDeepStack() throws {
-        let depth = 500
-        // The questionnaire and the answers are made and released on a thread with a large stack.
-        let (states, isBeyondLimit, removed) = try onThread(withStack: 8_192) {
-            var task = Task(id: "c\(depth)", title: "", kind: .freeText(.init()), enabledCondition: .not(.hasResponse(taskId: "c0")))
-            var response = QuestionnaireResponses.Response(value: .string("Deepest"))
-            var container = QuestionnaireResponses.Responses()
-            container["c\(depth)"] = response
-            for index in (0..<depth).reversed() {
-                task = Task(id: "c\(index)", title: "", kind: .choice(.init(
-                    options: [.init(id: "yes", title: "Yes")],
-                    allowsMultipleSelection: false,
-                    followUpTasks: [task]
-                )))
-                response = .init(value: .choice(.init(selectedOptions: ["yes"])), nestedResponses: [.choiceOption("yes"): container])
-                container = .init()
-                container["c\(index)"] = response
-            }
-            let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([task]))
-            responses.responses = container
-            nonisolated(unsafe) let shared = responses
-            let (states, isBeyondLimit) = try withExtendedLifetime(responses) {
-                try onThread(withStack: 128) {
-                    let evaluation = shared.evaluateEnablement()
-                    shared.purgeResponsesToDisabledTasks()
-                    return (evaluation.states, evaluation.isBeyondLimit)
-                }
-            }
-            var path = QuestionnaireResponses.ResponsesPath()
-            for index in 0..<(depth - 1) {
-                path = path.appending(taskId: "c\(index)").appending(choiceOption: "yes")
-            }
-            return (states, isBeyondLimit, responses.responses[path.appending(taskId: "c\(depth - 1)")].nestedResponses.isEmpty)
+    func theDeepestSelectedFollowUpsAreEvaluatedAndRemoved() {
+        let depth = GroveQuestionnaire.Questionnaire.maximumItemNesting - 1
+        var task = Task(id: "c\(depth)", title: "", kind: .freeText(.init()), enabledCondition: .not(.hasResponse(taskId: "c0")))
+        var response = QuestionnaireResponses.Response(value: .string("Deepest"))
+        var container = QuestionnaireResponses.Responses()
+        container["c\(depth)"] = response
+        for index in (0..<depth).reversed() {
+            task = Task(id: "c\(index)", title: "", kind: .choice(.init(
+                options: [.init(id: "yes", title: "Yes")],
+                allowsMultipleSelection: false,
+                followUpTasks: [task]
+            )))
+            response = .init(value: .choice(.init(selectedOptions: ["yes"])), nestedResponses: [.choiceOption("yes"): container])
+            container = .init()
+            container["c\(index)"] = response
         }
-        #expect(!isBeyondLimit)
-        #expect(states.count == depth + 1)
-        #expect(states.dropLast().allSatisfy { $0 == .enabled })
-        #expect(states.last == .disabled)
-        #expect(removed)
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([task]))
+        responses.responses = container
+        let evaluation = responses.evaluateEnablement()
+        responses.purgeResponsesToDisabledTasks()
+        var path = QuestionnaireResponses.ResponsesPath()
+        for index in 0..<(depth - 1) {
+            path = path.appending(taskId: "c\(index)").appending(choiceOption: "yes")
+        }
+        #expect(!evaluation.isBeyondLimit)
+        #expect(evaluation.states.count == depth + 1)
+        #expect(evaluation.states.dropLast().allSatisfy { $0 == .enabled })
+        #expect(evaluation.states.last == .disabled)
+        #expect(responses.responses[path.appending(taskId: "c\(depth - 1)")].nestedResponses.isEmpty)
     }
 
     /// Past the limit, every item is unknown and the responses cannot be submitted.
@@ -297,37 +287,31 @@ struct FormEnablementWorkTests {
         #expect(evaluation.settled == [true])
     }
 
-    /// Tasks nested beneath each other, groups within groups and follow-up tasks beneath follow-up tasks are added without
-    /// recursion, also on a thread with a small stack. Conditions are simplified recursively, as a Swift condition compares
-    /// and hashes itself, and are compiled without recursion after that.
+    /// Tasks nested beneath each other, groups within groups and follow-up tasks beneath follow-up tasks, each as deep as a
+    /// questionnaire allows, are compiled and evaluated.
     @Test
-    func deepStructuresNeedNoDeepStack() throws {
-        let depth = 3_000
+    func theDeepestStructuresAreEvaluated() {
+        let depth = GroveQuestionnaire.Questionnaire.maximumItemNesting
         var chain: [Task] = [.init(id: "n0", title: "", kind: .boolean)]
         for index in 1..<depth {
             chain.append(.init(id: "n\(index)", title: "", kind: .boolean, parentTaskId: "n\(index - 1)"))
         }
-        let groups = (0..<depth).map { Task.Group(id: "g\($0)") }
-        // Other code walks follow-up tasks recursively, so they nest less deeply here.
-        let followUpDepth = 200
-        var followUp = Task(id: "f\(followUpDepth)", title: "", kind: .boolean)
-        for index in (0..<followUpDepth).reversed() {
+        let groups = (0..<(depth - 1)).map { Task.Group(id: "g\($0)") }
+        var followUp = Task(id: "f\(depth - 1)", title: "", kind: .boolean)
+        for index in (0..<(depth - 1)).reversed() {
             followUp = Task(id: "f\(index)", title: "", kind: .choice(.init(
                 options: [.init(id: "yes", title: "Yes")],
                 allowsMultipleSelection: false,
                 followUpTasks: [followUp]
             )))
         }
-        let questionnaire = Self.questionnaire(chain + [.init(id: "grouped", title: "", kind: .boolean, groupPath: groups), followUp])
-        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire(
+            chain + [.init(id: "grouped", title: "", kind: .boolean, groupPath: groups), followUp]
+        ))
         responses.responses["n0"] = .init(value: .bool(true))
-        nonisolated(unsafe) let evaluated = responses
-        let (rules, asked, deepest) = try onThread(withStack: 256) {
-            (evaluated.enablementRules.items.count, evaluated.shouldEnable(task: chain[1]), evaluated.shouldEnable(task: chain[depth - 1]))
-        }
-        #expect(rules == depth + depth + 1 + followUpDepth + 1)
-        #expect(asked)
+        #expect(responses.enablementRules.items.count == depth + (depth - 1) + 1 + depth)
+        #expect(responses.shouldEnable(task: chain[1]))
         // Beneath the unanswered second task.
-        #expect(!deepest)
+        #expect(!responses.shouldEnable(task: chain[depth - 1]))
     }
 }

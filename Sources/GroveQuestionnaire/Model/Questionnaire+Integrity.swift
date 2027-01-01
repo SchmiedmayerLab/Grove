@@ -23,6 +23,8 @@ extension Questionnaire {
         case nestedFollowUpTask(taskId: String, parentId: String)
         /// A follow-up task is placed in a group; the tasks of a follow-up list are exported without groups.
         case groupedFollowUpTask(taskId: String, groupId: String)
+        /// A task lies deeper than ``Questionnaire/maximumItemNesting`` levels of items.
+        case taskNestedTooDeeply(taskId: String)
 
         public var description: String {
             switch self {
@@ -38,6 +40,8 @@ extension Questionnaire {
                 "Follow-up task '\(taskId)' is nested beneath '\(parentId)'; the tasks of a follow-up list are not nested"
             case let .groupedFollowUpTask(taskId, groupId):
                 "Follow-up task '\(taskId)' is placed in group '\(groupId)'; the tasks of a follow-up list are not grouped"
+            case .taskNestedTooDeeply(let taskId):
+                "Task '\(taskId)' lies deeper than \(Questionnaire.maximumItemNesting) levels of items"
             }
         }
     }
@@ -97,29 +101,41 @@ extension Questionnaire {
 
     /// Every task nested beneath another is reached from a task of its own list that is nested beneath none, so the form
     /// places it, and the tasks of a follow-up list are nested beneath none and placed in no group, since the exported
-    /// questionnaire and response list them without groups. The lists still to check are kept in an array,
-    /// so that deep follow-up tasks cannot overflow the stack.
+    /// questionnaire and response list them without groups. No task lies deeper than ``maximumItemNesting`` levels: a task
+    /// is a level beneath the task it is nested beneath or whose follow-up it is, and each group of its path adds one. The
+    /// lists still to check are kept in an array.
     private func validateParents() throws(IntegrityError) {
-        var lists = sections.map { (tasks: $0.tasks, isFollowUp: false) }
-        while let (tasks, isFollowUp) = lists.popLast() {
+        var lists = sections.map { (tasks: $0.tasks, isFollowUp: false, level: 0) }
+        while let (tasks, isFollowUp, level) = lists.popLast() {
             if isFollowUp, let nested = tasks.first(where: { $0.parentTaskId != nil }), let parentId = nested.parentTaskId {
                 throw .nestedFollowUpTask(taskId: nested.id, parentId: parentId)
             }
             if isFollowUp, let grouped = tasks.first(where: { !$0.groupPath.isEmpty }), let group = grouped.groupPath.first {
                 throw .groupedFollowUpTask(taskId: grouped.id, groupId: group.id)
             }
-            var reached = Set(tasks.lazy.filter { $0.parentTaskId == nil }.map(\.id))
+            // How many tasks each reached task is nested beneath.
+            var depths = Dictionary(uniqueKeysWithValues: tasks.lazy.filter { $0.parentTaskId == nil }.map { ($0.id, 0) })
             let byParent = Dictionary(grouping: tasks.filter { $0.parentTaskId != nil }) { $0.parentTaskId ?? "" }
-            var pending = Array(reached)
+            var pending = Array(depths.keys)
             while let parent = pending.popLast() {
-                for child in byParent[parent, default: []] where reached.insert(child.id).inserted {
+                let depth = (depths[parent] ?? 0) + 1
+                for child in byParent[parent, default: []] where depths[child.id] == nil {
+                    depths[child.id] = depth
                     pending.append(child.id)
                 }
             }
-            if let orphan = tasks.first(where: { !reached.contains($0.id) }), let parentId = orphan.parentTaskId {
+            if let orphan = tasks.first(where: { depths[$0.id] == nil }), let parentId = orphan.parentTaskId {
                 throw .unresolvedParent(taskId: orphan.id, parentId: parentId)
             }
-            lists.append(contentsOf: tasks.map(\.kind.followUpTasks).filter { !$0.isEmpty }.map { ($0, true) })
+            for task in tasks {
+                let taskLevel = level + task.groupPath.count + (depths[task.id] ?? 0) + 1
+                guard taskLevel <= Self.maximumItemNesting else {
+                    throw .taskNestedTooDeeply(taskId: task.id)
+                }
+                if !task.kind.followUpTasks.isEmpty {
+                    lists.append((task.kind.followUpTasks, true, taskLevel))
+                }
+            }
         }
     }
 }

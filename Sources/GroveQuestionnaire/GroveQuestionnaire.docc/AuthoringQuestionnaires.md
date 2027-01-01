@@ -316,6 +316,12 @@ content built from data — an imported FHIR resource, sections assembled at run
 ``Questionnaire/validated(metadata:sections:)``, which reports a
 ``Questionnaire/IntegrityError`` instead of trapping.
 
+Items nest at most ``Questionnaire/maximumItemNesting`` levels: each group a task is placed
+in, each task it is nested beneath and each task whose follow-up it is adds a level. A deeper
+task is reported as ``Questionnaire/IntegrityError/taskNestedTooDeeply(taskId:)``, and a
+draft whose responses nest deeper is refused with
+``QuestionnaireResponses/DraftError/nestedTooDeeply``.
+
 When the questionnaire comes from a server but the app was written against a Swift
 declaration, check the two against each other once before reading answers:
 

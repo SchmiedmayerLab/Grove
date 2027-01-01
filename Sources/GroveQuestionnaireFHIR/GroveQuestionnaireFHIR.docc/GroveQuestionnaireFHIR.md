@@ -121,7 +121,6 @@ A kind with encoding support states the FHIR item type its questions are written
 ### Conversion
 
 - ``GroveQuestionnaire/Questionnaire/init(_:clock:using:)``
-- ``GroveQuestionnaire/Questionnaire/maximumItemNesting``
 - ``GroveQuestionnaire/QuestionnaireClock/authored(_:)``
 - ``ModelsR4/Questionnaire/init(_:repositoryID:)``
 - ``ModelsR4/QuestionnaireResponse/init(_:subject:author:source:status:identifier:repositoryID:renderedIn:authored:authoredTimeZone:)``

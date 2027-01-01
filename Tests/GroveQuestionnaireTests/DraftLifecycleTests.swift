@@ -54,6 +54,33 @@ struct DraftLifecycleTests {
         #expect(resumed.responses["weight"].value == .number(72.5))
     }
 
+    /// A draft whose responses nest as deep as a questionnaire allows is restored; one level deeper is refused.
+    @Test(arguments: [GroveQuestionnaire.Questionnaire.maximumItemNesting, GroveQuestionnaire.Questionnaire.maximumItemNesting + 1])
+    func draftsNestAsDeepAsQuestionnaires(levels: Int) throws {
+        let questionnaire = makeQuestionnaire()
+        var container = QuestionnaireResponses.Responses()
+        container["q\(levels)"] = .init(value: .bool(true))
+        for level in (1..<levels).reversed() {
+            let response = QuestionnaireResponses.Response(
+                value: .choice(.init(selectedOptions: ["yes"])),
+                nestedResponses: [.choiceOption("yes"): container]
+            )
+            container = .init()
+            container["q\(level)"] = response
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses = container
+        let draft = try responses.draft()
+        if levels > GroveQuestionnaire.Questionnaire.maximumItemNesting {
+            #expect(throws: QuestionnaireResponses.DraftError.nestedTooDeeply) {
+                try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
+            }
+        } else {
+            let resumed = try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
+            #expect(resumed.responses == container)
+        }
+    }
+
     @Test
     func draftRefusesDifferentQuestionnaireVersion() throws {
         let responses = QuestionnaireResponses(questionnaire: makeQuestionnaire(version: "1.0.0"))

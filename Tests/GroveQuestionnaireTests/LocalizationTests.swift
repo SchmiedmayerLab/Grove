@@ -222,35 +222,25 @@ struct LocalizationTests {
         #expect(Self.questionnaire(language: nil).languages == ["en-GB", "es", "es-MX"])
     }
 
-    /// The languages of follow-up tasks nested a thousand levels deep are collected without recursion, also on a thread
-    /// with a small stack.
+    /// The languages of follow-up tasks nested as deep as a questionnaire allows are collected.
     @Test
-    func deepFollowUpTasksNeedNoDeepStack() throws {
+    func theDeepestFollowUpTasksAddTheirLanguages() {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
-        let depth = 1_000
-        // Releasing the tasks recurses over their depth, so the questionnaire is made and released on a thread with a large
-        // stack, which outlives the small one.
-        let (languages, conflicting) = try onThread(withStack: 8_192) {
-            var followUp = Task(id: "f\(depth)", title: Text("Deepest", translations: ["de": "Tiefste", "EN-us": "Deepest"]), kind: .boolean)
-            for index in (0..<depth).reversed() {
-                followUp = Task(id: "f\(index)", title: Text("", translations: ["es": ""]), kind: .choice(.init(
-                    options: [.init(id: "yes", title: "Yes")],
-                    allowsMultipleSelection: false,
-                    followUpTasks: [followUp]
-                )))
-            }
-            let questionnaire = GroveQuestionnaire.Questionnaire(
-                metadata: .init(id: "deep", url: nil, language: "en-US", title: "", explainer: ""),
-                sections: [.init(id: "section", tasks: [followUp])]
-            )
-            return try withExtendedLifetime(questionnaire) {
-                try onThread(withStack: 64) {
-                    (questionnaire.languages, questionnaire.conflictingTranslationLanguage)
-                }
-            }
+        let depth = GroveQuestionnaire.Questionnaire.maximumItemNesting - 1
+        var followUp = Task(id: "f\(depth)", title: Text("Deepest", translations: ["de": "Tiefste", "EN-us": "Deepest"]), kind: .boolean)
+        for index in (0..<depth).reversed() {
+            followUp = Task(id: "f\(index)", title: Text("", translations: ["es": ""]), kind: .choice(.init(
+                options: [.init(id: "yes", title: "Yes")],
+                allowsMultipleSelection: false,
+                followUpTasks: [followUp]
+            )))
         }
-        #expect(languages == ["en-US", "de", "es"])
-        #expect(conflicting == "EN-us")
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "deep", url: nil, language: "en-US", title: "", explainer: ""),
+            sections: [.init(id: "section", tasks: [followUp])]
+        )
+        #expect(questionnaire.languages == ["en-US", "de", "es"])
+        #expect(questionnaire.conflictingTranslationLanguage == "EN-us")
     }
 
     @Test

@@ -39,19 +39,22 @@ extension QuestionnaireResponses {
         case questionnaireMismatch
         /// The draft contains a response that cannot be serialized.
         case unsupportedResponseValue(taskId: String)
+        /// The draft nests responses deeper than ``Questionnaire/maximumItemNesting`` levels.
+        case nestedTooDeeply
     }
 
     /// Restores previously collected responses from a draft.
     ///
     /// - Throws: ``DraftError/questionnaireMismatch`` when the draft was taken from a
-    ///     different questionnaire or version.
+    ///     different questionnaire or version, and ``DraftError/nestedTooDeeply`` when its responses nest deeper than
+    ///     any questionnaire can.
     public convenience init(questionnaire: Questionnaire, resuming draft: Draft) throws {
         guard draft.questionnaireId == questionnaire.id,
               draft.questionnaireVersion == questionnaire.metadata.version else {
             throw DraftError.questionnaireMismatch
         }
         self.init(id: draft.responsesId, questionnaire: questionnaire)
-        self.responses = try draft.responses.restored()
+        self.responses = try draft.responses.restored(level: 1)
     }
 
     /// Takes a serializable snapshot of the current responses.
@@ -80,10 +83,14 @@ extension QuestionnaireResponses {
             }
         }
 
-        func restored() throws -> Responses {
+        /// The responses of tasks at `level`, the top level being the first.
+        func restored(level: Int) throws -> Responses {
+            guard entries.isEmpty || level <= Questionnaire.maximumItemNesting else {
+                throw DraftError.nestedTooDeeply
+            }
             var responses = Responses()
             for (taskId, encoded) in entries {
-                if let response = try encoded.restored() {
+                if let response = try encoded.restored(level: level) {
                     responses[taskId] = response
                 }
             }
@@ -141,7 +148,8 @@ extension QuestionnaireResponses {
             }
         }
 
-        func restored() throws -> Response? {
+        /// The response of a task at `level`, the top level being the first.
+        func restored(level: Int) throws -> Response? {
             let restoredValue: Response.Value
             switch value {
             case .string(let string):
@@ -170,7 +178,7 @@ extension QuestionnaireResponses {
             }
             var response = Response(value: restoredValue)
             for (optionId, nested) in nestedResponses {
-                response.nestedResponses[.choiceOption(optionId)] = try nested.restored()
+                response.nestedResponses[.choiceOption(optionId)] = try nested.restored(level: level + 1)
             }
             return response
         }

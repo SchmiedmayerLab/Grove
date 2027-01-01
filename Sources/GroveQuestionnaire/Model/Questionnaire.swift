@@ -27,6 +27,9 @@ private import GroveFoundation
 /// ### Initializers
 /// - ``init(metadata:sections:)``
 ///
+/// ### Limits
+/// - ``maximumItemNesting``
+///
 /// ### Instance Properties
 /// - ``id``
 /// - ``metadata``
@@ -41,6 +44,14 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
     // NOTE that `Questionnaire` and its related types (Section, Task, etc) currently are **intentionally** not Codable;
     // the reason being that we will potentially make significant changes to the data structures here, which would break
     // the decoding of questionnaires encoded with older versions of the package.
+
+    /// How many levels of items a questionnaire may nest, a top-level item being the first.
+    ///
+    /// Each group a task is placed in, each task it is nested beneath and each task whose follow-up it is adds a level; a
+    /// section does not. A questionnaire and its responses are read, changed and released by code that follows their
+    /// nesting, so the limit bounds the stack this needs. It also keeps every exported response readable: FHIRModels
+    /// decodes elements up to 64 steps beneath the resource, and each question beneath an answer takes four of them.
+    public static var maximumItemNesting: Int { 12 }
 
     /// Questionnaire metadata.
     public let metadata: Metadata

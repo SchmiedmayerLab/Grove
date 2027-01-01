@@ -153,6 +153,40 @@ struct InstrumentDeclarationTests {
         }
     }
 
+    /// A task may lie as deep as the nesting limit, counting the tasks it is nested beneath, the groups it is placed in and
+    /// the tasks whose follow-up it is; one level deeper is refused.
+    @Test(arguments: ["parent", "group", "follow-up"], [0, 1])
+    func tasksNestAsDeepAsTheLimit(kind: String, beyond: Int) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let levels = GroveQuestionnaire.Questionnaire.maximumItemNesting + beyond
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "deep", url: nil, title: "Deep", explainer: "")
+        let tasks: [Task] = switch kind {
+        case "parent":
+            [Task(id: "t1", title: "", kind: .boolean)]
+                + (2...levels).map { Task(id: "t\($0)", title: "", kind: .boolean, parentTaskId: "t\($0 - 1)") }
+        case "group":
+            [Task(id: "t\(levels)", title: "", kind: .boolean, groupPath: (1..<levels).map { Task.Group(id: "g\($0)") })]
+        default:
+            [
+                (1..<levels).reversed().reduce(Task(id: "t\(levels)", title: "", kind: .boolean)) { child, level in
+                    Task(id: "t\(level)", title: "", kind: .choice(.init(
+                        options: [.init(id: "yes", title: "Yes")],
+                        allowsMultipleSelection: false,
+                        followUpTasks: [child]
+                    )))
+                }
+            ]
+        }
+        let sections = [GroveQuestionnaire.Questionnaire.Section(id: "section", tasks: tasks)]
+        if beyond > 0 {
+            #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.taskNestedTooDeeply(taskId: "t\(levels)")) {
+                _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
+            }
+        } else {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
+        }
+    }
+
     /// The builders take components and nothing else, and every block has to produce one.
     /// None of these compile:
     ///
