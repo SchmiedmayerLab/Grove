@@ -1225,8 +1225,11 @@ struct EnableWhenTests {
         responses.responses["cycle-a"] = .init(value: .bool(true))
         responses.responses["cycle-b"] = .init(value: .bool(true))
         #expect(try !enabled("cycle-a", in: responses))
+        let enablement = responses.evaluateEnablement()
         for entry in cases {
             #expect(try enabled(entry.id, in: responses) == entry.enabled, "\(entry.id)")
+            let occurrence = try #require(enablement.lookup[.init(path: .init(), taskId: entry.id)])
+            #expect(enablement.states[occurrence] == .unknown, "\(entry.id)")
         }
         #expect(try disagreements(answeringEnabled: cases.map(\.id), in: responses).isEmpty)
     }

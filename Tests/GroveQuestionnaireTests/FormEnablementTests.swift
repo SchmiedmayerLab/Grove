@@ -11,6 +11,8 @@ import GroveFHIRContract
 @testable import GroveQuestionnaire
 @testable import GroveQuestionnaireFHIR
 import ModelsR4
+import Observation
+import Synchronization
 import Testing
 
 
@@ -103,6 +105,44 @@ struct FormEnablementTests {
         #expect(responses.evaluateEnablement().states == [state])
         #expect(responses.shouldEnable(task: try Self.task("target", in: responses)) == (state == .enabled))
         #expect((responses.firstUndecidedItem()?.id == "target") == (state == .unknown))
+    }
+
+    /// A boolean element with extensions and no value is no boolean, so the enablement stays unknown, as the pair rules
+    /// decide it.
+    @Test
+    func aBooleanElementWithoutValueLeavesTheEnablementUnknown() throws {
+        let absent: JSONObject = ["extension": [["url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason", "valueCode": "unknown"]]]
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("note", "string", adding: Self.expression("%qitem.required").merging(["_required": absent]) { $1 })
+        ]))
+        #expect(responses.evaluateEnablement().states == [.unknown])
+        #expect(responses.firstUndecidedItem()?.id == "note")
+    }
+
+    /// A lookup answered from the kept evaluation still lets an observer see the change of an answer, here of a question
+    /// nested beneath another, and the next lookup follows it.
+    @Test
+    func aKeptEvaluationStaysObservable() throws {
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("gate", "boolean", adding: [
+                "item": [Self.item("nested", "boolean")]
+            ]),
+            Self.item("target", "boolean", adding: Self.when("nested", "=", "answerBoolean", true))
+        ]))
+        responses.responses["gate"] = .init(value: .bool(true))
+        let target = try Self.task("target", in: responses)
+        for answer in [true, false, true] {
+            #expect(responses.shouldEnable(task: target) == !answer)
+            let changes = Mutex(0)
+            withObservationTracking {
+                _ = responses.shouldEnable(task: target)
+            } onChange: {
+                changes.withLock { $0 += 1 }
+            }
+            responses.responses["nested"] = .init(value: .bool(answer))
+            #expect(changes.withLock { $0 } == 1)
+            #expect(responses.shouldEnable(task: target) == answer)
+        }
     }
 
     /// Without an engine, an expression leaves the enablement unknown, and the item keeps the responses from being submitted.

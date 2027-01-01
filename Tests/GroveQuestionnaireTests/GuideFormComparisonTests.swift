@@ -91,6 +91,15 @@ struct GuideFormComparisonTests {
         "quantity-condition-without-system-order-is-indeterminate": .refused
     ]
 
+    /// What the form gives where it cannot hold the answers of a case as the guide states them.
+    private static let exceptionResults: [String: String] = [
+        // The second answer is not held, so the first decides alone.
+        "not-equal-equal-and-indeterminate-answers-is-false": "exception: 1 of 2 answers held",
+        // Without its comparator, the initial quantity equals the value and is ordered against it.
+        "quantity-comparator-answer-equality-is-indeterminate": "known limit: true",
+        "quantity-comparator-answer-order-is-indeterminate": "known limit: true"
+    ]
+
     /// The options of a choice that has no answer; the case names one of them.
     private static let unansweredOptions = ["a", "b"].map { ["system": "https://example.org/codes", "code": $0] }
 
@@ -130,6 +139,11 @@ struct GuideFormComparisonTests {
     }
 
     private static func resource(condition: JSONObject, operation: String, answers: [JSONObject]) throws -> ModelsR4.Questionnaire {
+        try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: data(condition: condition, operation: operation, answers: answers))
+    }
+
+    /// The JSON of the questionnaire that gates `target` on `source`.
+    private static func data(condition: JSONObject, operation: String, answers: [JSONObject]) throws -> Data {
         var gate = condition
         gate["question"] = "source"
         gate["operator"] = operation
@@ -141,7 +155,7 @@ struct GuideFormComparisonTests {
                 ["linkId": "target", "text": "Target", "type": "string", "enableWhen": [gate]]
             ]
         ]
-        return try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: resource))
+        return try JSONSerialization.data(withJSONObject: resource)
     }
 
     private static func form(condition: JSONObject, operation: String, answers: [JSONObject]) throws -> QuestionnaireResponses {
@@ -171,7 +185,12 @@ struct GuideFormComparisonTests {
         let answers = try entry["sourceAnswers"] as? [JSONObject] ?? [#require(entry["sourceAnswer"] as? JSONObject)]
         let condition = try #require(entry["conditionAnswer"] as? JSONObject)
         let operation = try #require(entry["operator"] as? String)
-        guard let resource = try? resource(condition: condition, operation: operation, answers: answers) else {
+        // Building the JSON must succeed; only FHIRModels' decoding of it may fail, with its own errors.
+        let data = try Self.data(condition: condition, operation: operation, answers: answers)
+        let resource: ModelsR4.Questionnaire
+        do {
+            resource = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: data)
+        } catch {
             return .undecodable
         }
         let responses: QuestionnaireResponses
@@ -204,9 +223,11 @@ struct GuideFormComparisonTests {
             let expected = Self.routes[id] ?? .evaluated
             let actual = try Self.route(of: entry)
             switch (expected, actual) {
-            case (.knownLimit, .knownLimit), (.exception, .exception), (.exception, .knownLimit):
-                // A known limit or exception holds as long as the form still decides the case otherwise.
+            case (.knownLimit, .knownLimit):
+                // A known limit holds as long as the form still decides the case otherwise.
                 break
+            case (.exception, _):
+                #expect(actual.description == Self.exceptionResults[id], "\(id): \(actual)")
             default:
                 #expect(actual == expected, "\(id): \(actual)")
             }

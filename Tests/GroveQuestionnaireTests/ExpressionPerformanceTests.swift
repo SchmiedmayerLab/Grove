@@ -175,7 +175,8 @@ struct ExpressionPerformanceTests {
             Self.pass(over: responses)
         }
         #expect(engine.work == afterFirstPass, "twenty more renders neither parse nor encode")
-        // The first answer is the first recalculation, which parses the calculated expressions; later ones parse nothing.
+        // The first answer is the first recalculation, which parses the calculated expressions. A later answer parses only
+        // the expressions of the items it enables for the first time.
         Self.answer("p0.q1", yes: true, in: responses)
         Self.pass(over: responses)
         let afterFirstAnswer = engine.work
@@ -185,6 +186,11 @@ struct ExpressionPerformanceTests {
         let afterSecondAnswer = engine.work
         #expect(afterSecondAnswer.parsedExpressions == afterFirstAnswer.parsedExpressions, "an answer parses nothing new")
         #expect(afterSecondAnswer.encodedStates - afterFirstAnswer.encodedStates <= 2, "the recalculation's pass and its check")
+        // Enabling the group of the second page for the first time parses the gate `%v1` of its second question, and
+        // nothing else.
+        Self.answer("p1.q1", yes: true, in: responses)
+        Self.pass(over: responses)
+        #expect(engine.work.parsedExpressions == afterSecondAnswer.parsedExpressions + 1, "an activation parses its own gate")
     }
 
     /// A render pass over the form is answered from what the engine remembers: a ProMotion frame for twelve pages on
