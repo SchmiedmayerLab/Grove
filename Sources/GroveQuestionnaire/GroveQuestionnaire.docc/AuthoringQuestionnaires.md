@@ -322,6 +322,11 @@ task is reported as ``Questionnaire/IntegrityError/taskNestedTooDeeply(taskId:)`
 draft whose responses nest deeper is refused with
 ``QuestionnaireResponses/DraftError/nestedTooDeeply``.
 
+An instructional task holds no answer. A calculated expression on one is reported as
+``Questionnaire/IntegrityError/calculatedInstructionalTask(taskId:)``, and a condition that
+asks whether one has a response as
+``Questionnaire/IntegrityError/responseOfInstructionalTask(taskId:conditionOn:)``.
+
 When the questionnaire comes from a server but the app was written against a Swift
 declaration, check the two against each other once before reading answers:
 

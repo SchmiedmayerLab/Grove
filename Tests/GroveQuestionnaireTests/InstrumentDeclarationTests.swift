@@ -154,8 +154,9 @@ struct InstrumentDeclarationTests {
     }
 
     /// A task may lie as deep as the nesting limit, counting the tasks it is nested beneath, the groups it is placed in and
-    /// the tasks whose follow-up it is; one level deeper is refused.
-    @Test(arguments: ["parent", "group", "follow-up"], [0, 1])
+    /// the tasks whose follow-up it is; one level deeper is refused. A task nested beneath another is placed inside the
+    /// groups of that task, also when it names none of them.
+    @Test(arguments: ["parent", "group", "follow-up", "parent in groups"], [0, 1])
     func tasksNestAsDeepAsTheLimit(kind: String, beyond: Int) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let levels = GroveQuestionnaire.Questionnaire.maximumItemNesting + beyond
@@ -166,6 +167,11 @@ struct InstrumentDeclarationTests {
                 + (2...levels).map { Task(id: "t\($0)", title: "", kind: .boolean, parentTaskId: "t\($0 - 1)") }
         case "group":
             [Task(id: "t\(levels)", title: "", kind: .boolean, groupPath: (1..<levels).map { Task.Group(id: "g\($0)") })]
+        case "parent in groups":
+            [
+                Task(id: "parent", title: "", kind: .boolean, groupPath: (2..<levels).map { Task.Group(id: "g\($0)") }),
+                Task(id: "t\(levels)", title: "", kind: .boolean, parentTaskId: "parent")
+            ]
         default:
             [
                 (1..<levels).reversed().reduce(Task(id: "t\(levels)", title: "", kind: .boolean)) { child, level in
@@ -185,6 +191,27 @@ struct InstrumentDeclarationTests {
         } else {
             _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
         }
+    }
+
+    /// A display holds no answer: an instructional task cannot be calculated, and no condition, also one nested in others,
+    /// asks whether it has a response.
+    @Test
+    func displaysHoldNoAnswer() throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "displays", url: nil, title: "Displays", explainer: "")
+        func validate(_ tasks: [Task]) throws {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
+        }
+        let heading = Task(id: "heading", title: "Heading", kind: .instructional(""))
+        let calculated = Task(id: "heading", title: "Heading", kind: .instructional(""), calculatedExpression: "true")
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.calculatedInstructionalTask(taskId: "heading")) {
+            try validate([calculated])
+        }
+        let gated = Task(id: "gated", title: "Gated", kind: .boolean, enabledCondition: .not(.any([.isMissingResponse(taskId: "heading"), false])))
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.responseOfInstructionalTask(taskId: "heading", conditionOn: "gated")) {
+            try validate([heading, gated])
+        }
+        try validate([heading, Task(id: "asked", title: "Asked", kind: .boolean)])
     }
 
     /// The builders take components and nothing else, and every block has to produce one.
