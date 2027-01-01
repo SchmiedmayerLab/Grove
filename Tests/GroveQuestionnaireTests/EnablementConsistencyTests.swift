@@ -523,9 +523,9 @@ struct EnablementConsistencyTests {
                 ])
             ]
         )
-        if reference == "\u{e9}" {
+        if reference.utf8.elementsEqual("\u{e9}".utf8) {
             let exported = try ModelsR4.Questionnaire(questionnaire)
-            #expect(exported.item?.last?.enableWhen?.first?.question.value?.string == "\u{e9}")
+            #expect(exported.item?.last?.enableWhen?.first?.question.value?.string.utf8.elementsEqual("\u{e9}".utf8) == true)
         } else {
             let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
             #expect(error?.errorDescription == "The condition on question '\(reference)' names option 'o1', which the question does not offer")

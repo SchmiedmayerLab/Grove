@@ -158,72 +158,76 @@ struct FormEnablementWorkTests {
         #expect(CountingConfig.calls == calls)
     }
 
-    /// An answer that a custom config changes when it is asked for its follow-up tasks, while the rules are compiled or
-    /// while the removal runs, stops the removal and is kept, and a lookup then names an undecided item.
-    @Test(arguments: [false, true])
-    func anAnswerChangedByAFollowUpListIsKept(isCompiled: Bool) {
+    /// A custom config is asked for its follow-up tasks once, when the questionnaire is checked: compiling the rules,
+    /// evaluating, removing answers and looking up an undecided item read what it gave then, so a callback that would
+    /// change the answers, remove answers or look up the enablement never runs.
+    @Test
+    func aFollowUpListIsNotAskedForAfterTheCheck() {
         let callback = FollowUpCallback()
         let responses = Self.callbackResponses(callback)
-        if isCompiled {
-            _ = responses.evaluateEnablement()
-        }
-        var changes = 0
-        let change = { (target: QuestionnaireResponses) in
-            callback.action = nil
-            changes += 1
+        #expect(callback.calls == 1)
+        var actions = 0
+        callback.target = responses
+        callback.action = { target in
+            actions += 1
             target.responses["note"] = .init(value: .string("New"))
-        }
-        callback.target = responses
-        callback.action = change
-        #expect(!responses.purgeResponsesToDisabledTasks())
-        #expect(changes == 1)
-        #expect(responses.responses["note"].value == .string("New"))
-        #expect(responses.responses["B"].value == .string("B"))
-        // The same in the lookup of the first undecided item, while the rules are compiled.
-        let lookedUp = Self.callbackResponses(callback)
-        callback.target = lookedUp
-        callback.action = change
-        #expect(lookedUp.firstUndecidedItem()?.id == "custom")
-        #expect(changes == 2)
-    }
-
-    /// A removal asked for while one runs, by a custom config asked for its follow-up tasks, does nothing.
-    @Test
-    func aRemovalDuringTheRemovalDoesNothing() {
-        let callback = FollowUpCallback()
-        let responses = Self.callbackResponses(callback)
-        _ = responses.evaluateEnablement()
-        var nested: [Bool] = []
-        callback.target = responses
-        callback.action = { target in
-            nested.append(target.purgeResponsesToDisabledTasks())
-        }
-        #expect(responses.purgeResponsesToDisabledTasks())
-        #expect(!nested.isEmpty)
-        #expect(nested.allSatisfy { !$0 })
-        #expect(callback.calls < 100)
-        #expect(responses.responses["B"].value == .none)
-    }
-
-    /// A lookup that a custom config makes while the rules are compiled is answered by none, naming the first task as
-    /// undecided, and does not compile them again.
-    @Test
-    func aLookupWhileTheRulesAreCompiledIsAnsweredByNone() {
-        let callback = FollowUpCallback()
-        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
-            .init(id: "first", title: "", kind: .boolean),
-            .init(id: "custom", title: "", kind: .custom(CallbackKind.self, config: CallbackConfig(callback: callback)))
-        ]))
-        var lookups: [String?] = []
-        callback.target = responses
-        callback.action = { target in
-            lookups.append(target.firstUndecidedItem()?.id)
+            _ = target.purgeResponsesToDisabledTasks()
+            _ = target.firstUndecidedItem()
         }
         #expect(responses.firstUndecidedItem() == nil)
-        callback.action = nil
-        #expect(!lookups.isEmpty)
-        #expect(lookups.allSatisfy { $0 == "first" })
-        #expect(callback.calls < 100)
+        #expect(responses.purgeResponsesToDisabledTasks())
+        _ = responses.evaluateEnablement()
+        #expect(actions == 0)
+        #expect(callback.calls == 1)
+        #expect(responses.responses["note"].value == .string("Old"))
+        #expect(responses.responses["B"].value == .none)
+        #expect(responses.responses["custom"].nestedResponses[.choiceOption("c")]?["played"].value == .bool(true))
+    }
+
+    /// A removal asked for while one runs, by a calculation recalculated when an answer is removed, does nothing.
+    @Test
+    func aRemovalDuringTheRemovalDoesNothing() {
+        final class RemovingEngine: QuestionnaireExpressionEngine, @unchecked Sendable {
+            var nested: [Bool] = []
+            var isArmed = false
+
+            func evaluateBoolean(
+                _ expression: String,
+                scope: Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(_ expression: String, for task: Task, in responses: QuestionnaireResponses) throws -> QuestionnaireResponses.Response.Value? {
+                if isArmed, nested.count < 100 {
+                    nested.append(responses.root.purgeResponsesToDisabledTasks())
+                }
+                return .bool(true)
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                nil
+            }
+        }
+        let engine = RemovingEngine()
+        var questionnaire = Self.questionnaire([
+            .init(id: "gate", title: "", kind: .boolean),
+            .init(id: "B", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "gate")),
+            .init(id: "total", title: "", kind: .boolean, calculatedExpression: "true")
+        ])
+        questionnaire.expressionEngine = engine
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["B"] = .init(value: .string("B"))
+        engine.isArmed = true
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(!engine.nested.isEmpty)
+        #expect(engine.nested.allSatisfy { !$0 })
+        #expect(responses.responses["B"].value == .none)
     }
 
     /// Each selected token that names no option is an answer of its own, with an occurrence of the follow-up tasks without

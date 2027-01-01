@@ -110,10 +110,8 @@ struct EnablementCache {
     var evaluation: FormEnablement?
     var observed: [QuestionnaireResponses.ResponsesPath: FormEnablement] = [:]
     var revision: QuestionnaireResponses.Revision?
-    /// Whether an evaluation, or the compilation of the rules, is being made; a lookup meanwhile is answered by none.
+    /// Whether an evaluation is being made; a lookup meanwhile is answered by none.
     var isEvaluating = false
-    /// Whether the rules are being compiled, which can ask a custom kind for its follow-up tasks.
-    var isCompiling = false
     /// Whether the answers of disabled questions are being removed; a removal asked for meanwhile does nothing.
     var isRemoving = false
     /// The id and title of the questionnaire's first task, found when the root is made, which stands for every item while an

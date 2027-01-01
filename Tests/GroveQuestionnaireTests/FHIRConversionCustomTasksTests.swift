@@ -496,7 +496,7 @@ struct FHIRConversionCustomTasksTests {
                 authoredTimeZone: questionnaireResponseTestTimeZone
             )
         }
-        if reference == "\u{e9}" {
+        if reference.utf8.elementsEqual("\u{e9}".utf8) {
             let error = #expect(throws: FHIRResponseConversionError.self) { try export() }
             #expect(error?.localizedDescription.contains("compares the answer of '\u{e9}'") == true)
         } else {

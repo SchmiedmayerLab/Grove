@@ -28,23 +28,14 @@ extension QuestionnaireResponses {
 
     /// The rules of the questionnaire, compiled once for the root.
     ///
-    /// A custom kind asked for its follow-up tasks while they are compiled may look up the enablement; every lookup then
-    /// finds an evaluation being made and is answered by none, and rules asked for again get rules with no items, which
-    /// no lookup uses.
+    /// The compilation reads the follow-up tasks the questionnaire read when it was checked, and runs no code of a custom
+    /// kind.
     var enablementRules: FormEnablementRules {
         let root = root
         if let form = root.enablementCache.form {
             return form
         }
-        guard !root.enablementCache.isCompiling else {
-            return FormEnablementRules(Questionnaire(metadata: root.questionnaire.metadata, sections: []))
-        }
-        let wasEvaluating = root.enablementCache.isEvaluating
-        root.enablementCache.isCompiling = true
-        root.enablementCache.isEvaluating = true
         let form = FormEnablementRules(root.questionnaire)
-        root.enablementCache.isCompiling = false
-        root.enablementCache.isEvaluating = wasEvaluating
         root.enablementCache.form = form
         return form
     }
@@ -204,16 +195,11 @@ extension QuestionnaireResponses {
     package func firstUndecidedItem(
         evaluatingExpressionsWith expression: ((String, String) -> EnablementExpressionResult)? = nil
     ) -> (id: String, title: Questionnaire.LocalizedText)? {
-        // While an evaluation or the compilation is being made, or if the answers changed while the rules were compiled,
-        // the first task stands for every item.
-        let revision = root.revision
+        // While an evaluation is being made, the first task stands for every item.
         guard !root.enablementCache.isEvaluating else {
             return root.enablementCache.firstTask
         }
         let form = enablementRules
-        guard root.revision == revision else {
-            return root.enablementCache.firstTask
-        }
         let enablement = if let expression { root.guardedEnablement(expression: expression) } else { keptEnablement() }
         guard let enablement else {
             return form.items.first.map { ($0.id, $0.title) }
@@ -251,7 +237,6 @@ extension QuestionnaireResponses {
     @discardableResult
     package func purgeResponsesToDisabledTasks() -> Bool {
         let root = root
-        let revision = root.revision
         guard !root.enablementCache.isEvaluating, !root.enablementCache.isRemoving else {
             return false
         }
@@ -260,10 +245,6 @@ extension QuestionnaireResponses {
             root.enablementCache.isRemoving = false
         }
         let form = root.enablementRules
-        // A custom kind asked for its follow-up tasks while the rules are compiled may change the answers.
-        guard root.revision == revision else {
-            return false
-        }
         // An expression or a calculation can read a removed answer and change what is enabled; then the answers are removed
         // one at a time.
         guard form.hasExpressions || form.hasCalculations else {
@@ -290,7 +271,6 @@ extension QuestionnaireResponses {
             guard !enablement.isBeyondLimit else {
                 return true
             }
-            // A custom kind asked for its follow-up tasks while unused containers are found may change the answers.
             let revision = root.revision
             let removals = Self.disabledAnswers(in: enablement, form: form, responses: root.responses, from: position)
                 .filter { !removed.contains($0.path) }
@@ -305,7 +285,7 @@ extension QuestionnaireResponses {
                 removed.insert(removal.path)
             }
             guard let (updated, removesContainer) = Self.removing(removal?.path, from: root.responses, of: root.questionnaire) else {
-                return root.revision == revision
+                return true
             }
             guard removal != nil || !removesOnlyContainers else {
                 return false

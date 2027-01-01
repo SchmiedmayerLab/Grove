@@ -128,7 +128,7 @@ struct DraftLifecycleTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses[key] = .init(value: .bool(true))
         let draft = try responses.draft()
-        if key == "\u{e9}" {
+        if key.utf8.elementsEqual("\u{e9}".utf8) {
             let resumed = try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
             #expect(resumed.responses["\u{e9}"].value == .bool(true))
         } else {
