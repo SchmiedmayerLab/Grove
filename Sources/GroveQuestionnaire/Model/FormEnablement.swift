@@ -25,9 +25,9 @@ private struct Tests {
 
     let form: FormEnablementRules
     let placement: EnablementPlacement
-    let storage: [QuestionnaireResponses.ResponsesPath?]
     let scopes: [QuestionnaireResponses.ResponsesPath]
-    let responses: QuestionnaireResponses.Responses
+    /// The response of each stored occurrence of a custom kind.
+    let customResponses: [Int: QuestionnaireResponses.Response.Value]
     let expression: (String, String, QuestionnaireResponses.ResponsesPath) -> EnablementExpressionResult
     /// The expressions with an empty result.
     private(set) var emptyExpressions: Set<ExpressionKey> = []
@@ -37,14 +37,12 @@ private struct Tests {
         form: FormEnablementRules,
         placement: EnablementPlacement,
         answers: FormAnswers,
-        responses: QuestionnaireResponses.Responses,
         expression: @escaping (String, String, QuestionnaireResponses.ResponsesPath) -> EnablementExpressionResult
     ) {
         self.form = form
         self.placement = placement
-        self.storage = answers.storage
         self.scopes = answers.scopes
-        self.responses = responses
+        self.customResponses = answers.customResponses
         self.expression = expression
     }
 
@@ -81,11 +79,10 @@ private struct Tests {
         case let .kindComparison(operation, value):
             try budget.spend()
             // The kind compares the answer of an enabled question; no answer equals the value.
-            guard let source, let path = storage[source], case .task(let task) = form.items[placement.occurrences[source].item],
+            guard let source, let response = customResponses[source], case .task(let task) = form.items[placement.occurrences[source].item],
                   case let .custom(questionKind, config) = task.kind.variant else {
                 return .init(operation == .notEqual)
             }
-            let response = responses[path][task.id].value
             return .init(questionKind.evaluateResponseValueComparison(for: config, response: response, operator: operation, value: value))
         case let .comparison(operation, expected):
             let values = source.map { placement.occurrences[$0].values } ?? []
@@ -154,15 +151,15 @@ struct FormEnablement {
         expression: @escaping (String, String, QuestionnaireResponses.ResponsesPath) -> EnablementExpressionResult
     ) {
         var budget = EnablementBudget()
-        var answers = FormAnswers(responses, form: form)
+        var answers = FormAnswers(form: form)
         do {
             let placement = try EnablementPlacement(
                 rules: form.rules,
                 answers: &answers,
-                root: .init(followUps: nil, flat: .init(), scope: .init()),
+                root: .init(followUps: nil, flat: .init(path: .init(), answers: responses, bytes: 0), scope: .init()),
                 budget: &budget
             )
-            var tests = Tests(form: form, placement: placement, answers: answers, responses: responses, expression: expression)
+            var tests = Tests(form: form, placement: placement, answers: answers, expression: expression)
             let evaluation = try EnablementEvaluation(
                 rules: form.rules,
                 placement: placement,
@@ -200,7 +197,6 @@ struct FormEnablement {
         beneath owner: Int,
         observing observed: QuestionnaireResponses.ResponsesPath,
         form: FormEnablementRules,
-        responses: QuestionnaireResponses.Responses,
         expression: @escaping (String, String, QuestionnaireResponses.ResponsesPath) -> EnablementExpressionResult
     ) {
         var budget = EnablementBudget()
@@ -209,16 +205,17 @@ struct FormEnablement {
                 throw EnablementLimit.steps
             }
             var answers = try FormAnswers(continuing: kept.answers, budget: &budget)
+            let container = try FormAnswers.Stored(empty: observed, budget: &budget)
             let placement = try EnablementPlacement(
                 extending: kept.placement,
                 beneath: owner,
-                in: .init(answerIndex: nil, container: .init(followUps: observed, flat: nil, scope: observed), isScope: true),
+                in: .init(answerIndex: nil, container: .init(followUps: container, flat: nil, scope: observed), isScope: true),
                 before: try Self.insertion(of: id, beneath: owner, in: kept, budget: &budget),
                 rules: form.rules,
                 answers: &answers,
                 budget: &budget
             )
-            var tests = Tests(form: form, placement: placement, answers: answers, responses: responses, expression: expression)
+            var tests = Tests(form: form, placement: placement, answers: answers, expression: expression)
             let evaluation = try EnablementEvaluation(
                 extending: kept.evaluation,
                 rules: form.rules,

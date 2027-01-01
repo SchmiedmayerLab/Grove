@@ -44,12 +44,57 @@ extension QuestionnaireResponses {
             self.storage = entries
         }
         
-        /// Returns a new  ``Responses`` instance, with all empty fields and values removed.
+        /// Returns a new  ``Responses`` instance, with all empty fields and values removed; `nil` when nothing remains.
+        ///
+        /// A response without a value goes with its nested responses, and a container that holds nothing goes as well. The
+        /// containers and responses still to visit are kept in an array, so that deep nesting cannot overflow the stack.
         func sanitized() -> Responses? {
-            let newEntries = storage.compactMapValues {
-                $0.sanitized()
+            /// A container whose responses are visited in turn, or a response whose nested containers are, with what
+            /// remains of those visited so far.
+            struct Frame {
+                /// The response's key in its container and its value; `nil` for a container.
+                let response: (key: Questionnaire.Task.ID, value: Response.Value)?
+                let entries: [(key: Questionnaire.Task.ID, value: Response)]
+                let nested: [(key: Response.NestedResponseIdentifier, value: Responses)]
+                var index = 0
+                var keptEntries: Storage = [:]
+                var keptNested: [Response.NestedResponseIdentifier: Responses] = [:]
             }
-            return newEntries.isEmpty ? nil : Responses(newEntries)
+            var stack = [Frame(response: nil, entries: Array(storage), nested: [])]
+            var result: Responses?
+            while let top = stack.indices.last {
+                if let response = stack[top].response {
+                    guard stack[top].index < stack[top].nested.count else {
+                        let sanitized = Response(value: response.value, nestedResponses: stack[top].keptNested)
+                        stack.removeLast()
+                        stack[stack.count - 1].keptEntries[response.key] = sanitized
+                        continue
+                    }
+                    let container = stack[top].nested[stack[top].index].value
+                    stack.append(Frame(response: nil, entries: Array(container.storage), nested: []))
+                } else {
+                    guard stack[top].index < stack[top].entries.count else {
+                        let kept = stack[top].keptEntries
+                        stack.removeLast()
+                        if let parent = stack.indices.last {
+                            // The container was the nested one at the parent's index.
+                            let option = stack[parent].nested[stack[parent].index].key
+                            stack[parent].keptNested[option] = kept.isEmpty ? nil : Responses(kept)
+                            stack[parent].index += 1
+                        } else {
+                            result = kept.isEmpty ? nil : Responses(kept)
+                        }
+                        continue
+                    }
+                    let (key, response) = stack[top].entries[stack[top].index]
+                    stack[top].index += 1
+                    if !response.value.isEmpty {
+                        // A response with a value has to be kept; its nested containers are visited first.
+                        stack.append(Frame(response: (key, response.value), entries: [], nested: Array(response.nestedResponses)))
+                    }
+                }
+            }
+            return result
         }
         
         /// Accesses the response for a task within the questionnaire.
@@ -253,18 +298,6 @@ extension QuestionnaireResponses {
             self.value = value
             self.nestedResponses = nestedResponses
         }
-        
-        func sanitized() -> Response? {
-            guard !value.isEmpty else {
-                // NOTE that we intentionally don't check nestedResponses here,
-                // since that is only allowed to be non-empty if value is also not empty
-                return nil
-            }
-            return Self(
-                value: value,
-                nestedResponses: nestedResponses.compactMapValues { $0.sanitized() }
-            )
-        }
     }
 }
 
@@ -335,6 +368,55 @@ extension QuestionnaireResponses {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireResponses.Responses {
+    /// The responses along a valid path: after each task the response, after each option the container.
+    private enum Step {
+        case container(QuestionnaireResponses.Responses)
+        case response(QuestionnaireResponses.Response)
+    }
+
+    /// Reads the responses along the path in a loop, so that a deep path cannot overflow the stack; an absent response is
+    /// one without a value, and an absent container is empty.
+    private func steps(along path: some Collection<QuestionnaireResponses.ResponsePathComponent>) -> [Step] {
+        var steps = [Step.container(self)]
+        for component in path {
+            switch (component, steps[steps.count - 1]) {
+            case let (.task(taskId), .container(responses)):
+                steps.append(.response(responses[taskId]))
+            case let (.choiceOption(optionId), .response(response)):
+                steps.append(.container(response.nestedResponses[.choiceOption(optionId), default: .init()]))
+            default:
+                fatalError("Invalid path \(Array(path))")
+            }
+        }
+        return steps
+    }
+
+    /// Replaces what the path leads to with `last` and writes each changed step back into the one before it, in a loop.
+    private mutating func replace(along path: some Collection<QuestionnaireResponses.ResponsePathComponent>, with last: Step) {
+        var steps = steps(along: path)
+        steps[steps.count - 1] = last
+        for component in path.reversed() {
+            // Each step is taken out before it changes, so that it is not copied.
+            let changed = steps.removeLast()
+            switch (component, steps.removeLast(), changed) {
+            case let (.task(taskId), .container(responses), .response(response)):
+                var responses = responses
+                responses[taskId] = response
+                steps.append(.container(responses))
+            case let (.choiceOption(optionId), .response(response), .container(responses)):
+                var response = response
+                response.nestedResponses[.choiceOption(optionId)] = responses
+                steps.append(.response(response))
+            default:
+                fatalError("Invalid path \(Array(path))")
+            }
+        }
+        guard case .container(let responses) = steps[0] else {
+            fatalError("Invalid path \(Array(path))")
+        }
+        self = responses
+    }
+
     /// Accesses a nested ``QuestionnaireResponses/Responses`` instance, at the specified path.
     public subscript(path: QuestionnaireResponses.ResponsesPath) -> QuestionnaireResponses.Responses {
         get { self[responsesPath: path] }
@@ -349,110 +431,29 @@ extension QuestionnaireResponses.Responses {
     
     fileprivate subscript(responsesPath path: some Collection<QuestionnaireResponses.ResponsesPath.Element>) -> QuestionnaireResponses.Responses {
         get {
-            guard let first = path.first else {
-                // we have a path that is pointing to a responses container, and the path is empty, and we already are at a resposes container.
-                return self
+            guard case .container(let responses) = steps(along: path).last else {
+                fatalError("Invalid path \(Array(path))")
             }
-            switch first {
-            case .task(let taskId):
-                return self[taskId][responsesPath: path.dropFirst()]
-            case .choiceOption:
-                fatalError("Invalid input: Cannot subscript into \(Self.self) using \(first)")
-            }
+            return responses
         }
         set {
-            guard let first = path.first else {
-                // we have a path that is pointing to a responses container, and the path is empty, and we already are at a resposes container.
-                self = newValue
-                return
-            }
-            switch first {
-            case .task(let taskId):
-                self[taskId][responsesPath: path.dropFirst()] = newValue
-            case .choiceOption:
-                fatalError("Invalid input: Cannot subscript into \(Self.self) using \(first)")
-            }
+            replace(along: path, with: .container(newValue))
         }
     }
-    
+
     fileprivate subscript(responsePath path: some Collection<QuestionnaireResponses.ResponsePath.Element>) -> QuestionnaireResponses.Response {
         get {
-            switch path.first {
-            case nil:
-                fatalError("Invalid path")
-            case .task(let taskId):
-                return self[taskId][responsePath: path.dropFirst()]
-            case .choiceOption:
-                fatalError("Invalid path")
+            guard case .response(let response) = steps(along: path).last else {
+                fatalError("Invalid path \(Array(path))")
             }
+            return response
         }
         set {
-            switch path.first {
-            case nil:
-                fatalError("Invalid path")
-            case .task(let taskId):
-                self[taskId][responsePath: path.dropFirst()] = newValue
-            case .choiceOption:
-                fatalError("Invalid path")
-            }
+            replace(along: path, with: .response(newValue))
         }
     }
 }
 
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension QuestionnaireResponses.Response {
-    fileprivate subscript(responsePath path: some Collection<QuestionnaireResponses.ResponsesPath.Element>) -> QuestionnaireResponses.Response {
-        get {
-            guard let first = path.first else {
-                return self // empty path --> identity
-            }
-            switch first {
-            case .task:
-                fatalError("Invalid input: Cannot subscript into \(Self.self) using \(first)")
-            case .choiceOption(let optionId):
-                return self.nestedResponses[.choiceOption(optionId), default: .init()][responsePath: path.dropFirst()]
-            }
-        }
-        set {
-            guard let first = path.first else {
-                self = newValue // empty path --> identity
-                return
-            }
-            switch first {
-            case .task:
-                fatalError("Invalid input: Cannot subscript into \(Self.self) using \(first)")
-            case .choiceOption(let optionId):
-                self.nestedResponses[.choiceOption(optionId), default: .init()][responsePath: path.dropFirst()] = newValue
-            }
-        }
-    }
-    
-    fileprivate subscript(responsesPath path: some Collection<QuestionnaireResponses.ResponsesPath.Element>) -> QuestionnaireResponses.Responses {
-        get {
-            guard let first = path.first else {
-                fatalError("Invalid input: Cannot subscript into \(Self.self) using empty \(QuestionnaireResponses.ResponsesPath.self)")
-            }
-            switch first {
-            case .task:
-                fatalError("Invalid input: Cannot subscript into \(Self.self) using \(first)")
-            case .choiceOption(let optionId):
-                return self.nestedResponses[.choiceOption(optionId), default: .init()][responsesPath: path.dropFirst()]
-            }
-        }
-        set {
-            guard let first = path.first else {
-                fatalError("Invalid input: Cannot subscript into \(Self.self) using empty \(QuestionnaireResponses.ResponsesPath.self)")
-            }
-            switch first {
-            case .task:
-                fatalError("Invalid input: Cannot subscript into \(Self.self) using \(first)")
-            case .choiceOption(let optionId):
-                self.nestedResponses[.choiceOption(optionId), default: .init()][responsesPath: path.dropFirst()] = newValue
-            }
-        }
-    }
-}
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireResponses.Response.Value {

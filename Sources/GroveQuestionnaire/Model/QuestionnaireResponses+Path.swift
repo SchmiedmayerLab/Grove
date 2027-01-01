@@ -6,8 +6,6 @@
 // SPDX-License-Identifier: MIT
 //
 
-import Algorithms
-
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireResponses {
@@ -49,7 +47,7 @@ extension QuestionnaireResponses {
             guard case .choiceOption(let optionId) = components.last else {
                 return nil
             }
-            return (ResponsePath(components.dropLast()), optionId)
+            return (ResponsePath(valid: Array(components.dropLast())), optionId)
         }
         
         init() {
@@ -60,13 +58,18 @@ extension QuestionnaireResponses {
             precondition(QuestionnaireResponses.validate(path: path) == .responsesContainer)
             components = Array(path)
         }
+
+        /// A path known to lead to a container, such as one path with a task and an option appended to another.
+        fileprivate init(valid components: [ResponsePathComponent]) {
+            self.components = components
+        }
         
         package func appending(taskId: Questionnaire.Task.ID) -> ResponsePath {
-            ResponsePath(chain(components, CollectionOfOne(.task(taskId))))
+            ResponsePath(valid: components + [.task(taskId)])
         }
         
         package func appending(_ other: ResponsesPath) -> ResponsesPath {
-            ResponsesPath(chain(components, other))
+            ResponsesPath(valid: components + other.components)
         }
         
         public subscript(position: Int) -> ResponsePathComponent {
@@ -91,7 +94,7 @@ extension QuestionnaireResponses {
 
         /// The container that holds the response.
         package var container: ResponsesPath {
-            ResponsesPath(components.dropLast())
+            ResponsesPath(valid: Array(components.dropLast()))
         }
         
         package init(taskId: Questionnaire.Task.ID) {
@@ -102,9 +105,14 @@ extension QuestionnaireResponses {
             precondition(QuestionnaireResponses.validate(path: path) == .singleResponse)
             components = Array(path)
         }
+
+        /// A path known to lead to a response, such as a container's path with a task appended.
+        fileprivate init(valid components: [ResponsePathComponent]) {
+            self.components = components
+        }
         
         package func appending(choiceOption optionId: Questionnaire.Task.Kind.ChoiceConfig.Option.ID) -> ResponsesPath {
-            ResponsesPath(chain(components, CollectionOfOne(.choiceOption(optionId))))
+            ResponsesPath(valid: components + [.choiceOption(optionId)])
         }
         
         public subscript(position: Int) -> ResponsePathComponent {
@@ -113,31 +121,23 @@ extension QuestionnaireResponses {
     }
     
     
+    /// What the path leads to: a task enters a container, and an option enters a response. The components are checked in a
+    /// loop, so that a deep path cannot overflow the stack.
     private static func validate(path: some Collection<ResponsePathComponent>) -> ResponsePathComponent.Kind {
-        func imp(
-            current: ResponsePathComponent.Kind,
-            rest: some Collection<ResponsePathComponent>
-        ) -> ResponsePathComponent.Kind {
-            switch (current, rest.first) {
-            case (_, .none):
-                return current
-            case (.responsesContainer, .some(.task)):
-                // we're at a responses container, and are now entering it, for some specific task
-                return imp(current: .singleResponse, rest: rest.dropFirst())
-            case (.singleResponse, .some(.choiceOption)):
-                // we're within a single response, and are now entering its nested responses, for some choice option
-                // NOTE: this only is valid if the single response is in fact a choice task, but that's not being validated here
-                // (maybe it should?)
-                return imp(current: .responsesContainer, rest: rest.dropFirst())
-            case (.responsesContainer, .some(.choiceOption)):
-                // we're in a responses container (which is a task -> Response mapping),
-                // and indexing into this with a choice option is invalid
+        var current = ResponsePathComponent.Kind.responsesContainer
+        for component in path {
+            switch (current, component) {
+            case (.responsesContainer, .task):
+                current = .singleResponse
+            case (.singleResponse, .choiceOption):
+                // Valid only if the response is one of a choice task, which is not checked here.
+                current = .responsesContainer
+            case (.responsesContainer, .choiceOption):
                 preconditionFailure("Invalid path: choiceOption can only be used within a task! (\(Array(path)))")
-            case (.singleResponse, .some(.task)):
-                // we're within a single response, and are now trying to index into its nested responses, but are doing so using a task id, which is not allowed
+            case (.singleResponse, .task):
                 preconditionFailure("Invalid path: task can only be used within a responses container! (\(Array(path)))")
             }
         }
-        return imp(current: .responsesContainer, rest: path)
+        return current
     }
 }

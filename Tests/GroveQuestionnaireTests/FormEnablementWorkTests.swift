@@ -155,6 +155,48 @@ struct FormEnablementWorkTests {
         #expect(empty.isEnablementSettled(for: played))
     }
 
+    /// Follow-up tasks of selected options nested hundreds of levels deep are read, evaluated and removed without recursion,
+    /// also on a thread with a small stack: the deepest answer is disabled and goes, with the container that held it.
+    @Test
+    func deepSelectedFollowUpsNeedNoDeepStack() throws {
+        let depth = 500
+        // The questionnaire and the answers are made and released on a thread with a large stack.
+        let (states, isBeyondLimit, removed) = try onThread(withStack: 8_192) {
+            var task = Task(id: "c\(depth)", title: "", kind: .freeText(.init()), enabledCondition: .not(.hasResponse(taskId: "c0")))
+            var response = QuestionnaireResponses.Response(value: .string("Deepest"))
+            var container = QuestionnaireResponses.Responses()
+            container["c\(depth)"] = response
+            for index in (0..<depth).reversed() {
+                task = Task(id: "c\(index)", title: "", kind: .choice(.init(
+                    options: [.init(id: "yes", title: "Yes")],
+                    allowsMultipleSelection: false,
+                    followUpTasks: [task]
+                )))
+                response = .init(value: .choice(.init(selectedOptions: ["yes"])), nestedResponses: [.choiceOption("yes"): container])
+                container = .init()
+                container["c\(index)"] = response
+            }
+            let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([task]))
+            responses.responses = container
+            nonisolated(unsafe) let shared = responses
+            let (states, isBeyondLimit) = try onThread(withStack: 128) {
+                let evaluation = shared.evaluateEnablement()
+                shared.purgeResponsesToDisabledTasks()
+                return (evaluation.states, evaluation.isBeyondLimit)
+            }
+            var path = QuestionnaireResponses.ResponsesPath()
+            for index in 0..<(depth - 1) {
+                path = path.appending(taskId: "c\(index)").appending(choiceOption: "yes")
+            }
+            return (states, isBeyondLimit, responses.responses[path.appending(taskId: "c\(depth - 1)")].nestedResponses.isEmpty)
+        }
+        #expect(!isBeyondLimit)
+        #expect(states.count == depth + 1)
+        #expect(states.dropLast().allSatisfy { $0 == .enabled })
+        #expect(states.last == .disabled)
+        #expect(removed)
+    }
+
     /// Past the limit, every item is unknown and the responses cannot be submitted.
     @Test
     func beyondTheLimitEveryItemIsUnknown() throws {

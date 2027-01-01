@@ -94,7 +94,6 @@ extension QuestionnaireResponses {
                 beneath: observed.owner.occurrence,
                 observing: observed.path,
                 form: enablementRules,
-                responses: root.responses,
                 expression: root.expression(nil)
             )
         } else {
@@ -127,8 +126,8 @@ extension QuestionnaireResponses {
             return (enablement, occurrence)
         }
         let path = pathFromRoot
-        guard !enablement.isBeyondLimit, path.count >= 2, case .choiceOption = path[path.count - 1],
-              case .task(let ownerId) = path[path.count - 2], let owner = enablement.lookup[.init(path: Self.prefix(of: path), taskId: ownerId)],
+        guard !enablement.isBeyondLimit, let container = path.container, case .task(let ownerId)? = container.response.last,
+              let owner = enablement.lookup[.init(path: container.response.container, taskId: ownerId)],
               case .task(let ownerTask) = enablementRules.items[enablement.items[owner]], case .custom = ownerTask.kind.variant else {
             return (enablement, nil)
         }
@@ -282,19 +281,6 @@ extension QuestionnaireResponses {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireResponses {
-    /// The path without its last task and option.
-    private static func prefix(of path: ResponsesPath) -> ResponsesPath {
-        var prefix = ResponsesPath()
-        var index = path.startIndex
-        while index + 2 < path.endIndex {
-            if case .task(let taskId) = path[index], case .choiceOption(let optionId) = path[index + 1] {
-                prefix = prefix.appending(taskId: taskId).appending(choiceOption: optionId)
-            }
-            index += 2
-        }
-        return prefix
-    }
-
     /// The stored answers of the disabled tasks from the occurrence `position` on, in document order.
     private static func disabledAnswers(
         in enablement: FormEnablement,
