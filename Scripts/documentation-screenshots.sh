@@ -196,8 +196,12 @@ prepare_simulator() {
   xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true >/dev/null 2>&1 || true
   xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences KeyboardCheckSpelling -bool false >/dev/null 2>&1 || true
   # The pictures show English (US), with its 12-hour clock; the app and the walk read the locale when they launch.
-  xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array en >/dev/null 2>&1 || true
-  xcrun simctl spawn "$udid" defaults write -g AppleLocale en_US >/dev/null 2>&1 || true
+  # A kept simulator can carry the 24-Hour Time setting, which overrides the locale's clock.
+  xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array en || fail "$udid: could not set the language."
+  xcrun simctl spawn "$udid" defaults write -g AppleLocale en_US || fail "$udid: could not set the locale."
+  for key in AppleICUForce24HourTime AppleICUForce12HourTime; do
+    xcrun simctl spawn "$udid" defaults delete -g $key >/dev/null 2>&1 || true
+  done
   xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 --operatorName ''
 }
 
