@@ -195,6 +195,9 @@ prepare_simulator() {
   # its spell check would underline a typed address in red.
   xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true >/dev/null 2>&1 || true
   xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences KeyboardCheckSpelling -bool false >/dev/null 2>&1 || true
+  # The pictures show English (US), with its 12-hour clock; the app and the walk read the locale when they launch.
+  xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array en >/dev/null 2>&1 || true
+  xcrun simctl spawn "$udid" defaults write -g AppleLocale en_US >/dev/null 2>&1 || true
   xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 --operatorName ''
 }
 
