@@ -390,28 +390,55 @@ struct EnablementConsistencyTests {
         }
     }
 
+    /// Beyond 500,000 steps the evaluation stops with the step limit, well before the occurrence limit: the public API
+    /// throws, and the pair rules report the response as undecidable.
+    @Test
+    func theStepLimitStopsTheEvaluation() throws {
+        let child = Self.item("child", "string", adding: ["enableWhen": [Self.equals("pick", "answerInteger", -1)]])
+        let items = [Self.item("pick", "integer", adding: ["repeats": true, "item": [child]])]
+        func answers(_ count: Int) -> [JSONObject] {
+            [["linkId": "pick", "answer": (0..<count).map { ["valueInteger": $0] }]]
+        }
+        #expect(try Self.evaluate(items, answers: answers(5_000)).occurrences.count == 5_001)
+        #expect(throws: QuestionnaireEnablement.EvaluationError.tooManyOccurrences) {
+            try Self.evaluate(items, answers: answers(40_000))
+        }
+        let issues = try Self.issues(items, answers: answers(40_000))
+        #expect(issues.contains { $0.code == .enableWhenEvaluation && $0.path == "QuestionnaireResponse.item" })
+        let rules = PairEnableWhenRules(definitions: items)
+        let placed = PairOccurrences(rules: rules.compiled, layout: PairLayout(rules), response: answers(40_000), expression: nil)
+        #expect(placed.limit == .steps)
+    }
+
     /// An item with many conditions beneath a repeating question has them once per answer. The evaluation reports each of
-    /// them, so it refuses too many; the pair rules only need the outcome and check the response.
+    /// them, so it refuses more than 100,000; the pair rules only need the outcome. The budget of steps is raised here, so
+    /// that the limit of condition results is the one reached.
     @Test
     func tooManyConditionsAreNotReported() throws {
         let conditions = Array(repeating: ["question": "consent", "operator": "=", "answerBoolean": true] as JSONObject, count: 1001)
         let options = (0..<100).map { ["valueString": "o\($0)"] as JSONObject }
         let detail = Self.item("detail", "string", adding: ["enableWhen": conditions, "enableBehavior": "all"])
-        let items = [
+        let rules = PairEnableWhenRules(definitions: [
             Self.item("consent", "boolean"),
             Self.item("pick", "choice", adding: ["repeats": true, "answerOption": options, "item": [detail]])
-        ]
-        func answers(_ count: Int) -> [JSONObject] {
-            [
-                ["linkId": "consent", "answer": [["valueBoolean": true]]],
-                ["linkId": "pick", "answer": Array(options.prefix(count))]
-            ]
+        ])
+        func occurrences(_ count: Int, reportsConditions: Bool) -> PairOccurrences {
+            PairOccurrences(
+                rules: rules.compiled,
+                layout: PairLayout(rules),
+                response: [
+                    ["linkId": "consent", "answer": [["valueBoolean": true]]],
+                    ["linkId": "pick", "answer": Array(options.prefix(count))]
+                ],
+                budget: .init(steps: 10_000_000),
+                reportsConditions: reportsConditions,
+                expression: nil
+            )
         }
-        #expect(try Self.evaluate(items, answers: answers(99)).occurrences.count == 101)
-        #expect(throws: QuestionnaireEnablement.EvaluationError.tooManyOccurrences) {
-            try Self.evaluate(items, answers: answers(100))
-        }
-        #expect(try !Self.issues(items, answers: answers(100)).contains { [.enableWhenEvaluation, .itemDisabled].contains($0.code) })
+        #expect(occurrences(99, reportsConditions: true).occurrences.count == 101)
+        #expect(!occurrences(99, reportsConditions: true).isTruncated)
+        #expect(occurrences(100, reportsConditions: true).limit == .conditionResults)
+        #expect(!occurrences(100, reportsConditions: false).isTruncated)
     }
 
     /// Placing ends at the limit: neither the answers and items after it nor any constraint is looked at.

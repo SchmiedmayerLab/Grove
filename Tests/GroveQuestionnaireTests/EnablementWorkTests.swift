@@ -52,19 +52,19 @@ struct EnablementWorkTests {
             return (definitions, response)
         },
         // A child beneath each of many answers compares all of them with a value none has.
-        WorstCase(testDescription: "long answer lists", size: 20_000) { size in
+        WorstCase(testDescription: "long answer lists", size: 8_000) { size in
             let child = item("child", "string", adding: ["enableWhen": [["question": "pick", "operator": "!=", "answerInteger": -1]]])
             let pick = item("pick", "integer", adding: ["repeats": true, "item": [child]])
             return ([pick], [["linkId": "pick", "answer": (0..<size).map { ["valueInteger": $0] }]])
         },
         // A child beneath each of a thousand answers has many conditions on the same question.
-        WorstCase(testDescription: "many conditions on one source", size: 50) { size in
+        WorstCase(testDescription: "many conditions on one source", size: 20) { size in
             let child = item("child", "string", adding: ["enableWhen": Array(repeating: exists("pick"), count: size), "enableBehavior": "all"])
             let pick = item("pick", "integer", adding: ["repeats": true, "item": [child]])
             return ([pick], [["linkId": "pick", "answer": (0..<1_000).map { ["valueInteger": $0] }]])
         },
         // Long texts that differ only in their last character, compared by many conditions.
-        WorstCase(testDescription: "long texts", size: 2_000) { size in
+        WorstCase(testDescription: "long texts", size: 1_000) { size in
             let prefix = String(repeating: "a", count: size)
             let equal: JSONObject = ["question": "text", "operator": "=", "answerString": prefix + "y"]
             let other = item("other", "string", adding: ["enableWhen": Array(repeating: equal, count: 50), "enableBehavior": "any"])

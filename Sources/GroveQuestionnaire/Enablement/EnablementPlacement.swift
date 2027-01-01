@@ -22,6 +22,9 @@ package struct EnablementBudget: Sendable {
     /// A form a participant fills in stays far below it. A small response to a large form can exceed it, since an item
     /// occurs once beneath each repetition or answer that encloses it.
     package static let maximumOccurrences = 100_000
+    /// The most steps, about half a second of processor time in an optimized build, where a step took at most 1.1 µs;
+    /// a realistic form takes a few hundred. In practice it also bounds the occurrences, which cost several steps each.
+    package static let maximumSteps = 500_000
 
     private var occurrences: Int
     private var steps: Int
@@ -33,7 +36,7 @@ package struct EnablementBudget: Sendable {
         initialSteps - steps
     }
 
-    package init(occurrences: Int = Self.maximumOccurrences, steps: Int = 10_000_000) {
+    package init(occurrences: Int = Self.maximumOccurrences, steps: Int = Self.maximumSteps) {
         self.occurrences = occurrences
         self.steps = steps
         self.initialSteps = steps
