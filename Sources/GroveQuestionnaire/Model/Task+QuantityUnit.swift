@@ -29,11 +29,15 @@ package struct RecordedQuantityUnit: Hashable, Sendable {
 extension Questionnaire.Task.Kind.NumericTaskConfig {
     /// The unit an answer is recorded in: the unit option with `chosenCode`, or the question's fixed unit.
     package func recordedUnit(ofAnswerIn chosenCode: String?) -> RecordedQuantityUnit {
+        recordedUnit(ofAnswerIn: chosenCode, option: chosenCode.flatMap { code in unitOptions.first { $0.code == code } })
+    }
+
+    /// The unit an answer is recorded in, with `option`, the first unit option whose code is `chosenCode`.
+    package func recordedUnit(ofAnswerIn chosenCode: String?, option: UnitOption?) -> RecordedQuantityUnit {
         let fixedText = unit.base.isEmpty ? nil : unit.base
         guard let chosenCode else {
             return RecordedQuantityUnit(system: unitSystem, code: unitCode, text: fixedText ?? unitCode)
         }
-        let option = unitOptions.first { $0.code == chosenCode }
         return RecordedQuantityUnit(
             system: option?.system ?? unitSystem,
             code: chosenCode,
@@ -43,7 +47,12 @@ extension Questionnaire.Task.Kind.NumericTaskConfig {
 
     /// The unit a condition value is recorded in; a code without a system takes the system the question gives it.
     package func recordedUnit(ofConditionWith system: URL?, code: String?, text: String?) -> RecordedQuantityUnit {
-        let system = system ?? code.flatMap { code in unitOptions.first { $0.code == code }?.system ?? unitSystem }
+        recordedUnit(ofConditionWith: system, code: code, text: text, option: code.flatMap { code in unitOptions.first { $0.code == code } })
+    }
+
+    /// The unit a condition value is recorded in, with `option`, the first unit option whose code is `code`.
+    package func recordedUnit(ofConditionWith system: URL?, code: String?, text: String?, option: UnitOption?) -> RecordedQuantityUnit {
+        let system = system ?? code.flatMap { _ in option?.system ?? unitSystem }
         return RecordedQuantityUnit(system: system, code: code, text: text)
     }
 }

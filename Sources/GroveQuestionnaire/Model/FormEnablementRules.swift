@@ -34,6 +34,8 @@ private struct FormRulesBuilder {
     private(set) var hasExpressions = false
     /// The compiled options of each choice, by its item.
     private(set) var choices: [Int: FormChoiceOptions] = [:]
+    /// The first unit option with each code, by the item of its quantity question.
+    private(set) var units: [Int: [String: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]] = [:]
     private var parents: [Int?] = []
     private var conditions: [Questionnaire.Condition] = []
     /// The first task with each id, by its exact characters.
@@ -69,8 +71,13 @@ private struct FormRulesBuilder {
                     if self.tasks[ExactText(task.id)] == nil {
                         self.tasks[ExactText(task.id)] = index
                     }
-                    if case .choice(let config) = task.kind.variant {
+                    switch task.kind.variant {
+                    case .choice(let config):
                         choices[index] = FormChoiceOptions(config)
+                    case .numeric(let config) where !config.unitOptions.isEmpty:
+                        units[index] = Dictionary(config.unitOptions.map { ($0.code, $0) }) { first, _ in first }
+                    default:
+                        break
                     }
                     // Taken last to first: the follow-up tasks, the nested tasks, then the siblings that remain.
                     pending.append(.siblings(siblings.dropFirst(), depth: depth, place, byParent: byParent))
@@ -184,7 +191,7 @@ private struct FormRulesBuilder {
             return test(.kindComparison(operation, value), question, isNegated)
         }
         let operation = EnablementOperator(operation)
-        guard let expected = EnablementValue(value, comparedWithAnswersOf: task, options: choices[question]),
+        guard let expected = EnablementValue(value, comparedWithAnswersOf: task, options: choices[question], units: units[question] ?? [:]),
               expected.hasOrder || !operation.isOrdered else {
             return .unknown
         }
@@ -251,6 +258,8 @@ struct FormEnablementRules {
     let tests: [(test: Test, isNegated: Bool)]
     /// The compiled options of each choice, by its item.
     let choices: [Int: FormChoiceOptions]
+    /// The first unit option with each code, by the item of its quantity question.
+    let units: [Int: [String: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]]
     let hasExpressions: Bool
 
     init(_ questionnaire: Questionnaire) {
@@ -264,6 +273,7 @@ struct FormEnablementRules {
         isFollowUp = builder.isFollowUp
         tests = builder.tests
         choices = builder.choices
+        units = builder.units
         hasExpressions = builder.hasExpressions
     }
 }

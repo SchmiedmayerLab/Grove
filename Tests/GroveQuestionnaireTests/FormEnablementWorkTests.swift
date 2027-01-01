@@ -36,45 +36,24 @@ struct FormEnablementWorkTests {
         (0..<count).map { .init(id: "o\($0)", title: "Option", answerValue: .integer($0 + 1)) }
     }
 
-    /// Evaluates the answers `repetitions` times, with the rules compiled before, and returns the processor time.
-    private static func evaluationTime(of responses: QuestionnaireResponses, repetitions: Int) throws -> (steps: Int, time: Swift.Duration) {
-        _ = responses.enablementRules
-        var steps = 0
-        let time = try ExpressionPerformanceTests.processorTime {
-            for _ in 0..<repetitions {
-                steps += responses.evaluateEnablement().spentSteps
-            }
-        }
-        return (steps, time)
-    }
-
-    /// A choice with a great many options and one selected reads only that one: the time stays within the budget of its
-    /// steps, eight ProMotion frames for each 10,000.
-    @Test
-    func aSparseSelectionReadsOnlyTheSelectedOptions() throws {
+    /// The responses that select the last of `count` options of a choice with a follow-up task.
+    private static func sparseSelection(of count: Int) -> QuestionnaireResponses {
         let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
             .init(id: "pick", title: "", kind: .choice(.init(
-                options: Self.options(200_000),
+                options: Self.options(count),
                 allowsMultipleSelection: true,
                 followUpTasks: [.init(id: "detail", title: "", kind: .boolean)]
             ))),
             .init(id: "picked", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
-                taskId: "pick", operator: .equal, value: .SCMCOption(id: "o199999")
+                taskId: "pick", operator: .equal, value: .SCMCOption(id: "o\(count - 1)")
             ))
         ]))
-        responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: ["o199999"])))
-        let evaluation = responses.evaluateEnablement()
-        #expect(!evaluation.isBeyondLimit)
-        #expect(evaluation.states == [.enabled, .enabled, .enabled])
-        let (steps, time) = try Self.evaluationTime(of: responses, repetitions: 200)
-        let budget = ExpressionPerformanceTests.frame * 8 * steps / 10_000
-        #expect(time < budget, "\(steps) steps took \(time)")
+        responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: ["o\(count - 1)"])))
+        return responses
     }
 
-    /// The containers a custom kind stores are paid for before they are read and put in order, so too many of them end the
-    /// evaluation at once.
-    @Test
-    func theContainersOfACustomKindArePaidForBeforeTheyAreRead() throws {
+    /// The responses of a custom kind that stores `count` containers.
+    private static func containers(_ count: Int) -> QuestionnaireResponses {
         let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
             .init(id: "custom", title: "", kind: .custom(ContainersKind.self, config: Config(followUpTasks: [
                 .init(id: "played", title: "", kind: .boolean)
@@ -83,17 +62,69 @@ struct FormEnablementWorkTests {
         var response = QuestionnaireResponses.Response(value: .string("entries"))
         var container = QuestionnaireResponses.Responses()
         container["played"] = .init(value: .bool(true))
-        for index in 0..<100_000 {
+        for index in 0..<count {
             response.nestedResponses[.choiceOption("c\(index)")] = container
         }
         responses.responses["custom"] = response
-        #expect(responses.evaluateEnablement().isBeyondLimit)
-        let time = try ExpressionPerformanceTests.processorTime {
-            for _ in 0..<20 {
-                _ = responses.evaluateEnablement()
+        return responses
+    }
+
+    /// A choice with a great many options and one selected reads only that one: the evaluation takes as many steps as with
+    /// a hundred times fewer options.
+    @Test
+    func aSparseSelectionReadsOnlyTheSelectedOptions() {
+        let few = Self.sparseSelection(of: 2_000).evaluateEnablement()
+        let many = Self.sparseSelection(of: 200_000).evaluateEnablement()
+        #expect(!many.isBeyondLimit)
+        #expect(many.states == [.enabled, .enabled, .enabled])
+        #expect(many.spentSteps == few.spentSteps)
+    }
+
+    /// The containers a custom kind stores are paid for before they are read and put in order, so too many of them end the
+    /// evaluation at once: twice as many containers take no further step.
+    @Test
+    func theContainersOfACustomKindArePaidForBeforeTheyAreRead() {
+        let evaluation = Self.containers(100_000).evaluateEnablement()
+        let twice = Self.containers(200_000).evaluateEnablement()
+        #expect(evaluation.isBeyondLimit)
+        #expect(twice.isBeyondLimit)
+        #expect(evaluation.spentSteps < 100)
+        #expect(twice.spentSteps == evaluation.spentSteps)
+    }
+
+    /// A quantity answer finds its unit option by its code, also among a great many: the last of them gives the system the
+    /// condition states.
+    @Test
+    func aQuantityFindsItsUnitAmongManyOptions() {
+        let system = URL(string: "http://unitsofmeasure.org")
+        let units = (0..<100_000).map { Task.Kind.NumericTaskConfig.UnitOption(display: "Unit", system: $0 == 99_999 ? system : nil, code: "u\($0)") }
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            .init(id: "amount", title: "", kind: .numeric(.init(inputMode: .numberPad(.decimal), valueKind: .quantity, unitOptions: units))),
+            .init(id: "target", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                taskId: "amount", operator: .equal, value: .quantity(value: 2, system: system, code: "u99999")
+            ))
+        ]))
+        responses.responses["amount"] = .init(value: .quantity(2, unitCode: "u99999"))
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled])
+    }
+
+    /// Putting the containers of a custom kind in order compares their ids, so each 64 bytes of an id is paid for.
+    @Test
+    func longContainerIdsArePaidFor() {
+        let prefix = String(repeating: "c", count: 64_000)
+        func steps(_ prefix: String) -> Int {
+            let responses = Self.containers(0)
+            var response = QuestionnaireResponses.Response(value: .string("entries"))
+            var container = QuestionnaireResponses.Responses()
+            container["played"] = .init(value: .bool(true))
+            for id in ["a", "b"] {
+                response.nestedResponses[.choiceOption(prefix + id)] = container
             }
+            responses.responses["custom"] = response
+            return responses.evaluateEnablement().spentSteps
         }
-        #expect(time < ExpressionPerformanceTests.frame * 8, "20 evaluations took \(time)")
+        // Each id is charged as often as the reading of two containers, three times.
+        #expect(steps(prefix) - steps("") == 2 * 1_000 * 3)
     }
 
     /// Past the limit, every item is unknown and the responses cannot be submitted.

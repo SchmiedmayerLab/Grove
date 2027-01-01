@@ -78,7 +78,7 @@ struct FormAnswers: EnablementAnswers {
         lookup[Key(path: path, taskId: task.id)] = storage.count - 1
         let response = responses[path][task.id]
         let (selected, options) = try read(response, of: task, item: item, at: path, budget: &budget)
-        let values = EnablementValue.answers(of: response.value, for: task, selected: selected)
+        let values = EnablementValue.answers(of: response.value, for: task, selected: selected, units: form.units[item] ?? [:])
         let isAnswered = if case .instructional = task.kind.variant { true } else { response.value != .none }
         var containers: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID?] = options
         if case .custom = task.kind.variant {
@@ -145,6 +145,10 @@ struct FormAnswers: EnablementAnswers {
                 case .choiceOption(let optionId): optionId
                 }
             }
+            // Putting the ids in order compares their text: each id takes part in as many comparisons as reading the
+            // containers is charged for, each 64 bytes of it a step.
+            let textSteps = ids.reduce(0) { $0 + $1.utf8.count / 64 }
+            try budget.spend(steps: textSteps * (Int.bitWidth - ids.count.leadingZeroBitCount + 1))
             if let observed, observed.count == path.count + 2, observed.starts(with: path),
                observed[path.count] == .task(task.id), case .choiceOption(let id) = observed[path.count + 1], !ids.contains(id) {
                 ids.append(id)
@@ -153,7 +157,11 @@ struct FormAnswers: EnablementAnswers {
         case .fileAttachment:
             try budget.spend(steps: (response.value.attachmentsValue?.count ?? 0) + 1)
             return ([], [])
-        case .instructional, .boolean, .freeText, .dateTime, .numeric:
+        case .numeric:
+            // A unit is looked up by its code.
+            try budget.spend(steps: 1 + (response.value.quantityValue?.unitCode.utf8.count ?? 0) / 64)
+            return ([], [])
+        case .instructional, .boolean, .freeText, .dateTime:
             try budget.spend()
             return ([], [])
         }

@@ -77,11 +77,14 @@ extension EnablementValue {
     /// with text if it takes free text. An option named by ``Questionnaire/Condition/Value/SCMCOption(id:)`` stands for its
     /// value, and naming no option leaves the comparison without a value. A custom kind compares its own.
     ///
-    /// - parameter options: The compiled options of a choice.
+    /// - parameters:
+    ///   - options: The compiled options of a choice.
+    ///   - units: The first unit option with each code, of a quantity question.
     init?( // swiftlint:disable:this cyclomatic_complexity
         _ value: Questionnaire.Condition.Value,
         comparedWithAnswersOf task: Questionnaire.Task,
-        options: FormChoiceOptions?
+        options: FormChoiceOptions?,
+        units: [String: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]
     ) {
         switch (task.kind.variant, value) {
         case let (.boolean, .bool(value)):
@@ -103,7 +106,8 @@ extension EnablementValue {
         case let (.numeric(config), .decimal(value)) where config.valueKind != .quantity:
             self = .number(value)
         case let (.numeric(config), .quantity(value, system, code, text)) where config.valueKind == .quantity:
-            self = .quantity(.init(value, unit: config.recordedUnit(ofConditionWith: system, code: code, text: text)))
+            let unit = config.recordedUnit(ofConditionWith: system, code: code, text: text, option: code.flatMap { units[$0] })
+            self = .quantity(.init(value, unit: unit))
         case let (.dateTime(config), .temporal(value)):
             self.init(value, ofKind: config.style.temporalKind)
         default:
@@ -167,11 +171,12 @@ extension EnablementValue {
     ///
     /// A choice states the values of its selected options, `selected`, in the order of the options, then its free text. A
     /// display and a question whose answers no condition compares have one such answer while they have a response, so that
-    /// it exists.
+    /// it exists. A quantity finds the unit option of its unit in `units`, the first unit option with each code.
     static func answers( // swiftlint:disable:this cyclomatic_complexity
         of response: QuestionnaireResponses.Response.Value,
         for task: Questionnaire.Task,
-        selected: [Self]
+        selected: [Self],
+        units: [String: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]
     ) -> [Self] {
         let answers: [Self]? // swiftlint:disable:this discouraged_optional_collection
         switch task.kind.variant {
@@ -187,7 +192,8 @@ extension EnablementValue {
                     return [.number(number)]
                 }
                 // A unit the participant chose (unitOption) takes precedence over the fixed unit.
-                return [.quantity(.init(number, unit: config.recordedUnit(ofAnswerIn: response.quantityValue?.unitCode)))]
+                let code = response.quantityValue?.unitCode
+                return [.quantity(.init(number, unit: config.recordedUnit(ofAnswerIn: code, option: code.flatMap { units[$0] })))]
             }
         case .choice:
             guard case .choice(let choice) = response else {
