@@ -331,7 +331,14 @@ struct FHIRChoiceFeatureTests {
         let system = try #require(URL(string: "urn:s"))
         func questionnaire(_ options: [Option]) -> GroveQuestionnaire.Questionnaire {
             GroveQuestionnaire.Questionnaire(
-                metadata: .init(id: "collision", url: nil, title: "Collision", explainer: ""),
+                metadata: .init(
+                    id: "https://example.org/fhir/Questionnaire/collision",
+                    url: URL(string: "https://example.org/fhir/Questionnaire/collision"),
+                    version: "1.0.0",
+                    language: "en-US",
+                    title: "Collision",
+                    explainer: ""
+                ),
                 sections: [
                     .init(id: "section", tasks: [
                         .init(id: "c1", title: "Pick", kind: .choice(.init(options: options, allowsMultipleSelection: false)))
