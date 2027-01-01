@@ -76,7 +76,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         closePopover()
         turn(questionnaire.question("moment").datePicker, toHour: "7", minute: "30")
         closePopover()
-        XCTAssert(waitUntil(timeout: 10) { self.answer(of: "moment").contains("7:30") })
+        XCTAssert(waitUntil(timeout: 10) { self.isAnswer(of: "moment", morningTime: "7:30") })
         let calendar = questionnaire.question("day-and-moment").datePicker
         // The calendar keeps its time behind a button; tapping it brings the wheels out.
         let time = calendar.buttons.matching(NSPredicate(format: "label CONTAINS ':'")).firstMatch
@@ -84,7 +84,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         time.tap()
         turn(calendar, toHour: "7", minute: "45")
         closePopover()
-        XCTAssert(waitUntil(timeout: 10) { self.answer(of: "day-and-moment").contains("7:45") })
+        XCTAssert(waitUntil(timeout: 10) { self.isAnswer(of: "day-and-moment", morningTime: "7:45") })
         sleep(1)
         capture("DatesAndTimes")
         questionnaire.tapPrimaryAction { questionnaire.question("rating").isAsked }
@@ -149,17 +149,20 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
     @MainActor
     private func turn(_ picker: XCUIElement, toHour hour: String, minute: String) {
         let wheels = picker.pickerWheels
-        XCTAssert(wheels.firstMatch.waitForExistence(timeout: 10))
-        XCTAssertEqual(wheels.count, 3, "The walk needs a 12-hour clock, with a wheel for AM or PM.")
-        for (index, value) in [hour, minute, "AM"].enumerated() where index < wheels.count {
+        guard waitUntil(timeout: 10, { wheels.count == 3 }) else {
+            XCTFail("The walk needs a 12-hour clock, with a wheel for the hour, the minute and AM or PM.")
+            return
+        }
+        for (index, value) in [hour, minute, "AM"].enumerated() {
             wheels.element(boundBy: index).adjust(toPickerWheelValue: value)
         }
     }
 
-    /// The answer a date or time question's pill shows.
+    /// Whether a date or time question's pill shows `time` in the morning; a pill that is gone for a moment shows nothing.
     @MainActor
-    private func answer(of linkId: String) -> String {
-        questionnaire.question(linkId).element.buttons.firstMatch.value as? String ?? ""
+    private func isAnswer(of linkId: String, morningTime time: String) -> Bool {
+        let pill = (try? questionnaire.question(linkId).element.buttons.firstMatch.snapshot())?.value as? String ?? ""
+        return pill.contains(time) && pill.contains("AM")
     }
 
     /// Announces a state worth a picture; `Scripts/documentation-screenshots.sh` shoots the simulator on this line.
