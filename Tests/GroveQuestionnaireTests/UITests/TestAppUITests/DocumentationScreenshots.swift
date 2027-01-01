@@ -15,6 +15,11 @@ import XCTestExtensions
 
 /// Walks the Heart Check-In, the Sleep Check-In and the question kinds to the states the documentation shows; run through `Scripts/documentation-screenshots.sh`.
 final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
+    /// The name of the morning in the simulator's locale, such as `AM` in English (US) and `am` in English (Australia).
+    private static var morning: String {
+        DateFormatter().amSymbol
+    }
+
     override func setUpWithError() throws {
         // The walk needs the app the script launched and the states it prepared; a plain test run skips it.
         try XCTSkipUnless(
@@ -151,7 +156,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
     ///
     /// The documentation shows a 12-hour clock, as English (US) has: a wheel for the hour, the minute and AM or PM.
     /// The app is launched with the 24-hour setting turned off and keeps the simulator's locale, which the test runner
-    /// formats numbers in as well; a locale whose clock has 24 hours fails the walk.
+    /// formats numbers and names the morning in as well; a locale whose clock has 24 hours fails the walk.
     @MainActor
     private func turn(_ picker: XCUIElement, toHour hour: String, minute: String) {
         let wheels = picker.pickerWheels
@@ -159,7 +164,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
             XCTFail("The walk needs a 12-hour clock, with a wheel for the hour, the minute and AM or PM.")
             return
         }
-        for (index, value) in [hour, minute, "AM"].enumerated() {
+        for (index, value) in [hour, minute, Self.morning].enumerated() {
             wheels.element(boundBy: index).adjust(toPickerWheelValue: value)
         }
     }
@@ -168,7 +173,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
     @MainActor
     private func isAnswer(of linkId: String, morningTime time: String) -> Bool {
         let pill = (try? questionnaire.question(linkId).element.buttons.firstMatch.snapshot())?.value as? String ?? ""
-        return pill.contains(time) && pill.contains("AM")
+        return pill.contains(time) && pill.contains(Self.morning)
     }
 
     /// Announces a state worth a picture; `Scripts/documentation-screenshots.sh` shoots the simulator on this line.
