@@ -28,12 +28,32 @@ struct FHIRExportContext {
     /// Every task in the questionnaire, follow-ups included, keyed by its id.
     private let tasksById: [GroveQuestionnaire.Questionnaire.Task.ID: GroveQuestionnaire.Questionnaire.Task]
 
+    /// The follow-up tasks of each task, read once, down to the nesting limit.
+    private let followUps: [GroveQuestionnaire.Questionnaire.Task.ID: [GroveQuestionnaire.Questionnaire.Task]]
+
     init(_ questionnaire: GroveQuestionnaire.Questionnaire) {
         var tasksById: [GroveQuestionnaire.Questionnaire.Task.ID: GroveQuestionnaire.Questionnaire.Task] = [:]
-        for task in questionnaire.allTasks {
-            tasksById[task.id] = task
+        var followUps: [GroveQuestionnaire.Questionnaire.Task.ID: [GroveQuestionnaire.Questionnaire.Task]] = [:]
+        for expanded in questionnaire.expandedTasks() {
+            tasksById[expanded.task.id] = expanded.task
+            if expanded.isExpanded {
+                followUps[expanded.task.id] = expanded.followUps
+            }
         }
         self.tasksById = tasksById
+        self.followUps = followUps
+    }
+
+    /// The follow-up tasks of `task`, as they were read for the whole questionnaire; a task at the nesting limit with
+    /// follow-up tasks, which a custom kind computed after validation, is refused.
+    func followUps(of task: GroveQuestionnaire.Questionnaire.Task) throws -> [GroveQuestionnaire.Questionnaire.Task] {
+        if let taskFollowUps = followUps[task.id] {
+            return taskFollowUps
+        }
+        guard task.kind.followUpTasks.isEmpty else {
+            throw ExportError("The follow-up tasks of '\(task.id)' nest deeper than \(GroveQuestionnaire.Questionnaire.maximumItemNesting) levels")
+        }
+        return []
     }
 
     /// The option with the id of the given choice question.

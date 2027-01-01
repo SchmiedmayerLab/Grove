@@ -1329,8 +1329,9 @@ extension EnableWhenTests {
             enablement.lookup[.init(path: .init(), taskId: task.id)].map { enablement.states[$0] == .unknown } == true
         }
         #expect(Set(unknown.map(\.id)) == undecided)
-        let first = try #require(responses.firstUndecidedItem()?.id)
-        #expect(undecided.contains(first))
+        // The first undecided item in document order names the refusal.
+        let first = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { undecided.contains($0.id) }?.id)
+        #expect(responses.firstUndecidedItem()?.id == first)
         let refusal = #expect(throws: FHIRResponseConversionError.self) {
             try ModelsR4.QuestionnaireResponse(
                 responses,

@@ -226,6 +226,52 @@ struct FormEnablementWorkTests {
         #expect(callback.calls < 100)
     }
 
+    /// Follow-up answers are stored under the id of their option, which the evaluation and the export read; a container
+    /// under the option's code belongs to no option, so the evaluation reads nothing in it and the removal takes it away,
+    /// with the answer that depends on it. Beneath the id, the same answer is read and kept.
+    @Test(arguments: ["red", "o1"])
+    func aContainerUnderAnOptionsCodeBelongsToNoOption(key: String) throws {
+        let system = try #require(URL(string: "urn:colors"))
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            .init(id: "Q", title: "", kind: .choice(.init(
+                options: [.init(id: "o1", title: "Red", fhirCoding: .init(system: system, code: "red"))],
+                allowsMultipleSelection: false,
+                followUpTasks: [.init(id: "d", title: "", kind: .freeText(.init()), isOptional: true)]
+            ))),
+            .init(id: "summary", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "d"))
+        ]))
+        var container = QuestionnaireResponses.Responses()
+        container["d"] = .init(value: .string("Keep"))
+        responses.responses["Q"] = .init(value: .choice(.init(selectedOptions: ["o1"])), nestedResponses: [.choiceOption(key): container])
+        responses.responses["summary"] = .init(value: .string("Summary"))
+        let summary = try #require(responses.questionnaire.task(withId: "summary"))
+        let isUnderId = key == "o1"
+        #expect(responses.shouldEnable(task: summary) == isUnderId)
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(responses.responses["Q"].value == .choice(.init(selectedOptions: ["o1"])))
+        #expect(Array(responses.responses["Q"].nestedResponses.keys) == (isUnderId ? [.choiceOption("o1")] : []))
+        #expect(responses.responses["summary"].value == (isUnderId ? .string("Summary") : .none))
+    }
+
+    /// Each selected token that names no option is an answer of its own, with an occurrence of the follow-up tasks without
+    /// answers, as each selected option has.
+    @Test(arguments: [["gone1"], ["gone1", "gone2"], ["a", "gone1", "gone2"]])
+    func eachUnreadableTokenIsAnAnswer(tokens: [String]) {
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            .init(id: "color", title: "", kind: .choice(.init(
+                options: [.init(id: "a", title: "A")],
+                allowsMultipleSelection: true,
+                followUpTasks: [.init(id: "detail", title: "", kind: .boolean)]
+            )))
+        ]))
+        responses.responses["color"] = .init(value: .choice(.init(selectedOptions: Set(tokens))))
+        let evaluation = responses.evaluateEnablement()
+        #expect(!evaluation.isBeyondLimit)
+        // The question, and one follow-up occurrence for each token.
+        #expect(evaluation.states.count == 1 + tokens.count)
+        #expect(evaluation.items.count(where: { responses.enablementRules.items[$0].id == "detail" }) == tokens.count)
+    }
+
     /// A required follow-up question of a hidden question, or of a question in a hidden section, is hidden too, so it is
     /// never missing.
     @Test(arguments: [false, true])
@@ -276,19 +322,43 @@ struct FormEnablementWorkTests {
     }
 
     /// A quantity answer finds its unit option by its code, also among a great many: the last of them gives the system the
-    /// condition states.
+    /// condition states, and finding it costs as many steps among a hundred times more options.
     @Test
     func aQuantityFindsItsUnitAmongManyOptions() {
         let system = URL(string: "http://unitsofmeasure.org")
-        let units = (0..<100_000).map { Task.Kind.NumericTaskConfig.UnitOption(display: "Unit", system: $0 == 99_999 ? system : nil, code: "u\($0)") }
-        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
-            .init(id: "amount", title: "", kind: .numeric(.init(inputMode: .numberPad(.decimal), valueKind: .quantity, unitOptions: units))),
-            .init(id: "target", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
-                taskId: "amount", operator: .equal, value: .quantity(value: 2, system: system, code: "u99999")
-            ))
-        ]))
-        responses.responses["amount"] = .init(value: .quantity(2, unitCode: "u99999"))
-        #expect(responses.evaluateEnablement().states == [.enabled, .enabled])
+        func evaluation(options: Int) -> FormEnablement {
+            let units = (0..<options).map { index in
+                let isLast = index == options - 1
+                return Task.Kind.NumericTaskConfig.UnitOption(display: "Unit", system: isLast ? system : nil, code: isLast ? "target" : "u\(index)")
+            }
+            let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+                .init(id: "amount", title: "", kind: .numeric(.init(inputMode: .numberPad(.decimal), valueKind: .quantity, unitOptions: units))),
+                .init(id: "target", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                    taskId: "amount", operator: .equal, value: .quantity(value: 2, system: system, code: "target")
+                ))
+            ]))
+            responses.responses["amount"] = .init(value: .quantity(2, unitCode: "target"))
+            return responses.evaluateEnablement()
+        }
+        let few = evaluation(options: 1_000)
+        let many = evaluation(options: 100_000)
+        #expect(few.states == [.enabled, .enabled])
+        #expect(many.states == [.enabled, .enabled])
+        #expect(many.spentSteps == few.spentSteps)
+    }
+
+    /// The task that stands for every item while an evaluation is made is found when the responses are made, before any
+    /// evaluation, so a lookup during the first evaluation walks no sections.
+    @Test
+    func theFirstTaskIsFoundBeforeAnyEvaluation() {
+        let empty = (0..<1_000).map { Questionnaire.Section(id: "empty\($0)", tasks: []) }
+        let questionnaire = Questionnaire(
+            metadata: .init(id: "first", url: nil, title: "", explainer: ""),
+            sections: empty + [.init(id: "asked", tasks: [.init(id: "first", title: "First", kind: .boolean)])]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        #expect(responses.enablementCache.firstTask?.id == "first")
+        #expect(responses.enablementCache.form == nil)
     }
 
     /// Putting the containers of a custom kind in order compares their ids, so each 64 bytes of an id is paid for.

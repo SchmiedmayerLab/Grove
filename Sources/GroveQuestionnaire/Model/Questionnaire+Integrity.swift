@@ -7,9 +7,20 @@
 //
 
 
+/// A task of a questionnaire with the follow-up tasks it was asked for, down to the nesting limit.
+@available(iOS 18, macOS 15, watchOS 11, *)
+package struct ExpandedTask {
+    package let task: Questionnaire.Task
+    /// Whether the task was asked for its follow-up tasks: not at the nesting limit.
+    package let isExpanded: Bool
+    package let followUps: [Questionnaire.Task]
+}
+
+
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire {
-    /// A structural problem that makes a questionnaire's identifiers ambiguous.
+    /// A structural problem that keeps a questionnaire from its integrity check: an ambiguous identifier, a task placed or
+    /// nested where the form and the export cannot place it, or a condition or expression a display cannot have.
     public enum IntegrityError: Error, Hashable, CustomStringConvertible, Sendable {
         /// Two sections share an identifier.
         case duplicateSection(id: String)
@@ -34,6 +45,8 @@ extension Questionnaire {
         /// A task nested beneath another is placed in groups other than those of that task, which the form and the export
         /// would leave out.
         case groupPathOutsideParent(taskId: String, parentId: String)
+        /// A section that is a FHIR group, such as one with a condition, has no tasks; the export writes no empty group.
+        case emptySectionGroup(sectionId: String)
 
         public var description: String {
             switch self {
@@ -57,23 +70,15 @@ extension Questionnaire {
                 "The condition of '\(conditionOn)' asks whether instructional task '\(taskId)' has a response, but a display holds none"
             case let .groupPathOutsideParent(taskId, parentId):
                 "Task '\(taskId)' is nested beneath '\(parentId)' but placed in groups other than those of '\(parentId)'"
+            case .emptySectionGroup(let sectionId):
+                "Section '\(sectionId)' is a group, such as one with a condition, but has no tasks"
             }
         }
     }
 
-    /// Every task in the questionnaire, follow-ups included, in questionnaire order. The tasks still to visit are kept in an
-    /// array, so that deep follow-up tasks cannot overflow the stack, and follow-up tasks deeper than
-    /// ``maximumItemNesting`` levels of follow-up lists, which a custom kind could compute without end, are left out.
+    /// Every task in the questionnaire, follow-ups included, in questionnaire order, as ``expandedTasks()`` lists them.
     package var allTasks: [Task] {
-        var tasks: [Task] = []
-        var pending = sections.flatMap(\.tasks).reversed().map { (task: $0, level: 1) }
-        while let (task, level) = pending.popLast() {
-            tasks.append(task)
-            if level < Self.maximumItemNesting {
-                pending += task.kind.followUpTasks.reversed().map { (task: $0, level: level + 1) }
-            }
-        }
-        return tasks
+        expandedTasks().map(\.task)
     }
 
     /// Every linkId the questionnaire contains: sections, groups, tasks and follow-up tasks.
@@ -90,6 +95,30 @@ extension Questionnaire {
             ids.formUnion(task.groupPath.map(\.id))
         }
         return ids
+    }
+
+    /// The tasks of `section`, as ``expandedTasks()`` lists them.
+    package static func expandedTasks(of section: Section) -> [ExpandedTask] {
+        var expanded: [ExpandedTask] = []
+        let base = section.fhirGroupId == nil ? 0 : 1
+        var levels: [Task.ID: Int] = [:]
+        var tasksById: [Task.ID: Task] = [:]
+        for task in section.tasks {
+            tasksById[task.id] = tasksById[task.id] ?? task
+            levels[task.id] = if let parentId = task.parentTaskId, let parent = tasksById[parentId], let parentLevel = levels[parentId] {
+                parentLevel + max(0, task.groupPath.count - parent.groupPath.count) + 1
+            } else {
+                base + task.groupPath.count + 1
+            }
+        }
+        var pending = section.tasks.reversed().map { (task: $0, level: levels[$0.id] ?? 1) }
+        while let (task, level) = pending.popLast() {
+            let isExpanded = level < Self.maximumItemNesting
+            let followUps = isExpanded ? task.kind.followUpTasks : []
+            expanded.append(ExpandedTask(task: task, isExpanded: isExpanded, followUps: followUps))
+            pending += followUps.reversed().map { (task: $0, level: level + 1) }
+        }
+        return expanded
     }
 
     /// The level of `child`, nested beneath `parent` at `parentLevel`: the form places it inside the parent's groups, so the
@@ -126,6 +155,15 @@ extension Questionnaire {
         return opened
     }
 
+    /// Every task in the questionnaire, follow-ups included, in questionnaire order, with the follow-up tasks it was asked
+    /// for: those of a task above ``maximumItemNesting`` levels, counting its section's group, its groups, the tasks it is
+    /// nested beneath and the follow-up lists it is in; a task at the limit is not asked, since a custom kind could compute
+    /// follow-up tasks without end. The tasks still to visit are kept in an array, so that deep follow-up tasks cannot
+    /// overflow the stack.
+    package func expandedTasks() -> [ExpandedTask] {
+        sections.flatMap(Self.expandedTasks(of:))
+    }
+
     /// Every condition with the id of its item: each section with a group, and each of `tasks` and their groups, as the
     /// form compiles it and the export writes it, so without the parts that simplification leaves out. `tasks` are every
     /// task, already listed, since a custom kind may compute its follow-up tasks anew each time.
@@ -152,12 +190,7 @@ extension Questionnaire {
                 throw .duplicateSection(id: section.id)
             }
         }
-        // The group of a section has its own linkId.
-        for section in sections {
-            if let groupId = section.fhirGroupId, groupId != section.id, !seen.insert(groupId).inserted {
-                throw .duplicateGroup(id: groupId)
-            }
-        }
+        try validateSectionGroups(seen: &seen)
         // Every task, its level checked before its follow-up tasks are asked for, since a custom kind may compute them
         // without end.
         let tasks = try validateParents()
@@ -181,6 +214,18 @@ extension Questionnaire {
         }
         try validateGroups(in: tasks)
         try validateDisplays(in: tasks)
+    }
+
+    /// The group of a section holds a task, and has its own linkId.
+    private func validateSectionGroups(seen: inout Set<String>) throws(IntegrityError) {
+        if let empty = sections.first(where: { $0.fhirGroupId != nil && $0.tasks.isEmpty }) {
+            throw .emptySectionGroup(sectionId: empty.id)
+        }
+        for section in sections {
+            if let groupId = section.fhirGroupId, groupId != section.id, !seen.insert(groupId).inserted {
+                throw .duplicateGroup(id: groupId)
+            }
+        }
     }
 
     /// Each group is one group of the export: every task that names it declares it alike, the tasks in it are next to each
@@ -212,15 +257,16 @@ extension Questionnaire {
 
     /// No instructional task has a calculated expression, and no condition asks whether one has a response.
     private func validateDisplays(in tasks: [Task]) throws(IntegrityError) {
-        let displays = Set(tasks.lazy.filter { if case .instructional = $0.kind.variant { true } else { false } }.map(\.id))
-        if let calculated = tasks.first(where: { displays.contains($0.id) && $0.calculatedExpression != nil }) {
+        // References name tasks by their exact characters, as the form reads them.
+        let displays = Set(tasks.lazy.filter { if case .instructional = $0.kind.variant { true } else { false } }.map { ExactText($0.id) })
+        if let calculated = tasks.first(where: { displays.contains(ExactText($0.id)) && $0.calculatedExpression != nil }) {
             throw .calculatedInstructionalTask(taskId: calculated.id)
         }
         guard !displays.isEmpty else {
             return
         }
         for (owner, condition) in ownedConditions(among: tasks) {
-            if let taskId = condition.firstReference(where: { taskId, isComparison in !isComparison && displays.contains(taskId) }) {
+            if let taskId = condition.firstReference(where: { taskId, isComparison in !isComparison && displays.contains(ExactText(taskId)) }) {
                 throw .responseOfInstructionalTask(taskId: taskId, conditionOn: owner)
             }
         }

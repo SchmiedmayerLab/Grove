@@ -291,7 +291,7 @@ extension Questionnaire {
         ///     inside it, is enabled. If the section's `enabledCondition` evaluates to `true`, but all of the section's task
         ///     ``Questionnaire/Task/enabledCondition``s evaluate to `false`, the section will be skipped entirely. A section with
         ///     a condition is a FHIR group, which states it, and takes `id` as its linkId without a `fhirGroupId`.
-        /// - parameter tasks: The section's ``Questionnaire/Task``s.
+        /// - parameter tasks: The section's ``Questionnaire/Task``s. A section that is a FHIR group holds at least one.
         ///     Note that if a section does not contain any tasks, it may be skipped unconditionally by the `QuestionnaireSheet`.
         /// - parameter codes: The codes identifying the section's FHIR group.
         /// - parameter observationExtraction: How the section's FHIR group takes part in SDC observation extraction.

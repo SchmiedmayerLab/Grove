@@ -51,8 +51,8 @@ extension Questionnaire {
         for section in sections {
             texts += [section.title] + [section.shortTitle].compactMap(\.self)
             texts += section.codes.flatMap(\.localizedTexts) + (section.observationExtraction?.localizedTexts ?? [])
+            texts += Self.expandedTasks(of: section).flatMap(\.task.ownLocalizedTexts)
         }
-        texts += allTasks.flatMap(\.ownLocalizedTexts)
         return texts
     }
 

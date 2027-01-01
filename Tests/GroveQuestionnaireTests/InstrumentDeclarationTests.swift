@@ -383,6 +383,42 @@ struct InstrumentDeclarationTests {
         #expect(questionnaire.allTasks.count == GroveQuestionnaire.Questionnaire.maximumItemNesting + 1)
     }
 
+    /// A section that is a group, such as one with a condition, holds a task, beside an ordinary section; the export writes
+    /// no empty group, so its condition would be lost.
+    @Test(arguments: [true, false])
+    func aSectionGroupHoldsATask(isConditional: Bool) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "empty", url: nil, title: "Empty", explainer: "")
+        let page = GroveQuestionnaire.Questionnaire.Section(
+            id: "page",
+            enabledCondition: isConditional ? .expression("1") : .none,
+            tasks: [],
+            isHidden: !isConditional
+        )
+        let sections = [page, .init(id: "ordinary", tasks: [Task(id: "asked", title: "", kind: .boolean)])]
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.emptySectionGroup(sectionId: "page")) {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
+        }
+        _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "page", tasks: []), sections[1]])
+    }
+
+    /// A condition names a task by its exact characters, as the form reads it: a reference in another normalization of
+    /// a display's id names no display.
+    @Test
+    func aReferenceNamesADisplayByItsExactCharacters() throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "exact", url: nil, title: "Exact", explainer: "")
+        let tasks = [
+            Task(id: "\u{e9}", title: "Heading", kind: .instructional("")),
+            Task(id: "asked", title: "", kind: .boolean, enabledCondition: .hasResponse(taskId: "e\u{301}"))
+        ]
+        _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.responseOfInstructionalTask(taskId: "\u{e9}", conditionOn: "asked")) {
+            let asked = Task(id: "asked", title: "", kind: .boolean, enabledCondition: .hasResponse(taskId: "\u{e9}"))
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: [tasks[0], asked])])
+        }
+    }
+
     /// A display holds no answer: an instructional task cannot be calculated, and no condition, also one nested in others,
     /// asks whether it has a response. This holds for the conditions of sections as well.
     @Test

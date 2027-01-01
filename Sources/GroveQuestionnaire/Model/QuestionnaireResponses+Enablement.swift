@@ -182,7 +182,7 @@ extension QuestionnaireResponses {
         return found.0.states[occurrence] == .enabled
     }
 
-    /// Whether the task's enablement can still change with answers not yet given.
+    /// Whether the task's enablement is settled for the answers given so far.
     ///
     /// A condition over an unanswered question, or an expression with nothing to evaluate over, is
     /// unsettled: the task may yet be asked. Everything else is settled, one way or the other.
@@ -205,11 +205,11 @@ extension QuestionnaireResponses {
         // the first task stands for every item.
         let revision = root.revision
         guard !root.enablementCache.isEvaluating else {
-            return root.firstTask
+            return root.enablementCache.firstTask
         }
         let form = enablementRules
         guard root.revision == revision else {
-            return root.firstTask
+            return root.enablementCache.firstTask
         }
         let enablement = if let expression { root.guardedEnablement(expression: expression) } else { keptEnablement() }
         guard let enablement else {

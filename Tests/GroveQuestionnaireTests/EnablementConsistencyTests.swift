@@ -50,6 +50,60 @@ func onThread<Value>(withStack kilobytes: Int = 544, _ body: @escaping () throws
 }
 
 
+/// How often one test's growing follow-up tasks were asked for.
+private final class GrowingRecord: Hashable, @unchecked Sendable {
+    var timesAsked = 0
+
+    static func == (lhs: GrowingRecord, rhs: GrowingRecord) -> Bool {
+        lhs === rhs
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(ObjectIdentifier(self))
+    }
+}
+
+/// Follow-up tasks that are none the first time they are asked for, as in validation, and a level deeper without end
+/// afterwards.
+@available(iOS 18, macOS 15, watchOS 11, *)
+private struct GrowingConfig: QuestionKindConfig {
+    let level: Int
+    let record: GrowingRecord
+
+    var followUpTasks: [GroveQuestionnaire.Questionnaire.Task] {
+        record.timesAsked += 1
+        guard record.timesAsked > 1 else {
+            return []
+        }
+        let next = GrowingConfig(level: level + 1, record: record)
+        return [.init(id: "q\(level + 1)", title: "Q", kind: .custom(GrowingKind.self, config: next))]
+    }
+}
+
+/// A kind written into FHIR as a string question.
+@available(iOS 18, macOS 15, watchOS 11, *)
+private struct GrowingKind: QuestionKindDefinitionWithFHIREncodingSupport {
+    static func validate(response: QuestionnaireResponses.Response, for config: GrowingConfig) -> QuestionnaireResponses.ResponseValidationResult {
+        .ok
+    }
+
+    static func fhirItemType(for task: GroveQuestionnaire.Questionnaire.Task) throws -> QuestionnaireItemType {
+        .string
+    }
+
+    static func fhirItemExtensions(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [Extension] {
+        []
+    }
+
+    static func toFHIR(
+        _ response: QuestionnaireResponses.Response,
+        for task: GroveQuestionnaire.Questionnaire.Task
+    ) throws -> [QuestionnaireResponseItemAnswer] {
+        []
+    }
+}
+
+
 /// Cases in which the form, the pair rules and the evaluation of enablement have to agree, and the limits that keep the
 /// evaluation of large input short.
 @Suite(.timeLimit(.minutes(1)))
@@ -407,6 +461,37 @@ struct EnablementConsistencyTests {
             #expect(error?.errorDescription == "Date answer option is missing a year or is not a date of the calendar")
             #expect(responses.firstUndecidedItem()?.id == "gated")
         }
+    }
+
+    /// Follow-up tasks that a custom kind computes deeper after validation are not exported: the export reads them down to
+    /// the nesting limit, counting the groups of the first task, and refuses the task at the limit that has more.
+    @Test(arguments: [0, 11])
+    func followUpTasksComputedAfterValidationAreRefusedOnExport(groups: Int) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let record = GrowingRecord()
+        let first = Task(
+            id: "q1",
+            title: "Q",
+            kind: .custom(GrowingKind.self, config: GrowingConfig(level: 1, record: record)),
+            groupPath: (0..<groups).map { Task.Group(id: "g\($0)") }
+        )
+        let questionnaire = try GroveQuestionnaire.Questionnaire.validated(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/growing",
+                url: URL(string: "https://example.org/fhir/Questionnaire/growing"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Growing",
+                explainer: ""
+            ),
+            sections: [.init(id: "section", tasks: [first])]
+        )
+        #expect(record.timesAsked == 1)
+        let error = #expect(throws: ExportError.self) {
+            try ModelsR4.Questionnaire(questionnaire)
+        }
+        let deepest = GroveQuestionnaire.Questionnaire.maximumItemNesting - groups
+        #expect(error?.errorDescription == "The follow-up tasks of 'q\(deepest)' nest deeper than 12 levels")
     }
 
     /// A conditional section after questions outside any section group is imported again from its export, also when its id

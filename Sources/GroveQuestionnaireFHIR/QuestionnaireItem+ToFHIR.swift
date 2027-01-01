@@ -69,7 +69,7 @@ extension ModelsR4.QuestionnaireItem {
         }
         // Follow-up questions are asked once per selected option — which is what FHIR
         // means by items nested beneath a question, answered in the context of each answer.
-        let followUps = try task.kind.followUpTasks.map { try QuestionnaireItem($0, using: context) }
+        let followUps = try context.followUps(of: task).map { try QuestionnaireItem($0, using: context) }
         if !followUps.isEmpty && !isDisplay {
             self.item = (self.item ?? []) + followUps
         }

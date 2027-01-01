@@ -461,6 +461,40 @@ struct FHIRConversionCustomTasksTests {
         try export(responses, status: .inProgress)
     }
 
+    /// A comparison names a question by its exact characters, as the form reads it: one with another normalization of an
+    /// encoded kind's id compares no answer of it, so the completed response is exported when the condition is decided
+    /// otherwise.
+    @Test
+    func aComparisonInAnotherNormalizationComparesNoEncodedAnswer() throws {
+        typealias Condition = GroveQuestionnaire.Questionnaire.Condition
+        let comparison = Condition.responseValueComparison(
+            taskId: "e\u{301}", operator: .equal, value: .quantity(value: 73, system: URL(string: "http://unitsofmeasure.org"), code: "[in_i]")
+        )
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: URL(string: "https://example.org/fhir/Questionnaire/exact")!,
+            version: "1.0.0",
+            language: "en-US",
+            title: "Exact"
+        ) {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "\u{e9}", title: "Height", kind: .custom(FeetAndInchesQuestionKind.self, config: .init())),
+                .init(id: "seen", title: "Seen", kind: .boolean),
+                .init(id: "tall", title: "Tall", kind: .boolean, isOptional: true, enabledCondition: .any([.hasResponse(taskId: "seen"), comparison]))
+            ])
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["\u{e9}"] = .init(value: .number(73))
+        responses.responses["seen"] = .init(value: .bool(true))
+        #expect(responses.firstUndecidedItem() == nil)
+        _ = try ModelsR4.QuestionnaireResponse(
+            responses,
+            status: .completed,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+    }
+
     /// Answers that an answer writer changes while the response is built are not the answers the completed check reads, so
     /// a completed or amended response is refused; one in progress is exported.
     @Test

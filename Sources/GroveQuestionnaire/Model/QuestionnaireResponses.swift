@@ -185,6 +185,8 @@ public final class QuestionnaireResponses: Identifiable {
         self.id = id
         self.questionnaire = questionnaire
         _variant = .root(Responses())
+        // Found before any evaluation, which a lookup meanwhile is answered with.
+        enablementCache.firstTask = questionnaire.sections.lazy.flatMap(\.tasks).first.map { (id: $0.id, title: $0.title) }
         // FHIR initial[x] / initialSelected: seed declared starting values, which the
         // user can still edit (and which satisfy required readOnly items).
         for task in questionnaire.sections.lazy.flatMap(\.tasks) {

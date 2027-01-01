@@ -116,9 +116,9 @@ struct EnablementCache {
     var isCompiling = false
     /// Whether the answers of disabled questions are being removed; a removal asked for meanwhile does nothing.
     var isRemoving = false
-    /// The id and title of the questionnaire's first task, found once, which stands for every item while an evaluation is
-    /// being made; `.some(nil)` for a questionnaire without a task.
-    var firstTask: (id: String, title: Questionnaire.LocalizedText)??
+    /// The id and title of the questionnaire's first task, found when the root is made, which stands for every item while an
+    /// evaluation is being made.
+    var firstTask: (id: String, title: Questionnaire.LocalizedText)?
     /// How many evaluations of the answers have been made.
     var evaluationCount = 0
 }
@@ -368,20 +368,5 @@ extension QuestionKindDefinition {
             return false
         }
         return self.evaluateResponseValueComparison(for: config, response: response, operator: `operator`, value: value)
-    }
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension QuestionnaireResponses {
-    /// The id and title of the questionnaire's first task, found once for the root.
-    var firstTask: (id: String, title: Questionnaire.LocalizedText)? {
-        let root = root
-        if let firstTask = root.enablementCache.firstTask {
-            return firstTask
-        }
-        let firstTask = root.questionnaire.sections.lazy.flatMap(\.tasks).first.map { (id: $0.id, title: $0.title) }
-        root.enablementCache.firstTask = .some(firstTask)
-        return firstTask
     }
 }

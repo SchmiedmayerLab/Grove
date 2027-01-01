@@ -1016,8 +1016,11 @@ struct FormEnablementTests {
             switch responses.validateResponse(for: try Self.task("code", in: responses)) {
             case .ok:
                 return (nil, responses.expressionFailures.count)
-            case .invalid(let message), .incomplete(let message):
+            case .invalid(let message):
                 return (String(localized: message), responses.expressionFailures.count)
+            case .incomplete:
+                Issue.record("A constraint that does not hold makes the answer invalid, not incomplete")
+                return ("incomplete", responses.expressionFailures.count)
             }
         }
         // Each alone: the ASCII constraint holds, and the Kelvin sign's rejects the answer; together, in either order, the

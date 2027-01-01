@@ -222,6 +222,25 @@ struct LocalizationTests {
         #expect(Self.questionnaire(language: nil).languages == ["en-GB", "es", "es-MX"])
     }
 
+    /// Of two spellings of one language, the one met first in document order is offered: a section's tasks come before
+    /// the next section's texts, which decides the regional fallback of a locale without an exact match.
+    @Test
+    func theFirstSpellingOfALanguageInDocumentOrderIsOffered() {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "spellings", url: nil, language: "en", title: "", explainer: ""),
+            sections: [
+                .init(id: "first", tasks: [
+                    .init(id: "asked", title: Text("Asked", translations: ["es-MX": "Preguntado", "es-AR": "Preguntado"]), kind: .boolean)
+                ]),
+                .init(id: "second", title: Text("Second", translations: ["ES-MX": "Segunda"]), tasks: [
+                    .init(id: "next", title: "Next", kind: .boolean)
+                ])
+            ]
+        )
+        #expect(questionnaire.languages == ["en", "es-AR", "es-MX"])
+        #expect(questionnaire.renderingLanguage(for: Locale(identifier: "es_CL")) == "es-AR")
+    }
+
     /// The languages of follow-up tasks nested as deep as a questionnaire allows are collected.
     @Test
     func theDeepestFollowUpTasksAddTheirLanguages() {

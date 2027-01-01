@@ -1003,6 +1003,12 @@ extension ModelsR4.QuestionnaireItem {
                     }
                 }
             }
+            // Distinct answers can be given the same id, such as a code with a system and its token as a code without one;
+            // a selection could then not name either.
+            var optionIds: Set<String> = []
+            for option in options where !optionIds.insert(option.id).inserted {
+                throw .other("Two answer options of item '\((try? getLinkId()) ?? "?")' have the id '\(option.id)'")
+            }
             let orientation: GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Orientation
             if case .code(let code)? = extensions(
                 for: "http://hl7.org/fhir/StructureDefinition/questionnaire-choiceOrientation"

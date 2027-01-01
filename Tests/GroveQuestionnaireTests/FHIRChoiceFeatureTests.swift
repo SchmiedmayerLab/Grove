@@ -181,6 +181,23 @@ struct FHIRChoiceFeatureTests {
         }
     }
 
+    /// Two answer options that would have the same id, a code with a system and its `system|code` token as a code without
+    /// one, are refused: a selection could name neither, so the enablement and the export could read the wrong one.
+    @Test
+    func answerOptionsWithTheSameIdAreRefused() throws {
+        var choice = ModelsR4.QuestionnaireItem(linkId: "c1", type: FHIRPrimitive(QuestionnaireItemType.choice))
+        var token = QuestionnaireItemAnswerOption(value: .coding(Coding(code: "https://example.org/opts|red".asFHIRStringPrimitive())))
+        token.initialSelected = true
+        choice.answerOption = [option("red"), token]
+        let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+            try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [choice]), clock: questionnaireResponseTestClock)
+        }
+        #expect(error?.localizedDescription.contains("Two answer options of item 'c1' have the id 'https://example.org/opts|red'") == true)
+        choice.answerOption = [option("red"), option("blue")]
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [choice]), clock: questionnaireResponseTestClock)
+        #expect(try choiceConfig(of: questionnaire).options.map(\.id) == ["https://example.org/opts|red", "https://example.org/opts|blue"])
+    }
+
     // MARK: Unit Options
 
     @Test

@@ -16,14 +16,15 @@ extension ModelsR4.QuestionnaireResponse {
     /// The form compares the kind's Swift values, and the encoded answer can compare otherwise, or not at all, for the pair.
     static func comparedCustomAnswer(in responses: GroveQuestionnaire.QuestionnaireResponses) -> (owner: String, taskId: String)? {
         let tasks = responses.questionnaire.allTasks
-        let encoded = Set(tasks.lazy.filter(\.hasOwnFHIREncoding).map(\.id))
+        // References name questions by their exact characters, as the form reads them.
+        let encoded = Set(tasks.lazy.filter(\.hasOwnFHIREncoding).map { ExactText($0.id) })
         guard !encoded.isEmpty else {
             return nil
         }
         let answered = answeredTasks(among: encoded, in: responses.responses)
         // The conditions as the form compiles them and the export writes them, sections included.
         for (owner, condition) in responses.questionnaire.ownedConditions(among: tasks) {
-            if let taskId = condition.firstReference(where: { taskId, isComparison in isComparison && answered.contains(taskId) }) {
+            if let taskId = condition.firstReference(where: { taskId, isComparison in isComparison && answered.contains(ExactText(taskId)) }) {
                 return (owner, taskId)
             }
         }
@@ -32,15 +33,15 @@ extension ModelsR4.QuestionnaireResponse {
 
     /// The tasks among `ids` that have an answer in `responses` or in a container beneath it.
     private static func answeredTasks(
-        among ids: Set<String>,
+        among ids: Set<ExactText>,
         in responses: GroveQuestionnaire.QuestionnaireResponses.Responses
-    ) -> Set<String> {
-        var answered: Set<String> = []
+    ) -> Set<ExactText> {
+        var answered: Set<ExactText> = []
         var containers = [responses]
         while let container = containers.popLast() {
             for (taskId, response) in container {
-                if ids.contains(taskId), response.value != .none {
-                    answered.insert(taskId)
+                if ids.contains(ExactText(taskId)), response.value != .none {
+                    answered.insert(ExactText(taskId))
                 }
                 containers.append(contentsOf: response.nestedResponses.values)
             }
