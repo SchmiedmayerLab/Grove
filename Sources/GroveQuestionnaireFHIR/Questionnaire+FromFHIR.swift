@@ -642,11 +642,15 @@ extension ModelsR4.QuestionnaireItem {
             && extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: SDCExpressionURLs.enableWhen))).isEmpty
     }
 
-    /// The item's own `enableWhen`, or its SDC `enableWhenExpression`.
+    /// The item's own `enableWhen`, or its SDC `enableWhenExpression`. An `enableWhenExpression` without expression text
+    /// leaves the enablement unknown, so the import refuses it.
     private func ownCondition(
         using context: ConversionContext
     ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition {
         guard let enableExpression = try sdcExpression(SDCExpressionURLs.enableWhen) else {
+            guard extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: SDCExpressionURLs.enableWhen))).isEmpty else {
+                throw .other("Item '\(try getLinkId())' has an enableWhenExpression without expression text")
+            }
             return try .init(self, using: context)
         }
         guard enableWhen?.isEmpty ?? true else {

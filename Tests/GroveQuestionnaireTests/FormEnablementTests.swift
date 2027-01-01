@@ -108,6 +108,17 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem()?.title == "Target")
     }
 
+    /// An enableWhenExpression without expression text leaves the enablement unknown, so the form refuses it, as the pair
+    /// rules report it.
+    @Test
+    func anExpressionWithoutTextIsRefused() throws {
+        let url = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression"
+        let malformed: JSONObject = ["extension": [["url": url, "valueExpression": ["language": "text/fhirpath"]] as JSONObject]]
+        #expect(throws: (any Error).self) {
+            try Self.questionnaire([Self.item("note", "string", adding: malformed)])
+        }
+    }
+
     /// An item that an enclosing group disables stays disabled; its failing expression is not evaluated.
     @Test
     func anItemDisabledForAnotherReasonStaysDisabled() throws {

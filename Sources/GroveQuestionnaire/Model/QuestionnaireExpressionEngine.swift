@@ -46,23 +46,6 @@ public protocol QuestionnaireExpressionEngine: AnyObject, Sendable {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension QuestionnaireExpressionEngine {
-    /// The result of ``evaluateBoolean(_:scope:in:)``, for an engine that tells no other result apart.
-    public func evaluateEnablement(
-        _ expression: String,
-        scope: Questionnaire.ExpressionScope,
-        in responses: QuestionnaireResponses
-    ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
-        switch try evaluateBoolean(expression, scope: scope, in: responses) {
-        case .true: true
-        case .false: false
-        case .empty: nil
-        }
-    }
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire {
     /// What a boolean-valued expression came out as.
     ///
