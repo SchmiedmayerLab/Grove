@@ -1,0 +1,64 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+
+
+/// How the selected tokens of a choice name its options, compiled once: a token is the id of an option, or, if it is not
+/// qualified with `|`, the code of exactly one option, counting an option whose id is that code. A code that more than one
+/// option has names none of them for certain. The form, the exported response and the expression engine read a selection
+/// through this one resolution.
+@available(iOS 18, macOS 15, watchOS 11, *)
+package struct ChoiceOptionTokens: Sendable {
+    /// The options a token names.
+    package enum Match: Equatable, Sendable {
+        /// The option at the position.
+        case option(Int)
+        /// The options at the positions, which all have the token as their code.
+        case ambiguous([Int])
+        /// No option.
+        case none
+    }
+
+    /// The position of the first option with each id.
+    private let ids: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID: Int]
+    /// The positions of the options with each code, or with it as their id.
+    private let codes: [String: [Int]]
+
+    package init(_ options: [Questionnaire.Task.Kind.ChoiceConfig.Option]) {
+        var ids: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID: Int] = [:]
+        var codes: [String: [Int]] = [:]
+        for (position, option) in options.enumerated() {
+            if ids[option.id] == nil {
+                ids[option.id] = position
+            }
+            codes[option.id, default: []].append(position)
+            if let code = option.fhirCoding?.code, code != option.id {
+                codes[code, default: []].append(position)
+            }
+        }
+        self.ids = ids
+        self.codes = codes
+    }
+
+    /// The position of the first option with the id.
+    package func position(ofId id: Questionnaire.Task.Kind.ChoiceConfig.Option.ID) -> Int? {
+        ids[id]
+    }
+
+    /// The options that `token` names.
+    package func match(_ token: String) -> Match {
+        if let position = ids[token] {
+            return .option(position)
+        }
+        guard !token.contains("|"), let candidates = codes[token] else {
+            return .none
+        }
+        return candidates.count == 1 ? .option(candidates[0]) : .ambiguous(candidates)
+    }
+}

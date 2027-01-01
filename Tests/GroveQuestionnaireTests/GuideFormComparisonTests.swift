@@ -205,8 +205,7 @@ struct GuideFormComparisonTests {
         var units: [String: GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig.UnitOption] = [:]
         switch source.kind.variant {
         case .choice(let config):
-            let options = FormChoiceOptions(config)
-            selected = Set(value.choiceValue.selectedOptions.compactMap { options.positions[$0] }).sorted().map { options.values[$0] }
+            selected = FormChoiceOptions(config).values(of: value.choiceValue.selectedOptions)
         case .numeric(let config):
             units = Dictionary(config.unitOptions.map { ($0.code, $0) }) { first, _ in first }
         default:

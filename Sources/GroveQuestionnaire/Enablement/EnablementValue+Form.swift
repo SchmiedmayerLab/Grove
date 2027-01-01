@@ -30,25 +30,42 @@ private enum OptionType {
 }
 
 
-/// The options of a choice, compiled once for its item: the position of each option by its id, the value each states in
-/// an exported response, and the types of value they offer.
+/// The options of a choice, compiled once for its item: how its tokens name them, the value each states in an exported
+/// response, and the types of value they offer.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct FormChoiceOptions {
-    /// The position of the first option with each id.
-    let positions: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID: Int]
+    let tokens: ChoiceOptionTokens
     let values: [EnablementValue]
     fileprivate let offered: Set<OptionType>
     fileprivate let hasFreeText: Bool
 
     init(_ config: Questionnaire.Task.Kind.ChoiceConfig) {
-        var positions: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID: Int] = [:]
-        for (position, option) in config.options.enumerated() where positions[option.id] == nil {
-            positions[option.id] = position
-        }
-        self.positions = positions
+        tokens = ChoiceOptionTokens(config.options)
         values = config.options.map { EnablementValue($0) }
         offered = Set(config.options.map { OptionType($0.answerValue) })
         hasFreeText = config.hasFreeTextOtherOption
+    }
+
+    /// The positions of the options the selection names, in their order, and whether a token names more than one option,
+    /// which leaves its value unknown.
+    func positions(of selection: Set<Questionnaire.Task.Kind.ChoiceConfig.Option.ID>) -> (positions: [Int], isAmbiguous: Bool) {
+        var positions: Set<Int> = []
+        var isAmbiguous = false
+        for token in selection {
+            switch tokens.match(token) {
+            case .option(let position): positions.insert(position)
+            case .ambiguous: isAmbiguous = true
+            case .none: break
+            }
+        }
+        return (positions.sorted(), isAmbiguous)
+    }
+
+    /// The values of the options the selection names, in their order; a token that names more than one option adds a value
+    /// that compares as unknown.
+    func values(of selection: Set<Questionnaire.Task.Kind.ChoiceConfig.Option.ID>) -> [EnablementValue] {
+        let (positions, isAmbiguous) = positions(of: selection)
+        return positions.map { values[$0] } + (isAmbiguous ? [.other] : [])
     }
 }
 
@@ -93,7 +110,7 @@ extension EnablementValue {
             // A URL question is exported as `url`, whose answers the pair rules only test for existence.
             self = .string(value)
         case let (.choice, .SCMCOption(id)):
-            guard let options, let position = options.positions[id] else {
+            guard let options, let position = options.tokens.position(ofId: id) else {
                 return nil
             }
             self = options.values[position]

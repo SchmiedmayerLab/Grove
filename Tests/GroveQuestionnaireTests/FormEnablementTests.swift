@@ -532,6 +532,39 @@ struct FormEnablementTests {
         #expect(try responses.shouldEnable(task: Self.task("after", in: responses)))
     }
 
+    /// A selection given as the bare code of an option names it in the form as in the exported response; a code that two
+    /// options share names neither for certain, so what depends on it is unknown, and the export refuses it.
+    @Test(arguments: [false, true])
+    func aSelectedCodeNamesItsOptionAsTheExportDoes(isShared: Bool) throws {
+        let systems = isShared ? ["https://example.org/colors", "https://example.org/shades"] : ["https://example.org/colors"]
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            [
+                "linkId": "color", "text": "Color", "type": "choice",
+                "answerOption": systems.map { ["valueCoding": ["system": $0, "code": "red"]] }
+            ],
+            [
+                "linkId": "more", "text": "More", "type": "string",
+                "enableWhen": [["question": "color", "operator": "=", "answerCoding": ["system": systems[0], "code": "red"]]]
+            ]
+        ]))
+        responses.responses["color"] = .init(value: .choice(.init(selectedOptions: ["red"])))
+        if isShared {
+            #expect(responses.firstUndecidedItem()?.id == "more")
+            #expect(throws: (any Error).self) {
+                try Self.export(responses, status: .inProgress)
+            }
+        } else {
+            #expect(try responses.shouldEnable(task: Self.task("more", in: responses)))
+            let answer = try #require(try Self.export(responses).item?.first?.answer?.first)
+            guard case .coding(let coding)? = answer.value else {
+                Issue.record("Expected a valueCoding, got \(String(describing: answer.value))")
+                return
+            }
+            #expect(coding.system?.value?.url.absoluteString == systems[0])
+            #expect(coding.code?.value?.string == "red")
+        }
+    }
+
     // MARK: Completed export
 
     /// The completed export evaluates the response it builds: here `authored` and the status enable a group around a

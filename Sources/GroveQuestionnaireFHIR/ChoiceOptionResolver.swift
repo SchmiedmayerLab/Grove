@@ -42,17 +42,17 @@ enum ChoiceOptionResolver {
         return try options.first { $0.fhirCoding == nil && $0.answerValue == nil && $0.id == code } ?? codeOnly(code, in: options)
     }
 
-    /// Resolves a native option token. A token containing `|` is already qualified and
-    /// therefore only matches an exact option id. A bare token is the id of an option without
-    /// a system, or otherwise a code-only input.
+    /// Resolves a native option token as the form does: a token containing `|` is already qualified and therefore only
+    /// matches an exact option id; a bare token is the id of an option, or otherwise a code-only input.
     static func token(_ token: String, in options: [Option]) throws -> Option? {
-        if let option = options.first(where: { $0.id == token }) {
-            return option
-        }
-        guard !token.contains("|") else {
+        switch ChoiceOptionTokens(options).match(token) {
+        case .option(let position):
+            return options[position]
+        case .ambiguous(let positions):
+            throw ResolutionError.ambiguousCode(code: token, optionIDs: positions.map { options[$0].id }.sorted())
+        case .none:
             return nil
         }
-        return try codeOnly(token, in: options)
     }
 
     private static func codeOnly(_ code: String, in options: [Option]) throws -> Option? {
