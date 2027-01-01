@@ -68,9 +68,9 @@ struct GuideFormComparisonTests {
         "not-equal-equal-and-indeterminate-answers-is-false": .exception("A date question holds one answer."),
         "quantity-comparator-answer-equality-is-indeterminate": .exception("An initial quantity has no comparator."),
         "quantity-comparator-answer-order-is-indeterminate": .exception("An initial quantity has no comparator."),
-        "time-long-fraction-differs-after-a-halfway-digit": .knownLimit(nineDigits, outcome: true),
-        "time-long-fraction-differs-in-the-last-digit": .knownLimit(nineDigits, outcome: true),
-        "date-time-long-fraction-compares-every-digit": .knownLimit(nineDigits, outcome: true),
+        "time-long-fraction-differs-after-a-halfway-digit": .knownLimit(nineDigits, outcome: nil),
+        "time-long-fraction-differs-in-the-last-digit": .knownLimit(nineDigits, outcome: nil),
+        "date-time-long-fraction-compares-every-digit": .knownLimit(nineDigits, outcome: nil),
         "date-time-fraction-equal-across-offsets": .knownLimit(
             "The form restates an initial dateTime in the device's zone through its calendar components, which drop the fraction.",
             outcome: nil
@@ -79,11 +79,10 @@ struct GuideFormComparisonTests {
             "The import reads the initial time 23:59:60.0 as valid.",
             outcome: true
         ),
-        // A question declares its units as codes, so the question built from an answer whose unit is only text is refused.
-        "quantity-equality-uses-uncoded-display-unit": .refused,
-        "quantity-uncoded-display-units-do-not-order": .refused,
-        "quantity-uncoded-different-labels-are-unequal": .refused,
-        "quantity-label-compares-exact-text": .refused,
+        "quantity-equality-uses-uncoded-display-unit": .knownLimit(
+            "An initial quantity whose unit is only text becomes a number, which no quantity equals.",
+            outcome: false
+        ),
         "fractional-leap-second-is-not-admitted": .undecodable,
         "leap-second-with-zero-fraction-is-invalid": .refused,
         "date-and-date-time-are-not-interchangeable": .refused,
