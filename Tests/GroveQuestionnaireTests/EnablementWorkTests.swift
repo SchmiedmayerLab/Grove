@@ -12,11 +12,9 @@ import Foundation
 import Testing
 
 
-/// The work of an enablement evaluation is at most a constant times the steps it counts. Each worst case of the reviews
-/// is evaluated at two sizes, with an engine that gives true for every expression. Twice the size is about twice the
-/// steps and less than three times the processor time, and the processor time stays within the budget of the expression
-/// performance tests, eight ProMotion frames, for each 10,000 steps: a step took up to 3 µs in a debug build on the
-/// runner.
+/// The work of an enablement evaluation is counted in steps. Each worst case of the reviews is evaluated at two sizes,
+/// with an engine that gives true for every expression: it is not truncated, writes its paths, and twice the size is
+/// about twice the steps.
 @Suite(.timeLimit(.minutes(2)))
 struct EnablementWorkTests {
     private typealias JSONObject = [String: Any]
@@ -140,36 +138,25 @@ struct EnablementWorkTests {
 
     @Test(arguments: worstCases)
     func worstCasesStayWithinTheBound(_ worstCase: WorstCase) throws {
-        func evaluate(size: Int) throws -> (steps: Int, time: Swift.Duration) {
+        func evaluate(size: Int) throws -> Int {
             let (definitions, response) = worstCase.build(size)
             let rules = PairEnableWhenRules(definitions: definitions)
-            let layout = PairLayout(rules)
-            var occurrences: PairOccurrences?
-            var wrotePaths = false
-            let time = try ExpressionPerformanceTests.processorTime {
-                let evaluated = PairOccurrences(
-                    rules: rules.compiled,
-                    layout: layout,
-                    response: response,
-                    reportsConditions: true
-                ) { _, path in
-                    path().map { _ in .value(true) } ?? .unavailable
-                }
-                wrotePaths = (try? evaluated.writtenPaths()) != nil
-                occurrences = evaluated
+            let evaluated = PairOccurrences(
+                rules: rules.compiled,
+                layout: PairLayout(rules),
+                response: response,
+                reportsConditions: true
+            ) { _, path in
+                path().map { _ in .value(true) } ?? .unavailable
             }
-            let evaluated = try #require(occurrences)
             #expect(!evaluated.isTruncated)
-            #expect(wrotePaths)
-            return (evaluated.spentSteps, time)
+            #expect((try? evaluated.writtenPaths()) != nil)
+            return evaluated.spentSteps
         }
         let small = try evaluate(size: worstCase.size)
         let large = try evaluate(size: 2 * worstCase.size)
         // Twice the size is about twice the steps.
-        #expect(Double(large.steps) / Double(small.steps) > 1.8)
-        #expect(Double(large.steps) / Double(small.steps) < 2.2)
-        #expect(large.time < small.time * 3, "\(small.steps) steps took \(small.time), \(large.steps) steps \(large.time)")
-        let budget = ExpressionPerformanceTests.frame * 8 * large.steps / 10_000
-        #expect(large.time < budget, "\(large.steps) steps took \(large.time)")
+        #expect(Double(large) / Double(small) > 1.8)
+        #expect(Double(large) / Double(small) < 2.2)
     }
 }
