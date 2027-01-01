@@ -15,19 +15,38 @@ import Synchronization
 import Testing
 
 
+/// The work of a thread and its result. The thread takes the work out before it signals, so that what the work captured is
+/// released on the thread before the caller goes on, never after it, when the caller may have released the rest.
+private final class ThreadWork<Value>: @unchecked Sendable {
+    private var body: (() throws -> Value)?
+    var result: Result<Value, any Error>?
+
+    init(_ body: @escaping () throws -> Value) {
+        self.body = body
+    }
+
+    func run() {
+        guard let body else {
+            return
+        }
+        self.body = nil
+        result = Result { try body() }
+    }
+}
+
+
 /// Runs `body` on a thread with a stack of `kilobytes`: by default what concurrent work of an app has on Apple platforms.
 func onThread<Value>(withStack kilobytes: Int = 544, _ body: @escaping () throws -> Value) throws -> Value {
-    nonisolated(unsafe) let work = body
-    nonisolated(unsafe) var result: Result<Value, any Error>?
+    let work = ThreadWork(body)
     let finished = DispatchSemaphore(value: 0)
     let thread = Thread {
-        result = Result { try work() }
+        work.run()
         finished.signal()
     }
     thread.stackSize = kilobytes * 1024
     thread.start()
     finished.wait()
-    return try #require(result).get()
+    return try #require(work.result).get()
 }
 
 

@@ -179,10 +179,12 @@ struct FormEnablementWorkTests {
             let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([task]))
             responses.responses = container
             nonisolated(unsafe) let shared = responses
-            let (states, isBeyondLimit) = try onThread(withStack: 128) {
-                let evaluation = shared.evaluateEnablement()
-                shared.purgeResponsesToDisabledTasks()
-                return (evaluation.states, evaluation.isBeyondLimit)
+            let (states, isBeyondLimit) = try withExtendedLifetime(responses) {
+                try onThread(withStack: 128) {
+                    let evaluation = shared.evaluateEnablement()
+                    shared.purgeResponsesToDisabledTasks()
+                    return (evaluation.states, evaluation.isBeyondLimit)
+                }
             }
             var path = QuestionnaireResponses.ResponsesPath()
             for index in 0..<(depth - 1) {

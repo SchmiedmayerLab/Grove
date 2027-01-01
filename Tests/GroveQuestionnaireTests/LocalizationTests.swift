@@ -228,20 +228,26 @@ struct LocalizationTests {
     func deepFollowUpTasksNeedNoDeepStack() throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let depth = 1_000
-        var followUp = Task(id: "f\(depth)", title: Text("Deepest", translations: ["de": "Tiefste", "EN-us": "Deepest"]), kind: .boolean)
-        for index in (0..<depth).reversed() {
-            followUp = Task(id: "f\(index)", title: Text("", translations: ["es": ""]), kind: .choice(.init(
-                options: [.init(id: "yes", title: "Yes")],
-                allowsMultipleSelection: false,
-                followUpTasks: [followUp]
-            )))
-        }
-        let questionnaire = GroveQuestionnaire.Questionnaire(
-            metadata: .init(id: "deep", url: nil, language: "en-US", title: "", explainer: ""),
-            sections: [.init(id: "section", tasks: [followUp])]
-        )
-        let (languages, conflicting) = try onThread(withStack: 64) {
-            (questionnaire.languages, questionnaire.conflictingTranslationLanguage)
+        // Releasing the tasks recurses over their depth, so the questionnaire is made and released on a thread with a large
+        // stack, which outlives the small one.
+        let (languages, conflicting) = try onThread(withStack: 8_192) {
+            var followUp = Task(id: "f\(depth)", title: Text("Deepest", translations: ["de": "Tiefste", "EN-us": "Deepest"]), kind: .boolean)
+            for index in (0..<depth).reversed() {
+                followUp = Task(id: "f\(index)", title: Text("", translations: ["es": ""]), kind: .choice(.init(
+                    options: [.init(id: "yes", title: "Yes")],
+                    allowsMultipleSelection: false,
+                    followUpTasks: [followUp]
+                )))
+            }
+            let questionnaire = GroveQuestionnaire.Questionnaire(
+                metadata: .init(id: "deep", url: nil, language: "en-US", title: "", explainer: ""),
+                sections: [.init(id: "section", tasks: [followUp])]
+            )
+            return try withExtendedLifetime(questionnaire) {
+                try onThread(withStack: 64) {
+                    (questionnaire.languages, questionnaire.conflictingTranslationLanguage)
+                }
+            }
         }
         #expect(languages == ["en-US", "de", "es"])
         #expect(conflicting == "EN-us")
