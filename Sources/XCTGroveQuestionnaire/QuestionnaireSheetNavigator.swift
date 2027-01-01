@@ -428,6 +428,10 @@ extension QuestionnaireSheetNavigator {
             return
         }
         guard action == .continue else {
+            guard destination == nil else {
+                XCTFail("The page offers '\(action.rawValue)', so it cannot lead to '\(destination ?? "")'.", file: file, line: line)
+                return
+            }
             XCTAssert(
                 tapToHandOver(primaryAction, timeout: timeout),
                 "Tapping the primary action did not close the page or show the completion page.",

@@ -79,10 +79,9 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         let calendar = questionnaire.question("day-and-moment").datePicker
         // The calendar keeps its time behind a button; tapping it brings the wheels out.
         let time = calendar.buttons.matching(NSPredicate(format: "label CONTAINS ':'")).firstMatch
-        if time.waitForExistence(timeout: 2) {
-            time.tap()
-            turn(calendar, to: ["7", "45", "AM"])
-        }
+        XCTAssert(time.waitForExistence(timeout: 10))
+        time.tap()
+        turn(calendar, to: ["7", "45", "AM"])
         closePopover()
         sleep(1)
         capture("DatesAndTimes")
@@ -141,11 +140,14 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         }
     }
 
-    /// Turns a wheel picker's wheels to `values`, one per wheel, as far as it has wheels.
+    /// Turns a wheel picker's wheels to `values`, one per wheel.
+    ///
+    /// The walk runs in English (US), where a time has a wheel for the hour, the minute and AM or PM.
     @MainActor
     private func turn(_ picker: XCUIElement, to values: [String]) {
         let wheels = picker.pickerWheels
         XCTAssert(wheels.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(wheels.count, values.count, "The picker has another number of wheels than values to turn them to.")
         for (index, value) in values.enumerated() where index < wheels.count {
             wheels.element(boundBy: index).adjust(toPickerWheelValue: value)
         }

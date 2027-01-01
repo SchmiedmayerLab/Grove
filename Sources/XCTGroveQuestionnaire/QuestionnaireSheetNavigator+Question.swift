@@ -237,14 +237,15 @@ extension QuestionnaireSheetNavigator.Question {
         let tookEffect = tap(option, timeout: timeout) {
             !option.exists && (selected.exists || navigator.isTitled("Follow-Up: \(title)") || !element.exists)
         }
-        // The follow-up sheet comes a moment after the question leaves; the answer is only read back once the page has
-        // come to rest without it, so that reading it does not scroll a sheet on its way in.
-        if tookEffect && !selected.exists {
-            navigator.waitUntilPageIsAtRest()
+        // One reading of the selected option is enough. Otherwise the follow-up sheet comes a moment after the question
+        // leaves, and the answer is only read back once the page has come to rest without it, so that reading it does not
+        // scroll a sheet on its way in.
+        guard !(tookEffect && selected.exists) else {
+            return
         }
-        let isFollowedUp = selected.exists || navigator.isTitled("Follow-Up: \(title)")
+        navigator.waitUntilPageIsAtRest()
         XCTAssert(
-            tookEffect && (isFollowedUp || isSelected(title)),
+            tookEffect && (navigator.isTitled("Follow-Up: \(title)") || isSelected(title)),
             "Question '\(linkId)' did not select option '\(title)'.",
             file: file,
             line: line
@@ -486,7 +487,7 @@ extension QuestionnaireSheetNavigator.Question {
             scrollIntoView()
         }
         // A field can write its answer anew once editing ends, as one for numbers does, and be gone for a moment meanwhile.
-        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent != nil }
+        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent == expected }
         XCTAssertEqual(editor.valueIfPresent, expected, "The field of question '\(linkId)' did not keep its answer.", file: file, line: line)
         // An answer that reads like the placeholder reads the same once it is gone; the field is asked again.
         guard editor.elementType == .textField, expected == editor.placeholderValue else {
@@ -611,7 +612,7 @@ extension QuestionnaireSheetNavigator.Question {
             }
         }
         navigator.dismissKeyboard()
-        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent != nil }
+        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent.map(empty.contains) ?? false }
         XCTAssert(
             editor.valueIfPresent.map(empty.contains) ?? false,
             "The free-text field for question '\(linkId)' did not stay empty, it holds '\(editor.valueIfPresent ?? "nothing")'.",

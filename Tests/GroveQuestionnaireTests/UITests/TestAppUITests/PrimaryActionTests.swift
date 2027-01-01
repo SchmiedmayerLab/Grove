@@ -30,7 +30,7 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         XCTAssertEqual(questionnaire.offeredAction, .continue)
 
         // answering "No" empties the middle page, so the next one is the last
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "thank-you")
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["All Done!"].exists })
         XCTAssert(questionnaire.waitUntilOffering(.submit))
         XCTAssert(questionnaire.waitUntilReadiness(.ready))

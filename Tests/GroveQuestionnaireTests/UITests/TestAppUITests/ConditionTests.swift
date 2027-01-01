@@ -33,7 +33,7 @@ final class ConditionTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.question("ice-cream").waitUntilAsked())
 
         questionnaire.question("ice-cream").answer(false)
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "thank-you")
         // the middle page has nothing left to ask, so it is passed over rather than shown empty
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["All Done!"].exists })
 
@@ -45,7 +45,7 @@ final class ConditionTests: TestAppUITests, @unchecked Sendable {
 
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
         questionnaire.question("ice-cream-flavor").select("Mango")
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "thank-you")
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["All Done!"].exists })
     }
 
@@ -124,7 +124,7 @@ final class ConditionTests: TestAppUITests, @unchecked Sendable {
             followUp.advance()
         }
         XCTAssert(questionnaire.question("t1.1").waitUntilNoLongerAsked())
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "t3")
 
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["Section 2"].exists })
         questionnaire.goBack()
@@ -133,7 +133,7 @@ final class ConditionTests: TestAppUITests, @unchecked Sendable {
 
         // "No" disables it, and with nothing left to ask the follow-up page is skipped outright
         questionnaire.question("t0").answer(false)
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "t3")
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["Section 2"].exists })
     }
 }
