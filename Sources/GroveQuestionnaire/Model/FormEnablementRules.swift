@@ -42,7 +42,7 @@ private struct FormRulesBuilder {
     /// The compiled options of each choice, by its item.
     private(set) var choices: [Int: FormChoiceOptions] = [:]
     /// The first unit option with each code, by the item of its quantity question.
-    private(set) var units: [Int: [String: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]] = [:]
+    private(set) var units: [Int: [ExactText: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]] = [:]
     private var parents: [Int?] = []
     private var conditions: [Questionnaire.Condition] = []
     /// The first task with each id, by its exact characters.
@@ -117,7 +117,7 @@ private struct FormRulesBuilder {
         case .choice(let config):
             choices[index] = FormChoiceOptions(config)
         case .numeric(let config) where !config.unitOptions.isEmpty:
-            units[index] = Dictionary(config.unitOptions.map { ($0.code, $0) }) { first, _ in first }
+            units[index] = Dictionary(config.unitOptions.map { (ExactText($0.code), $0) }) { first, _ in first }
         default:
             break
         }
@@ -297,7 +297,7 @@ struct FormEnablementRules {
     /// The compiled options of each choice, by its item.
     let choices: [Int: FormChoiceOptions]
     /// The first unit option with each code, by the item of its quantity question.
-    let units: [Int: [String: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]]
+    let units: [Int: [ExactText: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]]
     let hasExpressions: Bool
     /// Whether a task has a calculated expression, whose answer can change when another answer is removed.
     let hasCalculations: Bool

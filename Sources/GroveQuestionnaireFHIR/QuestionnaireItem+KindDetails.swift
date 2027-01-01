@@ -208,7 +208,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
         for unitOption in unitOptions {
             // An answer in an option without a system takes the question's, and the option states the same one.
             let system = unitOption.system ?? unitSystem
-            if valueKind == .quantity, unitOption.code == unitCode, system == unitSystem {
+            if valueKind == .quantity, unitCode.map({ unitOption.code.utf8.elementsEqual($0.utf8) }) == true, system == unitSystem {
                 continue
             }
             try requireSystem(system, ofUnit: unitOption.code)
@@ -338,7 +338,8 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
         switch answerValue {
         case .string(let string):
             // A displayed translation of a string value rides on the value itself; the base stays the stored answer.
-            return .string(title.base == string ? title.asFHIRStringPrimitive() : string.asFHIRStringPrimitive())
+            // The title stands for the value only with the same characters; a canonically equivalent title is another answer.
+            return .string(title.base.utf8.elementsEqual(string.utf8) ? title.asFHIRStringPrimitive() : string.asFHIRStringPrimitive())
         case .integer(let integer):
             guard let value = Int32(exactly: integer) else {
                 throw ExportError("Choice option '\(id)' on '\(taskId)' is out of range for a FHIR integer")

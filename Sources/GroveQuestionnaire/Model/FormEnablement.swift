@@ -290,8 +290,8 @@ struct FormEnablement {
         return occurrences[owner].end
     }
 
-    /// Whether the enablement of each occurrence can still change with answers not yet given, in one pass over the results
-    /// in the order they were decided.
+    /// Whether the enablement of each occurrence is settled, so answers not yet given cannot change it, in one pass over the
+    /// results in the order they were decided.
     ///
     /// An answer of an enabled question settles what a condition reads of it, and so does a question being ruled out for
     /// good. An unanswered enabled question is unsettled, and so is an expression with an empty result. One settled part

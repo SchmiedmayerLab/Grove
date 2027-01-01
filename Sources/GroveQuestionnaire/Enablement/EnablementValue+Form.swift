@@ -90,12 +90,12 @@ extension EnablementValue {
     ///
     /// - parameters:
     ///   - options: The compiled options of a choice.
-    ///   - units: The first unit option with each code, of a quantity question.
+    ///   - units: The first unit option with each code, as written, of a quantity question.
     init?( // swiftlint:disable:this cyclomatic_complexity
         _ value: Questionnaire.Condition.Value,
         comparedWithAnswersOf task: Questionnaire.Task,
         options: FormChoiceOptions?,
-        units: [String: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]
+        units: [ExactText: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]
     ) {
         switch (task.kind.variant, value) {
         case let (.boolean, .bool(value)):
@@ -118,7 +118,7 @@ extension EnablementValue {
         case let (.numeric(config), .decimal(value)) where config.valueKind != .quantity:
             self = .number(value)
         case let (.numeric(config), .quantity(value, system, code, text)) where config.valueKind == .quantity:
-            let unit = config.recordedUnit(ofConditionWith: system, code: code, text: text, option: code.flatMap { units[$0] })
+            let unit = config.recordedUnit(ofConditionWith: system, code: code, text: text, option: code.flatMap { units[ExactText($0)] })
             self = .quantity(.init(value, unit: unit))
         case let (.dateTime(config), .temporal(value)):
             self.init(value, ofKind: config.style.temporalKind)
@@ -188,7 +188,7 @@ extension EnablementValue {
         of response: QuestionnaireResponses.Response.Value,
         for task: Questionnaire.Task,
         selected: [Self],
-        units: [String: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]
+        units: [ExactText: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]
     ) -> [Self] {
         let answers: [Self]? // swiftlint:disable:this discouraged_optional_collection
         switch task.kind.variant {
@@ -205,7 +205,7 @@ extension EnablementValue {
                 }
                 // A unit the participant chose (unitOption) takes precedence over the fixed unit.
                 let code = response.quantityValue?.unitCode
-                return [.quantity(.init(number, unit: config.recordedUnit(ofAnswerIn: code, option: code.flatMap { units[$0] })))]
+                return [.quantity(.init(number, unit: config.recordedUnit(ofAnswerIn: code, option: code.flatMap { units[ExactText($0)] })))]
             }
         case .choice:
             guard case .choice(let choice) = response else {

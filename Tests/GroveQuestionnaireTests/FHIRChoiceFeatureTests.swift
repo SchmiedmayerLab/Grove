@@ -193,12 +193,30 @@ struct FHIRChoiceFeatureTests {
             try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [choice]), clock: questionnaireResponseTestClock)
         }
         #expect(error?.localizedDescription.contains("Two answer options of item 'c1' have the id 'https://example.org/opts|red'") == true)
-        // The same answer listed twice is kept, and selected by its first option.
-        choice.answerOption = [option("red"), option("blue"), option("red")]
+        // The same answer listed twice is kept, and selected by its first option, which the export writes once.
+        let second = QuestionnaireItemAnswerOption(value: .coding(Coding(
+            code: "red".asFHIRStringPrimitive(),
+            display: "Rouge".asFHIRStringPrimitive(),
+            system: "https://example.org/opts".asFHIRURIPrimitive()
+        )))
+        choice.answerOption = [option("red"), option("blue"), second]
         let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [choice]), clock: questionnaireResponseTestClock)
-        #expect(try choiceConfig(of: questionnaire).options.map(\.id) == [
-            "https://example.org/opts|red", "https://example.org/opts|blue", "https://example.org/opts|red"
-        ])
+        let options = try choiceConfig(of: questionnaire).options
+        #expect(options.map(\.id) == ["https://example.org/opts|red", "https://example.org/opts|blue", "https://example.org/opts|red"])
+        #expect(options.map(\.title.base) == ["red", "blue", "Rouge"])
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["c1"] = .init(value: .choice(.init(selectedOptions: ["https://example.org/opts|red"])))
+        let exported = try ModelsR4.QuestionnaireResponse(
+            responses,
+            status: .completed,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let codings = (exported.item?.first?.answer ?? []).map { answer -> String? in
+            if case .coding(let coding) = answer.value { coding.display?.value?.string } else { nil }
+        }
+        #expect(codings == ["red"])
     }
 
     /// Answer texts that differ only in their Unicode normalization are different answers: their options have different
@@ -225,6 +243,57 @@ struct FHIRChoiceFeatureTests {
             if case .string(let text) = answer.value { Array((text.value?.string ?? "").utf8) } else { [] }
         }
         #expect(answers == [Array("caf\u{e9}".utf8), Array("cafe\u{301}".utf8)])
+    }
+
+    /// A native question whose string answers differ only in their Unicode normalization, with the same title, keeps each
+    /// answer as written through the questionnaire export and reimport, so a condition on the second one holds for it after
+    /// the round trip as before.
+    @Test
+    func nativeAnswersInAnotherNormalizationSurviveTheRoundTrip() throws {
+        let composed = "caf\u{e9}"
+        let decomposed = "cafe\u{301}"
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/native-normalization",
+                url: URL(string: "https://example.org/fhir/Questionnaire/native-normalization"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Native normalization",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "c1", title: "Pick", kind: .choice(.init(
+                        options: [
+                            .init(id: "one", title: .init(composed), answerValue: .string(composed)),
+                            .init(id: "two", title: .init(composed), answerValue: .string(decomposed))
+                        ],
+                        allowsMultipleSelection: false
+                    ))),
+                    .init(id: "gated", title: "Gated", kind: .freeText(.init()), isOptional: true, enabledCondition: .responseValueComparison(
+                        taskId: "c1", operator: .equal, value: .SCMCOption(id: "two")
+                    ))
+                ])
+            ]
+        )
+        func isGateEnabled(in questionnaire: GroveQuestionnaire.Questionnaire, selecting id: String) throws -> Bool {
+            let responses = QuestionnaireResponses(questionnaire: questionnaire)
+            responses.responses["c1"] = .init(value: .choice(.init(selectedOptions: [id])))
+            let gated = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "gated" })
+            return responses.shouldEnable(task: gated)
+        }
+        #expect(try isGateEnabled(in: questionnaire, selecting: "two"))
+        #expect(try !isGateEnabled(in: questionnaire, selecting: "one"))
+        let fhir = try ModelsR4.Questionnaire(questionnaire)
+        let values = (fhir.item?.first?.item?.first?.answerOption ?? []).map { option -> [UInt8] in
+            if case .string(let text) = option.value { Array((text.value?.string ?? "").utf8) } else { [] }
+        }
+        #expect(values == [Array(composed.utf8), Array(decomposed.utf8)])
+        let reimported = try GroveQuestionnaire.Questionnaire(fhir, clock: questionnaireResponseTestClock)
+        let ids = try choiceConfig(of: reimported).options.map(\.id)
+        #expect(ids == ["string|caf%C3%A9", "string|cafe%CC%81"])
+        #expect(try isGateEnabled(in: reimported, selecting: ids[1]))
+        #expect(try !isGateEnabled(in: reimported, selecting: ids[0]))
     }
 
     // MARK: Unit Options
@@ -267,6 +336,39 @@ struct FHIRChoiceFeatureTests {
         #expect(quantity.code?.value?.string == "[lb_av]")
         #expect(quantity.unit?.value?.string == "pounds")
         #expect(quantity.system?.value?.url.absoluteString == "http://unitsofmeasure.org")
+    }
+
+    /// Unit codes that differ only in their Unicode normalization are different units: an answer in the second carries the
+    /// second option's system and display.
+    @Test
+    func unitCodesInAnotherNormalizationAreDifferentUnits() throws {
+        let composed = "\u{c5}"
+        let decomposed = "A\u{30a}"
+        func unitOption(_ code: String, _ display: String, system: String) -> Extension {
+            Extension(
+                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption",
+                value: .coding(Coding(code: code.asFHIRStringPrimitive(), display: display.asFHIRStringPrimitive(), system: system.asFHIRURIPrimitive()))
+            )
+        }
+        var length = ModelsR4.QuestionnaireItem(linkId: "length".asFHIRStringPrimitive(), type: .init(.quantity))
+        length.text = "length".asFHIRStringPrimitive()
+        length.extension = [unitOption(composed, "first", system: "urn:first"), unitOption(decomposed, "second", system: "urn:second")]
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [length]), clock: questionnaireResponseTestClock)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["length"] = .init(value: .quantity(2, unitCode: decomposed))
+        let fhirResponse = try ModelsR4.QuestionnaireResponse(
+            responses,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        guard case let .quantity(quantity)? = fhirResponse.item?.first?.answer?.first?.value else {
+            Issue.record("Expected a quantity answer")
+            return
+        }
+        #expect(quantity.code?.value?.string.utf8.elementsEqual(decomposed.utf8) == true)
+        #expect(quantity.unit?.value?.string == "second")
+        #expect(quantity.system?.value?.url.absoluteString == "urn:second")
     }
 
     /// An answer states its unit by code and system. An option without a system takes the question's in both

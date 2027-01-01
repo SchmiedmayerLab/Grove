@@ -76,6 +76,20 @@ private enum Cadence: String, QuestionnaireOption {
 }
 
 
+@available(iOS 18, macOS 15, watchOS 11, *)
+private enum Written: String, QuestionnaireOption {
+    case percent = "50%"
+    case accented = "caf\u{e9}"
+    case escaped = "%41"
+
+    static let system = URL(string: "https://example.org/fhir/CodeSystem/written")
+
+    var title: String {
+        rawValue
+    }
+}
+
+
 /// An instrument whose choice question carries follow-ups, asked once per selected activity.
 @Instrument
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -245,6 +259,85 @@ struct QuestionnaireDSLTests {
         let fhir = try ModelsR4.Questionnaire(questionnaire)
         let item = try #require(fhir.item?.first?.item?.first)
         #expect(item.answerOption?.count == 2)
+    }
+
+    /// A code with `%`, with characters outside ASCII or with what looks like an escaped byte is written in its option's
+    /// id as a token, and read back as the code it is, through the typed and the string-coded questions.
+    @Test
+    func answerCodesReadBackAsWritten() throws {
+        let system = try #require(URL(string: "https://example.org/fhir/CodeSystem/written"))
+        let codes = Written.allCases.map(\.rawValue) + ["100%25", "a b"]
+        let single = DynamicChoiceQuestion("single", "Single", system: system, choices: codes.map { Choice($0, $0) })
+        let multiple = DynamicMultiChoiceQuestion("multiple", "Multiple", system: system, choices: codes.map { Choice($0, $0) })
+        let typed = ChoiceQuestion<Written>("typed", "Typed")
+        let typedMultiple = MultiChoiceQuestion<Written>("typed-multiple", "Typed multiple")
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/written")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Written"
+        ) {
+            Section("s1") {
+                single
+                multiple
+                typed
+                typedMultiple
+            }
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        for code in codes {
+            responses[single] = code
+            #expect(responses[single].map { Array($0.utf8) } == Array(code.utf8))
+        }
+        responses[multiple] = Set(codes)
+        #expect(responses[multiple].map { Set($0.map { Array($0.utf8) }) } == Set(codes.map { Array($0.utf8) }))
+        for option in Written.allCases {
+            responses[typed] = option
+            #expect(responses[typed] == option)
+        }
+        responses[typedMultiple] = Set(Written.allCases)
+        #expect(responses[typedMultiple] == Set(Written.allCases))
+        #expect(responses.responses["typed-multiple"].value.choiceValue.selectedOptions.count == Written.allCases.count)
+    }
+
+    /// Codes with the same characters in different Unicode normalizations name different options, in either order: a
+    /// condition and a typed answer name the option with exactly the code they are given.
+    @Test(arguments: [false, true])
+    func codesInAnotherNormalizationNameTheirOwnOption(isReversed: Bool) throws {
+        let system = try #require(URL(string: "https://example.org/fhir/CodeSystem/normalization"))
+        let composed = "caf\u{e9}"
+        let decomposed = "cafe\u{301}"
+        let codes = isReversed ? [decomposed, composed] : [composed, decomposed]
+        let choice = DynamicChoiceQuestion("choice", "Choice", system: system, choices: codes.map { Choice($0, "Caf\u{e9}") })
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/normalization")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Normalization"
+        ) {
+            Section("s1") {
+                choice
+                TextQuestion("on-composed", "Composed").enabledWhen(choice.selected(composed)).optional()
+                TextQuestion("on-decomposed", "Decomposed").enabledWhen(choice.selected(decomposed)).optional()
+            }
+        }
+        let tasks = questionnaire.sections.flatMap(\.tasks)
+        let onComposed = try #require(tasks.first { $0.id == "on-composed" })
+        let onDecomposed = try #require(tasks.first { $0.id == "on-decomposed" })
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses[choice] = decomposed
+        let selected = try #require(responses.responses["choice"].value.choiceValue.selectedOptions.first)
+        #expect(Array(selected.utf8) == Array("\(system.absoluteString)|cafe%CC%81".utf8))
+        #expect(responses[choice].map { Array($0.utf8) } == Array(decomposed.utf8))
+        #expect(responses.shouldEnable(task: onDecomposed))
+        #expect(!responses.shouldEnable(task: onComposed))
+        let fhir = try ModelsR4.Questionnaire(questionnaire)
+        let exported = try #require(fhir.item?.first?.item?.first { $0.linkId.value?.string == "on-decomposed" })
+        guard case .coding(let coding)? = exported.enableWhen?.first?.answer else {
+            Issue.record("Expected a coded enableWhen answer")
+            return
+        }
+        #expect(coding.code?.value?.string.utf8.elementsEqual(decomposed.utf8) == true)
     }
 
     @Test

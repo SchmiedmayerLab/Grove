@@ -71,7 +71,7 @@ package struct ChoiceOptionTokens: Sendable {
         if let position = ids[ExactText(token)] {
             return .option(position)
         }
-        guard !token.contains("|"), let candidates = codes[ExactText(token)] else {
+        guard !token.utf8.contains(UInt8(ascii: "|")), let candidates = codes[ExactText(token)] else {
             return .none
         }
         return candidates.count == 1 ? .option(candidates[0]) : .ambiguous(candidates)

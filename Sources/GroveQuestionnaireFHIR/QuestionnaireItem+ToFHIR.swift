@@ -285,7 +285,7 @@ extension ModelsR4.QuestionnaireItem {
         case .date(let components):
             return try initialDate(components, for: task)
         case .choice(let choice):
-            return try initialCoding(forOption: choice.selectedOptions.first, on: task.id)
+            return try initialCoding(forOption: choice.selectedOptions.first, of: task)
         case .attachments, .custom:
             throw ExportError("Initial value on '\(task.id)' is not exportable")
         }
@@ -318,16 +318,18 @@ extension ModelsR4.QuestionnaireItem {
         return QuestionnaireItemInitial(value: value.initialValue)
     }
 
+    /// The coding of the option with exactly the id `optionId`, as the option states it; its id writes the code as a token.
     private static func initialCoding(
         forOption optionId: String?,
-        on taskId: GroveQuestionnaire.Questionnaire.Task.ID
+        of task: GroveQuestionnaire.Questionnaire.Task
     ) throws -> QuestionnaireItemInitial {
-        guard let optionId, let separator = optionId.firstIndex(of: "|") else {
-            throw ExportError("Initial choice on '\(taskId)' must reference a coded option")
+        guard let optionId, case .choice(let config) = task.kind.variant,
+              let coding = config.options.first(where: { $0.id.utf8.elementsEqual(optionId.utf8) })?.fhirCoding else {
+            throw ExportError("Initial choice on '\(task.id)' must reference a coded option")
         }
         return QuestionnaireItemInitial(value: .coding(Coding(
-            code: String(optionId[optionId.index(after: separator)...]).asFHIRStringPrimitive(),
-            system: FHIRPrimitive(FHIRURI(stringLiteral: String(optionId[..<separator])))
+            code: coding.code.asFHIRStringPrimitive(),
+            system: coding.system.asFHIRURIPrimitive()
         )))
     }
 

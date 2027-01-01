@@ -463,6 +463,15 @@ extension ModelsR4.QuestionnaireResponse {
     /// Refuses the response while the enablement of an item is unknown. Its expressions read this response, with its status,
     /// `authored` and everything else it states; only the FHIRPath engine can read it, so with another engine, or none, every
     /// expression is unknown.
+    /// The result of an enablement expression; only the outcome is read, as describing a thrown error could take any time.
+    static func enablementResult(of run: () throws -> Bool?) -> EnablementExpressionResult { // swiftlint:disable:this discouraged_optional_boolean
+        do {
+            return try run().map { .value($0) } ?? .empty
+        } catch {
+            return .failed(reason: nil)
+        }
+    }
+
     private func refuseUndecidedEnablement(
         of responses: GroveQuestionnaire.QuestionnaireResponses,
         status: QuestionnaireResponseStatus
@@ -471,11 +480,7 @@ extension ModelsR4.QuestionnaireResponse {
         if let engine = responses.questionnaire.expressionEngine as? FHIRQuestionnaireExpressionEngine {
             let evaluator = try engine.pairEvaluator(response: self)
             expression = { text, itemId in
-                do {
-                    return try evaluator.evaluate(text, path: itemId, scope: .item(itemId)).map { .value($0) } ?? .empty
-                } catch {
-                    return .failed(reason: "\(error)")
-                }
+                Self.enablementResult { try evaluator.evaluate(text, path: itemId, scope: .item(itemId)) }
             }
         } else {
             expression = { _, _ in .unavailable }

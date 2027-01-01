@@ -222,12 +222,12 @@ struct GuideFormComparisonTests {
         let source = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "source" })
         let value = responses.responses["source"].value
         var selected: [EnablementValue] = []
-        var units: [String: GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig.UnitOption] = [:]
+        var units: [ExactText: GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig.UnitOption] = [:]
         switch source.kind.variant {
         case .choice(let config):
             selected = FormChoiceOptions(config).selection(of: value.choiceValue.selectedOptions).values
         case .numeric(let config):
-            units = Dictionary(config.unitOptions.map { ($0.code, $0) }) { first, _ in first }
+            units = Dictionary(config.unitOptions.map { (ExactText($0.code), $0) }) { first, _ in first }
         default:
             break
         }

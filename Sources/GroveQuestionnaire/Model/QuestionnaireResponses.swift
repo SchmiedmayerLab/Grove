@@ -275,7 +275,7 @@ public final class QuestionnaireResponses: Identifiable {
                 guard let value = try engine.evaluateValue(expression, for: task, in: self) else {
                     continue
                 }
-                if updated[task.id].value != value {
+                if !isWritten(value, as: updated[task.id].value) {
                     // The follow-up answers of an option, stored under its id, stay while any token selects it.
                     var options: [Questionnaire.Task.Kind.ChoiceConfig.Option] = []
                     if case .choice(let config) = task.kind.variant {
@@ -408,5 +408,24 @@ extension QuestionnaireResponses {
         return remainingSections.first { section in
             section.tasks.contains { shouldEnable(task: $0) }
         }
+    }
+}
+
+
+/// Whether `value` is `stored` with its texts written in the same characters: a value in another Unicode normalization
+/// is equal to it, but a condition and the export read it as another value.
+@available(iOS 18, macOS 15, watchOS 11, *)
+private func isWritten(_ value: QuestionnaireResponses.Response.Value, as stored: QuestionnaireResponses.Response.Value) -> Bool {
+    guard value == stored else {
+        return false
+    }
+    switch (value, stored) {
+    case let (.string(lhs), .string(rhs)), let (.quantity(_, lhs), .quantity(_, rhs)):
+        return lhs.utf8.elementsEqual(rhs.utf8)
+    case let (.choice(lhs), .choice(rhs)):
+        return Set(lhs.selectedOptions.map(ExactText.init)) == Set(rhs.selectedOptions.map(ExactText.init))
+            && (lhs.freeTextOtherResponse ?? "").utf8.elementsEqual((rhs.freeTextOtherResponse ?? "").utf8)
+    default:
+        return true
     }
 }

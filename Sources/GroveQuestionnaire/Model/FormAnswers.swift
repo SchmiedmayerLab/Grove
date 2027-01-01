@@ -135,7 +135,7 @@ struct FormAnswers: EnablementAnswers {
                 try budget.spend(steps: 1 + bytes / 64)
                 followUps = Stored(
                     path: stored.path.appending(taskId: task.id).appending(choiceOption: id),
-                    answers: response.nestedResponses[.choiceOption(id)] ?? .init(),
+                    answers: Self.container(id, of: response),
                     bytes: bytes
                 )
             }
@@ -200,5 +200,21 @@ struct FormAnswers: EnablementAnswers {
             try budget.spend()
             return ([], [])
         }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension FormAnswers {
+    /// The follow-up answers stored under exactly `id`: the responses find a key by canonical equivalence, so a container
+    /// under a key written otherwise, such as an option's code, belongs to no option, as cleanup and the export treat it.
+    fileprivate static func container(_ id: String, of response: QuestionnaireResponses.Response) -> QuestionnaireResponses.Responses {
+        let key = QuestionnaireResponses.Response.NestedResponseIdentifier.choiceOption(id)
+        guard let index = response.nestedResponses.index(forKey: key),
+              case .choiceOption(let stored) = response.nestedResponses[index].key,
+              stored.utf8.elementsEqual(id.utf8) else {
+            return .init()
+        }
+        return response.nestedResponses[index].value
     }
 }

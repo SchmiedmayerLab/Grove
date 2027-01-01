@@ -220,8 +220,8 @@ extension QuestionnaireResponses {
     ///
     /// An answer of a disabled question counts as absent for every condition, so one evaluation decides all removals, which
     /// are made together with the unused containers. Removing a container of a custom kind that holds nothing more moves the
-    /// items that read it to another container, so the changed answers are evaluated again until nothing more is removed,
-    /// and the answers change once. An expression and a calculation read the stored answers, so in a form with either the
+    /// items that read it to another container, so the removals stop at such a container and the changed answers are
+    /// evaluated again until nothing more is removed, and the answers change once. An expression and a calculation read the stored answers, so in a form with either the
     /// answers are removed one at a time: the questions are visited in document order, each removal is followed by a new evaluation and the
     /// visit continues after the removed answer, and the visits repeat until one removes nothing. A removed container,
     /// also one that the removed answer leaves empty, and a calculated answer that changes with a removal start the visit
@@ -344,8 +344,10 @@ extension QuestionnaireResponses {
     /// The answers without those of the disabled tasks and without the unused containers, `nil` if nothing is removed, and
     /// the evaluation of the result if one was made; `nil` if the answers changed while they were evaluated.
     ///
-    /// A container that disappears, because it is unused or because it holds nothing once an answer is removed, can move the
-    /// items of a custom kind placed beneath it; only then is the result evaluated again.
+    /// A container that disappears, because it is unused, because it goes with a removed answer or because it holds nothing
+    /// once an answer is removed, can move the occurrences that later conditions read; the removals stop after it, and the
+    /// result is evaluated again before the next ones. Each further evaluation takes a container away, so there are at
+    /// most as many as there are containers, and one more.
     private func removalsInOneChange(form: FormEnablementRules) -> (updated: Responses?, evaluated: FormEnablement?)? {
         var updated: Responses?
         var evaluated: FormEnablement?
@@ -357,18 +359,26 @@ extension QuestionnaireResponses {
                 return (updated, evaluated)
             }
             var next = updated ?? responses
-            let removals = Self.disabledAnswers(in: enablement, form: form, responses: next, from: 0)
-            // Beneath a removed answer there is nothing left to remove, so the last ones go first.
-            for removal in removals.reversed() {
+            // In document order, up to a removal that takes a container away, with its own answer or by leaving the one
+            // that holds it empty: that can move the occurrences a later question reads, so the rest waits for the next
+            // evaluation.
+            var removesContainer = false
+            var removed = 0
+            for removal in Self.disabledAnswers(in: enablement, form: form, responses: next, from: 0) {
+                removesContainer = !next[removal.path].nestedResponses.isEmpty
                 next[removal.path] = .init(value: .none)
+                removed += 1
+                removesContainer = removesContainer || Self.leavesItsContainerEmpty(removal.path, in: next)
+                if removesContainer {
+                    break
+                }
             }
             let cleanup = Self.removeUnusedContainers(in: &next, of: questionnaire)
-            guard !removals.isEmpty || cleanup.isChanged else {
+            guard removed > 0 || cleanup.isChanged else {
                 return (updated, evaluated)
             }
-            let sanitized = next.sanitized().responses
-            updated = sanitized
-            guard cleanup.removesContainer || removals.contains(where: { Self.removesItsContainer($0.path, from: sanitized) }) else {
+            updated = next.sanitized().responses
+            guard let sanitized = updated, removesContainer || cleanup.removesContainer else {
                 return (updated, nil)
             }
             guard let evaluation = guardedEnablement(answers: sanitized) else {
@@ -402,6 +412,15 @@ extension QuestionnaireResponses {
             return nil
         }
         return (updated.sanitized().responses, removesContainer || cleanup.removesContainer)
+    }
+
+    /// Whether the container that holds the answer at `path` holds no answer and no container, so sanitizing takes it away.
+    private static func leavesItsContainerEmpty(_ path: ResponsePath, in responses: Responses) -> Bool {
+        guard let container = path.container.container,
+              let answers = responses[container.response].nestedResponses[.choiceOption(container.optionId)] else {
+            return false
+        }
+        return answers.allSatisfy { $0.value.value == .none && $0.value.nestedResponses.isEmpty }
     }
 
     /// Whether the container that holds the answer at `path` is gone from `responses`, which are sanitized.

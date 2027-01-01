@@ -43,9 +43,7 @@ public struct DynamicMultiChoiceQuestion: TypedQuestion {
         guard !selected.isEmpty else {
             return nil
         }
-        return Set(selected.map { optionId in
-            optionId.contains("|") ? String(optionId.split(separator: "|", maxSplits: 1).last ?? "") : optionId
-        })
+        return Set(selected.map(DynamicChoiceQuestion.code(of:)))
     }
 
     /// Bounds the number of selections (`questionnaire-minOccurs`/`maxOccurs`).

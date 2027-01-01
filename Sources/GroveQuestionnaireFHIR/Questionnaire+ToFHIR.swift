@@ -96,7 +96,7 @@ struct FHIRExportContext {
         guard case .numeric(let config)? = tasksById[ExactText(taskId)]?.kind.variant else {
             return nil
         }
-        return config.unitOptions.first { $0.code == code }?.system ?? config.unitSystem
+        return config.unitOptions.first { $0.code.utf8.elementsEqual(code.utf8) }?.system ?? config.unitSystem
     }
 }
 

@@ -26,7 +26,9 @@ extension Questionnaire {
     ///
     /// A follow-up task occurs once for every option its choice task's stored answer selects, also while the choice task is
     /// disabled, and once without answers while it has no selection; beneath a disabled choice task every occurrence is
-    /// disabled, and its answers count as absent for conditions that read them. A condition reads the
+    /// disabled, and its answers count as absent for conditions that read them. A free-text answer and a selection that
+    /// names no option add an occurrence each, after those of the options, which has no answers of its own. A condition
+    /// reads the
     /// occurrence FHIR R4 names for `enableWhen.question`: the nearest occurrence on the ancestor axis,
     /// then on the preceding axis, then on the following axis, in document order, where the follow-up
     /// tasks of the selected options follow their choice task in the order of the options.
@@ -216,9 +218,10 @@ extension Questionnaire {
             case quantity(value: Decimal, system: URL? = nil, code: String? = nil, unit: String? = nil)
             /// A choice option, identified by its ``Questionnaire/Task/Kind-swift.struct/ChoiceConfig/Option/id``.
             ///
-            /// For options created from FHIR codings, the id is the `system|code` token
-            /// (or the bare code when the coding has no system), so matching honors the
-            /// coding's system per FHIR enableWhen semantics.
+            /// For options created from FHIR codings, the id is `system|` followed by the code as
+            /// ``Questionnaire/Task/Kind-swift.struct/ChoiceConfig/Option/token(_:)`` writes it, such as `urn:s|50%25`
+            /// for the code `50%`, or the bare code when the coding has no system, so matching honors the coding's
+            /// system per FHIR enableWhen semantics. Read the id from the option instead of writing it.
             case SCMCOption(id: String)
             /// A coding, as a FHIR `answerCoding` states it, compared with the coding of a selected option by its system
             /// and code as written, also when no option offers it. An option without a coding has none other than its id.

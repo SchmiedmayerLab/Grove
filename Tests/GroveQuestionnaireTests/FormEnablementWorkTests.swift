@@ -234,32 +234,42 @@ struct FormEnablementWorkTests {
     /// Each selected token that names no option is an answer of its own, with an occurrence of the follow-up tasks without
     /// answers, as each selected option has.
     @Test(arguments: [["gone1"], ["gone1", "gone2"], ["a", "gone1", "gone2"]])
-    func eachUnreadableTokenIsAnAnswer(tokens: [String]) {
+    func eachUnreadableTokenIsAnAnswer(tokens: [String]) throws {
         let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
             .init(id: "color", title: "", kind: .choice(.init(
                 options: [.init(id: "a", title: "A")],
                 allowsMultipleSelection: true,
-                followUpTasks: [.init(id: "detail", title: "", kind: .boolean)]
+                followUpTasks: [
+                    .init(id: "detail", title: "", kind: .boolean),
+                    .init(id: "echo", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                        taskId: "detail", operator: .equal, value: .bool(true)
+                    ))
+                ]
             )))
         ]))
         responses.responses["color"] = .init(value: .choice(.init(selectedOptions: Set(tokens))))
         let isASelected = tokens.contains("a")
+        let container = QuestionnaireResponses.ResponsesPath().appending(taskId: "color").appending(choiceOption: "a")
         if isASelected {
-            responses.view(appending: .init().appending(taskId: "color").appending(choiceOption: "a")).responses["detail"] =
-                .init(value: .bool(true))
+            responses.view(appending: container).responses["detail"] = .init(value: .bool(true))
         }
         let evaluation = responses.evaluateEnablement()
         #expect(!evaluation.isBeyondLimit)
-        // The question, and one enabled follow-up occurrence for each token; only the option's has stored answers, which
-        // come first, in the order of the options.
-        #expect(evaluation.states == Array(repeating: .enabled, count: 1 + tokens.count))
+        // The question, and one follow-up occurrence pair for each token; only the option's has stored answers, which come
+        // first, in the order of the options. Only there is `detail` answered, so only there is `echo` enabled.
+        let unreadable = tokens.count - (isASelected ? 1 : 0)
+        let pairs = (isASelected ? [[EnablementEvaluation.State.enabled, .enabled]] : [])
+            + Array(repeating: [EnablementEvaluation.State.enabled, .disabled], count: unreadable)
+        #expect(evaluation.states == [.enabled] + pairs.flatMap(\.self))
         let details = evaluation.items.indices.filter { responses.enablementRules.items[evaluation.items[$0]].id == "detail" }
         #expect(details.count == tokens.count)
-        let unreadable = tokens.count - (isASelected ? 1 : 0)
-        #expect(details.map { evaluation.storage[$0] != nil } == (isASelected ? [true] : []) + Array(repeating: false, count: unreadable))
-        let detail = responses.questionnaire.task(at: ["color", "detail"])
-        if isASelected, let detail {
-            #expect(responses.view(appending: .init().appending(taskId: "color").appending(choiceOption: "a")).shouldEnable(task: detail))
+        #expect(details.map { evaluation.storage[$0] } == (isASelected ? [container] : []) + Array(repeating: nil, count: unreadable))
+        let detail = try #require(responses.questionnaire.task(at: ["color", "detail"]))
+        if isASelected {
+            #expect(evaluation.lookup[.init(path: container, taskId: "detail")] == details.first)
+            #expect(responses.view(appending: container).shouldEnable(task: detail))
+        } else {
+            #expect(!evaluation.lookup.keys.contains { $0.taskId == "detail" })
         }
     }
 
@@ -339,17 +349,41 @@ struct FormEnablementWorkTests {
     }
 
     /// The measurement that keeps the removal in one change: removing the answers of 1,000 questions that a gate disables
-    /// one at a time, as a form with a calculation does, takes an evaluation for each, which together cost more than the
-    /// step cap of one evaluation; without a calculation the answers go in one change, after one evaluation.
+    /// one at a time, as a form with a calculation does, takes an evaluation for each and one after the last, which together
+    /// cost more than the step cap of one evaluation; without a calculation the answers go in one change, after one
+    /// evaluation.
     @Test(arguments: [false, true])
     func removingManyAnswersOneAtATimeExceedsTheCap(hasCalculation: Bool) {
+        final class ConstantCalculation: QuestionnaireExpressionEngine {
+            func evaluateBoolean(
+                _ expression: String,
+                scope: Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(_ expression: String, for task: Task, in responses: QuestionnaireResponses) throws -> QuestionnaireResponses.Response.Value? {
+                .bool(true)
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                nil
+            }
+        }
         let count = 1_000
         var tasks: [Task] = [.init(id: "gate", title: "", kind: .boolean)]
         tasks += (0..<count).map { Task(id: "q\($0)", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "gate")) }
         if hasCalculation {
             tasks.append(.init(id: "total", title: "", kind: .boolean, calculatedExpression: "true"))
         }
-        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire(tasks))
+        var questionnaire = Self.questionnaire(tasks)
+        questionnaire.expressionEngine = ConstantCalculation()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
         for index in 0..<count {
             responses.responses["q\(index)"] = .init(value: .string("Answer"))
         }
@@ -360,8 +394,10 @@ struct FormEnablementWorkTests {
         // The last evaluation reads the fewest answers, so it bounds the cost of each.
         let leastSteps = responses.evaluateEnablement().spentSteps
         if hasCalculation {
-            #expect(evaluations >= count)
-            #expect(evaluations * leastSteps > EnablementBudget.maximumSteps)
+            // One evaluation finds each removal, and at most one more finds none: no container goes and the calculated
+            // answer stays the same, so no visit starts again.
+            #expect((count...count + 1).contains(evaluations))
+            #expect(count * leastSteps > EnablementBudget.maximumSteps)
         } else {
             #expect(evaluations == 1)
         }
@@ -415,8 +451,9 @@ struct FormEnablementWorkTests {
         #expect(steps(String(repeating: "o", count: 64_000)) - steps("o") == 1_000)
     }
 
-    /// An error an expression throws is described once, after the evaluation that met it, outside its steps: evaluating
-    /// again describes nothing, and the outcome the evaluation reads carries no description.
+    /// An error an expression throws is described once, after the evaluation that met it, outside its steps: a later
+    /// expression of the same evaluation finds it not yet described, evaluating again describes nothing, and the outcome
+    /// the evaluation reads carries no description.
     @Test
     func aThrownErrorIsDescribedOnceAfterTheEvaluation() {
         final class Descriptions: @unchecked Sendable {
@@ -429,8 +466,10 @@ struct FormEnablementWorkTests {
                 return "counted"
             }
         }
-        final class ThrowingEngine: QuestionnaireExpressionEngine {
+        final class ThrowingEngine: QuestionnaireExpressionEngine, @unchecked Sendable {
             let descriptions = Descriptions()
+            /// The descriptions made before the later expression was evaluated, each time it was.
+            var countsSeenLater: [Int] = []
 
             func evaluateBoolean(
                 _ expression: String,
@@ -449,17 +488,26 @@ struct FormEnablementWorkTests {
                 scope: Questionnaire.ExpressionScope,
                 in responses: QuestionnaireResponses
             ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                guard expression == "throwing" else {
+                    countsSeenLater.append(descriptions.count)
+                    return true
+                }
                 throw CountedError(descriptions: descriptions)
             }
         }
         let engine = ThrowingEngine()
-        var questionnaire = Self.questionnaire([.init(id: "q", title: "", kind: .boolean, enabledCondition: .expression("x"))])
+        var questionnaire = Self.questionnaire([
+            .init(id: "q", title: "", kind: .boolean, enabledCondition: .expression("throwing")),
+            .init(id: "later", title: "", kind: .boolean, enabledCondition: .expression("later"))
+        ])
         questionnaire.expressionEngine = engine
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         let first = responses.evaluateEnablement()
-        #expect(first.states == [.unknown])
+        #expect(first.states == [.unknown, .enabled])
+        #expect(engine.countsSeenLater == [0])
         #expect(engine.descriptions.count == 1)
         _ = responses.evaluateEnablement()
+        #expect(engine.countsSeenLater == [0, 1])
         #expect(engine.descriptions.count == 1)
         #expect(responses.expressionFailures.map(\.reason) == ["counted"])
     }

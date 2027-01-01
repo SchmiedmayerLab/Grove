@@ -362,10 +362,12 @@ struct FormEnablementTests {
     }
 
     /// Removing the last answer of a container of a custom kind removes the container, which moves what later items read:
-    /// `summary` reads the unanswered `played` of `b` until `detail` is removed from it, then the answered one of `a`, which
-    /// disables it. Its answer goes in the same change.
-    @Test
-    func removingTheLastAnswerOfACustomContainerIsEvaluatedAgain() throws {
+    /// `summary` reads the unanswered `played` of `b` until `detail` is removed from it, then the answered one of `a`. Asking
+    /// for no `played`, that disables it, and its answer goes in the same change; asking for one, that enables it, and its
+    /// answer, disabled before, is kept.
+    @Test(arguments: [true, false])
+    func removingTheLastAnswerOfACustomContainerIsEvaluatedAgain(isNegated: Bool) throws {
+        let played = GroveQuestionnaire.Questionnaire.Condition.hasResponse(taskId: "played")
         let questionnaire = GroveQuestionnaire.Questionnaire(
             metadata: .init(id: "", url: nil, title: "", explainer: ""),
             sections: [
@@ -374,7 +376,7 @@ struct FormEnablementTests {
                         .init(id: "played", title: "", kind: .boolean),
                         .init(id: "detail", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "played"))
                     ]))),
-                    .init(id: "summary", title: "", kind: .freeText(.init()), enabledCondition: .not(.hasResponse(taskId: "played")))
+                    .init(id: "summary", title: "", kind: .freeText(.init()), enabledCondition: isNegated ? .not(played) : played)
                 ])
             ]
         )
@@ -386,12 +388,13 @@ struct FormEnablementTests {
         container("a").responses["played"] = .init(value: .bool(true))
         container("b").responses["detail"] = .init(value: .string("Detail"))
         responses.responses["summary"] = .init(value: .string("Summary"))
-        #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)))
-        // The first check uses the evaluation made for the lookup; one follows when the container went, and one is made for
-        // the check after the removal.
-        #expect(Self.submit(responses) == 2)
+        #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)) == isNegated)
+        // The first check uses the evaluation made for the lookup; one follows when the container went, and after removing
+        // `summary` one more is made for the check after the removal, which otherwise uses the one before.
+        #expect(Self.submit(responses) == (isNegated ? 2 : 1))
         #expect(responses.responses["custom"].nestedResponses.keys.map(\.self) == [.choiceOption("a")])
-        #expect(responses.responses["summary"].value == .none)
+        #expect(responses.responses["summary"].value == (isNegated ? .none : .string("Summary")))
+        #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)) == !isNegated)
         #expect(container("a").responses["played"].value == .bool(true))
         #expect(responses.firstUndecidedItem() == nil)
     }
@@ -859,10 +862,11 @@ struct FormEnablementTests {
     }
 
     /// Follow-up answers are stored under the id of their option, which the evaluation and the export read; a container
-    /// under the option's code belongs to no option, so the evaluation reads nothing in it and the removal takes it away,
-    /// with the answer that depends on it. Beneath the id, the same answer is read, kept and exported.
-    @Test(arguments: ["red", "o1"])
-    func aContainerUnderAnOptionsCodeBelongsToNoOption(key: String) throws {
+    /// under the option's code belongs to no option, also a code with the same characters as the id in another
+    /// normalization, so the evaluation reads nothing in it and the removal takes it away, with the answer that depends on
+    /// it. Beneath the id, the same answer is read, kept and exported.
+    @Test(arguments: [("o1", "red", "red"), ("o1", "red", "o1"), ("\u{e9}", "e\u{301}", "e\u{301}")])
+    func aContainerUnderAnOptionsCodeBelongsToNoOption(optionId: String, code: String, key: String) throws {
         let system = try #require(URL(string: "urn:colors"))
         let questionnaire = GroveQuestionnaire.Questionnaire(
             metadata: .init(
@@ -876,7 +880,7 @@ struct FormEnablementTests {
             sections: [
                 .init(id: "section", tasks: [
                     .init(id: "Q", title: "Q", kind: .choice(.init(
-                        options: [.init(id: "o1", title: "Red", fhirCoding: .init(system: system, code: "red"))],
+                        options: [.init(id: optionId, title: "Red", fhirCoding: .init(system: system, code: code))],
                         allowsMultipleSelection: false,
                         followUpTasks: [.init(id: "d", title: "D", kind: .freeText(.init()), isOptional: true)]
                     ))),
@@ -887,34 +891,116 @@ struct FormEnablementTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         var container = QuestionnaireResponses.Responses()
         container["d"] = .init(value: .string("Keep"))
-        responses.responses["Q"] = .init(value: .choice(.init(selectedOptions: ["o1"])), nestedResponses: [.choiceOption(key): container])
+        responses.responses["Q"] = .init(value: .choice(.init(selectedOptions: [optionId])), nestedResponses: [.choiceOption(key): container])
         responses.responses["summary"] = .init(value: .string("Summary"))
-        let isUnderId = key == "o1"
+        let isUnderId = key.utf8.elementsEqual(optionId.utf8)
         #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)) == isUnderId)
         #expect(responses.purgeResponsesToDisabledTasks())
-        #expect(responses.responses["Q"].value == .choice(.init(selectedOptions: ["o1"])))
+        #expect(responses.responses["Q"].value.choiceValue.selectedOptions.map { Array($0.utf8) } == [Array(optionId.utf8)])
         let kept = responses.responses["Q"].nestedResponses
-        #expect(Array(kept.keys) == (isUnderId ? [.choiceOption("o1")] : []))
-        #expect(kept[.choiceOption("o1")]?["d"].value == (isUnderId ? .string("Keep") : nil))
+        #expect(kept.keys.map { key -> [UInt8] in
+            guard case .choiceOption(let id) = key else {
+                return []
+            }
+            return Array(id.utf8)
+        } == (isUnderId ? [Array(optionId.utf8)] : []))
+        #expect(kept[.choiceOption(optionId)]?["d"].value == (isUnderId ? .string("Keep") : nil))
         #expect(responses.responses["summary"].value == (isUnderId ? .string("Summary") : .none))
         let exported = try Self.export(responses)
-        let answer = try #require(exported.item?.first { $0.linkId.value?.string == "Q" }?.answer?.first)
+        let items = exported.item ?? []
+        #expect(items.map(\.linkId.value?.string) == (isUnderId ? ["Q", "summary"] : ["Q"]))
+        #expect(items.map { $0.answer?.count ?? 0 } == (isUnderId ? [1, 1] : [1]))
+        let answer = try #require(items.first?.answer?.first)
         guard case .coding(let coding) = answer.value else {
             Issue.record("The selection exports as its coding")
             return
         }
         #expect(coding.system?.value?.url == system)
-        #expect(coding.code?.value?.string == "red")
-        let nested = answer.item?.map { ($0.linkId.value?.string, $0.answer?.first?.value) }
-        if isUnderId {
-            #expect(nested?.count == 1)
-            #expect(nested?.first?.0 == "d")
-            #expect(nested?.first?.1 == .string("Keep"))
-        } else {
-            #expect(nested == nil)
+        #expect(coding.code?.value?.string.utf8.elementsEqual(code.utf8) == true)
+        let nested = answer.item ?? []
+        #expect(nested.map(\.linkId.value?.string) == (isUnderId ? ["d"] : []))
+        #expect(nested.map { $0.answer?.count ?? 0 } == (isUnderId ? [1] : []))
+        #expect(nested.first?.answer?.first?.value == (isUnderId ? .string("Keep") : nil))
+        #expect(items.dropFirst().first?.answer?.first?.value == (isUnderId ? .string("Summary") : nil))
+    }
+
+    /// A calculated text in another Unicode normalization than the stored one replaces it, so a condition on the calculated
+    /// text as written holds.
+    @Test
+    func aCalculatedTextInAnotherNormalizationReplacesTheStoredOne() throws {
+        final class DecomposedCalculation: QuestionnaireExpressionEngine {
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                .string("cafe\u{301}")
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                nil
+            }
         }
-        let summary = exported.item?.first { $0.linkId.value?.string == "summary" }?.answer?.first?.value
-        #expect(summary == (isUnderId ? .string("Summary") : nil))
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "calculated", title: "", kind: .freeText(.init()), calculatedExpression: "calculation"),
+                    .init(id: "gated", title: "", kind: .freeText(.init()), enabledCondition: .responseValueComparison(
+                        taskId: "calculated", operator: .equal, value: .string("cafe\u{301}")
+                    ))
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = DecomposedCalculation()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["calculated"] = .init(value: .string("caf\u{e9}"))
+        guard case .string(let stored) = responses.responses["calculated"].value else {
+            Issue.record("The calculated answer is a text")
+            return
+        }
+        #expect(Array(stored.utf8) == Array("cafe\u{301}".utf8))
+        #expect(try responses.shouldEnable(task: Self.task("gated", in: responses)))
+    }
+
+    /// The completed export reads only the outcome of an expression: one that throws fails without a reason, and its error
+    /// is not described; one true and an empty result are read as they are.
+    @Test
+    func theExportDoesNotDescribeAThrownError() {
+        final class Descriptions: @unchecked Sendable {
+            var made = 0
+        }
+        struct CountedError: Error, CustomStringConvertible {
+            let descriptions: Descriptions
+            var description: String {
+                descriptions.made += 1
+                return "counted"
+            }
+        }
+        let descriptions = Descriptions()
+        let thrown = ModelsR4.QuestionnaireResponse.enablementResult { throw CountedError(descriptions: descriptions) }
+        guard case .failed(reason: nil) = thrown else {
+            Issue.record("A thrown error is a failure without a reason")
+            return
+        }
+        #expect(descriptions.made < 1)
+        guard case .value(true) = ModelsR4.QuestionnaireResponse.enablementResult(of: { true }),
+              case .empty = ModelsR4.QuestionnaireResponse.enablementResult(of: { nil }) else {
+            Issue.record("A value and an empty result are read as they are")
+            return
+        }
     }
 
     /// An option whose id is any text, also one that looks like an internal name, holds its own follow-up answers: the

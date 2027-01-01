@@ -32,7 +32,8 @@ public struct MultiChoiceQuestion<Option: QuestionnaireOption>: TypedQuestion {
     // swiftlint:disable:next identifier_name discouraged_optional_collection
     public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Set<Option>? {
         let codes = DynamicMultiChoiceQuestion._extractAnswer(from: value) ?? []
-        let options = Set(codes.compactMap(Option.init(rawValue:)))
+        // The cases with exactly the codes: a raw value in another normalization names another option.
+        let options = Set(codes.compactMap { code in Option.allCases.first { $0.rawValue.utf8.elementsEqual(code.utf8) } })
         return options.isEmpty ? nil : options
     }
 
