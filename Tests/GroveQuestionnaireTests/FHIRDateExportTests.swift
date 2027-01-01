@@ -377,6 +377,52 @@ struct FHIRDateExportTests {
         #expect(PairRules.lessThanOrEqual("13:00:00", "12:59:60", valueKey: "valueTime") == false)
     }
 
+    /// Imported times, dates with a time and time options keep the digits of their fraction as written, trailing zeros
+    /// included, and a date and time keeps its offset: in the stored answer, a draft, and both exports.
+    @Test
+    func importedTimesKeepTheirDigits() throws {
+        let resource: JSONObject = [
+            "resourceType": "Questionnaire", "url": "https://example.org/fhir/Questionnaire/digits", "version": "1.0.0",
+            "status": "active", "language": "en-US",
+            "item": [
+                ["linkId": "woke-at", "text": "Woke at", "type": "time", "initial": [["valueTime": "07:30:00.000"]]],
+                ["linkId": "measured-at", "text": "Measured at", "type": "dateTime", "initial": [["valueDateTime": "2026-12-03T09:30:00.1234567890+09:00"]]],
+                ["linkId": "slot", "text": "Slot", "type": "choice", "answerOption": [["valueTime": "08:00:00.50", "initialSelected": true]]]
+            ] as [JSONObject]
+        ]
+        let fhir = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: resource))
+        let questionnaire = try GroveQuestionnaire.Questionnaire(fhir, clock: .fixed(at: questionnaireResponseTestAuthoredAt, in: Self.berlin))
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        #expect(responses.responses["woke-at"].value == .date(DateComponents(hour: 7, minute: 30, second: 0), secondFraction: "000"))
+        let measuredAt = DateComponents(timeZone: TimeZone(secondsFromGMT: 9 * 3600), year: 2026, month: 12, day: 3, hour: 9, minute: 30, second: 0)
+        #expect(responses.responses["measured-at"].value == .date(measuredAt, secondFraction: "1234567890"))
+
+        let draft = try JSONDecoder().decode(QuestionnaireResponses.Draft.self, from: JSONEncoder().encode(responses.draft()))
+        let resumed = try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
+        for id in ["woke-at", "measured-at", "slot"] {
+            #expect(resumed.responses[id] == responses.responses[id], "\(id)")
+        }
+
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(ModelsR4.Questionnaire(questionnaire))) as? JSONObject)
+        #expect(Self.initial("woke-at", in: json) == ["valueTime": "07:30:00.000"])
+        #expect(Self.initial("measured-at", in: json) == ["valueDateTime": "2026-12-03T09:30:00.1234567890+09:00"])
+        #expect((Self.item("slot", in: json)?["answerOption"] as? [JSONObject])?.first?["valueTime"] as? String == "08:00:00.50")
+
+        let response = try ModelsR4.QuestionnaireResponse(
+            responses,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let answers = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(response)) as? JSONObject)
+        func answer(_ linkId: String, _ key: String) -> String? {
+            (Self.item(linkId, in: answers)?["answer"] as? [JSONObject])?.first?[key] as? String
+        }
+        #expect(answer("woke-at", "valueTime") == "07:30:00.000")
+        #expect(answer("measured-at", "valueDateTime") == "2026-12-03T09:30:00.1234567890+09:00")
+        #expect(answer("slot", "valueTime") == "08:00:00.50")
+    }
+
     @Test
     func inclusiveDateTimeBoundsCompareInstants() {
         let bound = "2026-12-03T10:00:00Z"

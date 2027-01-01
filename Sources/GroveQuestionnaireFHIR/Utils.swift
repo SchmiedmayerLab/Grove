@@ -58,35 +58,19 @@ extension FHIRTime {
         return NSDecimalNumber(decimal: whole).intValue
     }
 
-    /// The fraction of a second in nanoseconds, finer digits dropped; `nil` for a whole second.
-    var nanoseconds: Int? {
-        var fraction = (second - Decimal(wholeSeconds)) * 1_000_000_000
-        var nanoseconds = Decimal()
-        NSDecimalRound(&nanoseconds, &fraction, 0, .down)
-        let value = NSDecimalNumber(decimal: nanoseconds).intValue
-        return value == 0 ? nil : value
-    }
-
     /// The digits after the decimal point of the second as written, or those of the value for a time not read from text.
     var secondFraction: String {
         let seconds = originalSecondsString ?? "\(second)"
         return seconds.firstIndex(of: ".").map { String(seconds[seconds.index(after: $0)...]) } ?? ""
     }
 
-    /// The time of day of `components`, with the digits after the second's decimal point as written.
-    init(timeOf components: DateComponents, secondFraction: String) throws {
+    /// The time of day of `components`, with the digits after the second's decimal point as written, or else those of
+    /// the nanosecond.
+    init(timeOf components: DateComponents, secondFraction: String = "") throws {
         let clock = [components.hour, components.minute, components.second]
             .map { String(repeating: "0", count: max(0, 2 - String($0 ?? 0).count)) + String($0 ?? 0) }
             .joined(separator: ":")
-        try self.init(secondFraction.isEmpty ? clock : "\(clock).\(secondFraction)")
-    }
-
-    /// The time of day of `components`, with its fraction of a second.
-    init(timeOf components: DateComponents) {
-        self = FHIRTime(
-            hour: UInt8(clamping: components.hour ?? 0),
-            minute: UInt8(clamping: components.minute ?? 0),
-            second: Decimal(components.second ?? 0) + Decimal(components.nanosecond ?? 0) / 1_000_000_000
-        ).withASCIISeconds()
+        let fraction = components.fractionDigits(writtenAs: secondFraction)
+        try self.init(fraction.isEmpty ? clock : "\(clock).\(fraction)")
     }
 }

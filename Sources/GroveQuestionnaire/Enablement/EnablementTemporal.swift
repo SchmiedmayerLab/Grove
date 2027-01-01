@@ -250,4 +250,21 @@ extension DateComponents {
         let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
         return String(padded.reversed().drop { $0 == "0" }.reversed())
     }
+
+    /// The digits after the decimal point of the second: `secondFraction` as written, or else those of the nanosecond.
+    package func fractionDigits(writtenAs secondFraction: String) -> String {
+        secondFraction.isEmpty ? fractionDigits : secondFraction
+    }
+
+    /// These components with the nanosecond the digits `secondFraction` state, finer digits left out; unchanged when it
+    /// is empty.
+    func withNanosecond(of secondFraction: String) -> DateComponents {
+        guard !secondFraction.isEmpty else {
+            return self
+        }
+        var components = self
+        let digits = secondFraction.prefix(9)
+        components.nanosecond = Int(digits + String(repeating: "0", count: 9 - digits.count)).flatMap { $0 == 0 ? nil : $0 }
+        return components
+    }
 }

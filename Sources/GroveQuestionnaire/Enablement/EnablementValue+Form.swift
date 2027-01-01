@@ -125,13 +125,14 @@ extension EnablementValue {
         case .string(let string): .string(string)
         case .integer(let integer): .number(Decimal(integer))
         case .date(let date): Self.temporal(date, .date)
-        case .time(let time): Self.temporal(time, .time)
+        case let .time(time, secondFraction): Self.temporal(time, .time, secondFraction: secondFraction)
         case nil: .coding(system: option.fhirCoding?.system.absoluteString, code: option.fhirCoding?.code ?? option.id)
         }
     }
 
-    private static func temporal(_ components: DateComponents, _ kind: EnablementTemporal.Kind) -> Self {
-        EnablementTemporal(components, fraction: components.fractionDigits, kind: kind).map { .temporal($0, kind: kind) } ?? .other
+    private static func temporal(_ components: DateComponents, _ kind: EnablementTemporal.Kind, secondFraction: String = "") -> Self {
+        EnablementTemporal(components, fraction: components.fractionDigits(writtenAs: secondFraction), kind: kind)
+            .map { .temporal($0, kind: kind) } ?? .other
     }
 
     /// The answers the response holds for the task, in the order the exported response states them; a value that cannot
@@ -150,7 +151,11 @@ extension EnablementValue {
         case .freeText:
             answers = response.stringValue.map { [.string($0)] }
         case .dateTime(let config):
-            answers = response.dateValue.map { [temporal($0, config.style.temporalKind)] }
+            guard case let .date(components, secondFraction) = response else {
+                answers = nil
+                break
+            }
+            answers = [temporal(components, config.style.temporalKind, secondFraction: secondFraction)]
         case .numeric(let config):
             answers = response.numberValue.flatMap { Decimal(shortestDigitsOf: $0) }.map { number in
                 guard config.valueKind == .quantity else {

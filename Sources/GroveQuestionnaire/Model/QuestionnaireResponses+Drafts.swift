@@ -95,7 +95,7 @@ extension QuestionnaireResponses {
         enum EncodedValue: Codable, Hashable, Sendable {
             case string(String)
             case bool(Bool)
-            case date(DateComponents)
+            case date(DateComponents, secondFraction: String)
             case number(Double)
             case quantity(Double, unitCode: String)
             case choice(selectedOptions: [String], freeTextOtherResponse: String?)
@@ -115,8 +115,8 @@ extension QuestionnaireResponses {
                 value = .string(string)
             case .bool(let bool):
                 value = .bool(bool)
-            case .date(let components):
-                value = .date(components)
+            case let .date(components, secondFraction):
+                value = .date(components, secondFraction: secondFraction)
             case .number(let number):
                 value = .number(number)
             case let .quantity(number, unitCode):
@@ -148,8 +148,8 @@ extension QuestionnaireResponses {
                 restoredValue = .string(string)
             case .bool(let bool):
                 restoredValue = .bool(bool)
-            case .date(let components):
-                restoredValue = .date(components)
+            case let .date(components, secondFraction):
+                restoredValue = .date(components, secondFraction: secondFraction)
             case .number(let number):
                 restoredValue = .number(number)
             case let .quantity(number, unitCode):

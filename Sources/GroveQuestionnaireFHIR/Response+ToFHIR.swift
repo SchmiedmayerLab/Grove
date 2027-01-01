@@ -75,8 +75,8 @@ extension QuestionnaireResponses.Response {
             responseItem.answer = [
                 .init(value: .boolean(response.asPrimitive()))
             ]
-        case .date(let response):
-            let value = try dateAnswerValue(response, for: task)
+        case let .date(response, secondFraction):
+            let value = try dateAnswerValue(response, secondFraction: secondFraction, for: task)
             responseItem.answer = [.init(value: value)]
         case .number(let response):
             guard case .numeric(let config) = task.kind.variant else {
@@ -177,12 +177,13 @@ extension QuestionnaireResponses.Response {
     /// The FHIR answer value for a date answer, typed to match the item's date/time style.
     private func dateAnswerValue(
         _ response: DateComponents,
+        secondFraction: String,
         for task: GroveQuestionnaire.Questionnaire.Task
     ) throws -> QuestionnaireResponseItemAnswer.ValueX {
         guard case .dateTime(let config) = task.kind.variant else {
             throw FHIRResponseConversionError("Invalid Input")
         }
-        guard let value = config.style.fhirValue(of: response) else {
+        guard let value = try config.style.fhirValue(of: response, secondFraction: secondFraction) else {
             throw FHIRResponseConversionError("Date answer is missing a year")
         }
         return value.answerValue

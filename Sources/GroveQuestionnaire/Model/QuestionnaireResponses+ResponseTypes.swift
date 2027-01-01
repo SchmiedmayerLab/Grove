@@ -141,7 +141,10 @@ extension QuestionnaireResponses {
             /// A date, a time of day, or both, in the Gregorian calendar of FHIR's `date`, `time` and `dateTime`,
             /// whichever calendar the participant reads dates in. A date and time may carry the `timeZone` it was
             /// given in; one without reads in the device's zone.
-            case date(DateComponents)
+            ///
+            /// `secondFraction` holds the digits after the second's decimal point as written, trailing zeros included,
+            /// as a FHIR answer states them; when it is empty, the nanosecond of the components states the fraction.
+            case date(DateComponents, secondFraction: String = "")
             case number(Double)
             /// A number paired with the participant-chosen unit code (FHIR `unitOption`).
             case quantity(Double, unitCode: String)
@@ -166,9 +169,9 @@ extension QuestionnaireResponses {
                     case .bool(lhs): true
                     default: false
                     }
-                case .date(let lhs):
+                case let .date(lhs, lhsFraction):
                     return switch rhs {
-                    case .date(lhs): true
+                    case .date(lhs, lhsFraction): true
                     default: false
                     }
                 case .number(let lhs):
@@ -211,9 +214,10 @@ extension QuestionnaireResponses {
                 case .bool(let value):
                     hasher.combine(ObjectIdentifier(type(of: value)))
                     hasher.combine(value)
-                case .date(let value):
+                case let .date(value, secondFraction):
                     hasher.combine(ObjectIdentifier(type(of: value)))
                     hasher.combine(value)
+                    hasher.combine(secondFraction)
                 case .number(let value):
                     hasher.combine(ObjectIdentifier(type(of: value)))
                     hasher.combine(value)
@@ -466,8 +470,9 @@ extension QuestionnaireResponses.Response.Value {
         set { self = newValue.map { Self.string($0) } ?? .none }
     }
     
+    /// The components of a date, with the nanosecond of its fraction; digits beyond the ninth are left out.
     public var dateValue: DateComponents? {
-        get { if case .date(let value) = self { value } else { nil } }
+        get { if case let .date(value, secondFraction) = self { value.withNanosecond(of: secondFraction) } else { nil } }
         set { self = newValue.map { Self.date($0) } ?? .none }
     }
     
@@ -522,7 +527,7 @@ extension QuestionnaireResponses.Response.Value {
             string.isEmpty
         case .bool:
             false
-        case .date(let components):
+        case .date(let components, _):
             [Calendar.Component.year, .month, .day, .hour, .minute, .second].allSatisfy {
                 components.value(for: $0) == nil
             }

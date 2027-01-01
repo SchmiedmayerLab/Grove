@@ -353,8 +353,8 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
                 month: components.month.map(numericCast),
                 day: components.day.map(numericCast)
             )))
-        case .time(let components):
-            return .time(FHIRPrimitive(FHIRTime(timeOf: components)))
+        case let .time(components, secondFraction):
+            return .time(FHIRPrimitive(try FHIRTime(timeOf: components, secondFraction: secondFraction)))
         case nil:
             return .coding(toFHIRCoding(displayed: displayed))
         }

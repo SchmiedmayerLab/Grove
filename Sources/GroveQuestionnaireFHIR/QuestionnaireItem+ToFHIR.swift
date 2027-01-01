@@ -282,8 +282,8 @@ extension ModelsR4.QuestionnaireItem {
             return QuestionnaireItemInitial(value: .quantity(
                 context.quantity(number, unitCode: unitCode, forTaskWithId: task.id)
             ))
-        case .date(let components):
-            return try initialDate(components, for: task)
+        case let .date(components, secondFraction):
+            return try initialDate(components, secondFraction: secondFraction, for: task)
         case .choice(let choice):
             return try initialCoding(forOption: choice.selectedOptions.first, on: task.id)
         case .attachments, .custom:
@@ -304,6 +304,7 @@ extension ModelsR4.QuestionnaireItem {
     /// A date initial value, typed like the question's answers: `valueDate`, `valueTime` or `valueDateTime`.
     private static func initialDate(
         _ components: DateComponents,
+        secondFraction: String,
         for task: GroveQuestionnaire.Questionnaire.Task
     ) throws -> QuestionnaireItemInitial {
         // Only a date question has a style; any other kind's date initial stays a date.
@@ -312,7 +313,7 @@ extension ModelsR4.QuestionnaireItem {
         } else {
             .dateOnly
         }
-        guard let value = style.fhirValue(of: components) else {
+        guard let value = try style.fhirValue(of: components, secondFraction: secondFraction) else {
             throw ExportError("Initial date on '\(task.id)' is missing a year")
         }
         return QuestionnaireItemInitial(value: value.initialValue)

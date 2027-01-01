@@ -56,25 +56,12 @@ struct GuideFormComparisonTests {
         let condition: String
     }
 
-    private static let leapSecond = "A dateTime answer is an instant, which has no leap second."
-    private static let nineDigits = "A time answer keeps nine digits of its fraction."
-    private static let otherOffset = "The form restates an initial dateTime in the device's zone, here UTC, which moves it to the day of the condition."
     private static let routes: [String: Route] = [
-        "date-time-leap-second-offset-equivalence": .knownLimit(leapSecond),
-        "date-time-leap-second-before-next-minute": .knownLimit(leapSecond),
-        "date-time-with-time-after-earlier-day": .knownLimit(otherOffset),
-        "date-time-with-time-before-later-day": .knownLimit(otherOffset),
-        "time-fractional-precision-determinate-order": .knownLimit("A time answer keeps no trailing zero of its fraction."),
         "not-equal-equal-and-indeterminate-answers-is-false": .exception("A date question holds one answer."),
         "quantity-comparator-answer-equality-is-indeterminate": .exception("An initial quantity has no comparator."),
         "quantity-comparator-answer-order-is-indeterminate": .exception("An initial quantity has no comparator."),
-        "time-long-fraction-differs-after-a-halfway-digit": .knownLimit(nineDigits),
-        "time-long-fraction-differs-in-the-last-digit": .knownLimit(nineDigits),
-        "date-time-long-fraction-compares-every-digit": .knownLimit(nineDigits),
-        "date-time-fraction-equal-across-offsets": .knownLimit(
-            "The form restates an initial dateTime in the device's zone, which keeps the fraction in nine digits."
-        ),
-        "malformed-temporal-answer-keeps-inequality-indeterminate": .knownLimit("The import reads the initial time 23:59:60.0 as valid."),
+        // A leap second has no fraction, in an initial value as in a condition.
+        "malformed-temporal-answer-keeps-inequality-indeterminate": .refused,
         // A question declares its units as codes, so the question built from an answer whose unit is only text is refused.
         "quantity-equality-uses-uncoded-display-unit": .refused,
         "quantity-uncoded-display-units-do-not-order": .refused,
@@ -198,8 +185,8 @@ struct GuideFormComparisonTests {
             let expected = Self.routes[id] ?? .evaluated
             let actual = try Self.route(of: entry)
             switch (expected, actual) {
-            case (.knownLimit, .knownLimit), (.exception, .exception), (.exception, .knownLimit):
-                // A known limit or exception holds as long as the form still decides the case otherwise.
+            case (.exception, .exception), (.exception, .knownLimit):
+                // An exception holds as long as the form still decides the case otherwise.
                 break
             default:
                 #expect(actual == expected, "\(id): \(actual)")

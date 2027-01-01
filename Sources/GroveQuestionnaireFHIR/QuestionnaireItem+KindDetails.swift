@@ -238,7 +238,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig {
             guard let components = bound.value else {
                 return nil
             }
-            guard let value = style.fhirValue(of: components) else {
+            guard let value = try style.fhirValue(of: components) else {
                 throw ExportError("Date bound on '\(taskId)' is missing a year")
             }
             return Extension(url: FHIRPrimitive(FHIRURI(stringLiteral: bound.url)), value: value.extensionValue)
@@ -353,8 +353,8 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
                 month: components.month.map { UInt8(clamping: $0) },
                 day: components.day.map { UInt8(clamping: $0) }
             )))
-        case .time(let components):
-            return .time(FHIRPrimitive(FHIRTime(timeOf: components)))
+        case let .time(components, secondFraction):
+            return .time(FHIRPrimitive(try FHIRTime(timeOf: components, secondFraction: secondFraction)))
         case nil:
             throw ExportError("Choice option '\(id)' on '\(taskId)' has no coding; declare a system")
         }

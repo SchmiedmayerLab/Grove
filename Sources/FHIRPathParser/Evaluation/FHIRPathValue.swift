@@ -121,7 +121,11 @@ public enum FHIRPathValue: Hashable, Sendable {
     }
 
     /// Parses a FHIR-formatted date, dateTime, or time string.
+    ///
+    /// FHIRPath takes the seconds and their fraction as one value, so a fraction of zeros only, as in `12:00:00.000`, reads
+    /// as the whole second. Other fractions are not supported.
     public static func parseTemporal(_ string: String) -> FHIRPathValue? {
+        let string = withoutZeroFraction(string)
         let literal = string.hasPrefix("@") ? string : "@\(string)"
         // A bare time of day ("13:30") only parses with the @T prefix.
         guard let (result, timeZone) = (try? DateTimeLiteralParser.parse(literal)) ?? (try? DateTimeLiteralParser.parse("@T\(string)")) else {
@@ -141,6 +145,18 @@ public enum FHIRPathValue: Hashable, Sendable {
             components.timeZone = timeZone
             return .dateTime(components)
         }
+    }
+
+    /// `string` without the fraction of its seconds if that fraction has only zeros.
+    private static func withoutZeroFraction(_ string: String) -> String {
+        guard let point = string.firstIndex(of: ".") else {
+            return string
+        }
+        let rest = string[string.index(after: point)...].drop { $0 == "0" }
+        guard rest.startIndex > string.index(after: point), !(rest.first?.isNumber ?? false) else {
+            return string
+        }
+        return String(string[..<point] + rest)
     }
 }
 

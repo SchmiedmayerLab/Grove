@@ -190,6 +190,17 @@ struct FHIRPathEvaluatorTests {
         #expect(try evaluate("@T10:30 < @T11:00") == [.boolean(true)])
     }
 
+    /// FHIRPath takes the seconds and their fraction as one value: a fraction of zeros only reads as the whole second, and
+    /// other fractions stay unsupported.
+    @Test
+    func aFractionOfZerosIsTheWholeSecond() throws {
+        #expect(FHIRPathValue.parseTemporal("12:00:00.000") == FHIRPathValue.parseTemporal("12:00:00"))
+        #expect(FHIRPathValue.parseTemporal("2026-08-29T18:00:00.0+02:00") == FHIRPathValue.parseTemporal("2026-08-29T18:00:00+02:00"))
+        #expect(FHIRPathValue.parseTemporal("12:00:00.001") == nil)
+        #expect(FHIRPathValue.parseTemporal("12:00:00.100") == nil)
+        #expect(try evaluate("@T12:00:00.000 = @T12:00:00") == [.boolean(true)])
+    }
+
     @Test
     func offsetDateTimeComparisons() throws {
         // The offsets invert the component ordering: 00:30+02:00 is 22:30Z on the previous day.

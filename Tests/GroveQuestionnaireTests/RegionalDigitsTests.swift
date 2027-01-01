@@ -76,8 +76,8 @@ struct RegionalDigitsTests {
     /// Answers, initial values and bounds of a date question are all built by `fhirValue(of:)`.
     @Test
     func dateQuestionValuesCarryTheirSecondsAsText() throws {
-        guard case .time(let time)? = GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.timeOnly.fhirValue(of: Self.time),
-              case .dateTime(let dateTime)? = GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.dateAndTime
+        guard case .time(let time)? = try GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.timeOnly.fhirValue(of: Self.time),
+              case .dateTime(let dateTime)? = try GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.dateAndTime
                 .fhirValue(of: Self.dateTime) else {
             Issue.record("Expected a time and a dateTime")
             return
