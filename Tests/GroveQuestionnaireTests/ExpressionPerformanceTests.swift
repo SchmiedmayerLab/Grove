@@ -179,7 +179,8 @@ struct ExpressionPerformanceTests {
         Self.answer("p0.q1", yes: true, in: responses)
         Self.pass(over: responses)
         let afterFirstAnswer = engine.work
-        Self.answer("p1.q1", yes: true, in: responses)
+        // An expression beneath a disabled item is not evaluated, so this answer enables nothing new.
+        Self.answer("p1.q1", yes: false, in: responses)
         Self.pass(over: responses)
         let afterSecondAnswer = engine.work
         #expect(afterSecondAnswer.parsedExpressions == afterFirstAnswer.parsedExpressions, "an answer parses nothing new")

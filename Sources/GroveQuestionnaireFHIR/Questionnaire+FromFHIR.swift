@@ -378,8 +378,6 @@ private struct ConversionContext {
     let clock: FHIRPathClock
     /// The FHIR questionnaire being converted
     let questionnaire: ModelsR4.Questionnaire
-    /// The "is enabled" condition of the parent item.
-    let parentItemCondition: GroveQuestionnaire.Questionnaire.Condition
     /// The expression engine, when the questionnaire uses SDC expression features.
     var engine: FHIRQuestionnaireExpressionEngine?
     /// The (non-top-level) FHIR groups enclosing the current items, outermost first.
@@ -424,7 +422,6 @@ extension ModelsR4.Questionnaire {
                 options: options,
                 clock: clock,
                 questionnaire: self,
-                parentItemCondition: .none,
                 engine: engine
             )
             return try item.toSection(using: context, isSynthesized: isSynthesized)
@@ -491,21 +488,14 @@ extension ModelsR4.QuestionnaireItem {
             // do we want to allow this? be a little more lenient here?
             throw .other("Empty top-level group!")
         }
-        // A group gates its items with enableWhen or an SDC enableWhenExpression, like any item.
-        let groupCondition = try enabledCondition(using: context)
-        let itemContext = ConversionContext(
-            options: context.options,
-            clock: context.clock,
-            questionnaire: context.questionnaire,
-            parentItemCondition: groupCondition,
-            engine: context.engine
-        )
         return .init(
             id: linkId,
             title: isSynthesized ? "" : .init(self.text) ?? "",
             shortTitle: isSynthesized ? nil : shortText(),
+            // A group gates its items with enableWhen or an SDC enableWhenExpression, like any item.
+            enabledCondition: try ownCondition(using: context),
             tasks: try nestedItems.flatMap2 { item throws(ConversionError) in
-                try item.toTasks(using: itemContext)
+                try item.toTasks(using: context)
             },
             codes: itemCodes(),
             observationExtraction: try .init(self),
@@ -533,7 +523,6 @@ extension ModelsR4.QuestionnaireItem {
                 options: context.options,
                 clock: context.clock,
                 questionnaire: context.questionnaire,
-                parentItemCondition: context.parentItemCondition,
                 engine: context.engine,
                 groupPath: context.groupPath + [group],
                 parentTaskId: context.parentTaskId
@@ -587,7 +576,7 @@ extension ModelsR4.QuestionnaireItem {
         using context: ConversionContext
     ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Task {
         let kind = try toTaskKind(using: context)
-        let condition = try enabledCondition(using: context)
+        let condition = try ownCondition(using: context)
         let media = try itemMedia(for: kind)
         var task = GroveQuestionnaire.Questionnaire.Task(
             id: try self.getLinkId(),
@@ -651,13 +640,6 @@ extension ModelsR4.QuestionnaireItem {
     private func isUnconditionalHelp() -> Bool {
         isHelp() && !isHiddenDuringCapture() && enableWhen?.isEmpty != false
             && extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: SDCExpressionURLs.enableWhen))).isEmpty
-    }
-
-    /// The item's own `enableWhen`/`enableWhenExpression`, combined with the condition of its parent.
-    private func enabledCondition(
-        using context: ConversionContext
-    ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition {
-        try context.parentItemCondition && ownCondition(using: context)
     }
 
     /// The item's own `enableWhen`, or its SDC `enableWhenExpression`.
@@ -725,22 +707,16 @@ extension ModelsR4.QuestionnaireItem {
         under task: GroveQuestionnaire.Questionnaire.Task,
         using context: ConversionContext
     ) throws(ConversionError) -> [GroveQuestionnaire.Questionnaire.Task] {
-        func itemContext(requiringAnswer: Bool) -> ConversionContext {
-            ConversionContext(
-                options: context.options,
-                clock: context.clock,
-                questionnaire: context.questionnaire,
-                // The task's condition contains the one of the items that enclose it.
-                parentItemCondition: task.enabledCondition && (requiringAnswer ? .hasResponse(taskId: task.id) : .all([])),
-                engine: context.engine,
-                groupPath: context.groupPath,
-                parentTaskId: task.id
-            )
-        }
-        let followUp = itemContext(requiringAnswer: true)
-        let display = itemContext(requiringAnswer: false)
+        let itemContext = ConversionContext(
+            options: context.options,
+            clock: context.clock,
+            questionnaire: context.questionnaire,
+            engine: context.engine,
+            groupPath: context.groupPath,
+            parentTaskId: task.id
+        )
         return try items.flatMap2 { item throws(ConversionError) in
-            try item.toTasks(using: item.type.value == .display ? display : followUp)
+            try item.toTasks(using: itemContext)
         }
     }
 
@@ -1559,11 +1535,9 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
         case .boolean(let value):
             return .bool(try Self.unwrap(value.value?.bool))
         case .coding(let value):
-            let code = try Self.unwrap(value.code?.value?.string)
-            // Match the option-id token form: system|code when the coding carries a
-            // system, bare code otherwise (which then matches only an option without a system).
-            let token = (value.system?.value?.url).map { "\($0.absoluteString)|\(code)" } ?? code
-            return .SCMCOption(id: token)
+            // As written: it matches only an answer with the same system and code, and a coding without a system only an
+            // answer without one.
+            return .coding(system: value.system?.value?.url.absoluteString, code: try Self.unwrap(value.code?.value?.string))
         case .date, .time, .dateTime:
             return .temporal(try temporalValue())
         case .decimal(let value):

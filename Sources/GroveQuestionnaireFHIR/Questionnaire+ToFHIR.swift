@@ -40,6 +40,17 @@ struct FHIRExportContext {
         self.tasksById = tasksById
     }
 
+    /// The option with the id of the given choice question.
+    func option(
+        _ optionId: String,
+        ofTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID
+    ) -> GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option? {
+        guard case .choice(let config)? = tasksById[taskId]?.kind.variant else {
+            return nil
+        }
+        return config.options.first { $0.id == optionId }
+    }
+
     /// Whether FHIR records the answers of the given question as `dateTime`.
     func recordsDateTime(inTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) -> Bool {
         guard case .dateTime(let config)? = tasksById[taskId]?.kind.variant else {
@@ -189,7 +200,6 @@ extension ModelsR4.Questionnaire {
         let context = FHIRExportContext(questionnaire)
         var items: [QuestionnaireItem] = []
         for section in questionnaire.sections {
-            let (section, groupCondition) = section.withExportableConditions()
             let sectionItems = try QuestionnaireItem.items(for: section, using: context)
             guard !sectionItems.isEmpty else {
                 continue
@@ -214,7 +224,7 @@ extension ModelsR4.Questionnaire {
             if section.isHidden {
                 extensions.append(.hidden)
             }
-            try group.applyCondition(groupCondition, using: context, extensions: &extensions)
+            try group.applyCondition(section.enabledCondition, using: context, extensions: &extensions)
             group.extension = extensions.isEmpty ? nil : extensions
             group.item = sectionItems
             items.append(group)

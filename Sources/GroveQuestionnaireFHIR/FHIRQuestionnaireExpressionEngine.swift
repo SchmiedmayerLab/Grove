@@ -282,6 +282,16 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
         }
     }
 
+    public func evaluateEnablement(
+        _ expression: String,
+        scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+        in responses: QuestionnaireResponses
+    ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        let state = try state(for: responses)
+        let context = try evaluationContext(scope: scope, state: state, clock: state.clock, readsPrimitivesWithoutValue: true)
+        return try Self.enablement(from: expressions.expression(expression).evaluate(context: context))
+    }
+
     public func evaluateValue(
         _ expression: String,
         for task: GroveQuestionnaire.Questionnaire.Task,

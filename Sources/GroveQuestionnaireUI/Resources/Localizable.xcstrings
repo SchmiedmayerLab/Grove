@@ -990,6 +990,22 @@
         }
       }
     },
+    "Whether “%@” is asked cannot be decided, so the questionnaire cannot be submitted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ob „%@“ gefragt wird, lässt sich nicht entscheiden, daher kann der Fragebogen nicht abgeschickt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede decidir si se pregunta «%@», por lo que el cuestionario no se puede enviar."
+          }
+        }
+      }
+    },
     "Yes" : {
       "localizations" : {
         "de" : {

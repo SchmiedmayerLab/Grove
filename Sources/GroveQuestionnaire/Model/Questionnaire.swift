@@ -91,48 +91,6 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
         hasher.combine(metadata)
         hasher.combine(sections)
     }
-
-
-    /// Creates a functionally identical copy of this questionnaire, with all ``Condition``s simplified.
-    package func withConditionsSimplified() -> Self {
-        var copy = Questionnaire(
-            unchecked: metadata,
-            sections: sections.map { section in
-                var section = section
-                section.tasks = section.tasks.map { task in
-                    task.withConditionsSimplified()
-                }
-                return section
-            }
-        )
-        copy.expressionEngine = expressionEngine
-        return copy
-    }
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension Questionnaire.Task {
-    /// Creates a functionally identical copy of this task, with all ``Condition``s simplified.
-    package func withConditionsSimplified() -> Self {
-        var copy = self
-        copy.enabledCondition.simplify()
-        for index in copy.groupPath.indices {
-            copy.groupPath[index].condition.simplify()
-        }
-        switch copy.kind.variant {
-        case .boolean, .dateTime, .freeText, .numeric, .instructional, .fileAttachment:
-            break
-        case .choice(var config):
-            config.followUpTasks = config.followUpTasks.map {
-                $0.withConditionsSimplified()
-            }
-            copy.kind = .choice(config)
-        case let .custom(questionKind, config):
-            copy.kind = .init(variant: .custom(questionKind: questionKind, config: config.withConditionsSimplified()))
-        }
-        return copy
-    }
 }
 
 
@@ -295,27 +253,31 @@ extension Questionnaire {
         /// The linkId of the top-level FHIR group this section was created from, if any.
         ///
         /// `nil` for sections synthesized around ungrouped top-level FHIR items, and for
-        /// sections created without one. A hidden section always has one, because its group carries the mark. When set, a generated `QuestionnaireResponse`
+        /// sections created without one. A hidden section and a section with a condition always have one, because their
+        /// group carries the mark or the condition. When set, a generated `QuestionnaireResponse`
         /// wraps this section's answers in an item with this linkId, mirroring the
         /// questionnaire's structure.
         public var fhirGroupId: String? {
             didSet {
-                if isHidden, fhirGroupId == nil {
+                if fhirGroupId == nil, isHidden || enabledCondition != Condition.none {
                     fhirGroupId = id
                 }
             }
         }
         /// Whether the section, and with it every task inside it, is hidden from the user (FHIR `questionnaire-hidden`).
         public let isHidden: Bool
+        /// Controls when the section, and with it every task inside it, is enabled.
+        public let enabledCondition: Condition
 
         /// Creates a `Section`.
         ///
         /// - parameter id: The section's identifier. Must be unique among all sections within a ``Questionnaire``.
         /// - parameter title: The section's display title.
         /// - parameter shortTitle: An abbreviated title for constrained displays (SDC `shortText`).
-        /// - parameter enabledCondition: A ``Questionnaire/Condition`` determining whether the section should be enabled.
-        ///     Note that the condition may only reference tasks that precede this section within the questionnaire.
-        ///     If the section's `enabledCondition` evaluates to `true`, but all of the section's task ``Questionnaire/Task/enabledCondition``s evaluate to `false`, the section will be skipped entirely.
+        /// - parameter enabledCondition: A ``Questionnaire/Condition`` determining whether the section, and with it every task
+        ///     inside it, is enabled. If the section's `enabledCondition` evaluates to `true`, but all of the section's task
+        ///     ``Questionnaire/Task/enabledCondition``s evaluate to `false`, the section will be skipped entirely. A section with
+        ///     a condition is a FHIR group, which states it, and takes `id` as its linkId without a `fhirGroupId`.
         /// - parameter tasks: The section's ``Questionnaire/Task``s.
         ///     Note that if a section does not contain any tasks, it may be skipped unconditionally by the `QuestionnaireSheet`.
         /// - parameter codes: The codes identifying the section's FHIR group.
@@ -339,14 +301,10 @@ extension Questionnaire {
             self.shortTitle = shortTitle
             self.codes = codes
             self.observationExtraction = observationExtraction
-            self.fhirGroupId = fhirGroupId ?? (isHidden ? id : nil)
+            self.fhirGroupId = fhirGroupId ?? (isHidden || enabledCondition != Condition.none ? id : nil)
             self.isHidden = isHidden
-            // we don't actually support section-level conditions, so instead we simply propagate the condition down into the tasks
-            self.tasks = tasks.map { task in
-                var task = task
-                task.enabledCondition = task.enabledCondition && enabledCondition
-                return task
-            }
+            self.enabledCondition = enabledCondition
+            self.tasks = tasks
             Self.passHiddenStateDown(to: &self.tasks, isSectionHidden: isHidden)
         }
 

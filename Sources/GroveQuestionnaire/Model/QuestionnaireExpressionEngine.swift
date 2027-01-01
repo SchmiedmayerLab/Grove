@@ -33,6 +33,32 @@ public protocol QuestionnaireExpressionEngine: AnyObject, Sendable {
         for task: Questionnaire.Task,
         in responses: QuestionnaireResponses
     ) throws -> QuestionnaireResponses.Response.Value?
+
+    /// Evaluates an `enableWhenExpression`: its one boolean, or `nil` when the result is empty.
+    ///
+    /// - Throws: When the expression fails, or its result is neither empty nor exactly one boolean.
+    func evaluateEnablement(
+        _ expression: String,
+        scope: Questionnaire.ExpressionScope,
+        in responses: QuestionnaireResponses
+    ) throws -> Bool? // swiftlint:disable:this discouraged_optional_boolean
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension QuestionnaireExpressionEngine {
+    /// The result of ``evaluateBoolean(_:scope:in:)``, for an engine that tells no other result apart.
+    public func evaluateEnablement(
+        _ expression: String,
+        scope: Questionnaire.ExpressionScope,
+        in responses: QuestionnaireResponses
+    ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        switch try evaluateBoolean(expression, scope: scope, in: responses) {
+        case .true: true
+        case .false: false
+        case .empty: nil
+        }
+    }
 }
 
 

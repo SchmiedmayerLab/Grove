@@ -21,7 +21,8 @@ extension Questionnaire {
     /// after the one it belongs to (matching FHIR's `enableWhen`, which places no ordering
     /// restriction on references). A condition that references a task that is itself currently
     /// disabled evaluates as if the referenced response were absent; one that references its own task or an
-    /// unknown task cannot be evaluated and leaves the task disabled.
+    /// unknown task cannot be evaluated. A task whose enablement is unknown is not shown, and the responses cannot be
+    /// submitted while any enablement is unknown.
     ///
     /// A follow-up task occurs once for every selected option of its choice task, and once without answers while
     /// the choice task has no selection or is disabled. A condition reads the
@@ -79,16 +80,17 @@ extension Questionnaire {
         ///
         /// Integer and decimal values compare numerically with integer and decimal responses, without
         /// binary floating-point rounding, so a response of `80.5` satisfies `>= .integer(80)`.
-        /// A ``Value/SCMCOption(id:)`` matches only the option with exactly that id.
+        /// A ``Value/SCMCOption(id:)`` stands for the value of the option with exactly that id, and naming no option
+        /// makes the condition one that cannot be evaluated.
         ///
         /// - Note: Not all comparisons make sense for all question types. A value of a type the question's answers
-        ///     cannot be compared with, such as a string for a boolean question or a decimal for integer options,
+        ///     cannot be compared with, such as a string for a boolean question, a string for a choice of codings, or a
+        ///     decimal for integer options,
         ///     makes the condition one that cannot be evaluated, and so does a reference to the task itself, to a
         ///     task it encloses, or to a task whose enablement depends on it. Such a condition satisfies no operator,
-        ///     ``ComparisonOperator/notEqual`` included, and leaves the task disabled; within ``all(_:)`` and
-        ///     ``any(_:)`` the other conditions still decide where they suffice. A comparison whose outcome the
-        ///     values leave open, such as a full date against `2024` or a quantity in another unit, also satisfies
-        ///     no operator.
+        ///     ``ComparisonOperator/notEqual`` included, and leaves the task's enablement unknown; within ``all(_:)``
+        ///     and ``any(_:)`` the other conditions still decide where they suffice. A comparison whose outcome the
+        ///     values leave open, such as a full date against `2024` or a quantity in another unit, is unknown too.
         ///
         /// - parameter taskId: The id of the task whose response should be inspected.
         /// - parameter operator: The comparison operation
@@ -96,8 +98,8 @@ extension Questionnaire {
         case responseValueComparison(taskId: Task.ID, operator: ComparisonOperator, value: Value)
 
         /// A condition evaluated by the questionnaire's ``QuestionnaireExpressionEngine``
-        /// (SDC `enableWhenExpression`); disabled when no engine is available or the
-        /// expression evaluates to empty or fails.
+        /// (SDC `enableWhenExpression`). An empty result does not hold; without an engine, when the expression fails, or
+        /// when its result is neither empty nor exactly one boolean, the outcome is unknown.
         case expression(String)
         
         
@@ -216,6 +218,9 @@ extension Questionnaire {
             /// (or the bare code when the coding has no system), so matching honors the
             /// coding's system per FHIR enableWhen semantics.
             case SCMCOption(id: String)
+            /// A coding, as a FHIR `answerCoding` states it, compared with the coding of a selected option by its system
+            /// and code as written, also when no option offers it. An option without a coding has none other than its id.
+            case coding(system: String?, code: String)
 
             /// A date, a time, or a date and time of the type the question's answers have; `nanosecond` states the
             /// fraction of the second.

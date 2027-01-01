@@ -20,6 +20,9 @@ package struct EnablementRules: Sendable {
         case comparison(question: Int, EnablementOperator, EnablementValue)
         /// The item's expression.
         case expression
+        /// A test the caller of the evaluation makes, named by `key`: of the answers of the item `question`, or of the
+        /// occurrence itself without one.
+        case test(question: Int?, key: Int)
         case all([Int])
         case any([Int])
     }
@@ -61,8 +64,13 @@ package struct EnablementRules: Sendable {
         var dependencies: [Int: Set<Int>] = [:]
         for (index, item) in items.enumerated() {
             var needed: Set<Int> = []
-            for case let .comparison(question, _, _) in item.nodes {
-                needed.insert(question)
+            for node in item.nodes {
+                switch node {
+                case .comparison(let question, _, _), .test(let question?, _):
+                    needed.insert(question)
+                case .unknown, .expression, .test, .all, .any:
+                    break
+                }
             }
             if let parent = item.parent {
                 items[parent].children.append(index)

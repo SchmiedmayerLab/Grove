@@ -269,19 +269,15 @@ struct EnablementConsistencyTests {
 
     // MARK: Nested conditions
 
-    /// A nested question states each inherited condition once and side by side, however deep it is.
+    /// A nested question keeps the condition it states; the questions enclosing it keep theirs.
     @Test
-    func inheritedConditionsStayFlat() throws {
+    func nestedQuestionsKeepTheirOwnConditions() throws {
         let tasks = try Self.form([Self.nestedQuestions(8)]).sections.flatMap(\.tasks)
-        let expected = (0..<7).reduce(into: Set<Condition>()) { conditions, level in
-            conditions.insert(.hasResponse(taskId: "q\(level)"))
-            conditions.insert(.responseValueComparison(taskId: "q\(level)", operator: .equal, value: .bool(true)))
+        for (level, task) in tasks.enumerated() {
+            let expected: Condition = level == 0 ? .none : .responseValueComparison(taskId: "q\(level - 1)", operator: .equal, value: .bool(true))
+            #expect(task.enabledCondition.simplified() == expected.simplified(), "q\(level)")
+            #expect(task.parentTaskId == (level == 0 ? nil : "q\(level - 1)"))
         }
-        guard case .all(let conditions) = try #require(tasks.last).enabledCondition.simplified() else {
-            Issue.record("The condition is no conjunction.")
-            return
-        }
-        #expect(conditions == expected)
     }
 
     /// The form decides the enablement of every task again with each answer. Each level has two conditions of its own.
@@ -362,7 +358,8 @@ struct EnablementConsistencyTests {
         #expect(!codes.contains(.serialization))
     }
 
-    /// Help with a condition of its own beneath a conditional question exports the conditions of both.
+    /// Help with a condition of its own beneath a conditional question exports its own condition; the question keeps
+    /// its condition, which encloses the help.
     @Test
     func conditionalHelpBeneathAConditionalQuestionExports() throws {
         let help = Self.item("help", "display", when: Self.equals("smoke", "answerBoolean", true, operation: "!="))
@@ -372,7 +369,8 @@ struct EnablementConsistencyTests {
         ])
         let exported = try ModelsR4.Questionnaire(questionnaire)
         let conditions = exported.item?.last?.item?.first?.enableWhen ?? []
-        #expect(Set(conditions.compactMap { $0.question.value?.string }) == ["consent", "smoke"])
+        #expect(conditions.compactMap { $0.question.value?.string } == ["smoke"])
+        #expect(exported.item?.last?.enableWhen?.compactMap { $0.question.value?.string } == ["consent"])
     }
 
     // MARK: Limits

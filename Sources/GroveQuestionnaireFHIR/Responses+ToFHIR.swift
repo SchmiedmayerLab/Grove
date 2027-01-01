@@ -106,6 +106,9 @@ extension ModelsR4.QuestionnaireResponse {
             droppingUnconvertibleAnswers: false
         )
         self.language = FHIRPrimitive(ModelsR4.FHIRString(language))
+        if [.completed, .amended].contains(status) {
+            try refuseUndecidedEnablement(of: other.settled(status: status, authored: authored, in: authoredTimeZone), status: status)
+        }
     }
 
     /// A best-effort, non-exportable snapshot of the answers so far, for expression evaluation.
@@ -409,5 +412,36 @@ extension GroveQuestionnaire.QuestionnaireResponses {
         let settled = GroveQuestionnaire.QuestionnaireResponses(id: id, questionnaire: questionnaire)
         settled.responses = responses
         return settled
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension ModelsR4.QuestionnaireResponse {
+    /// Refuses the response while the enablement of an item is unknown. Its expressions read this response, with its status,
+    /// `authored` and everything else it states.
+    private func refuseUndecidedEnablement(
+        of responses: GroveQuestionnaire.QuestionnaireResponses,
+        status: QuestionnaireResponseStatus
+    ) throws {
+        let expression: ((String, String) -> EnablementExpressionResult)?
+        if let engine = responses.questionnaire.expressionEngine as? FHIRQuestionnaireExpressionEngine {
+            let evaluator = try engine.pairEvaluator(response: self)
+            expression = { text, itemId in
+                do {
+                    return try evaluator.evaluate(text, path: itemId, scope: .item(itemId)).map { .value($0) } ?? .empty
+                } catch {
+                    return .failed(reason: "\(error)")
+                }
+            }
+        } else {
+            // Another engine reads the answers themselves.
+            expression = nil
+        }
+        if let item = responses.firstUndecidedItem(evaluatingExpressionsWith: expression) {
+            throw FHIRResponseConversionError(
+                "Whether item '\(item.id)' is enabled cannot be decided, so the response cannot be \(status.rawValue)."
+            )
+        }
     }
 }

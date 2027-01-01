@@ -29,6 +29,18 @@ package enum EnablementExpressionResult: Sendable {
 }
 
 
+/// A test of ``EnablementRules/Node/test(question:key:)`` for one occurrence.
+package struct EnablementTest {
+    package let key: Int
+    /// The occurrence whose condition makes the test.
+    package let occurrence: Int
+    /// The occurrence of the question the test reads, if it reads one.
+    package let source: Int?
+    /// Whether the test reads the answers of `source`; they count as absent while it is disabled.
+    package let readsAnswers: Bool
+}
+
+
 /// Which occurrences of the items of a form are enabled, and why.
 ///
 /// An item beneath a question is enabled only while the question has an answer, since a response nests it beneath one;
@@ -84,6 +96,8 @@ package struct EnablementEvaluation: Sendable {
     package private(set) var reasons: [Reason]
     /// The results of the conditions of each occurrence, if they are reported.
     package private(set) var conditions: [[Result]]
+    /// The occurrences in the order they were decided, each after the occurrences it depends on, apart from a cycle.
+    package private(set) var order: [Int] = []
     private var isEvaluated: [Bool]
     /// Many occurrences can read the same answers, so each comparison is made once.
     private var comparisons: [Comparison: EnablementOutcome] = [:]
@@ -92,12 +106,15 @@ package struct EnablementEvaluation: Sendable {
     ///   - reportsConditions: Whether ``conditions`` is filled.
     ///   - expression: The result of the expression of an occurrence's item, which may spend from the budget. It is not
     ///     asked about an occurrence that an enclosing item already disables.
+    ///   - test: The outcome of a test of the caller, which may spend from the budget. It is not asked about an occurrence
+    ///     that an enclosing item disables, nor about a question in a dependency cycle.
     package init(
         rules: EnablementRules,
         placement: EnablementPlacement,
         reportsConditions: Bool,
         budget: inout EnablementBudget,
-        expression: (Int, inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult
+        expression: (Int, inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult,
+        test: (EnablementTest, inout EnablementBudget) throws(EnablementLimit) -> EnablementOutcome = { _, _ in .unknown }
     ) throws(EnablementLimit) {
         let count = placement.occurrences.count
         if reportsConditions {
@@ -109,7 +126,15 @@ package struct EnablementEvaluation: Sendable {
         conditions = Array(repeating: [], count: reportsConditions ? count : 0)
         isEvaluated = Array(repeating: false, count: count)
         for index in placement.occurrences.indices {
-            try evaluate(index, rules: rules, placement: placement, reportsConditions: reportsConditions, budget: &budget, expression: expression)
+            try evaluate(
+                index,
+                rules: rules,
+                placement: placement,
+                reportsConditions: reportsConditions,
+                budget: &budget,
+                expression: expression,
+                test: test
+            )
         }
         comparisons = [:]
     }
@@ -162,7 +187,8 @@ package struct EnablementEvaluation: Sendable {
         placement: EnablementPlacement,
         reportsConditions: Bool,
         budget: inout EnablementBudget,
-        expression: (Int, inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult
+        expression: (Int, inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult,
+        test: (EnablementTest, inout EnablementBudget) throws(EnablementLimit) -> EnablementOutcome
     ) throws(EnablementLimit) {
         var pending = [index]
         var open: Set<Int> = []
@@ -194,12 +220,18 @@ package struct EnablementEvaluation: Sendable {
                         return .empty
                     }
                     return try expression(current, &budget)
+                } test: { request, budget throws(EnablementLimit) in
+                    if enclosing?.state == .disabled {
+                        return .unknown
+                    }
+                    return try test(request, &budget)
                 }
                 reasons[current] = enclosing.flatMap { $0.state == .disabled || own.state == .enabled ? $0 : nil } ?? own
             } else if let enclosing {
                 reasons[current] = enclosing
             }
             isEvaluated[current] = true
+            order.append(current)
             pending.removeLast()
         }
     }
@@ -223,7 +255,11 @@ package struct EnablementEvaluation: Sendable {
         }
         for node in item.nodes {
             try budget.spend()
-            guard case let .comparison(question, _, _) = node else {
+            let question: Int
+            switch node {
+            case .comparison(let read, _, _), .test(let read?, _):
+                question = read
+            case .unknown, .expression, .test, .all, .any:
                 continue
             }
             if let source = try placement.source(of: question, from: current, budget: &budget), try awaits(source, open: open, budget: &budget) {
@@ -262,7 +298,8 @@ package struct EnablementEvaluation: Sendable {
         placement: EnablementPlacement,
         reportsConditions: Bool,
         budget: inout EnablementBudget,
-        expression: (inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult
+        expression: (inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult,
+        test: (EnablementTest, inout EnablementBudget) throws(EnablementLimit) -> EnablementOutcome
     ) throws(EnablementLimit) -> Reason {
         // Reading which item the occurrence is, for the kept comparisons, is a step.
         try budget.spend()
@@ -285,6 +322,8 @@ package struct EnablementEvaluation: Sendable {
                 // The expression of an item in a cycle still runs, so that its failure is known; the cycle decides.
                 let outcome = try expression(&budget).outcome
                 results.append(Result(outcome: item.isCyclic ? .unknown : outcome))
+            case let .test(question, key):
+                results.append(try self.test(key, of: question, from: index, item: item, placement: placement, budget: &budget, test))
             case .all(let operands):
                 results.append(Result(outcome: !(try Self.any(of: operands, in: results, negated: true, budget: &budget))))
             case .any(let operands):
@@ -296,7 +335,10 @@ package struct EnablementEvaluation: Sendable {
         }
         return Self.reason(of: item, outcome: results.last?.outcome)
     }
+}
 
+
+extension EnablementEvaluation {
     private mutating func compare(
         _ comparison: Comparison,
         placement: EnablementPlacement,
@@ -330,10 +372,40 @@ package struct EnablementEvaluation: Sendable {
         let isKnown = state == .enabled || withAnswers == withoutAnswers
         return Result(outcome: isKnown ? withAnswers : .unknown, source: comparison.source, readsAnswers: true)
     }
-}
 
+    /// The result of a test of the caller. While the question's state is unknown, the outcome is known when it does not
+    /// depend on that state. Reading the source's state is a step.
+    private func test( // swiftlint:disable:this function_parameter_count
+        _ key: Int,
+        of question: Int?,
+        from occurrence: Int,
+        item: EnablementRules.Item,
+        placement: EnablementPlacement,
+        budget: inout EnablementBudget,
+        _ test: (EnablementTest, inout EnablementBudget) throws(EnablementLimit) -> EnablementOutcome
+    ) throws(EnablementLimit) -> Result {
+        guard let question else {
+            // A test of the occurrence itself in a cycle still runs, as an expression does; the cycle decides.
+            let outcome = try test(.init(key: key, occurrence: occurrence, source: nil, readsAnswers: false), &budget)
+            return Result(outcome: item.isCyclic ? .unknown : outcome)
+        }
+        guard !item.isCyclic else {
+            return Result(outcome: .unknown)
+        }
+        guard let source = try placement.source(of: question, from: occurrence, budget: &budget) else {
+            return Result(outcome: .unknown)
+        }
+        try budget.spend()
+        let state = reasons[source].state
+        let withoutAnswers = try test(.init(key: key, occurrence: occurrence, source: source, readsAnswers: false), &budget)
+        guard state != .disabled else {
+            return Result(outcome: withoutAnswers, source: source)
+        }
+        let withAnswers = try test(.init(key: key, occurrence: occurrence, source: source, readsAnswers: true), &budget)
+        let isKnown = state == .enabled || withAnswers == withoutAnswers
+        return Result(outcome: isKnown ? withAnswers : .unknown, source: source, readsAnswers: true)
+    }
 
-extension EnablementEvaluation {
     /// Whether the occurrence is neither evaluated nor open; each look is a step.
     private func awaits(_ occurrence: Int, open: Set<Int>, budget: inout EnablementBudget) throws(EnablementLimit) -> Bool {
         try budget.spend()

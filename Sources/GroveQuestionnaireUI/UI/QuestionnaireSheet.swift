@@ -10,6 +10,12 @@ private import GroveViews
 public import SwiftUI
 
 
+/// The responses cannot be submitted, because whether an item is asked cannot be decided.
+private struct UndecidedEnablementError: LocalizedError {
+    let errorDescription: String?
+}
+
+
 /// Presents a `Questionnaire` for answering.
 ///
 /// ![A questionnaire page with one question per card and a continue button.](Overview)
@@ -81,7 +87,10 @@ public struct QuestionnaireSheet: View {
                     progress: progress,
                     completionAction: completionAction
                 ) { result in
+                    // Checked before the answers of disabled questions are removed, so that a refusal loses nothing.
+                    try refuseUndecidedEnablement(of: result)
                     responses.purgeResponsesToDisabledTasks()
+                    try refuseUndecidedEnablement(of: result)
                     try await resultHandler(result)
                 }
             } else {
@@ -138,10 +147,9 @@ public struct QuestionnaireSheet: View {
         completionAction: CompletionAction = .submit,
         resultHandler: @escaping @MainActor (Result) async throws -> Void
     ) {
-        let simplified = questionnaire.withConditionsSimplified()
         let responses = responses ?? QuestionnaireResponses(questionnaire: questionnaire)
-        self.questionnaire = simplified
-        self.firstSection = simplified.sections.first { responses.rendersContent(in: $0) }
+        self.questionnaire = questionnaire
+        self.firstSection = questionnaire.sections.first { responses.rendersContent(in: $0) }
         self.completionStepConfig = completionStepConfig
         self.progress = progress
         self.progressRange = progressRange
@@ -181,6 +189,19 @@ extension QuestionnaireSheet {
     nonisolated static func barFraction(_ fraction: Double, within range: ClosedRange<Double>) -> Double {
         let range = range.clamped(to: 0...1)
         return range.lowerBound + fraction * (range.upperBound - range.lowerBound)
+    }
+
+    /// Refuses to submit the responses while whether an item is asked cannot be decided, naming the first such item.
+    private func refuseUndecidedEnablement(of result: Result) throws {
+        guard case .completed = result, let item = responses.firstUndecidedItem() else {
+            return
+        }
+        let title = item.title.resolved(in: questionnaire.renderingLanguage(for: locale))
+        let name = title.isEmpty ? item.id : title
+        throw UndecidedEnablementError(errorDescription: String(
+            localized: "Whether “\(name)” is asked cannot be decided, so the questionnaire cannot be submitted.",
+            bundle: .module
+        ))
     }
 }
 
