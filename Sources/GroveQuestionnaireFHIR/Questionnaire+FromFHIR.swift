@@ -959,10 +959,10 @@ extension ModelsR4.QuestionnaireItem {
                         let system = coding.system?.value?.url
                         options.append(.init(
                             // system|code token, so identical codes from different systems stay distinct
-                            id: system.map { "\($0.absoluteString)|\(Option.token(code))" } ?? code,
+                            id: system.map { "\($0.absoluteString)|\(Option.token(code))" } ?? Option.token(code),
                             title: title(.init(coding.display) ?? .init(code)),
                             subtitle: "", // could supply this via an extension
-                            fhirCoding: system.map { .init(system: $0, code: code) },
+                            fhirCoding: .init(system: system, code: code),
                             // the weight may sit on the answerOption element or on its coding
                             weight: option.itemWeight ?? coding.itemWeight,
                             isExclusive: option.isExclusiveOption

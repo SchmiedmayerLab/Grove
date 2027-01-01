@@ -142,7 +142,7 @@ extension Questionnaire {
 
     /// Every condition with the id of its item: each section with a group, and each of `tasks` and their groups, as the
     /// form compiles it and the export writes it, so without the parts that simplification leaves out. `tasks` are every
-    /// task, already listed, since a custom kind may compute its follow-up tasks anew each time.
+    /// task, already listed with the follow-up tasks read once by the check.
     package func ownedConditions(among tasks: [Task]) -> [(owner: String, condition: Condition)] {
         var owned = sections.compactMap { section in
             section.enabledCondition == .none ? nil : (section.fhirGroupId ?? section.id, section.enabledCondition.simplified())
@@ -221,7 +221,8 @@ extension Questionnaire {
             throw .emptySectionGroup(sectionId: empty.id)
         }
         for section in sections {
-            if let groupId = section.fhirGroupId, groupId != section.id, !seen.insert(groupId).inserted {
+            // A section's group may have the section's id, written alike; written otherwise, it collides with it.
+            if let groupId = section.fhirGroupId, !groupId.utf8.elementsEqual(section.id.utf8), !seen.insert(groupId).inserted {
                 throw .duplicateGroup(id: groupId)
             }
         }

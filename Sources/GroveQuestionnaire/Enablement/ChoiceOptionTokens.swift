@@ -9,8 +9,8 @@
 import Foundation
 
 
-/// How the selected tokens of a choice name its options, compiled once: a token is the id of an option, or, if it is not
-/// qualified with `|`, the code of exactly one option, counting an option whose id is that code. A code that more than one
+/// How the selected tokens of a choice name its options, compiled once: a token is the id of an option, or else the code of
+/// exactly one option, counting an option whose id is that code, also a code with `|` in it. A code that more than one
 /// option has names none of them for certain. Ids and codes compare by their exact characters. The form, the exported
 /// response and the expression engine read a selection through this one resolution.
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -71,7 +71,7 @@ package struct ChoiceOptionTokens: Sendable {
         if let position = ids[ExactText(token)] {
             return .option(position)
         }
-        guard !token.utf8.contains(UInt8(ascii: "|")), let candidates = codes[ExactText(token)] else {
+        guard let candidates = codes[ExactText(token)] else {
             return .none
         }
         return candidates.count == 1 ? .option(candidates[0]) : .ambiguous(candidates)

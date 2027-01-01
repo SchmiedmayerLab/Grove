@@ -373,8 +373,20 @@ struct QuestionnaireDSLTests {
         #expect(responses.responses["multiple"].value.choiceValue.selectedOptions == ["red"])
         #expect(responses[single] == nil)
         #expect(responses.firstUndecidedItem()?.id == "on-red")
-        responses[single] = "urn:b|red"
-        #expect(responses[single] == "red")
+        // Each option selected by its id is read, but the conditions name neither option, so both stay unknown.
+        for id in ["urn:a|red", "urn:b|red"] {
+            responses.responses["single"] = .init(value: .choice(.init(selectedOptions: [id])))
+            responses.responses["multiple"] = .init(value: .choice(.init(selectedOptions: [id])))
+            #expect(responses[single] == "red")
+            #expect(responses[multiple] == ["red"])
+            let evaluation = responses.evaluateEnablement()
+            for gated in ["on-red", "on-many-red"] {
+                let position = try #require(evaluation.items.firstIndex { responses.enablementRules.items[$0].id == gated })
+                #expect(evaluation.states[position] == .unknown)
+            }
+        }
+        let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
+        #expect(error?.errorDescription?.contains("names option 'red'") == true)
     }
 
     /// A code with `|` in it is found among the declared choices as written, with a system or without one, and read

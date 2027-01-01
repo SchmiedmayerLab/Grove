@@ -526,6 +526,22 @@ struct InstrumentDeclarationTests {
         #expect(thrown.map { String(describing: $0).utf8.elementsEqual(String(describing: error).utf8) } == true)
     }
 
+    /// A section's group may have the section's id as written; with the same characters in another Unicode normalization
+    /// it is another linkId, which collides with the section's.
+    @Test
+    func aSectionGroupWrittenOtherwiseThanItsSectionIsRefused() throws {
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "written", url: nil, title: "Written", explainer: "")
+        let task = GroveQuestionnaire.Questionnaire.Task(id: "q", title: "", kind: .boolean)
+        func validate(groupId: String) throws {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "\u{e9}", tasks: [task], fhirGroupId: groupId)])
+        }
+        try validate(groupId: "\u{e9}")
+        let thrown = #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.self) {
+            try validate(groupId: "e\u{301}")
+        }
+        #expect(thrown.map { String(describing: $0).utf8.elementsEqual("Multiple items for group id 'e\u{301}'".utf8) } == true)
+    }
+
     /// A display holds no answer: an instructional task cannot be calculated, and no condition, also one nested in others,
     /// asks whether it has a response. This holds for the conditions of sections as well.
     @Test

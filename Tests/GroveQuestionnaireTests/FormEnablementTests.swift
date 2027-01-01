@@ -483,20 +483,26 @@ struct FormEnablementTests {
         )
         questionnaire.expressionEngine = engine
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        // The bytes of the calculated text, none without one.
+        func calculated() -> [UInt8] {
+            if case .string(let text) = responses.responses["custom"].value { Array(text.utf8) } else { [] }
+        }
+        // Any answer recalculates: the calculated answer is there before its container is.
+        responses.responses["other"] = .init(value: .string("First"))
+        #expect(calculated() == Array("caf\u{e9}".utf8))
         let container = responses.view(appending: .init().appending(taskId: "custom").appending(choiceOption: "a"))
         container.responses["played"] = .init(value: .bool(true))
+        #expect(container.responses["played"].value == .bool(true))
         engine.value = "cafe\u{301}"
         responses.responses["other"] = .init(value: .string("Changed"))
-        guard case .string(let calculated) = responses.responses["custom"].value else {
-            Issue.record("The calculated answer is a text")
-            return
-        }
-        #expect(Array(calculated.utf8) == Array("cafe\u{301}".utf8))
+        #expect(calculated() == Array("cafe\u{301}".utf8))
         #expect(container.responses["played"].value == .bool(true))
-        engine.value = "caf\u{e9}"
+        // The removal of `gated` recalculates the answer, which changes again.
         responses.responses["gated"] = .init(value: .string("Removed"))
+        engine.value = "caf\u{e9}"
         #expect(responses.purgeResponsesToDisabledTasks())
         #expect(responses.responses["gated"].value == .none)
+        #expect(calculated() == Array("caf\u{e9}".utf8))
         #expect(container.responses["played"].value == .bool(true))
     }
 
@@ -857,7 +863,7 @@ struct FormEnablementTests {
                         title: "",
                         kind: .choice(.init(
                             options: [
-                                .init(id: "o1", title: "o1", fhirCoding: .init(system: try #require(URL(string: "urn:colors")), code: "red")),
+                                .init(id: "o1", title: "o1", fhirCoding: .init(system: URL(string: "urn:colors"), code: "red")),
                                 .init(id: "o2", title: "o2"),
                                 .init(id: "o3", title: "o3")
                             ],

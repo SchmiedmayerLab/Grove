@@ -354,7 +354,10 @@ struct FormEnablementWorkTests {
     /// evaluation.
     @Test(arguments: [false, true])
     func removingManyAnswersOneAtATimeExceedsTheCap(hasCalculation: Bool) {
-        final class ConstantCalculation: QuestionnaireExpressionEngine {
+        final class ConstantCalculation: QuestionnaireExpressionEngine, @unchecked Sendable {
+            /// How often the calculated value was asked for.
+            var calculations = 0
+
             func evaluateBoolean(
                 _ expression: String,
                 scope: Questionnaire.ExpressionScope,
@@ -364,7 +367,8 @@ struct FormEnablementWorkTests {
             }
 
             func evaluateValue(_ expression: String, for task: Task, in responses: QuestionnaireResponses) throws -> QuestionnaireResponses.Response.Value? {
-                .bool(true)
+                calculations += 1
+                return .bool(true)
             }
 
             func evaluateEnablement(
@@ -382,14 +386,20 @@ struct FormEnablementWorkTests {
             tasks.append(.init(id: "total", title: "", kind: .boolean, calculatedExpression: "true"))
         }
         var questionnaire = Self.questionnaire(tasks)
-        questionnaire.expressionEngine = ConstantCalculation()
+        let engine = ConstantCalculation()
+        questionnaire.expressionEngine = engine
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         for index in 0..<count {
             responses.responses["q\(index)"] = .init(value: .string("Answer"))
         }
+        #expect(responses.responses["total"].value == (hasCalculation ? .bool(true) : .none))
         let before = responses.enablementCache.evaluationCount
+        let calculationsBefore = engine.calculations
         #expect(responses.purgeResponsesToDisabledTasks())
         let evaluations = responses.enablementCache.evaluationCount - before
+        #expect(responses.responses["total"].value == (hasCalculation ? .bool(true) : .none))
+        // Each removal recalculates the answer, which is what keeps them one at a time.
+        #expect((engine.calculations - calculationsBefore >= count) == hasCalculation)
         #expect((0..<count).allSatisfy { responses.responses["q\($0)"].value == .none })
         // The last evaluation reads the fewest answers, so it bounds the cost of each.
         let leastSteps = responses.evaluateEnablement().spentSteps

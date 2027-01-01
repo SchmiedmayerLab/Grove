@@ -462,27 +462,40 @@ struct FHIRConversionCustomTasksTests {
     }
 
     /// A comparison names a question by its exact characters, as the form reads it: one with another normalization of an
-    /// encoded kind's id compares no answer of it, so the completed response is exported when the condition is decided
-    /// otherwise. One with the exact id compares the stored answer, also when the responses hold it under another
-    /// normalization, and the completed response is refused.
+    /// encoded kind's id is refused by the questionnaire's check. One with the exact id compares the stored answer, also
+    /// when the responses hold it under another normalization, and the completed response is refused.
     @Test(arguments: [("e\u{301}", "\u{e9}"), ("\u{e9}", "e\u{301}")])
     func aComparisonInAnotherNormalizationComparesNoEncodedAnswer(reference: String, storageKey: String) throws {
         typealias Condition = GroveQuestionnaire.Questionnaire.Condition
         let comparison = Condition.responseValueComparison(
             taskId: reference, operator: .equal, value: .quantity(value: 73, system: URL(string: "http://unitsofmeasure.org"), code: "[in_i]")
         )
-        let questionnaire = GroveQuestionnaire.Questionnaire(
-            url: URL(string: "https://example.org/fhir/Questionnaire/exact")!,
-            version: "1.0.0",
-            language: "en-US",
-            title: "Exact"
-        ) {
-            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
-                .init(id: "\u{e9}", title: "Height", kind: .custom(FeetAndInchesQuestionKind.self, config: .init())),
-                .init(id: "seen", title: "Seen", kind: .boolean),
-                .init(id: "tall", title: "Tall", kind: .boolean, isOptional: true, enabledCondition: .any([.hasResponse(taskId: "seen"), comparison]))
-            ])
+        let validated = {
+            try GroveQuestionnaire.Questionnaire.validated(
+                metadata: .init(
+                    id: "https://example.org/fhir/Questionnaire/exact",
+                    url: URL(string: "https://example.org/fhir/Questionnaire/exact"),
+                    version: "1.0.0",
+                    language: "en-US",
+                    title: "Exact",
+                    explainer: ""
+                ),
+                sections: [
+                    .init(id: "entry", tasks: [
+                        .init(id: "\u{e9}", title: "Height", kind: .custom(FeetAndInchesQuestionKind.self, config: .init())),
+                        .init(id: "seen", title: "Seen", kind: .boolean),
+                        .init(id: "tall", title: "Tall", kind: .boolean, isOptional: true, enabledCondition: .any([.hasResponse(taskId: "seen"), comparison]))
+                    ])
+                ]
+            )
         }
+        guard reference.utf8.elementsEqual("\u{e9}".utf8) else {
+            #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.differentlyWrittenReference(reference: reference, conditionOn: "tall")) {
+                _ = try validated()
+            }
+            return
+        }
+        let questionnaire = try validated()
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses[storageKey] = .init(value: .number(73))
         responses.responses["seen"] = .init(value: .bool(true))
@@ -496,12 +509,8 @@ struct FHIRConversionCustomTasksTests {
                 authoredTimeZone: questionnaireResponseTestTimeZone
             )
         }
-        if reference.utf8.elementsEqual("\u{e9}".utf8) {
-            let error = #expect(throws: FHIRResponseConversionError.self) { try export() }
-            #expect(error?.localizedDescription.contains("compares the answer of '\u{e9}'") == true)
-        } else {
-            _ = try export()
-        }
+        let error = #expect(throws: FHIRResponseConversionError.self) { try export() }
+        #expect(error?.localizedDescription.contains("compares the answer of '\u{e9}'") == true)
     }
 
     /// Answers that an answer writer changes while the response is built are not the answers the completed check reads, so

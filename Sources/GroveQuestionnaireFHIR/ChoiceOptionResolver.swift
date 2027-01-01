@@ -35,13 +35,13 @@ enum ChoiceOptionResolver {
     struct Codings {
         private let options: [Option]
         private let tokens: ChoiceOptionTokens
-        /// The position of the first option with each coding, by its system and code.
-        private let coded: [URL: [ExactText: Int]]
+        /// The position of the first option with each coding, by its system, `nil` for none, and its code.
+        private let coded: [URL?: [ExactText: Int]]
         /// The position of the first option without a coding or an answer value with each id.
         private let plain: [ExactText: Int]
 
         init(_ options: [Option], tokens: ChoiceOptionTokens? = nil) {
-            var coded: [URL: [ExactText: Int]] = [:]
+            var coded: [URL?: [ExactText: Int]] = [:]
             var plain: [ExactText: Int] = [:]
             for (position, option) in options.enumerated() {
                 if let coding = option.fhirCoding, coded[coding.system]?[ExactText(coding.code)] == nil {
@@ -58,13 +58,14 @@ enum ChoiceOptionResolver {
         }
 
         /// The option a coding selects. With a system, that is the option with the same system and code. Without one, it is
-        /// the option without a system, or otherwise the one option whose id or code is `code`: the id alone doesn't
-        /// decide, since an option with that id may carry another code.
+        /// the option whose coding has no system and that code, else the option without a coding with that id, or otherwise
+        /// the one option whose id or code is `code`: the id alone doesn't decide, since an option with that id may carry
+        /// another code.
         func option(system: URL?, code: String) throws -> Option? {
-            if let system {
+            if system != nil {
                 return coded[system]?[ExactText(code)].map { options[$0] }
             }
-            if let position = plain[ExactText(code)] {
+            if let position = coded[nil]?[ExactText(code)] ?? plain[ExactText(code)] {
                 return options[position]
             }
             let candidates = tokens.positions(ofCode: code)
@@ -76,8 +77,7 @@ enum ChoiceOptionResolver {
     }
 
     /// Resolves a native option token as the form does, with the tokens of `options`, compiled once for all the tokens of a
-    /// choice: a token containing `|` is already qualified and therefore only matches an exact option id; a bare token is
-    /// the id of an option, or otherwise a code-only input. Returns the option's position.
+    /// choice: a token is the id of an option, or otherwise the code of exactly one option. Returns the option's position.
     static func position(of token: String, in tokens: ChoiceOptionTokens, options: [Option]) throws -> Int? {
         switch tokens.match(token) {
         case .option(let position):

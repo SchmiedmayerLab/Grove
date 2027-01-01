@@ -43,7 +43,8 @@ public struct DynamicMultiChoiceQuestion: TypedQuestion {
         guard !selected.isEmpty else {
             return nil
         }
-        return Set(selected.compactMap(single.code(of:)))
+        let tokens = ChoiceOptionTokens(single.options)
+        return Set(selected.compactMap { single.code(of: $0, in: tokens) })
     }
 
     /// Bounds the number of selections (`questionnaire-minOccurs`/`maxOccurs`).
@@ -72,7 +73,9 @@ public struct DynamicMultiChoiceQuestion: TypedQuestion {
     }
 
     public func _storeAnswer(_ answer: Set<String>) -> QuestionnaireResponses.Response.Value { // swiftlint:disable:this identifier_name
-        .choice(.init(selectedOptions: Set(answer.map(single.optionId(for:)))))
+        let options = single.options
+        let tokens = ChoiceOptionTokens(options)
+        return .choice(.init(selectedOptions: Set(answer.map { single.optionId(for: $0, among: options, tokens: tokens) })))
     }
 
     func makeConfig() -> Questionnaire.Task.Kind.ChoiceConfig {
@@ -90,6 +93,6 @@ public struct DynamicMultiChoiceQuestion: TypedQuestion {
 
     /// A condition that holds while the option with the given code is selected.
     public func selected(_ code: String) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: id, operator: .equal, value: .SCMCOption(id: single.optionId(for: code)))
+        single.selected(code)
     }
 }

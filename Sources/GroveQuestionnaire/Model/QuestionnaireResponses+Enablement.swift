@@ -346,10 +346,10 @@ extension QuestionnaireResponses {
     ///
     /// A container that disappears, because it is unused, because it goes with a removed answer or because it holds nothing
     /// once an answer is removed, can move the occurrences that later conditions read. The unused containers and the
-    /// answers of instructional tasks are removed first, and the result evaluated; the removals then stop after a removal
-    /// that takes a container away, and the result is evaluated again before the next ones. Each further evaluation
-    /// follows the first cleanup or takes a container away, so there are at most as many as there are containers, and two
-    /// more.
+    /// answers of instructional tasks are removed first, and the result is evaluated when that leaves a container empty;
+    /// the removals then stop after a removal that takes a container away, and the result is evaluated again before the
+    /// next ones. Each further evaluation takes a container away, so there are at most as many as there are containers,
+    /// and one more.
     private func removalsInOneChange(form: FormEnablementRules) -> (updated: Responses?, evaluated: FormEnablement?)? {
         var updated: Responses?
         var evaluated: FormEnablement?
@@ -361,9 +361,11 @@ extension QuestionnaireResponses {
                 return (updated, evaluated)
             }
             var next = updated ?? responses
-            // The unused containers and the answers of instructional tasks go first: they can leave a container empty,
-            // which moves occurrences, so the removals wait for the evaluation of the result.
-            if Self.removeUnusedContainers(in: &next, of: questionnaire).isChanged {
+            // The unused containers and the answers of instructional tasks go first: an answer of a display can be all that
+            // keeps a container, and the occurrences in it move when it goes, so then the removals wait for the evaluation
+            // of the result.
+            let unused = Self.removeUnusedContainers(in: &next, of: questionnaire)
+            if unused.emptiesContainer {
                 let sanitized = next.sanitized().responses
                 updated = sanitized
                 guard let evaluation = guardedEnablement(answers: sanitized) else {
@@ -387,11 +389,11 @@ extension QuestionnaireResponses {
                 }
             }
             let cleanup = Self.removeUnusedContainers(in: &next, of: questionnaire)
-            guard removed > 0 || cleanup.isChanged else {
+            guard removed > 0 || unused.isChanged || cleanup.isChanged else {
                 return (updated, evaluated)
             }
             updated = next.sanitized().responses
-            guard let sanitized = updated, removesContainer || cleanup.removesContainer else {
+            guard let sanitized = updated, removesContainer || unused.removesContainer || cleanup.removesContainer else {
                 return (updated, nil)
             }
             guard let evaluation = guardedEnablement(answers: sanitized) else {

@@ -213,10 +213,14 @@ struct FHIRChoiceFeatureTests {
             authored: questionnaireResponseTestAuthoredAt,
             authoredTimeZone: questionnaireResponseTestTimeZone
         )
-        let codings = (exported.item?.first?.answer ?? []).map { answer -> String? in
-            if case .coding(let coding) = answer.value { coding.display?.value?.string } else { nil }
+        #expect(exported.item?.map(\.linkId.value?.string) == ["c1"])
+        let codings = (exported.item?.first?.answer ?? []).map { answer -> [String?] in
+            guard case .coding(let coding) = answer.value else {
+                return []
+            }
+            return [coding.system?.value?.url.absoluteString, coding.code?.value?.string, coding.display?.value?.string]
         }
-        #expect(codings == ["red"])
+        #expect(codings == [["https://example.org/opts", "red", "red"]])
     }
 
     /// Answer texts that differ only in their Unicode normalization are different answers: their options have different
@@ -243,6 +247,67 @@ struct FHIRChoiceFeatureTests {
             if case .string(let text) = answer.value { Array((text.value?.string ?? "").utf8) } else { [] }
         }
         #expect(answers == [Array("caf\u{e9}".utf8), Array("cafe\u{301}".utf8)])
+    }
+
+    /// Codings without a system whose codes differ only in their Unicode normalization are different options, with ids
+    /// written in ASCII, as FHIR allows such codings: a condition on one holds only for it, and the questionnaire and a
+    /// response export each code as written, without a system.
+    @Test
+    func systemlessCodesInAnotherNormalizationAreDifferentOptions() throws {
+        let codes = ["caf\u{e9}", "cafe\u{301}", "plain"]
+        var choice = ModelsR4.QuestionnaireItem(linkId: "c1", type: FHIRPrimitive(QuestionnaireItemType.choice))
+        choice.answerOption = codes.map { QuestionnaireItemAnswerOption(value: .coding(Coding(code: $0.asFHIRStringPrimitive()))) }
+        var gated = ModelsR4.QuestionnaireItem(linkId: "gated", type: FHIRPrimitive(QuestionnaireItemType.string))
+        gated.enableWhen = [
+            QuestionnaireItemEnableWhen(
+                answer: .coding(Coding(code: codes[1].asFHIRStringPrimitive())),
+                operator: FHIRPrimitive(QuestionnaireItemOperator.equal),
+                question: "c1"
+            )
+        ]
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [choice, gated]), clock: questionnaireResponseTestClock)
+        let options = try choiceConfig(of: questionnaire).options
+        #expect(options.map(\.id) == ["caf%C3%A9", "cafe%CC%81", "plain"])
+        #expect(options.map { $0.fhirCoding.map { Array($0.code.utf8) } } == codes.map { Array($0.utf8) })
+        #expect(options.allSatisfy { $0.fhirCoding != nil && $0.fhirCoding?.system == nil })
+        let gatedTask = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "gated" })
+        for (position, option) in options.enumerated() {
+            let responses = QuestionnaireResponses(questionnaire: questionnaire)
+            responses.responses["c1"] = .init(value: .choice(.init(selectedOptions: [option.id])))
+            #expect(responses.shouldEnable(task: gatedTask) == (position == 1), "\(option.id)")
+            let exported = try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: .inProgress,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+            let answer = try #require(exported.item?.first { $0.linkId.value?.string == "c1" }?.answer?.first)
+            guard case .coding(let coding) = answer.value else {
+                Issue.record("The answer is a coding")
+                continue
+            }
+            #expect(coding.system == nil)
+            #expect(coding.code?.value?.string.utf8.elementsEqual(codes[position].utf8) == true)
+        }
+        let fhir = try ModelsR4.Questionnaire(questionnaire)
+        let item = try #require(fhir.item?.first { $0.linkId.value?.string == "c1" })
+        let written = (item.answerOption ?? []).map { option -> [UInt8] in
+            guard case .coding(let coding) = option.value, coding.system == nil else {
+                return []
+            }
+            return Array((coding.code?.value?.string ?? "").utf8)
+        }
+        #expect(written == codes.map { Array($0.utf8) })
+        let condition = try #require(fhir.item?.first { $0.linkId.value?.string == "gated" }?.enableWhen?.first)
+        guard case .coding(let expected) = condition.answer else {
+            Issue.record("The condition compares a coding")
+            return
+        }
+        #expect(expected.system == nil)
+        #expect(expected.code?.value?.string.utf8.elementsEqual(codes[1].utf8) == true)
+        let reimported = try GroveQuestionnaire.Questionnaire(fhir, clock: questionnaireResponseTestClock)
+        #expect(try choiceConfig(of: reimported).options == options)
     }
 
     /// A native question whose string answers differ only in their Unicode normalization, with the same title, keeps each
@@ -380,9 +445,10 @@ struct FHIRChoiceFeatureTests {
             ]
         )
         guard !testCase.flags.isEmpty else {
-            #expect(throws: (any Error).self) {
+            let error = #expect(throws: ExportError.self) {
                 try ModelsR4.Questionnaire(questionnaire)
             }
+            #expect(error?.errorDescription == "The initial choice '\(testCase.selected)' on 'c1' selects no single option")
             return
         }
         let fhir = try ModelsR4.Questionnaire(questionnaire)

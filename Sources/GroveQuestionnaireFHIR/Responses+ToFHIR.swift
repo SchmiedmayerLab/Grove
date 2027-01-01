@@ -362,7 +362,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
     func toFHIRCoding(displayed: Bool) -> Coding {
         let display: FHIRPrimitive<ModelsR4.FHIRString>? = displayed ? title.base.asFHIRStringPrimitive() : nil
         var coding = if let fhirCoding {
-            Coding(code: fhirCoding.code.asFHIRStringPrimitive(), display: display, system: fhirCoding.system.asFHIRURIPrimitive())
+            Coding(code: fhirCoding.code.asFHIRStringPrimitive(), display: display, system: fhirCoding.system?.asFHIRURIPrimitive())
         } else {
             Coding(code: id.asFHIRStringPrimitive(), display: display, system: nil)
         }
@@ -460,9 +460,6 @@ extension GroveQuestionnaire.QuestionnaireResponses {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ModelsR4.QuestionnaireResponse {
-    /// Refuses the response while the enablement of an item is unknown. Its expressions read this response, with its status,
-    /// `authored` and everything else it states; only the FHIRPath engine can read it, so with another engine, or none, every
-    /// expression is unknown.
     /// The result of an enablement expression; only the outcome is read, as describing a thrown error could take any time.
     static func enablementResult(of run: () throws -> Bool?) -> EnablementExpressionResult { // swiftlint:disable:this discouraged_optional_boolean
         do {
@@ -472,6 +469,9 @@ extension ModelsR4.QuestionnaireResponse {
         }
     }
 
+    /// Refuses the response while the enablement of an item is unknown. Its expressions read this response, with its status,
+    /// `authored` and everything else it states; only the FHIRPath engine can read it, so with another engine, or none, every
+    /// expression is unknown.
     private func refuseUndecidedEnablement(
         of responses: GroveQuestionnaire.QuestionnaireResponses,
         status: QuestionnaireResponseStatus

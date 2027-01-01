@@ -31,6 +31,11 @@ public struct DynamicChoiceQuestion: TypedQuestion {
     var orientation = Questionnaire.Task.Kind.ChoiceConfig.Orientation.vertical
     var followUps: [Questionnaire.Task] = []
 
+    /// The options of the declared choices.
+    var options: [Questionnaire.Task.Kind.ChoiceConfig.Option] {
+        choices.map { $0.option(defaultSystem: system) }
+    }
+
     /// Creates a single-select choice question.
     /// - parameter id: The question's linkId.
     /// - parameter title: The question text.
@@ -44,14 +49,14 @@ public struct DynamicChoiceQuestion: TypedQuestion {
     }
 
     public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> String? { // swiftlint:disable:this identifier_name
-        value.choiceValue.selectedOptions.first.flatMap(code(of:))
+        let tokens = ChoiceOptionTokens(options)
+        return value.choiceValue.selectedOptions.first.flatMap { code(of: $0, in: tokens) }
     }
 
-    /// The code of the declared choice that `token` selects, as the form resolves it: by its option's id, else by a code
-    /// no other choice has; `nil` for a token that selects none, or several.
-    func code(of token: String) -> String? {
-        let options = choices.map { $0.option(defaultSystem: system) }
-        guard case .option(let position) = ChoiceOptionTokens(options).match(token) else {
+    /// The code of the declared choice that `token` selects, as the form resolves it with `tokens`, those of ``options``:
+    /// by its option's id, else by a code no other choice has; `nil` for a token that selects none, or several.
+    func code(of token: String, in tokens: ChoiceOptionTokens) -> String? {
+        guard case .option(let position) = tokens.match(token) else {
             return nil
         }
         return choices[position].code
@@ -97,24 +102,28 @@ public struct DynamicChoiceQuestion: TypedQuestion {
     }
 
     public func _storeAnswer(_ answer: String) -> QuestionnaireResponses.Response.Value { // swiftlint:disable:this identifier_name
-        .choice(.init(selectedOptions: [optionId(for: answer)]))
+        let options = self.options
+        return .choice(.init(selectedOptions: [optionId(for: answer, among: options, tokens: ChoiceOptionTokens(options))]))
     }
 
-    /// The stored option id for an answer: an option's id as it is, else the id of the one declared choice with exactly
-    /// that code. A code that several choices have, such as in two systems, names none of them and is kept as it is, so
-    /// the form leaves its enablement unknown and the export refuses it.
-    func optionId(for code: String) -> Questionnaire.Task.Kind.ChoiceConfig.Option.ID {
-        let options = choices.map { $0.option(defaultSystem: system) }
-        if options.contains(where: { $0.id.utf8.elementsEqual(code.utf8) }) {
+    /// The stored option id for an answer, resolved as the form resolves a token with `tokens`, those of `options`: an
+    /// option's id as it is, else the id of the one option with exactly that code. A code that several options have, such
+    /// as in two systems, names none of them and is kept as it is, so the form leaves its enablement unknown and the
+    /// export refuses it.
+    func optionId(
+        for code: String,
+        among options: [Questionnaire.Task.Kind.ChoiceConfig.Option],
+        tokens: ChoiceOptionTokens
+    ) -> Questionnaire.Task.Kind.ChoiceConfig.Option.ID {
+        guard case .option(let position) = tokens.match(code) else {
             return code
         }
-        let matching = choices.indices.filter { choices[$0].code.utf8.elementsEqual(code.utf8) }
-        return matching.count == 1 ? options[matching[0]].id : code
+        return options[position].id
     }
 
     func makeConfig() -> Questionnaire.Task.Kind.ChoiceConfig {
         .init(
-            options: choices.map { $0.option(defaultSystem: system) },
+            options: options,
             hasFreeTextOtherOption: hasOtherOption,
             freeTextOtherOptionLabel: otherOptionLabel.map { .init($0) },
             allowsMultipleSelection: allowsMultipleSelection,
@@ -132,6 +141,8 @@ public struct DynamicChoiceQuestion: TypedQuestion {
 
     /// A condition that holds while the option with the given code is selected.
     public func selected(_ code: String) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: id, operator: .equal, value: .SCMCOption(id: optionId(for: code)))
+        let options = self.options
+        let token = optionId(for: code, among: options, tokens: ChoiceOptionTokens(options))
+        return .responseValueComparison(taskId: id, operator: .equal, value: .SCMCOption(id: token))
     }
 }

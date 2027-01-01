@@ -191,8 +191,9 @@ extension Questionnaire.Task.Kind {
 
         /// The options the user can select from.
         ///
-        /// - Important: The options, as identified by their ``Option/id``s must be distinct.
-        ///     If a `ChoiceConfig` contains multiple options with identical identifiers, the behaviour is undefined.
+        /// - Important: The options have distinct ``Option/id``s, also in another Unicode normalization. One answer listed
+        ///     twice, with the same identifier and answer, is selected by its first option; the questionnaire's check refuses
+        ///     any other options that share an identifier (``Questionnaire/IntegrityError/duplicateOption(taskId:optionId:)``).
         public var options: [Option]
         /// Whether the user should be offered an "Other" option where they can enter arbitrary text.
         public var hasFreeTextOtherOption: Bool
@@ -242,11 +243,13 @@ extension Questionnaire.Task.Kind {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire.Task.Kind.ChoiceConfig {
     public struct Option: Hashable, Identifiable, Sendable {
+        /// The FHIR Coding an option stands for. A Coding may have no system, as FHIR allows; its code is then compared
+        /// with codes that have no system either.
         public struct FHIRCoding: Hashable, Sendable {
-            public let system: URL
+            public let system: URL?
             public let code: String
 
-            public init(system: URL, code: String) {
+            public init(system: URL?, code: String) {
                 self.system = system
                 self.code = code
             }
@@ -262,10 +265,10 @@ extension Questionnaire.Task.Kind.ChoiceConfig {
 
         /// The option's identifier.
         ///
-        /// Option identifiers must be unique within a single task. Options created from
-        /// FHIR codings use the `system|code` token (or the bare code when the coding
-        /// has no system) so that identical codes from different systems stay distinct. In a token, the code, and the value
-        /// of an option created from another FHIR value, are written as ``token(_:)`` writes them.
+        /// Option identifiers are unique within a single task, as ``ChoiceConfig/options`` describes. Options created from
+        /// FHIR codings use the `system|code` token, or the code alone when the coding has no system, so that identical codes
+        /// from different systems stay distinct. In a token, the code, and the value of an option created from another FHIR
+        /// value, are written as ``token(_:)`` writes them.
         public let id: String
         /// The option's user-displayed title (FHIR `answerOption` display).
         public let title: Questionnaire.LocalizedText

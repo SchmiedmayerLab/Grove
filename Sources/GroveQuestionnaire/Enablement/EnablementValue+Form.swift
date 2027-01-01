@@ -171,7 +171,7 @@ extension EnablementValue {
         case .integer(let integer): .number(Decimal(integer))
         case .date(let date): Self.temporal(date, .date)
         case .time(let time): Self.temporal(time, .time)
-        case nil: .coding(system: option.fhirCoding?.system.absoluteString, code: option.fhirCoding?.code ?? option.id)
+        case nil: .coding(system: option.fhirCoding?.system?.absoluteString, code: option.fhirCoding?.code ?? option.id)
         }
     }
 

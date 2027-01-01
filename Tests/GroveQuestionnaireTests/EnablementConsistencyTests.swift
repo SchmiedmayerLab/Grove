@@ -497,39 +497,47 @@ struct EnablementConsistencyTests {
     }
 
     /// A condition names its question by its exact characters, as the form reads it: naming a choice in another
-    /// normalization of its id, it names no question, so no option's value can be written for it.
+    /// normalization of its id, it is refused by the questionnaire's check; naming it exactly, it exports the option's value.
     @Test(arguments: ["\u{e9}", "e\u{301}"])
     func aConditionOnAnotherNormalizationOfAChoiceIsNotExported(reference: String) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let system = try #require(URL(string: "urn:colors"))
-        let questionnaire = try GroveQuestionnaire.Questionnaire.validated(
-            metadata: .init(
-                id: "https://example.org/fhir/Questionnaire/exact",
-                url: URL(string: "https://example.org/fhir/Questionnaire/exact"),
-                version: "1.0.0",
-                language: "en-US",
-                title: "Exact",
-                explainer: ""
-            ),
-            sections: [
-                .init(id: "section", tasks: [
-                    Task(id: "\u{e9}", title: "Color", kind: .choice(.init(
-                        options: [.init(id: "o1", title: "Red", fhirCoding: .init(system: system, code: "red"))],
-                        allowsMultipleSelection: false
-                    ))),
-                    Task(id: "shown", title: "Shown", kind: .boolean, enabledCondition: .responseValueComparison(
-                        taskId: reference, operator: .equal, value: .SCMCOption(id: "o1")
-                    ))
-                ])
-            ]
-        )
-        if reference.utf8.elementsEqual("\u{e9}".utf8) {
-            let exported = try ModelsR4.Questionnaire(questionnaire)
-            #expect(exported.item?.last?.enableWhen?.first?.question.value?.string.utf8.elementsEqual("\u{e9}".utf8) == true)
-        } else {
-            let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
-            #expect(error?.errorDescription == "The condition on question '\(reference)' names option 'o1', which the question does not offer")
+        let validated = {
+            try GroveQuestionnaire.Questionnaire.validated(
+                metadata: .init(
+                    id: "https://example.org/fhir/Questionnaire/exact",
+                    url: URL(string: "https://example.org/fhir/Questionnaire/exact"),
+                    version: "1.0.0",
+                    language: "en-US",
+                    title: "Exact",
+                    explainer: ""
+                ),
+                sections: [
+                    .init(id: "section", tasks: [
+                        Task(id: "\u{e9}", title: "Color", kind: .choice(.init(
+                            options: [.init(id: "o1", title: "Red", fhirCoding: .init(system: system, code: "red"))],
+                            allowsMultipleSelection: false
+                        ))),
+                        Task(id: "shown", title: "Shown", kind: .boolean, enabledCondition: .responseValueComparison(
+                            taskId: reference, operator: .equal, value: .SCMCOption(id: "o1")
+                        ))
+                    ])
+                ]
+            )
         }
+        guard reference.utf8.elementsEqual("\u{e9}".utf8) else {
+            #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.differentlyWrittenReference(reference: reference, conditionOn: "shown")) {
+                _ = try validated()
+            }
+            return
+        }
+        let exported = try ModelsR4.Questionnaire(try validated())
+        #expect(exported.item?.last?.enableWhen?.first?.question.value?.string.utf8.elementsEqual("\u{e9}".utf8) == true)
+        guard case .coding(let coding)? = exported.item?.last?.enableWhen?.first?.answer else {
+            Issue.record("The condition exports the option's coding")
+            return
+        }
+        #expect(coding.code?.value?.string == "red")
     }
 
     /// A conditional section after questions outside any section group is imported again from its export, also when its id

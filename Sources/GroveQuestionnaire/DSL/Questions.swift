@@ -38,12 +38,12 @@ public struct BooleanQuestion: TypedQuestion {
         self.title = title
     }
 
-    // `Answer?` is the TypedQuestion contract: nil means the participant has not answered.
     /// A condition comparing this question's answer to a value.
     public static func == (question: Self, value: Bool) -> Questionnaire.Condition {
         .responseValueComparison(taskId: question.id, operator: .equal, value: .bool(value))
     }
 
+    // `Answer?` is the TypedQuestion contract: nil means the participant has not answered.
     // swiftlint:disable:next identifier_name discouraged_optional_boolean
     public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Bool? {
         value.boolValue
