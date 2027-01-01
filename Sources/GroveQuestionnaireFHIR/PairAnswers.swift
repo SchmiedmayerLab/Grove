@@ -64,12 +64,12 @@ struct PairPaths {
         return components.count - 1
     }
 
-    /// The components of a path, from the first; each one is a step.
+    /// The components of a path, from the first; each one is a step, and so is each 64 bytes of its text.
     func components(of path: Int, budget: inout EnablementBudget) throws(EnablementLimit) -> [String] {
         var result: [String] = []
         var current: Int? = path
         while let index = current {
-            try budget.spend()
+            try budget.spend(steps: 1 + components[index].utf8.count / 64)
             result.append(components[index])
             current = parents[index]
         }
@@ -106,24 +106,36 @@ struct PairAnswers: EnablementAnswers {
         let kind: QuestionnaireEnablement.AnswerProblem.Kind
     }
 
+    /// A stored answer: the path of its item in the response, and its position.
+    private struct AnswerKey: Hashable {
+        let entry: Int
+        let position: Int
+    }
+
     let layout: PairLayout
     private(set) var paths = PairPaths()
     private(set) var records: [Record] = []
     private(set) var problems: [Problem] = []
+    /// The stored answers translated so far, since each definition of a duplicated linkId reads them again; `nil` for a
+    /// value that is not valid FHIR.
+    private var translated: [AnswerKey: EnablementValue?] = [:]
 
     init(layout: PairLayout) {
         self.layout = layout
     }
 
-    /// Whether `value` is a valid FHIR value of the type `key` names, as far as enableWhen reads it.
-    private static func isValid(_ value: Any, key: String) -> Bool {
+    /// The value `value` states if it is a valid FHIR value of the type `key` names, as far as enableWhen reads it.
+    private static func translate(_ value: Any, key: String) -> EnablementValue? {
         switch key {
-        case "valueAttachment":
-            return value is FHIRJSONObject
+        case "valueAttachment" where !(value is FHIRJSONObject):
+            return nil
         case "valueInteger":
-            return EnablementValue(key: key, value: value) != nil && PairRules.integer(value).flatMap { Int32(exactly: $0) } != nil
+            guard let integer = PairRules.integer(value), Int32(exactly: integer) != nil else {
+                return nil
+            }
+            return EnablementValue(key: key, value: value)
         default:
-            return EnablementValue(key: key, value: value) != nil
+            return EnablementValue(key: key, value: value)
         }
     }
 
@@ -141,7 +153,11 @@ struct PairAnswers: EnablementAnswers {
         var entries: [Int: [Entry]] = [:]
         for (index, element) in container.responses.enumerated() {
             let entry = Entry(response: element as? FHIRJSONObject ?? [:], path: paths.add("[\(index)]", after: container.path))
-            guard let item = (entry.response["linkId"] as? String).flatMap({ layout.item($0, beneath: container.item) }) else {
+            let linkID = entry.response["linkId"] as? String
+            // Looking up the linkId reads it, a step for each 64 bytes, since each definition of a duplicated group opens
+            // the same items again.
+            try budget.spend(steps: (linkID?.utf8.count ?? 0) / 64)
+            guard let item = linkID.flatMap({ layout.item($0, beneath: container.item) }) else {
                 try report(.itemUnknown, at: entry.path, budget: &budget)
                 continue
             }
@@ -192,7 +208,8 @@ struct PairAnswers: EnablementAnswers {
             for (position, element) in answers.enumerated() {
                 let path = paths.add(".answer[\(position)]", after: entry.path)
                 let answer = element as? FHIRJSONObject ?? [:]
-                guard let value = try countedValue(of: answer, at: path, item: item, isFirst: values.isEmpty, budget: &budget) else {
+                let key = AnswerKey(entry: entry.path, position: position)
+                guard let value = try countedValue(of: answer, at: path, key: key, item: item, isFirst: values.isEmpty, budget: &budget) else {
                     try reportItems(beneath: answer, at: path, budget: &budget)
                     continue
                 }
@@ -214,9 +231,10 @@ struct PairAnswers: EnablementAnswers {
     /// An answer counts when it states one value of a type the item's answers have; of a question that does not
     /// repeat, only the first does. A value that is not valid FHIR still counts, as one no condition can compare:
     /// dropping it would make `!=` behave like an unanswered item.
-    private mutating func countedValue(
+    private mutating func countedValue( // swiftlint:disable:this function_parameter_count
         of answer: FHIRJSONObject,
         at path: Int,
+        key answerKey: AnswerKey,
         item: Int,
         isFirst: Bool,
         budget: inout EnablementBudget
@@ -224,15 +242,22 @@ struct PairAnswers: EnablementAnswers {
         let keys = layout.items[item].answerKeys
         // Reading the answer's members is a step each, since each definition of a duplicated linkId reads them again.
         try budget.spend(steps: answer.count)
-        let values = answer.filter { $0.key.hasPrefix("value") }
+        var value: (key: String, value: Any)?
+        var valueCount = 0
+        for member in answer where member.key.hasPrefix("value") {
+            valueCount += 1
+            value = member
+        }
         guard !keys.isEmpty else {
             try report(.notAnswerable, at: path, budget: &budget)
             return nil
         }
-        guard values.count == 1, let value = values.first else {
+        guard valueCount == 1, let value else {
             try report(.valueCount, at: path, budget: &budget)
             return nil
         }
+        // Looking up the member's name and writing it into a path reads it, a step for each 64 bytes.
+        try budget.spend(steps: value.key.utf8.count / 64)
         guard keys.contains(value.key) else {
             try report(.answerType, at: paths.add(".\(value.key)", after: path), budget: &budget)
             return nil
@@ -241,7 +266,16 @@ struct PairAnswers: EnablementAnswers {
             try report(.answerRepeated, at: path, budget: &budget)
             return nil
         }
-        guard Self.isValid(value.value, key: value.key), let comparable = EnablementValue(key: value.key, value: value.value) else {
+        let comparable: EnablementValue?
+        if let known = translated[answerKey] {
+            comparable = known
+        } else {
+            // Translating a date or time parses its text, a step for each 64 bytes.
+            try budget.spend(steps: ((value.value as? String)?.utf8.count ?? 0) / 64)
+            comparable = Self.translate(value.value, key: value.key)
+            translated[answerKey] = .some(comparable)
+        }
+        guard let comparable else {
             try report(.valueInvalid, at: paths.add(".\(value.key)", after: path), budget: &budget)
             return .other
         }

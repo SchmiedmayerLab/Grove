@@ -90,6 +90,17 @@ struct EnablementWorkTests {
                 answer["x\(index)"] = index
             }
             return (Array(repeating: item("q", "integer"), count: 100), [["linkId": "q", "answer": [answer]]])
+        },
+        // Many definitions of one group each look up the same item with a long linkId.
+        WorstCase(testDescription: "long linkIds in duplicated groups", size: 20_000) { size in
+            let linkID = String(repeating: "l", count: size)
+            let group = item("g", "group", adding: ["item": [item(linkID, "string")]])
+            return (Array(repeating: group, count: 100), [["linkId": "g", "item": [["linkId": linkID]]]])
+        },
+        // Many definitions of one linkId each read an answer whose one value has a long name none of them takes.
+        WorstCase(testDescription: "long value names", size: 20_000) { size in
+            let answer: JSONObject = ["value" + String(repeating: "x", count: size): 1]
+            return (Array(repeating: item("q", "integer"), count: 100), [["linkId": "q", "answer": [answer]]])
         }
     ]
 
@@ -99,6 +110,25 @@ struct EnablementWorkTests {
 
     private static func exists(_ question: String) -> JSONObject {
         ["question": question, "operator": "exists", "answerBoolean": true]
+    }
+
+    /// An answer is translated once, also where many definitions of its linkId read it, so its long time costs its
+    /// steps once.
+    @Test
+    func anAnswerIsTranslatedOnce() {
+        func steps(digits: Int) -> Int {
+            let answer: JSONObject = ["valueTime": "12:00:00." + String(repeating: "1", count: digits)]
+            let rules = PairEnableWhenRules(definitions: Array(repeating: item("q", "time"), count: 100))
+            let evaluated = PairOccurrences(
+                rules: rules.compiled,
+                layout: PairLayout(rules),
+                response: [["linkId": "q", "answer": [answer]]],
+                expression: nil
+            )
+            #expect(!evaluated.isTruncated)
+            return evaluated.spentSteps
+        }
+        #expect(steps(digits: 64_000) - steps(digits: 1) == 1_000)
     }
 
     @Test(arguments: worstCases)

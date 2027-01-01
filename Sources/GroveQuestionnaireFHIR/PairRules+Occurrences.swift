@@ -106,10 +106,7 @@ struct PairOccurrences {
             reasons = evaluation.reasons
             conditions = evaluation.conditions
             expressionResults = results
-            for index in occurrences.indices {
-                try budget.spend()
-                instances[itemPlace(of: index), default: []].append(index)
-            }
+            try indexInstances(budget: &budget)
             problems = answers.problems
             remaining = budget
         } catch {
@@ -140,12 +137,20 @@ struct PairOccurrences {
         return ".\"\(String(escaped))\""
     }
 
-    /// The path of the item's instances in one place, for its expression. Writing its text, whose linkIds can be long, is
-    /// a step for each 64 bytes.
+    /// The path of the item's instances in one place, for its expression. Each linkId and component it writes is a step
+    /// for each 64 bytes, spent before the text is written.
     private func expressionPath(of key: ItemPlace, layout: PairLayout, budget: inout EnablementBudget) throws(EnablementLimit) -> String {
-        let path = try "\(containerPath(of: key.place, layout: layout, budget: &budget)).\(layout.items[key.item].linkID ?? "")"
-        try budget.spend(steps: path.utf8.count / 64)
-        return path
+        let linkID = layout.items[key.item].linkID ?? ""
+        try budget.spend(steps: linkID.utf8.count / 64)
+        return try "\(containerPath(of: key.place, layout: layout, budget: &budget)).\(linkID)"
+    }
+
+    /// Lists the instances of each item in each place, a step for each occurrence.
+    private mutating func indexInstances(budget: inout EnablementBudget) throws(EnablementLimit) {
+        for index in occurrences.indices {
+            try budget.spend()
+            instances[itemPlace(of: index), default: []].append(index)
+        }
     }
 
     /// Whether each occurrence lies beneath the one slot of a question whose answers all fail to count, directly or within
@@ -188,7 +193,9 @@ struct PairOccurrences {
             if let path = records[parent].path {
                 return try (paths.components(of: path, budget: &budget) + components.reversed()).joined()
             }
-            components.append(Self.omittedComponent(of: layout.items[occurrences[parent].item].linkID ?? ""))
+            let linkID = layout.items[occurrences[parent].item].linkID ?? ""
+            try budget.spend(steps: linkID.utf8.count / 64)
+            components.append(Self.omittedComponent(of: linkID))
             place = itemPlace(of: parent).place
         }
         return "QuestionnaireResponse.item" + components.reversed().joined()
@@ -218,9 +225,9 @@ struct PairOccurrences {
     }
 
     /// The paths of the answers that count, by occurrence, and the problems met while reading the answers. Each component
-    /// and each answer written is a step of the work left after the evaluation, and so is each reported condition result,
-    /// which looks up the answers of its source. Reading an occurrence's answers, reason and conditions for its public
-    /// result is three steps.
+    /// and each answer written is a step of the work left after the evaluation, and so is each 64 bytes of the text they
+    /// write and each reported condition result, which looks up the answers of its source. Reading an occurrence's
+    /// answers, reason and conditions for its public result is three steps.
     func writtenPaths() throws(EnablementLimit) -> (answers: [[String]], problems: [QuestionnaireEnablement.AnswerProblem]) {
         var budget = remaining
         var answers: [[String]] = []
@@ -233,7 +240,8 @@ struct PairOccurrences {
             let text = try paths.components(of: path, budget: &budget).joined()
             var written: [String] = []
             for answer in record.answers {
-                try budget.spend()
+                // Each answer's path copies the text of its item's path.
+                try budget.spend(steps: 1 + text.utf8.count / 64)
                 written.append("\(text).answer[\(answer)]")
             }
             answers.append(written)
