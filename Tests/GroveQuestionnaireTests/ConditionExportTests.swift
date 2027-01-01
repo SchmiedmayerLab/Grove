@@ -91,7 +91,8 @@ struct ConditionExportTests {
         })
     }
 
-    /// `%qitem` is the item that states the expression, so the export refuses to divide the conditions instead of moving it.
+    /// An item states an expression or `enableWhen`, so the export refuses an item with both; `%qitem` is the item that
+    /// states the expression, so the export does not move it to the group either.
     @Test
     func anExpressionIsNotMovedToAnotherItem() throws {
         let isFirst = GroveQuestionnaire.Questionnaire.Condition.expression("%qitem.linkId = 'first'")

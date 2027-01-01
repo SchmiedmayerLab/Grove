@@ -114,7 +114,7 @@ extension Questionnaire {
         ///
         /// A task's `enabledCondition` can reference any other task in the questionnaire, including tasks
         /// that appear after this one. The outcome of a condition that references the task it belongs to, or that is part of a
-        /// reference cycle, is unknown; the task is disabled unless its other conditions decide.
+        /// reference cycle, is unknown; the task's enablement is unknown unless its other conditions decide.
         /// A referenced task that occurs several times, such as a follow-up question beneath each selected option, is read at its
         /// nearest occurrence: among the tasks this one is nested beneath, then the last one before it, then the first one after it.
         public var enabledCondition: Condition

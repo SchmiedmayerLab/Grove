@@ -73,7 +73,9 @@ extension ModelsR4.QuestionnaireItem {
         case .temporal(let value):
             return try enableWhenAnswer(for: value, isDateTime: context.recordsDateTime(inTaskWithId: taskId))
         case .SCMCOption(let optionId):
-            return enableWhenAnswer(forOption: optionId)
+            return try enableWhenAnswer(forOption: optionId, ofTaskWithId: taskId, using: context)
+        case let .coding(system, code):
+            return .coding(Coding(code: code.asFHIRStringPrimitive(), system: system.map { FHIRPrimitive(FHIRURI(stringLiteral: $0)) }))
         }
     }
 
@@ -104,15 +106,27 @@ extension ModelsR4.QuestionnaireItem {
         return .dateTime(FHIRPrimitive(DateTime(date: date, time: time, timezone: timeZone)))
     }
 
-    /// Option tokens are `system|code` (or a bare code).
-    private static func enableWhenAnswer(forOption optionId: String) -> QuestionnaireItemEnableWhen.AnswerX {
-        guard let separator = optionId.firstIndex(of: "|") else {
-            return .coding(Coding(code: optionId.asFHIRStringPrimitive()))
+    /// The value of the option, as the exported response states it when the option is selected.
+    private static func enableWhenAnswer(
+        forOption optionId: String,
+        ofTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID,
+        using context: FHIRExportContext
+    ) throws -> QuestionnaireItemEnableWhen.AnswerX {
+        guard let option = context.option(optionId, ofTaskWithId: taskId) else {
+            throw ExportError("The condition on question '\(taskId)' names option '\(optionId)', which the question does not offer")
         }
-        return .coding(Coding(
-            code: String(optionId[optionId.index(after: separator)...]).asFHIRStringPrimitive(),
-            system: FHIRPrimitive(FHIRURI(stringLiteral: String(optionId[..<separator])))
-        ))
+        switch try option.toFHIRAnswerValue(displayed: false) {
+        case .string(let string): return .string(string)
+        case .integer(let integer): return .integer(integer)
+        case .date(let date): return .date(date)
+        case .time(let time): return .time(time)
+        case .coding(var coding):
+            // The weight belongs to the answer, not to the condition.
+            coding.extension = nil
+            return .coding(coding)
+        default:
+            throw ExportError("Option '\(optionId)' of question '\(taskId)' has no value a condition states")
+        }
     }
 
     /// Writes a condition as `enableWhen` comparisons, or as an SDC `enableWhenExpression`

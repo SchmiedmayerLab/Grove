@@ -269,19 +269,15 @@ struct EnablementConsistencyTests {
 
     // MARK: Nested conditions
 
-    /// A nested question states each inherited condition once and side by side, however deep it is.
+    /// A nested question keeps the condition it states; the questions enclosing it keep theirs.
     @Test
-    func inheritedConditionsStayFlat() throws {
+    func nestedQuestionsKeepTheirOwnConditions() throws {
         let tasks = try Self.form([Self.nestedQuestions(8)]).sections.flatMap(\.tasks)
-        let expected = (0..<7).reduce(into: Set<Condition>()) { conditions, level in
-            conditions.insert(.hasResponse(taskId: "q\(level)"))
-            conditions.insert(.responseValueComparison(taskId: "q\(level)", operator: .equal, value: .bool(true)))
+        for (level, task) in tasks.enumerated() {
+            let expected: Condition = level == 0 ? .none : .responseValueComparison(taskId: "q\(level - 1)", operator: .equal, value: .bool(true))
+            #expect(task.enabledCondition.simplified() == expected.simplified(), "q\(level)")
+            #expect(task.parentTaskId == (level == 0 ? nil : "q\(level - 1)"))
         }
-        guard case .all(let conditions) = try #require(tasks.last).enabledCondition.simplified() else {
-            Issue.record("The condition is no conjunction.")
-            return
-        }
-        #expect(conditions == expected)
     }
 
     /// The form decides the enablement of every task again with each answer. Each level has two conditions of its own.

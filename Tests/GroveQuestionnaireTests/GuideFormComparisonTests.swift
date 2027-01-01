@@ -15,8 +15,8 @@ import Testing
 
 /// The guide's enableWhen comparisons, decided by the form for a questionnaire imported from FHIR.
 ///
-/// `GuideEnableWhen99.json` holds the `enableWhenComparisonCases` of `questionnaire/fixtures/pairs/cases.json` at the
-/// pinned grove-fhir revision. Each case becomes a source question that the case's answers pre-fill and a gated item.
+/// `GuideEnablementCases.json` holds the `enableWhenComparisonCases` of the pinned grove-fhir revision. Each case becomes a
+/// source question, built from the case's answers, which it pre-fills, and a gated item.
 @Suite(.timeLimit(.minutes(1)))
 struct GuideFormComparisonTests {
     private typealias JSONObject = [String: Any]
@@ -28,74 +28,96 @@ struct GuideFormComparisonTests {
         let expected: Bool? // swiftlint:disable:this discouraged_optional_boolean
     }
 
+    /// How the form takes a case.
+    private enum Route: Equatable, CustomStringConvertible {
+        /// The form decides the gated item as the guide does.
+        case evaluated
+        /// The form decides the gated item otherwise, for the reason given.
+        case knownLimit(String)
+        /// The import refuses the questionnaire, because no answer can decide the condition.
+        case refused
+        /// FHIRModels cannot decode the questionnaire.
+        case undecodable
+        /// The form cannot hold the answers of the case, for the reason given.
+        case exception(String)
+
+        var description: String {
+            switch self {
+            case .evaluated: "evaluated"
+            case .knownLimit(let reason): "known limit: \(reason)"
+            case .refused: "refused at import"
+            case .undecodable: "not decodable"
+            case .exception(let reason): "exception: \(reason)"
+            }
+        }
+    }
+
     private struct NoComparison: Error {
         let condition: String
     }
 
-    /// Known limits of the form: it cannot hold the answers of these cases, so it decides them wrongly by the guide.
-    ///
-    /// The test requires that they disagree only so that a case leaves the list when the form can hold its answer.
-    private static let knownWrongOutcomes: [String: String] = [
-        "date-time-leap-second-offset-equivalence": "A dateTime answer is an instant, which has no leap second.",
-        "date-time-leap-second-before-next-minute": "A dateTime answer is an instant, which has no leap second.",
-        "time-fractional-precision-determinate-order": "A time answer keeps no trailing zero of its fraction.",
-        "date-time-with-time-after-earlier-day": """
-            The form restates an initial dateTime in the device's zone, here UTC, which moves it to the day of the condition.
-            """,
-        "date-time-with-time-before-later-day": """
-            The form restates an initial dateTime in the device's zone, here UTC, which moves it to the day of the condition.
-            """,
-        "not-equal-equal-and-indeterminate-answers-is-false": "A date question holds one answer."
-    ]
-    /// The case with a time the FHIR model cannot decode.
-    private static let undecodableCase = "fractional-leap-second-is-not-admitted"
-    /// The cases whose questionnaire the import refuses, because no answer can decide the condition.
-    private static let refusedCases: Set<String> = [
-        "date-and-date-time-are-not-interchangeable", "strings-do-not-use-lexical-order",
-        "invalid-calendar-date-is-indeterminate"
+    private static let leapSecond = "A dateTime answer is an instant, which has no leap second."
+    private static let otherOffset = "The form restates an initial dateTime in the device's zone, here UTC, which moves it to the day of the condition."
+    private static let routes: [String: Route] = [
+        "date-time-leap-second-offset-equivalence": .knownLimit(leapSecond),
+        "date-time-leap-second-before-next-minute": .knownLimit(leapSecond),
+        "date-time-with-time-after-earlier-day": .knownLimit(otherOffset),
+        "date-time-with-time-before-later-day": .knownLimit(otherOffset),
+        "time-fractional-precision-determinate-order": .knownLimit("A time answer keeps no trailing zero of its fraction."),
+        "not-equal-equal-and-indeterminate-answers-is-false": .exception("A date question holds one answer."),
+        "quantity-comparator-answer-equality-is-indeterminate": .exception("An initial quantity has no comparator."),
+        "quantity-comparator-answer-order-is-indeterminate": .exception("An initial quantity has no comparator."),
+        "fractional-leap-second-is-not-admitted": .undecodable,
+        "leap-second-with-zero-fraction-is-invalid": .undecodable,
+        "malformed-temporal-answer-keeps-inequality-indeterminate": .undecodable,
+        "date-and-date-time-are-not-interchangeable": .refused,
+        "strings-do-not-use-lexical-order": .refused,
+        "invalid-calendar-date-is-indeterminate": .refused,
+        "quantity-comparator-condition-is-indeterminate": .refused,
+        "quantity-comparator-condition-order-is-indeterminate": .refused,
+        "quantity-condition-without-system-is-indeterminate": .refused,
+        "quantity-condition-without-system-order-is-indeterminate": .refused
     ]
 
-    private static let types = [
-        "Date": "date", "DateTime": "dateTime", "Time": "time", "String": "string", "Quantity": "quantity", "Coding": "choice"
-    ]
+    /// The options of a choice that has no answer; the case names one of them.
+    private static let unansweredOptions = ["a", "b"].map { ["system": "https://example.org/codes", "code": $0] }
 
     private static func cases() throws -> [JSONObject] {
-        let url = try #require(Bundle.module.url(forResource: "GuideEnableWhen99", withExtension: "json"))
+        let url = try #require(Bundle.module.url(forResource: "GuideEnablementCases", withExtension: "json"))
         let fixture = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? JSONObject)
-        return try #require(fixture["comparisons"] as? [JSONObject])
+        return try #require(fixture["enableWhenComparisonCases"] as? [JSONObject])
     }
 
-    /// The source question, of the type of its answers, or of the condition's answer without one.
-    private static func source(condition: JSONObject, answers: [JSONObject]) throws -> JSONObject {
-        let conditionKey = try #require(condition.keys.first { $0.hasPrefix("answer") })
-        let key = answers.first?.keys.first { $0.hasPrefix("value") }.map { String($0.dropFirst("value".count)) }
-            ?? String(conditionKey.dropFirst("answer".count))
-        var source: JSONObject = ["linkId": "source", "text": "Source", "type": try #require(types[key])]
+    /// The source question, of the type of its answers, which it takes as initial values or selected options.
+    private static func source(answers: [JSONObject]) throws -> JSONObject {
+        guard let first = answers.first else {
+            let options = unansweredOptions.map { ["valueCoding": $0] as JSONObject }
+            return ["linkId": "source", "text": "Source", "type": "choice", "answerOption": options]
+        }
+        let key = try #require(first.keys.first { $0.hasPrefix("value") })
+        let type = String(key.dropFirst("value".count))
+        var source: JSONObject = [
+            "linkId": "source", "text": "Source", "type": type == "Coding" ? "choice" : type.prefix(1).lowercased() + type.dropFirst()
+        ]
         if answers.count > 1 {
             source["repeats"] = true
         }
-        if let coding = condition["answerCoding"] as? JSONObject {
-            let system = try #require(coding["system"] as? String)
-            source["answerOption"] = ["a", "b"].map { code in
-                let isSelected = answers.contains { ($0["valueCoding"] as? JSONObject)?["code"] as? String == code }
-                return ["valueCoding": ["system": system, "code": code], "initialSelected": isSelected] as JSONObject
-            }
+        if type == "Coding" {
+            source["answerOption"] = answers.map { ["valueCoding": $0[key] as Any, "initialSelected": true] as JSONObject }
             return source
         }
-        if let quantity = condition["answerQuantity"] as? JSONObject {
-            let unit: JSONObject = [
-                "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption",
-                "valueCoding": ["system": "http://unitsofmeasure.org", "code": try #require(quantity["code"])]
-            ]
-            source["extension"] = [unit]
+        if let quantity = first["valueQuantity"] as? JSONObject, quantity["code"] != nil || quantity["unit"] != nil {
+            var unit: JSONObject = [:]
+            for (from, to) in [("system", "system"), ("code", "code"), ("unit", "display")] {
+                unit[to] = quantity[from]
+            }
+            source["extension"] = [["url": "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption", "valueCoding": unit] as JSONObject]
         }
-        if !answers.isEmpty {
-            source["initial"] = answers
-        }
+        source["initial"] = answers
         return source
     }
 
-    private static func form(condition: JSONObject, operation: String, answers: [JSONObject]) throws -> QuestionnaireResponses {
+    private static func resource(condition: JSONObject, operation: String, answers: [JSONObject]) throws -> ModelsR4.Questionnaire {
         var gate = condition
         gate["question"] = "source"
         gate["operator"] = operation
@@ -103,76 +125,73 @@ struct GuideFormComparisonTests {
             "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/guide-comparison", "version": "1.0.0",
             "status": "active", "language": "en-US",
             "item": [
-                try source(condition: condition, answers: answers),
+                try source(answers: answers),
                 ["linkId": "target", "text": "Target", "type": "string", "enableWhen": [gate]]
             ]
         ]
-        let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: resource))
-        let questionnaire = try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
-        return QuestionnaireResponses(questionnaire: questionnaire)
+        return try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: resource))
+    }
+
+    private static func form(condition: JSONObject, operation: String, answers: [JSONObject]) throws -> QuestionnaireResponses {
+        let resource = try resource(condition: condition, operation: operation, answers: answers)
+        return QuestionnaireResponses(questionnaire: try GroveQuestionnaire.Questionnaire(resource, clock: questionnaireResponseTestClock))
     }
 
     /// The one comparison of the gate.
-    private static func gate(
-        of target: GroveQuestionnaire.Questionnaire.Task
-    ) throws -> (operation: GroveQuestionnaire.Questionnaire.Condition.ComparisonOperator, value: GroveQuestionnaire.Questionnaire.Condition.Value) {
-        let condition = target.enabledCondition.simplified()
-        guard case let .responseValueComparison(_, operation, value) = condition else {
-            throw NoComparison(condition: "\(condition)")
+    private static func gate(of target: GroveQuestionnaire.Questionnaire.Task) throws -> GroveQuestionnaire.Questionnaire.Condition.Value {
+        guard case let .responseValueComparison(_, _, value) = target.enabledCondition.simplified() else {
+            throw NoComparison(condition: "\(target.enabledCondition)")
         }
-        return (operation, value)
+        return value
     }
 
-    /// The outcome the form gives the condition for the pre-filled answers; `nil` when it is unknown.
+    /// Whether the form enables the gated item for the pre-filled answers; `nil` when that is unknown.
     private static func outcome(in responses: QuestionnaireResponses) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
-        let tasks = responses.questionnaire.sections.flatMap(\.tasks)
-        let source = try #require(tasks.first { $0.id == "source" })
-        let target = try #require(tasks.first { $0.id == "target" })
-        let (operation, value) = try gate(of: target)
-        guard let expected = EnablementValue(value, comparedWithAnswersOf: source) else {
+        let target = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "target" })
+        if responses.firstUndecidedItem()?.id == "target" {
             return nil
         }
-        let answers = EnablementValue.answers(of: responses.responses[source.id].value, for: source, comparedWith: value)
-        return EnablementValue.test(.init(operation), expected: expected, answers: answers).holds
+        return responses.shouldEnable(task: target)
+    }
+
+    /// How the form takes the case, and what it gives the gated item.
+    private static func route(of entry: JSONObject) throws -> Route {
+        let answers = try entry["sourceAnswers"] as? [JSONObject] ?? [#require(entry["sourceAnswer"] as? JSONObject)]
+        let condition = try #require(entry["conditionAnswer"] as? JSONObject)
+        let operation = try #require(entry["operator"] as? String)
+        guard let resource = try? resource(condition: condition, operation: operation, answers: answers) else {
+            return .undecodable
+        }
+        let responses: QuestionnaireResponses
+        do {
+            responses = QuestionnaireResponses(questionnaire: try GroveQuestionnaire.Questionnaire(resource, clock: questionnaireResponseTestClock))
+        } catch is GroveQuestionnaire.Questionnaire.ConversionError {
+            return .refused
+        }
+        let source = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "source" })
+        let answered = EnablementValue.answers(of: responses.responses["source"].value, for: source)
+        if answered.count != answers.count {
+            return .exception("\(answered.count) of \(answers.count) answers held")
+        }
+        let outcome = try outcome(in: responses)
+        return outcome == entry["expected"] as? Bool ? .evaluated : .knownLimit("\(outcome.map(String.init) ?? "unknown")")
     }
 
     @Test
     func formDecidesTheGuideComparisons() throws {
         let cases = try Self.cases()
-        #expect(cases.count == 37)
+        #expect(cases.count == 74)
         for entry in cases {
             let id = try #require(entry["id"] as? String)
-            let answers: [JSONObject] = if let repeated = entry["sourceAnswers"] as? [JSONObject] {
-                repeated
-            } else {
-                [try #require(entry["sourceAnswer"] as? JSONObject)]
+            let expected = Self.routes[id] ?? .evaluated
+            let actual = try Self.route(of: entry)
+            switch (expected, actual) {
+            case (.knownLimit, .knownLimit), (.exception, .exception):
+                // A known limit or exception holds as long as the form still decides the case otherwise.
+                break
+            default:
+                #expect(actual == expected, "\(id): \(actual)")
             }
-            let condition = try #require(entry["conditionAnswer"] as? JSONObject)
-            let operation = try #require(entry["operator"] as? String)
-            guard id != Self.undecodableCase else {
-                #expect("\(id)") {
-                    try Self.form(condition: condition, operation: operation, answers: answers)
-                } throws: { error in
-                    "\(error)".contains("invalidSecond")
-                }
-                continue
-            }
-            guard !Self.refusedCases.contains(id) else {
-                #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self, "\(id)") {
-                    try Self.form(condition: condition, operation: operation, answers: answers)
-                }
-                continue
-            }
-            let responses = try Self.form(condition: condition, operation: operation, answers: answers)
-            let expected = entry["expected"] as? Bool
-            guard Self.knownWrongOutcomes[id] == nil else {
-                #expect(try Self.outcome(in: responses) != expected, "\(id)")
-                continue
-            }
-            #expect(try Self.outcome(in: responses) == expected, "\(id)")
-            // An unknown outcome leaves the item disabled.
-            let target = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "target" })
-            #expect(responses.shouldEnable(task: target) == (expected == true), "\(id)")
         }
     }
 
@@ -181,7 +200,7 @@ struct GuideFormComparisonTests {
     func conditionTimeKeepsItsPrecision() throws {
         let responses = try Self.form(condition: ["answerTime": "12:00:00.0"], operation: "=", answers: [["valueTime": "12:00:00"]])
         let target = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "target" })
-        let value = try Self.gate(of: target).value
+        let value = try Self.gate(of: target)
         let time = try #require(GroveQuestionnaire.Questionnaire.Condition.Temporal(
             type: .time, components: DateComponents(hour: 12, minute: 0, second: 0), secondFraction: "0"
         ))
@@ -218,10 +237,13 @@ struct GuideFormComparisonTests {
         #expect(try Self.outcome(in: responses) == expected)
     }
 
-    /// The form leaves out the answers of a task that is not enabled, also where its enablement is unknown, so a
-    /// condition reads such a question as unanswered, as the pair rules read the exported response.
-    @Test(arguments: ["unchanged", "changed"])
-    func questionWithUnknownEnablementCountsAsUnanswered(answer: String) throws {
+    /// The answers of a question whose enablement is unknown count as absent where that decides a condition the same way
+    /// as the answers do, as the pair rules read the exported response; otherwise the condition is unknown.
+    @Test(arguments: [("unchanged", true), ("changed", nil)] as [(String, Bool?)]) // swiftlint:disable:this discouraged_optional_boolean
+    func questionWithUnknownEnablementDecidesOnlyWhereItsAnswersDoNotMatter(
+        answer: String,
+        expected: Bool? // swiftlint:disable:this discouraged_optional_boolean
+    ) throws {
         let resource: JSONObject = [
             "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/unknown-source", "status": "active",
             "language": "en-US",
@@ -243,6 +265,10 @@ struct GuideFormComparisonTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         let tasks = questionnaire.sections.flatMap(\.tasks)
         #expect(try !responses.shouldEnable(task: #require(tasks.first { $0.id == "source" })))
-        #expect(try responses.shouldEnable(task: #require(tasks.first { $0.id == "target" })))
+        #expect(responses.firstUndecidedItem()?.id == "source")
+        let target = try #require(tasks.first { $0.id == "target" })
+        #expect(responses.shouldEnable(task: target) == (expected == true))
+        let evaluation = responses.evaluateEnablement()
+        #expect(evaluation.states.last == (expected == nil ? .unknown : .enabled))
     }
 }

@@ -1303,18 +1303,32 @@ extension EnableWhenTests {
 
     /// Answers every enabled one of the boolean `targets` and returns the pair issues that disagree with the
     /// enablement on the device: an exported item that is disabled, or an enabled required item that is missing.
+    ///
+    /// The form leaves an item undecided, so the completed export is refused. The pair rules check a response that the
+    /// test builds: the answers exported in progress, stated as completed.
     private func disagreements(answeringEnabled targets: [String], in responses: QuestionnaireResponses) throws -> [ValidationIssue] {
         for target in targets where try enabled(target, in: responses) {
             responses.responses[target] = .init(value: .bool(true))
         }
+        #expect(responses.firstUndecidedItem() != nil)
+        #expect(throws: FHIRResponseConversionError.self) {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
         // The resources are exported one by one: the pair builder refuses a pair with a condition it cannot evaluate.
         let questionnaire = try ModelsR4.Questionnaire(responses.questionnaire)
-        let response = try ModelsR4.QuestionnaireResponse(
+        var response = try ModelsR4.QuestionnaireResponse(
             responses,
+            status: .inProgress,
             renderedIn: questionnaireResponseTestLocale,
             authored: questionnaireResponseTestAuthoredAt,
             authoredTimeZone: questionnaireResponseTestTimeZone
         )
+        response.status = FHIRPrimitive(.completed)
         return PairValidator().issues(questionnaire: questionnaire, response: response)
             .filter { [.itemDisabled, .requiredItem, .answerUnit].contains($0.code) }
     }

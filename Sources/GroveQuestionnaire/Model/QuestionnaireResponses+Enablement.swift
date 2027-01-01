@@ -1,0 +1,230 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension QuestionnaireResponses {
+    /// The follow-up container that stands for the free-text answer of an open choice.
+    ///
+    /// No option has this id, so the container holds no responses. An exported response carries the free-text answer after
+    /// the selected options, and its follow-up items occur beneath it without answers.
+    static let freeTextContainerId = "\u{1F}free-text"
+
+    /// The rules of the questionnaire, compiled once for the root.
+    var enablementRules: FormEnablementRules {
+        let root = root
+        if let form = root.enablementCache.form {
+            return form
+        }
+        let form = FormEnablementRules(root.questionnaire)
+        root.enablementCache.form = form
+        return form
+    }
+
+    /// Evaluates the answers once, with the questionnaire's engine or `expression`.
+    func evaluateEnablement(
+        observing observed: ResponsesPath? = nil,
+        expression: ((String, String) -> EnablementExpressionResult)? = nil
+    ) -> FormEnablement {
+        let root = root
+        root.enablementCache.evaluationCount += 1
+        return FormEnablement(form: enablementRules, responses: root.responses, observing: observed) { text, itemId, scope in
+            if let expression {
+                return expression(text, itemId)
+            }
+            guard let engine = root.questionnaire.expressionEngine else {
+                return .unavailable
+            }
+            let view = scope.isEmpty ? root : root.view(appending: scope)
+            do {
+                return try engine.evaluateEnablement(text, scope: .item(itemId), in: view).map { .value($0) } ?? .empty
+            } catch {
+                view.recordExpressionFailure(text, for: itemId, error: error)
+                return .failed(reason: "\(error)")
+            }
+        }
+    }
+
+    /// The evaluation for the current answers, made once for each revision; `nil` while one is being made, or if the answers
+    /// changed meanwhile, which leaves the enablement unknown.
+    private func keptEnablement(observing observed: ResponsesPath? = nil) -> FormEnablement? {
+        let root = root
+        // Reading the responses lets an observing view re-render on any answer, also when the evaluation is kept.
+        _ = root.responses
+        let revision = root.revision
+        if root.enablementCache.revision != revision {
+            root.enablementCache.evaluation = nil
+            root.enablementCache.observed = [:]
+            root.enablementCache.revision = revision
+        }
+        let kept = if let observed { root.enablementCache.observed[observed] } else { root.enablementCache.evaluation }
+        if let kept {
+            return kept
+        }
+        guard !root.enablementCache.isEvaluating else {
+            return nil
+        }
+        root.enablementCache.isEvaluating = true
+        let evaluation = root.evaluateEnablement(observing: observed)
+        root.enablementCache.isEvaluating = false
+        guard root.revision == revision else {
+            return nil
+        }
+        if let observed {
+            root.enablementCache.observed[observed] = evaluation
+        } else {
+            root.enablementCache.evaluation = evaluation
+        }
+        return evaluation
+    }
+
+    /// The evaluation that holds the task in this container and its occurrence there. A container of a custom kind that
+    /// holds nothing yet is evaluated of its own.
+    private func occurrence(of task: Questionnaire.Task) -> (FormEnablement, Int?)? {
+        guard let enablement = keptEnablement() else {
+            return nil
+        }
+        let key = FormAnswers.Key(path: pathFromRoot, taskId: task.id)
+        if let occurrence = enablement.lookup[key] {
+            return (enablement, occurrence)
+        }
+        guard !enablement.isBeyondLimit, pathFromRoot.count >= 2, case .choiceOption = pathFromRoot[pathFromRoot.count - 1] else {
+            return (enablement, nil)
+        }
+        guard let observed = keptEnablement(observing: pathFromRoot) else {
+            return nil
+        }
+        return (observed, observed.lookup[key])
+    }
+
+    /// Determines whether the task is enabled in this container, by its ``Questionnaire/Task/enabledCondition``, the
+    /// conditions of the items enclosing it, and the answer of the question it is nested beneath.
+    ///
+    /// A task whose enablement is unknown is not enabled, and neither is a task that does not occur in this container.
+    package func shouldEnable(task: Questionnaire.Task) -> Bool {
+        guard let found = occurrence(of: task), let occurrence = found.1 else {
+            return false
+        }
+        return found.0.states[occurrence] == .enabled
+    }
+
+    /// Whether the task's enablement can still change with answers not yet given.
+    ///
+    /// A condition over an unanswered question, or an expression with nothing to evaluate over, is
+    /// unsettled: the task may yet be asked. Everything else is settled, one way or the other.
+    package func isEnablementSettled(for task: Questionnaire.Task) -> Bool {
+        guard let found = occurrence(of: task), !found.0.isBeyondLimit else {
+            return false
+        }
+        return found.1.map { found.0.settled[$0] } ?? true
+    }
+
+    /// The first item, in document order, whose enablement is unknown; the first item of the questionnaire when the
+    /// evaluation exceeds a limit. The responses cannot be submitted while there is one.
+    ///
+    /// - parameter expression: Evaluates the expressions instead of the questionnaire's engine, such as over the exported
+    ///   response.
+    package func firstUndecidedItem(
+        evaluatingExpressionsWith expression: ((String, String) -> EnablementExpressionResult)? = nil
+    ) -> (id: String, title: Questionnaire.LocalizedText)? {
+        let form = enablementRules
+        guard let enablement = expression.map({ root.evaluateEnablement(expression: $0) }) ?? keptEnablement() else {
+            return form.items.first.map { ($0.id, $0.title) }
+        }
+        if enablement.isBeyondLimit {
+            return form.items.first.map { ($0.id, $0.title) }
+        }
+        return enablement.firstUnknown.map { form.items[enablement.items[$0]] }.map { ($0.id, $0.title) }
+    }
+
+    /// Removes the answers of the tasks that are disabled, and the containers of options that are no longer selected.
+    ///
+    /// When collecting responses to a questionnaire, whether a task `Y` is enabled or disabled can change even after a response has already been collected for that task,
+    /// if the user goes back to a previous task `X` and changes the response there, since `Y`'s ``Questionnaire/Task/enabledCondition`` might depend on the `X`'s response.
+    ///
+    /// While answering a questionnaire, the ``QuestionnaireResponses`` will keep the response collected for task `Y`, even if a change to `X` would mean that `Y` is no longer enabled;
+    /// this ensures that the user doesn't have to re-enter potentially large amounts of data if they (accidentally) change an earlier task's response.
+    ///
+    /// An answer of a disabled question counts as absent for every condition, so one evaluation decides all removals, which
+    /// are made in one change. An expression reads the stored answers, so in a form with one the answers are removed one at a
+    /// time, in document order, each after a new evaluation, until no answer of a disabled task is left. A removed answer never
+    /// returns, so this takes at most one evaluation more than there are answers to remove. Nothing is removed while the
+    /// evaluation exceeds a limit.
+    package func purgeResponsesToDisabledTasks() {
+        let root = root
+        let form = root.enablementRules
+        // A calculated answer can come back once it is removed; it is not removed twice.
+        var removed: Set<ResponsePath> = []
+        while true {
+            let enablement = root.evaluateEnablement()
+            guard !enablement.isBeyondLimit else {
+                return
+            }
+            let removals = Self.disabledAnswers(in: enablement, form: form, responses: root.responses).filter { !removed.contains($0) }
+            guard let first = removals.first else {
+                break
+            }
+            var updated = root.responses
+            // Beneath a removed answer there is nothing left to remove, so the last ones go first.
+            for path in form.hasExpressions ? [first] : removals.reversed() {
+                updated[path] = .init(value: .none)
+                removed.insert(path)
+            }
+            root.responses = updated
+            guard form.hasExpressions else {
+                break
+            }
+        }
+        var updated = root.responses
+        Self.removeUnusedContainers(in: &updated, at: .init(), tasks: root.questionnaire.sections.flatMap(\.tasks))
+        if updated != root.responses {
+            root.responses = updated
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension QuestionnaireResponses {
+    /// The stored answers of the disabled tasks, in document order.
+    private static func disabledAnswers(in enablement: FormEnablement, form: FormEnablementRules, responses: Responses) -> [ResponsePath] {
+        enablement.items.indices.compactMap { occurrence in
+            guard enablement.states[occurrence] == .disabled, let path = enablement.storage[occurrence],
+                  case .task(let task) = form.items[enablement.items[occurrence]] else {
+                return nil
+            }
+            let response = responses[path][task.id]
+            return response.value != .none || !response.nestedResponses.isEmpty ? path.appending(taskId: task.id) : nil
+        }
+    }
+
+    /// Removes what no task asks for: the response of a display, and the follow-up responses of an option that is not
+    /// selected or of a task without follow-up tasks.
+    private static func removeUnusedContainers(in responses: inout Responses, at path: ResponsesPath, tasks: [Questionnaire.Task]) {
+        for task in tasks {
+            let response = responses[path][task.id]
+            if case .instructional = task.kind.variant, response.value != .none {
+                responses[path.appending(taskId: task.id)] = .init(value: .none)
+                continue
+            }
+            for case .choiceOption(let optionId) in response.nestedResponses.keys {
+                let isKept = switch task.kind.variant {
+                case .choice: response.value.choiceValue.selectedOptions.contains(optionId) && !task.kind.followUpTasks.isEmpty
+                case .custom: !task.kind.followUpTasks.isEmpty
+                case .instructional, .boolean, .freeText, .dateTime, .numeric, .fileAttachment: false
+                }
+                let container = path.appending(taskId: task.id).appending(choiceOption: optionId)
+                if isKept {
+                    removeUnusedContainers(in: &responses, at: container, tasks: task.kind.followUpTasks)
+                } else {
+                    responses[path.appending(taskId: task.id)].nestedResponses[.choiceOption(optionId)] = nil
+                }
+            }
+        }
+    }
+}
