@@ -51,7 +51,12 @@ extension Questionnaire {
         for section in sections {
             texts += [section.title] + [section.shortTitle].compactMap(\.self)
             texts += section.codes.flatMap(\.localizedTexts) + (section.observationExtraction?.localizedTexts ?? [])
-            texts += section.tasks.flatMap(\.localizedTexts)
+            // Follow-up tasks are visited from an array, so that deep follow-up tasks cannot overflow the stack.
+            var pending = Array(section.tasks.reversed())
+            while let task = pending.popLast() {
+                texts += task.ownLocalizedTexts
+                pending.append(contentsOf: task.kind.followUpTasks.reversed())
+            }
         }
         return texts
     }
@@ -70,7 +75,8 @@ extension Questionnaire {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire.Task {
-    fileprivate var localizedTexts: [Questionnaire.LocalizedText] {
+    /// The task's texts, leaving out those of its follow-up tasks.
+    fileprivate var ownLocalizedTexts: [Questionnaire.LocalizedText] {
         var texts = [title, subtitle, footer]
         texts += [markdownText, prefix, shortTitle, media?.altText].compactMap(\.self)
         texts += constraints.map(\.humanDescription)
@@ -85,13 +91,10 @@ extension Questionnaire.Task {
         case .choice(let config):
             texts += config.options.flatMap { [$0.title, $0.subtitle] }
             texts += config.freeTextOtherOptionLabel.map { [$0] } ?? []
-            texts += config.followUpTasks.flatMap(\.localizedTexts)
         case .numeric(let config):
             texts.append(config.unit)
             texts += config.unitOptions.map(\.display)
-        case .custom(_, let config):
-            texts += config.followUpTasks.flatMap(\.localizedTexts)
-        case .boolean, .freeText, .dateTime, .fileAttachment:
+        case .boolean, .freeText, .dateTime, .fileAttachment, .custom:
             break
         }
         return texts

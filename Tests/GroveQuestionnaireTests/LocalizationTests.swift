@@ -222,6 +222,31 @@ struct LocalizationTests {
         #expect(Self.questionnaire(language: nil).languages == ["en-GB", "es", "es-MX"])
     }
 
+    /// The languages of follow-up tasks nested a thousand levels deep are collected without recursion, also on a thread
+    /// with a small stack.
+    @Test
+    func deepFollowUpTasksNeedNoDeepStack() throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let depth = 1_000
+        var followUp = Task(id: "f\(depth)", title: Text("Deepest", translations: ["de": "Tiefste", "EN-us": "Deepest"]), kind: .boolean)
+        for index in (0..<depth).reversed() {
+            followUp = Task(id: "f\(index)", title: Text("", translations: ["es": ""]), kind: .choice(.init(
+                options: [.init(id: "yes", title: "Yes")],
+                allowsMultipleSelection: false,
+                followUpTasks: [followUp]
+            )))
+        }
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "deep", url: nil, language: "en-US", title: "", explainer: ""),
+            sections: [.init(id: "section", tasks: [followUp])]
+        )
+        let (languages, conflicting) = try onThread(withStack: 64) {
+            (questionnaire.languages, questionnaire.conflictingTranslationLanguage)
+        }
+        #expect(languages == ["en-US", "de", "es"])
+        #expect(conflicting == "EN-us")
+    }
+
     @Test
     func textResolvesToItsTranslationOrElseTheBase() {
         let text = Text("Good", translations: ["es": "Bien"])
