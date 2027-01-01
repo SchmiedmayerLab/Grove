@@ -162,9 +162,8 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         questionnaire.tapPrimaryAction { questionnaire.question("ice-cream").blockingMark.exists }
         questionnaire.question("ice-cream").answer(true)
         XCTAssert(waitUntil(timeout: 5) { !questionnaire.question("ice-cream").blockingMark.exists })
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "ice-cream-flavor")
 
-        XCTAssert(questionnaire.question("ice-cream-flavor").waitUntilAsked())
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
         XCTAssertFalse(questionnaire.question("ice-cream-flavor").isMarkedAsBlocking)
         questionnaire.tapPrimaryAction { questionnaire.question("ice-cream-flavor").blockingMark.exists }

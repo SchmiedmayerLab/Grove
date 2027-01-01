@@ -263,9 +263,10 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
     private func startPageShapes(upTo linkId: String) {
         let pages = ["morning-note", "evening-note", "weekday-note", "daytime-note", "check-in-note", "unnamed-note", "people-note"]
         launchAppAndStartExample("Page Titles", in: .modelValues, titled: "Mornings")
-        for page in pages.prefix(while: { $0 != linkId }) {
+        let walk = pages.prefix(while: { $0 != linkId })
+        for (page, next) in zip(walk, walk.dropFirst() + [linkId]) {
             XCTAssert(questionnaire.question(page).waitUntilAsked())
-            questionnaire.advance()
+            questionnaire.advance(toQuestion: next)
         }
         XCTAssert(questionnaire.question(linkId).waitUntilAsked())
     }
@@ -283,8 +284,7 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.waitUntilProgress(1 / 6))
         questionnaire.question("slept-well").enterText("A dark room")
         XCTAssert(questionnaire.waitUntilProgress(2 / 6))
-        questionnaire.advance()
-        XCTAssert(questionnaire.question("evening-drink").waitUntilAsked())
+        questionnaire.advance(toQuestion: "evening-drink")
         XCTAssert(questionnaire.waitUntilProgress(0.5))
 
         questionnaire.question("evening-drink").select("Nothing")

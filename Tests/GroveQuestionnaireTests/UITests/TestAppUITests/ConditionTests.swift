@@ -41,9 +41,8 @@ final class ConditionTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(waitUntil(timeout: 10) { !app.staticTexts["All Done!"].exists })
 
         questionnaire.question("ice-cream").answer(true)
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "ice-cream-flavor")
 
-        XCTAssert(questionnaire.question("ice-cream-flavor").waitUntilAsked())
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
         questionnaire.question("ice-cream-flavor").select("Mango")
         questionnaire.advance()
@@ -67,10 +66,9 @@ final class ConditionTests: TestAppUITests, @unchecked Sendable {
         questionnaire.question("t2A").select("Blue")
         XCTAssert(questionnaire.question("t1A").waitUntilNoLongerAsked(timeout: 2))
 
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "t1B")
         XCTAssert(waitUntil(timeout: 2) { !app.staticTexts["Section A"].exists })
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["Section B"].exists })
-        XCTAssert(questionnaire.question("t1B").waitUntilAsked())
 
         XCTAssertFalse(questionnaire.question("t2B").isAsked)
         questionnaire.question("t1B").select("Red")

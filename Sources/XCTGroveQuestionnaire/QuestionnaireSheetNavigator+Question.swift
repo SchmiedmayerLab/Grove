@@ -66,21 +66,10 @@ extension QuestionnaireSheetNavigator {
     /// - ``moveSlider(to:)``
     /// - ``fieldValue``
     /// - ``datePicker``
-    /// - ``FileSource``
-    /// - ``attachFile(from:file:line:)``
+    /// - ``attachPhotoFromLibrary(file:line:)``
     /// - ``attachedFilenames``
     @MainActor
     public struct Question {
-        /// Where a file answer comes from.
-        public enum FileSource: String {
-            /// The camera.
-            case camera = "Take Photo"
-            /// The photo library.
-            case photoLibrary = "Select Photo"
-            /// The Files app.
-            case files = "Select File"
-        }
-
         /// The `linkId` the questionnaire gives this question.
         public let linkId: String
 
@@ -654,25 +643,21 @@ extension QuestionnaireSheetNavigator.Question {
         element.sliders.firstMatch.adjust(toNormalizedSliderPosition: position)
     }
 
-    /// Opens the question's file picker and chooses `source`, which has to present the picker of that source.
+    /// Opens the question's file picker and chooses `Select Photo`, which has to present the photo library.
     ///
-    /// Only the photo library is checked by what it presents, the `Photos` view. The camera and the Files app cover the
-    /// questionnaire, so for them the question's file picker button has to stop being reachable.
-    public func attachFile(from source: FileSource, file: StaticString = #filePath, line: UInt = #line) {
+    /// The camera and the Files app are not offered here: no test uses them, and nothing on screen is checked for them.
+    public func attachPhotoFromLibrary(file: StaticString = #filePath, line: UInt = #line) {
         scrollIntoView()
         let button = element.buttons["FilePickerButton"]
-        let option = app.buttons.matching(label: source.rawValue).firstMatch
+        let option = app.buttons.matching(label: "Select Photo").firstMatch
         // The menu item exists from the moment the menu opens, but its label takes a moment to settle.
         guard tap(button, until: { option.exists }) else {
-            XCTFail("The file picker of question '\(linkId)' does not offer '\(source.rawValue)'.", file: file, line: line)
+            XCTFail("The file picker of question '\(linkId)' does not offer 'Select Photo'.", file: file, line: line)
             return
         }
-        let isPresented = {
-            source == .photoLibrary ? app.otherElements["Photos"].exists : !button.isHittable
-        }
         XCTAssert(
-            navigator.tap(option) { !option.exists && isPresented() },
-            "Tapping '\(source.rawValue)' did not present its picker.",
+            navigator.tap(option) { !option.exists && app.otherElements["Photos"].exists },
+            "Tapping 'Select Photo' did not present the photo library.",
             file: file,
             line: line
         )

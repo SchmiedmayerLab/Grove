@@ -404,7 +404,15 @@ extension QuestionnaireSheetNavigator {
     ///
     /// `Continue` has to bring another page to the front. `Submit` and `Done` have to close the page or show the
     /// completion page; an alert, such as the one for a refused submission, fails.
+    ///
+    /// Without a destination, another page counts as in front once the sheets or the questions on the frontmost page
+    /// differ; a page that reveals or scrolls its own questions can also differ. A test that knows the next page names
+    /// a question of it.
+    ///
+    /// - Parameters:
+    ///   - destination: The `linkId` of a question that the next page asks and this one does not.
     public func advance(
+        toQuestion destination: String? = nil,
         timeout: TimeInterval = Self.defaultTimeout,
         file: StaticString = #filePath,
         line: UInt = #line
@@ -428,7 +436,19 @@ extension QuestionnaireSheetNavigator {
             )
             return
         }
+        if let destination, question(destination).element.exists {
+            XCTFail("This page asks '\(destination)' already, so it cannot show that the next page came.", file: file, line: line)
+            return
+        }
         XCTAssert(tapToChangePage(primaryAction, timeout: timeout), "Tapping the primary action did not change the page.", file: file, line: line)
+        if let destination {
+            XCTAssert(
+                question(destination).waitUntilAsked(timeout: timeout),
+                "Tapping the primary action did not bring the page that asks '\(destination)'.",
+                file: file,
+                line: line
+            )
+        }
     }
 
     /// Hands the answers to the app, having checked that this really is the last page.

@@ -135,7 +135,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.question("t0").waitUntilAsked())
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
 
-        questionnaire.question("t0").attachFile(from: .photoLibrary)
+        questionnaire.question("t0").attachPhotoFromLibrary()
         let image = app.otherElements["Photos"].scrollViews.otherElements["photos_sectioned_layout"].images.firstMatch
         XCTAssert(waitUntil(timeout: 30) { image.exists })
         image.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

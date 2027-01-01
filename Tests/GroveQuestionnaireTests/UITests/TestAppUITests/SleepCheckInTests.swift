@@ -46,9 +46,8 @@ final class SleepCheckInTests: TestAppUITests, @unchecked Sendable {
     func testTypedOptionFollowUp() {
         launchAndStartSleepCheckIn()
         questionnaire.question("sleep-trouble").answer(false)
-        questionnaire.advance()
+        questionnaire.advance(toQuestion: "evening-drink")
 
-        XCTAssert(questionnaire.question("evening-drink").waitUntilAsked())
         XCTAssert(waitForSectionIntro { $0 == "Evening Habits" })
         XCTAssertFalse(questionnaire.question("drink-details").isAsked)
 
@@ -75,8 +74,7 @@ final class SleepCheckInTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.question("advisory").waitUntilAsked())
         XCTAssert(waitUntil(timeout: 10) { questionnaire.question("sleep-score").fieldValue == "6" })
 
-        questionnaire.advance()
-        XCTAssert(questionnaire.question("evening-drink").waitUntilAsked())
+        questionnaire.advance(toQuestion: "evening-drink")
         questionnaire.question("evening-drink").select("Nothing")
         questionnaire.question("screen-minutes").enterNumber(30)
 
