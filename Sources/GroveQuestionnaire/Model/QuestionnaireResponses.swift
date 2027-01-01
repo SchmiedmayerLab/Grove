@@ -267,10 +267,15 @@ public final class QuestionnaireResponses: Identifiable {
                     continue
                 }
                 if updated[task.id].value != value {
-                    // The follow-up answers of the options that stay selected stay with them.
+                    // The follow-up answers of an option stay while it is selected, under its id or its code.
+                    var options: [Questionnaire.Task.Kind.ChoiceConfig.Option] = []
+                    if case .choice(let config) = task.kind.variant {
+                        options = config.options
+                    }
+                    let (tokens, selected) = Self.selection(of: value, options: options)
                     let kept = updated[task.id].nestedResponses.filter { identifier, _ in
                         switch identifier {
-                        case .choiceOption(let optionId): value.choiceValue.selectedOptions.contains(optionId)
+                        case .choiceOption(let optionId): tokens.isSelected(optionId, among: selected)
                         }
                     }
                     updated[task.id] = .init(value: value, nestedResponses: kept)

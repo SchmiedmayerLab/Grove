@@ -11,11 +11,25 @@ import Foundation
 import Testing
 
 
+/// Follow-up tasks without end, each a level deeper, recording the deepest level asked for under `run`; with
+/// `startsEmpty`, the first task has none the first time it is asked.
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct EndlessConfig: QuestionKindConfig {
+    nonisolated(unsafe) static var deepestAsked: [String: Int] = [:]
+    nonisolated(unsafe) static var timesAsked: [String: Int] = [:]
+
     let level: Int
+    var run = ""
+    var startsEmpty = false
+
     var followUpTasks: [GroveQuestionnaire.Questionnaire.Task] {
-        [.init(id: "q\(level + 1)", title: "", kind: .custom(EndlessKind.self, config: EndlessConfig(level: level + 1)))]
+        Self.deepestAsked[run] = max(Self.deepestAsked[run] ?? 0, level)
+        Self.timesAsked[run, default: 0] += 1
+        if startsEmpty, Self.timesAsked[run] == 1 {
+            return []
+        }
+        let next = EndlessConfig(level: level + 1, run: run)
+        return [.init(id: "q\(level + 1)", title: "", kind: .custom(EndlessKind.self, config: next))]
     }
 }
 
@@ -247,8 +261,8 @@ struct InstrumentDeclarationTests {
     }
 
     /// A group is one group of the export: tasks in it are next to each other and declare it alike, and a section's group
-    /// has a linkId of its own.
-    @Test(arguments: ["separate runs", "different definitions", "section group id", "one run"])
+    /// and a footer's help item have linkIds of their own.
+    @Test(arguments: ["separate runs", "different definitions", "section group id", "help id", "one run"])
     func aGroupIsOneGroupOfTheExport(kind: String) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "groups", url: nil, title: "Groups", explainer: "")
@@ -273,13 +287,24 @@ struct InstrumentDeclarationTests {
                 Task(id: "B", title: "", kind: .boolean, groupPath: [group])
             ]
         }
-        let sections = [
+        var sections = [
             GroveQuestionnaire.Questionnaire.Section(id: "section", tasks: tasks, fhirGroupId: kind == "section group id" ? "g" : nil)
         ]
+        if kind == "help id" {
+            // A conditional section is a group whose linkId is the help item's of the footer of `g`.
+            sections = [
+                .init(id: "section", tasks: [Task(id: "g", title: "", footer: "Help", kind: .boolean)]),
+                .init(id: "g-help", enabledCondition: .hasResponse(taskId: "g"), tasks: [Task(id: "x", title: "", kind: .boolean)])
+            ]
+        }
         if kind == "one run" {
             _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
         } else {
-            let expected: GroveQuestionnaire.Questionnaire.IntegrityError = kind == "section group id" ? .duplicateTask(id: "g") : .duplicateGroup(id: "g")
+            let expected: GroveQuestionnaire.Questionnaire.IntegrityError = switch kind {
+            case "section group id": .duplicateTask(id: "g")
+            case "help id": .duplicateTask(id: "g-help")
+            default: .duplicateGroup(id: "g")
+            }
             #expect(throws: expected) {
                 _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: sections)
             }
@@ -308,16 +333,37 @@ struct InstrumentDeclarationTests {
     @Test(arguments: [0, GroveQuestionnaire.Questionnaire.maximumItemNesting - 1])
     func endlessFollowUpTasksAreRefusedAtTheLimit(groups: Int) {
         let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "endless", url: nil, title: "Endless", explainer: "")
+        let run = "groups \(groups)"
         let first = GroveQuestionnaire.Questionnaire.Task(
             id: "q1",
             title: "",
-            kind: .custom(EndlessKind.self, config: EndlessConfig(level: 1)),
+            kind: .custom(EndlessKind.self, config: EndlessConfig(level: 1, run: run)),
             groupPath: (0..<groups).map { GroveQuestionnaire.Questionnaire.Task.Group(id: "g\($0)") }
         )
         let deepest = GroveQuestionnaire.Questionnaire.maximumItemNesting - groups + 1
         #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.taskNestedTooDeeply(taskId: "q\(deepest)")) {
             _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: [first])])
         }
+        // The task beyond the limit is refused before it is asked for its follow-up tasks.
+        #expect(EndlessConfig.deepestAsked[run] == deepest - 1)
+    }
+
+    /// A custom kind that computes its follow-up tasks anew is asked for them once in validation, at their level, also when
+    /// it has none the first time and none without end afterwards, beside a display that the conditions are checked for.
+    @Test
+    func validationAsksForFollowUpTasksOnce() throws {
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "endless", url: nil, title: "Endless", explainer: "")
+        let run = "starts empty"
+        let tasks = [
+            GroveQuestionnaire.Questionnaire.Task(id: "heading", title: "Heading", kind: .instructional("")),
+            GroveQuestionnaire.Questionnaire.Task(
+                id: "q1",
+                title: "",
+                kind: .custom(EndlessKind.self, config: EndlessConfig(level: 1, run: run, startsEmpty: true))
+            )
+        ]
+        _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
+        #expect(EndlessConfig.timesAsked[run] == 1)
     }
 
     /// A display holds no answer: an instructional task cannot be calculated, and no condition, also one nested in others,

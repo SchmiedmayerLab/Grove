@@ -163,7 +163,7 @@ struct DraftLifecycleTests {
         )
         let answer = try #require(exported.item?.first?.answer?.first)
         #expect(answer.item?.first?.answer?.first?.value == QuestionnaireResponseItemAnswer.ValueX.string(FHIRPrimitive(ModelsR4.FHIRString("Keep me"))))
-        resumed.purgeResponsesToDisabledTasks()
+        #expect(resumed.purgeResponsesToDisabledTasks())
         #expect(resumed.responses["color"].nestedResponses[.choiceOption(id)]?["detail"].value == QuestionnaireResponses.Response.Value.string("Keep me"))
     }
 

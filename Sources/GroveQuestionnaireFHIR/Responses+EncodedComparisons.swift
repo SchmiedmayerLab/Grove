@@ -27,7 +27,7 @@ extension ModelsR4.QuestionnaireResponse {
         }
         let answered = answeredTasks(among: encoded, in: responses.responses)
         // The conditions as the form compiles them and the export writes them, sections included.
-        for (owner, condition) in responses.questionnaire.ownedConditions {
+        for (owner, condition) in responses.questionnaire.ownedConditions(among: tasks) {
             if let taskId = condition.firstReference(where: { taskId, isComparison in isComparison && answered.contains(taskId) }) {
                 return (owner, taskId)
             }

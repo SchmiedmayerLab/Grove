@@ -317,7 +317,6 @@ struct EnablementConsistencyTests {
         )
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: ["o"])))
-        responses.view(appending: .init().appending(taskId: "pick").appending(choiceOption: "o")).responses["detail"] = .init(value: .string("Detail"))
         let export = {
             try ModelsR4.QuestionnaireResponse(
                 responses,
@@ -327,23 +326,42 @@ struct EnablementConsistencyTests {
                 authoredTimeZone: questionnaireResponseTestTimeZone
             )
         }
+        // Without a follow-up answer, every option is exported.
+        #expect(try export().item?.first?.answer?.count == 1)
+        responses.view(appending: .init().appending(taskId: "pick").appending(choiceOption: "o")).responses["detail"] = .init(value: .string("Detail"))
         if kind == "coding" {
             let answer = try #require(try export().item?.first?.answer?.first)
+            guard case .coding(let coding) = answer.value else {
+                Issue.record("Expected a coding")
+                return
+            }
+            #expect(coding.code?.value?.string == "seven")
             #expect(answer.item?.first?.linkId.value?.string == "detail")
+            #expect(answer.item?.first?.answer?.first?.value == .string(FHIRPrimitive(ModelsR4.FHIRString("Detail"))))
         } else {
-            #expect(throws: FHIRResponseConversionError.self) {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
                 _ = try export()
             }
+            #expect(error?.errorDescription == "Only an option with a coding holds follow-up answers ('o')")
         }
     }
 
-    /// A date option whose month or day is out of range is refused on export, also when only a condition names it.
-    @Test(arguments: [DateComponents(year: 2026, month: -1, day: 1), DateComponents(year: 2026, month: 2, day: 300)])
-    func aDateOptionOutOfRangeIsRefusedOnExport(components: DateComponents) throws {
+    /// A date option that is not a date of the calendar is refused on export by the condition that names it, which is
+    /// written before the option's question; a leap day of a leap year is a date. In the form, the condition decides
+    /// nothing.
+    @Test(arguments: [
+        (DateComponents(year: 2026, month: -1, day: 1), false),
+        (DateComponents(year: 2026, month: 2, day: 300), false),
+        (DateComponents(year: 2026, month: 2, day: 29), false),
+        (DateComponents(year: 2026, month: 4, day: 31), false),
+        (DateComponents(year: 0, month: 1, day: 1), false),
+        (DateComponents(year: 2024, month: 2, day: 29), true)
+    ])
+    func aDateOptionThatIsNoDateIsRefusedOnExport(components: DateComponents, isDate: Bool) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let tasks = [
             Task(id: "gated", title: "Gated", kind: .boolean, enabledCondition: .responseValueComparison(
-                taskId: "day", operator: .equal, value: .SCMCOption(id: "d")
+                taskId: "day", operator: .notEqual, value: .SCMCOption(id: "d")
             )),
             Task(id: "day", title: "Day", kind: .choice(.init(
                 options: [.init(id: "d", title: "Day", answerValue: .date(components))],
@@ -361,9 +379,46 @@ struct EnablementConsistencyTests {
             ),
             sections: [.init(id: "section", tasks: tasks)]
         )
-        #expect(throws: (any Error).self) {
-            try ModelsR4.Questionnaire(questionnaire)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let gated = try #require(questionnaire.task(withId: "gated"))
+        if isDate {
+            _ = try ModelsR4.Questionnaire(questionnaire)
+            // Without an answer, the answer is not the option.
+            #expect(responses.shouldEnable(task: gated))
+        } else {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
+                try ModelsR4.Questionnaire(questionnaire)
+            }
+            #expect(error?.errorDescription == "Date answer option is missing a year or is not a date of the calendar")
+            #expect(responses.firstUndecidedItem()?.id == "gated")
         }
+    }
+
+    /// A conditional section after questions outside any section group is imported again from its export, also when its id
+    /// is the one the import gives the group it makes for those questions.
+    @Test
+    func aSectionNamedLikeAnImportedGroupRoundTrips() throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let questionnaire = try GroveQuestionnaire.Questionnaire.validated(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/sections",
+                url: URL(string: "https://example.org/fhir/Questionnaire/sections"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Sections",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "first", tasks: [Task(id: "gate", title: "Gate", kind: .boolean)]),
+                .init(id: "___0", enabledCondition: .hasResponse(taskId: "gate"), tasks: [Task(id: "x", title: "X", kind: .boolean)])
+            ]
+        )
+        let exported = try JSONEncoder().encode(ModelsR4.Questionnaire(questionnaire))
+        let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: exported)
+        let imported = try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
+        #expect(imported.sections.map { $0.tasks.map(\.id) } == [["gate"], ["x"]])
+        #expect(imported.sections.map(\.enabledCondition) == [.none, .hasResponse(taskId: "gate")])
+        #expect(imported.sections.last?.fhirGroupId == "___0")
     }
 
     /// A questionnaire that nests as deep as the limit is imported again from its FHIR export with its structure, also when a
@@ -403,11 +458,17 @@ struct EnablementConsistencyTests {
         let exported = try JSONEncoder().encode(ModelsR4.Questionnaire(questionnaire))
         let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: exported)
         let imported = try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
+        // The import reads an outermost group as a section with that group, so the groups are compared with it.
         let structure = { (questionnaire: GroveQuestionnaire.Questionnaire) in
-            questionnaire.sections.flatMap(\.tasks).map { "\($0.id) \($0.parentTaskId ?? "-") \($0.groupPath.map(\.id))" }
+            questionnaire.sections.flatMap { section in
+                section.tasks.map { task in
+                    let groups = (section.fhirGroupId.map { [$0] } ?? []) + task.groupPath.map(\.id)
+                    return "\(task.id) \(task.parentTaskId ?? "-") \(groups)"
+                }
+            }
         }
         #expect(structure(imported) == structure(questionnaire))
-        #expect(imported.sections.map { $0.enabledCondition == .none } == questionnaire.sections.map { $0.enabledCondition == .none })
+        #expect(imported.sections.map(\.enabledCondition) == questionnaire.sections.map(\.enabledCondition))
         if kind == "footer" {
             #expect(imported.task(withId: "t\(levels)")?.footer.base == "Help")
         }

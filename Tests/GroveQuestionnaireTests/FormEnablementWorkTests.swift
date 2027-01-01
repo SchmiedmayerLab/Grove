@@ -64,6 +64,25 @@ struct FormEnablementWorkTests {
         }
     }
 
+    /// A custom config whose follow-up tasks look up the enablement of `target` each time they are asked for.
+    private struct LookingUpConfig: QuestionKindConfig {
+        nonisolated(unsafe) static weak var target: QuestionnaireResponses?
+        nonisolated(unsafe) static var lookups: [String?] = []
+
+        var followUpTasks: [Task] {
+            if let target = Self.target, Self.lookups.count < 100 {
+                Self.lookups.append(target.firstUndecidedItem()?.id)
+            }
+            return [.init(id: "played", title: "", kind: .boolean)]
+        }
+    }
+
+    private struct LookingUpKind: QuestionKindDefinition {
+        static func validate(response: QuestionnaireResponses.Response, for config: LookingUpConfig) -> QuestionnaireResponses.ResponseValidationResult {
+            .ok
+        }
+    }
+
     private static func questionnaire(_ tasks: [Task]) -> GroveQuestionnaire.Questionnaire {
         GroveQuestionnaire.Questionnaire(metadata: .init(id: "", url: nil, title: "", explainer: ""), sections: [.init(id: "section", tasks: tasks)])
     }
@@ -149,6 +168,39 @@ struct FormEnablementWorkTests {
         #expect(!EditingConfig.isArmed)
         #expect(!isComplete)
         #expect(responses.responses["note"].value == .string("New"))
+    }
+
+    /// A lookup that a custom config makes while the rules are compiled is answered by none, naming the first task as
+    /// undecided, and does not compile them again.
+    @Test
+    func aLookupWhileTheRulesAreCompiledIsAnsweredByNone() {
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            .init(id: "first", title: "", kind: .boolean),
+            .init(id: "custom", title: "", kind: .custom(LookingUpKind.self, config: LookingUpConfig()))
+        ]))
+        LookingUpConfig.target = responses
+        #expect(responses.firstUndecidedItem() == nil)
+        let lookups = LookingUpConfig.lookups
+        LookingUpConfig.target = nil
+        #expect(!lookups.isEmpty)
+        #expect(lookups.allSatisfy { $0 == "first" })
+    }
+
+    /// Each selected token that names no option is an answer of its own, with an occurrence of the follow-up tasks without
+    /// answers, as each selected option has.
+    @Test(arguments: [["gone1"], ["gone1", "gone2"], ["a", "gone1", "gone2"]])
+    func eachUnreadableTokenIsAnAnswer(tokens: [String]) {
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            .init(id: "color", title: "", kind: .choice(.init(
+                options: [.init(id: "a", title: "A")],
+                allowsMultipleSelection: true,
+                followUpTasks: [.init(id: "detail", title: "", kind: .boolean)]
+            )))
+        ]))
+        responses.responses["color"] = .init(value: .choice(.init(selectedOptions: Set(tokens))))
+        let evaluation = responses.evaluateEnablement()
+        #expect(!evaluation.isBeyondLimit)
+        #expect(evaluation.states.count == 1 + tokens.count)
     }
 
     /// A required follow-up question of a hidden question, or of a question in a hidden section, is hidden too, so it is
@@ -345,8 +397,9 @@ struct FormEnablementWorkTests {
         }
         #expect(responses.firstUndecidedItem()?.id == "first")
         // Nothing is removed while the evaluation is past the limit.
-        responses.purgeResponsesToDisabledTasks()
+        #expect(responses.purgeResponsesToDisabledTasks())
         #expect(responses.responses["first"].value == .bool(true))
+        #expect(responses.responses["pick"].value.choiceValue.selectedOptions.count == 100_000)
     }
 
     /// A negated ordered comparison is a test of the form; beneath each of a thousand answers it reads the same answers,
@@ -402,7 +455,7 @@ struct FormEnablementWorkTests {
     /// Tasks nested beneath each other, groups within groups and follow-up tasks beneath follow-up tasks, each as deep as a
     /// questionnaire allows, are compiled and evaluated.
     @Test
-    func theDeepestStructuresAreEvaluated() {
+    func theDeepestStructuresAreEvaluated() throws {
         let depth = GroveQuestionnaire.Questionnaire.maximumItemNesting
         var chain: [Task] = [.init(id: "n0", title: "", kind: .boolean)]
         for index in 1..<depth {
@@ -424,7 +477,8 @@ struct FormEnablementWorkTests {
         #expect(responses.enablementRules.items.count == depth + (depth - 1) + 1 + depth)
         #expect(responses.shouldEnable(task: chain[1]))
         // Beneath the unanswered second task, decided as disabled.
-        #expect(!responses.shouldEnable(task: chain[depth - 1]))
-        #expect(responses.isEnablementSettled(for: chain[depth - 1]))
+        let evaluation = responses.evaluateEnablement()
+        let deepest = try #require(evaluation.lookup[.init(path: .init(), taskId: chain[depth - 1].id)])
+        #expect(evaluation.states[deepest] == .disabled)
     }
 }

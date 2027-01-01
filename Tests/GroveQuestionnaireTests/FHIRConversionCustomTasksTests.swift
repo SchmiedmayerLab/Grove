@@ -96,6 +96,30 @@ private struct AnswerOnlyQuestionKind: QuestionKindDefinitionWithFHIREncodingSup
     }
 }
 
+/// A kind whose answer writer, once armed, changes an answer of `target` while the response is built.
+private struct EditingAnswerQuestionKind: QuestionKindDefinitionWithFHIREncodingSupport {
+    nonisolated(unsafe) static weak var target: QuestionnaireResponses?
+    nonisolated(unsafe) static var isArmed = false
+
+    static func validate(
+        response: QuestionnaireResponses.Response,
+        for config: EmptyQuestionKindConfig
+    ) -> QuestionnaireResponses.ResponseValidationResult {
+        .ok
+    }
+
+    static func toFHIR(
+        _ response: QuestionnaireResponses.Response,
+        for task: GroveQuestionnaire.Questionnaire.Task
+    ) throws -> [QuestionnaireResponseItemAnswer] {
+        if isArmed {
+            isArmed = false
+            target?.responses["note"] = .init(value: .string("Changed"))
+        }
+        return [.init(value: .string("entry"))]
+    }
+}
+
 private func questionnaire<Kind: QuestionKindDefinition>(
     asking kind: Kind.Type,
     initialValue: QuestionnaireResponses.Response.Value? = nil
@@ -435,6 +459,44 @@ struct FHIRConversionCustomTasksTests {
             }
         }
         try export(responses, status: .inProgress)
+    }
+
+    /// Answers that an answer writer changes while the response is built are not the answers the completed check reads, so
+    /// a completed or amended response is refused; one in progress is exported.
+    @Test
+    func answersChangedWhileTheResponseIsBuiltRefuseTheCompletedResponse() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: URL(string: "https://example.org/fhir/Questionnaire/editing")!,
+            version: "1.0.0",
+            language: "en-US",
+            title: "Editing"
+        ) {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "custom", title: "Custom", kind: .custom(EditingAnswerQuestionKind.self, config: .init())),
+                .init(id: "note", title: "Note", kind: .freeText(.init()))
+            ])
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["custom"] = .init(value: .string("entry"))
+        EditingAnswerQuestionKind.target = responses
+        func export(status: QuestionnaireResponseStatus) throws {
+            EditingAnswerQuestionKind.isArmed = true
+            _ = try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: status,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+            #expect(!EditingAnswerQuestionKind.isArmed)
+        }
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
+                try export(status: status)
+            }
+            #expect(error?.errorDescription?.hasPrefix("The answers changed while the response was built") == true)
+        }
+        try export(status: .inProgress)
     }
 
     /// A kind that doesn't say how its questions are written into FHIR still can't be exported, as before.

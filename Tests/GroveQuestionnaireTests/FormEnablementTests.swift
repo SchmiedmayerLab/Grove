@@ -630,7 +630,7 @@ struct FormEnablementTests {
     /// A calculated answer that changes the number of occurrences before the removed answer starts the visit again: `Q`
     /// selects three options while `B` has an answer and one otherwise, so removing `B` moves `A` to where `B` was. `A` is
     /// removed before `C`, whose expression holds again once `A` is gone, so the answer of `C` is kept, as is the follow-up
-    /// answer beneath `o1`, which stays selected.
+    /// answer beneath `o1`, which stays selected, though the calculation then names it by its code `red`.
     @Test
     func aRecalculationThatMovesOccurrencesStartsTheVisitAgain() throws {
         final class ShiftingEngine: QuestionnaireExpressionEngine {
@@ -647,7 +647,7 @@ struct FormEnablementTests {
                 for task: GroveQuestionnaire.Questionnaire.Task,
                 in responses: QuestionnaireResponses
             ) throws -> QuestionnaireResponses.Response.Value? {
-                .choice(.init(selectedOptions: responses.responses["B"].value == .none ? ["o1"] : ["o1", "o2", "o3"]))
+                .choice(.init(selectedOptions: responses.responses["B"].value == .none ? ["red"] : ["o1", "o2", "o3"]))
             }
 
             func evaluateEnablement(
@@ -667,7 +667,11 @@ struct FormEnablementTests {
                         id: "Q",
                         title: "",
                         kind: .choice(.init(
-                            options: ["o1", "o2", "o3"].map { .init(id: $0, title: "\($0)") },
+                            options: [
+                                .init(id: "o1", title: "o1", fhirCoding: .init(system: try #require(URL(string: "urn:colors")), code: "red")),
+                                .init(id: "o2", title: "o2"),
+                                .init(id: "o3", title: "o3")
+                            ],
                             allowsMultipleSelection: true,
                             followUpTasks: [.init(id: "d", title: "", kind: .freeText(.init()), isOptional: true)]
                         )),
@@ -693,7 +697,7 @@ struct FormEnablementTests {
         #expect(responses.responses["A"].value == .none)
         #expect(responses.responses["C"].value == .string("C"))
         // The follow-up answer of the option that stays selected is kept with it.
-        #expect(responses.responses["Q"].value.choiceValue.selectedOptions == ["o1"])
+        #expect(responses.responses["Q"].value.choiceValue.selectedOptions == ["red"])
         #expect(kept.responses["d"].value == .string("Keep"))
     }
 
@@ -782,9 +786,11 @@ struct FormEnablementTests {
             #expect(responses.purgeResponsesToDisabledTasks())
         } else {
             #expect(responses.firstUndecidedItem()?.id == "more")
-            responses.purgeResponsesToDisabledTasks()
+            // The removal completes; an item whose enablement is unknown keeps its answer.
+            #expect(responses.purgeResponsesToDisabledTasks())
         }
         #expect(responses.responses["more"].value == .string("More"))
+        #expect(responses.responses["color"].value == .choice(.init(selectedOptions: ["gone"])))
     }
 
     /// An option whose id is any text, also one that looks like an internal name, holds its own follow-up answers: the
@@ -1000,18 +1006,30 @@ struct FormEnablementTests {
         }
         let matching = ["'K'.matches('^K$')", "'\u{212A}'.matches('^K$')"]
         let failing = ["'\u{e9}'.notAFunction()", "'e\u{301}'.notAFunction()"]
+        /// Whether the answer `K` to a question with the constraints of `expressions` is valid.
+        func isValid(_ expressions: [String]) throws -> Bool {
+            let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+                Self.item("code", "string", adding: ["extension": expressions.map(constraint)])
+            ]))
+            responses.responses["code"] = .init(value: .string("K"))
+            if case .ok = responses.validateResponse(for: try Self.task("code", in: responses)) {
+                return true
+            }
+            return false
+        }
+        // Each alone: only the Kelvin sign is rejected, so together, in either order, the answer is invalid through it.
+        #expect(try isValid([matching[0]]))
+        #expect(try !isValid([matching[1]]))
+        #expect(try !isValid(isReversed ? matching.reversed() : matching))
         let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
-            Self.item("code", "string", adding: ["extension": (isReversed ? matching.reversed() : matching).map(constraint)]),
             Self.item("failing", "string", adding: ["extension": (isReversed ? failing.reversed() : failing).map(constraint)])
         ]))
-        responses.responses["code"] = .init(value: .string("K"))
         responses.responses["failing"] = .init(value: .string("K"))
-        guard case .invalid = responses.validateResponse(for: try Self.task("code", in: responses)) else {
-            Issue.record("Expected the constraint with the Kelvin sign to reject the answer")
-            return
-        }
         _ = responses.validateResponse(for: try Self.task("failing", in: responses))
-        #expect(responses.expressionFailures.count == 2)
+        // Text equality is canonical, so the recorded expressions are compared by their scalars.
+        let recorded = responses.expressionFailures.map { Array($0.expression.unicodeScalars) }
+        #expect(recorded.count == 2)
+        #expect(Set(recorded) == Set(failing.map { Array($0.unicodeScalars) }))
     }
 
     // MARK: Placement

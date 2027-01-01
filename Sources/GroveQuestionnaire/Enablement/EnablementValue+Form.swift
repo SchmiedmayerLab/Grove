@@ -46,20 +46,20 @@ struct FormChoiceOptions {
         hasFreeText = config.hasFreeTextOtherOption
     }
 
-    /// The positions of the options the selection names, in their order, and their values; a token that names more than
-    /// one option, or none, adds a value that compares as unknown, since the answer is there but cannot be read.
+    /// The positions of the options the selection names, in their order, and their values; each token that names more
+    /// than one option, or none, adds a value that compares as unknown, since the answer is there but cannot be read.
     func selection(of tokens: Set<Questionnaire.Task.Kind.ChoiceConfig.Option.ID>) -> (positions: [Int], values: [EnablementValue]) {
         var positions: Set<Int> = []
-        var isUnreadable = false
+        var unreadable = 0
         for token in tokens {
             if case .option(let position) = self.tokens.match(token) {
                 positions.insert(position)
             } else {
-                isUnreadable = true
+                unreadable += 1
             }
         }
         let sorted = positions.sorted()
-        return (sorted, sorted.map { values[$0] } + (isUnreadable ? [.other] : []))
+        return (sorted, sorted.map { values[$0] } + Array(repeating: .other, count: unreadable))
     }
 }
 

@@ -66,4 +66,16 @@ package struct ChoiceOptionTokens: Sendable {
         }
         return candidates.count == 1 ? .option(candidates[0]) : .ambiguous(candidates)
     }
+
+    /// The positions of the options that `tokens` name each for certain.
+    package func positions(selectedBy tokens: some Sequence<String>) -> Set<Int> {
+        Set(tokens.lazy.compactMap { token in
+            if case .option(let position) = match(token) { position } else { nil }
+        })
+    }
+
+    /// Whether the follow-up answers stored under `key` belong to an option at one of `selected`, however each spells it.
+    package func isSelected(_ key: String, among selected: Set<Int>) -> Bool {
+        if case .option(let position) = match(key) { selected.contains(position) } else { false }
+    }
 }

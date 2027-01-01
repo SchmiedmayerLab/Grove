@@ -89,22 +89,6 @@ extension Questionnaire {
         return ids
     }
 
-    /// Every condition with the id of its item: each section with a group, task and group, as the form compiles it and the
-    /// export writes it, so without the parts that simplification leaves out.
-    package var ownedConditions: [(owner: String, condition: Condition)] {
-        var owned = sections.compactMap { section in
-            section.enabledCondition == .none ? nil : (section.fhirGroupId ?? section.id, section.enabledCondition.simplified())
-        }
-        var groups: Set<String> = []
-        for task in allTasks {
-            owned.append((task.id, task.enabledCondition.simplified()))
-            for group in task.groupPath where groups.insert(group.id).inserted {
-                owned.append((group.id, group.condition.simplified()))
-            }
-        }
-        return owned
-    }
-
     /// The level of `child`, nested beneath `parent` at `parentLevel`: the form places it inside the parent's groups, so the
     /// groups its path starts with are those, and each further group adds a level.
     private static func level(of child: Task, beneath parent: Task, at parentLevel: Int) throws(IntegrityError) -> Int {
@@ -114,10 +98,15 @@ extension Questionnaire {
         return parentLevel + max(0, child.groupPath.count - parent.groupPath.count) + 1
     }
 
-    /// The deepest level the export of `task` at `level` reaches: a question's footer is a display item beneath it.
-    private static func deepestExportedLevel(of task: Task, at level: Int) -> Int {
+    /// Whether `task` is exported with a help item beneath it: a question with a footer.
+    private static func hasHelpItem(_ task: Task) -> Bool {
         let isDisplay = if case .instructional = task.kind.variant { true } else { false }
-        return task.footer.base.isEmpty || isDisplay ? level : level + 1
+        return !task.footer.base.isEmpty && !isDisplay
+    }
+
+    /// The deepest level the export of `task` at `level` reaches.
+    private static func deepestExportedLevel(of task: Task, at level: Int) -> Int {
+        hasHelpItem(task) ? level + 1 : level
     }
 
     /// The groups that `tasks`, in order, open beyond the first `depth` groups of their paths, as the form and the export
@@ -134,7 +123,24 @@ extension Questionnaire {
         return opened
     }
 
-    /// Sections, groups and tasks are addressed by linkId alike, so they share one namespace
+    /// Every condition with the id of its item: each section with a group, and each of `tasks` and their groups, as the
+    /// form compiles it and the export writes it, so without the parts that simplification leaves out. `tasks` are every
+    /// task, already listed, since a custom kind may compute its follow-up tasks anew each time.
+    package func ownedConditions(among tasks: [Task]) -> [(owner: String, condition: Condition)] {
+        var owned = sections.compactMap { section in
+            section.enabledCondition == .none ? nil : (section.fhirGroupId ?? section.id, section.enabledCondition.simplified())
+        }
+        var groups: Set<String> = []
+        for task in tasks {
+            owned.append((task.id, task.enabledCondition.simplified()))
+            for group in task.groupPath where groups.insert(group.id).inserted {
+                owned.append((group.id, group.condition.simplified()))
+            }
+        }
+        return owned
+    }
+
+    /// Sections, groups, tasks and the help items of footers are addressed by linkId alike, so they share one namespace
     /// and a collision anywhere makes an identifier ambiguous.
     func validate() throws(IntegrityError) {
         var seen: Set<String> = []
@@ -162,6 +168,12 @@ extension Questionnaire {
         for task in tasks {
             guard seen.insert(task.id).inserted else {
                 throw .duplicateTask(id: task.id)
+            }
+        }
+        // The help item a question's footer is exported as has a linkId of its own.
+        for task in tasks where Self.hasHelpItem(task) {
+            guard seen.insert("\(task.id)-help").inserted else {
+                throw .duplicateTask(id: "\(task.id)-help")
             }
         }
         try validateGroups(in: tasks)
@@ -204,7 +216,7 @@ extension Questionnaire {
         guard !displays.isEmpty else {
             return
         }
-        for (owner, condition) in ownedConditions {
+        for (owner, condition) in ownedConditions(among: tasks) {
             if let taskId = condition.firstReference(where: { taskId, isComparison in !isComparison && displays.contains(taskId) }) {
                 throw .responseOfInstructionalTask(taskId: taskId, conditionOn: owner)
             }

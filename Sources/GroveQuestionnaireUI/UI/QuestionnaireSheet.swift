@@ -10,8 +10,15 @@ private import GroveViews
 public import SwiftUI
 
 
-/// The responses cannot be submitted, because whether an item is asked cannot be decided.
-private struct UndecidedEnablementError: LocalizedError {
+/// The responses cannot be submitted, because whether an item is asked cannot be decided, or the answers changed while
+/// the answers of disabled questions were removed.
+struct UndecidedEnablementError: LocalizedError {
+    enum Reason: Equatable {
+        case undecided
+        case answersChanged
+    }
+
+    let reason: Reason
     let errorDescription: String?
 }
 
@@ -227,7 +234,7 @@ extension QuestionnaireSheet {
         // Checked before the answers of disabled questions are removed, so that a refusal loses nothing.
         try refuseUndecidedEnablement(of: responses, in: language)
         guard responses.purgeResponsesToDisabledTasks() else {
-            throw UndecidedEnablementError(errorDescription: String(
+            throw UndecidedEnablementError(reason: .answersChanged, errorDescription: String(
                 localized: "The answers changed while they were checked, so the questionnaire was not submitted.",
                 bundle: .module
             ))
@@ -238,7 +245,7 @@ extension QuestionnaireSheet {
     /// Refuses to submit the responses while whether an item is asked cannot be decided, naming the first such item.
     nonisolated private static func refuseUndecidedEnablement(of responses: QuestionnaireResponses, in language: String?) throws {
         if let explanation = undecidedExplanation(for: responses, in: language) {
-            throw UndecidedEnablementError(errorDescription: explanation)
+            throw UndecidedEnablementError(reason: .undecided, errorDescription: explanation)
         }
     }
 }

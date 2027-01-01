@@ -124,6 +124,8 @@ extension ModelsR4.QuestionnaireResponse {
         }
         // The calculated answers are settled once, for the items and for the check.
         let settled = other.settled(status: status, authored: authored, in: authoredTimeZone)
+        // A custom kind's encoder may change the answers while they are written; the check then reads other answers.
+        let revision = settled.revision
         try self.init(
             settled,
             subject: subject,
@@ -143,6 +145,11 @@ extension ModelsR4.QuestionnaireResponse {
         }
         if [.completed, .amended].contains(status) {
             try refuseUndecidedEnablement(of: settled, status: status)
+            guard settled.revision == revision else {
+                throw FHIRResponseConversionError(
+                    "The answers changed while the response was built, so the response cannot be \(status.rawValue)."
+                )
+            }
         }
     }
 
@@ -382,7 +389,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
             return .integer(FHIRPrimitive(FHIRInteger(value)))
         case .date(let components):
             guard let date = components.optionFHIRDate else {
-                throw FHIRResponseConversionError("Date answer option is missing a year or has a month or day out of range")
+                throw FHIRResponseConversionError("Date answer option is missing a year or is not a date of the calendar")
             }
             return .date(FHIRPrimitive(date))
         case .time(let components):

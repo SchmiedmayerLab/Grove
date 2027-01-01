@@ -346,7 +346,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
             return .integer(FHIRPrimitive(FHIRInteger(value)))
         case .date(let components):
             guard let date = components.optionFHIRDate else {
-                throw ExportError("Choice option '\(id)' on '\(taskId)' is missing a year or has a month or day out of range")
+                throw ExportError("Choice option '\(id)' on '\(taskId)' is missing a year or is not a date of the calendar")
             }
             return .date(FHIRPrimitive(date))
         case .time(let components):
@@ -359,16 +359,22 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
 
 
 extension DateComponents {
-    /// The FHIR date of a date answer option: its year, and its month and day if given, each within its range; `nil` when
-    /// the year is missing or a month or day is out of range, or a day is given without a month.
+    /// The FHIR date of a date answer option: its year, and its month and day if given, a date of the Gregorian calendar;
+    /// `nil` when the year is missing or outside 1 to 9999, the month or the day is not in the calendar, or a day is given
+    /// without a month.
     var optionFHIRDate: FHIRDate? {
-        guard let year else {
+        guard let year, (1...9999).contains(year) else {
             return nil
         }
         guard let month else {
             return day == nil ? FHIRDate(year: year, month: nil, day: nil) : nil
         }
-        guard (1...12).contains(month), day.map({ (1...31).contains($0) }) ?? true else {
+        guard (1...12).contains(month) else {
+            return nil
+        }
+        let isLeapYear = year.isMultiple(of: 4) && (!year.isMultiple(of: 100) || year.isMultiple(of: 400))
+        let days = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+        guard day.map({ (1...days).contains($0) }) ?? true else {
             return nil
         }
         return FHIRDate(year: year, month: UInt8(month), day: day.map { UInt8($0) })

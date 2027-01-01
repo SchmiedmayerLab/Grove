@@ -1324,8 +1324,11 @@ extension EnableWhenTests {
         for target in targets where try enabled(target, in: responses) {
             responses.responses[target] = .init(value: .bool(true))
         }
-        let unsettled = responses.questionnaire.sections.flatMap(\.tasks).filter { !responses.isEnablementSettled(for: $0) }
-        #expect(Set(unsettled.map(\.id)) == undecided)
+        let enablement = responses.evaluateEnablement()
+        let unknown = responses.questionnaire.sections.flatMap(\.tasks).filter { task in
+            enablement.lookup[.init(path: .init(), taskId: task.id)].map { enablement.states[$0] == .unknown } == true
+        }
+        #expect(Set(unknown.map(\.id)) == undecided)
         #expect(responses.firstUndecidedItem() != nil)
         #expect(throws: FHIRResponseConversionError.self) {
             try ModelsR4.QuestionnaireResponse(

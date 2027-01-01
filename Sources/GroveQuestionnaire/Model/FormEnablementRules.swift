@@ -215,8 +215,12 @@ private struct FormRulesBuilder {
             return test(.kindComparison(operation, value), question, isNegated)
         }
         let operation = EnablementOperator(operation)
+        // An expected value that cannot be read, such as an option with an impossible date, decides no comparison.
         guard let expected = EnablementValue(value, comparedWithAnswersOf: task, options: choices[question], units: units[question] ?? [:]),
               expected.hasOrder || !operation.isOrdered else {
+            return .unknown
+        }
+        if case .other = expected {
             return .unknown
         }
         switch (operation, isNegated) {

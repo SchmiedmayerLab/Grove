@@ -27,12 +27,24 @@ extension QuestionnaireResponses {
     }
 
     /// The rules of the questionnaire, compiled once for the root.
+    ///
+    /// A custom kind asked for its follow-up tasks while they are compiled may look up the enablement; every lookup then
+    /// finds an evaluation being made and is answered by none, and rules asked for again get rules with no items, which
+    /// no lookup uses.
     var enablementRules: FormEnablementRules {
         let root = root
         if let form = root.enablementCache.form {
             return form
         }
+        guard !root.enablementCache.isCompiling else {
+            return FormEnablementRules(Questionnaire(metadata: root.questionnaire.metadata, sections: []))
+        }
+        let wasEvaluating = root.enablementCache.isEvaluating
+        root.enablementCache.isCompiling = true
+        root.enablementCache.isEvaluating = true
         let form = FormEnablementRules(root.questionnaire)
+        root.enablementCache.isCompiling = false
+        root.enablementCache.isEvaluating = wasEvaluating
         root.enablementCache.form = form
         return form
     }
@@ -189,6 +201,10 @@ extension QuestionnaireResponses {
     package func firstUndecidedItem(
         evaluatingExpressionsWith expression: ((String, String) -> EnablementExpressionResult)? = nil
     ) -> (id: String, title: Questionnaire.LocalizedText)? {
+        // While an evaluation or the compilation is being made, the first task stands for every item.
+        guard !root.enablementCache.isEvaluating else {
+            return root.questionnaire.sections.lazy.flatMap(\.tasks).first.map { ($0.id, $0.title) }
+        }
         let form = enablementRules
         let enablement = if let expression { root.guardedEnablement(expression: expression) } else { keptEnablement() }
         guard let enablement else {
@@ -229,6 +245,9 @@ extension QuestionnaireResponses {
     @discardableResult
     package func purgeResponsesToDisabledTasks() -> Bool {
         let root = root
+        guard !root.enablementCache.isEvaluating else {
+            return false
+        }
         let form = root.enablementRules
         // A calculated answer that changes with a removal in one change can disable more questions; then they are removed
         // one at a time.
@@ -434,9 +453,18 @@ extension QuestionnaireResponses {
                     isChanged = true
                     continue
                 }
+                guard !response.nestedResponses.isEmpty else {
+                    continue
+                }
+                // A container is kept beneath an option the answer selects, under its id or its code.
+                let choice: (tokens: ChoiceOptionTokens, selected: Set<Int>)? = if case .choice(let config) = task.kind.variant {
+                    Self.selection(of: response.value, options: config.options)
+                } else {
+                    nil
+                }
                 for case .choiceOption(let optionId) in response.nestedResponses.keys {
                     let isKept = switch task.kind.variant {
-                    case .choice: response.value.choiceValue.selectedOptions.contains(optionId) && !task.kind.followUpTasks.isEmpty
+                    case .choice: choice.map { $0.tokens.isSelected(optionId, among: $0.selected) } == true && !task.kind.followUpTasks.isEmpty
                     case .custom: !task.kind.followUpTasks.isEmpty
                     case .instructional, .boolean, .freeText, .dateTime, .numeric, .fileAttachment: false
                     }
@@ -451,5 +479,14 @@ extension QuestionnaireResponses {
             }
         }
         return (isChanged, removesContainer)
+    }
+
+    /// The options of a choice and the positions of those that `value` selects.
+    package static func selection(
+        of value: Response.Value,
+        options: [Questionnaire.Task.Kind.ChoiceConfig.Option]
+    ) -> (tokens: ChoiceOptionTokens, selected: Set<Int>) {
+        let tokens = ChoiceOptionTokens(options)
+        return (tokens, tokens.positions(selectedBy: value.choiceValue.selectedOptions))
     }
 }

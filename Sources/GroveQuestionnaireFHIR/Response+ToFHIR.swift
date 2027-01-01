@@ -167,7 +167,7 @@ extension QuestionnaireResponses.Response {
                     }
                     // Only an answer that is a coding carries items beneath it.
                     guard case .coding = answers[answerIdx].value else {
-                        throw FHIRResponseConversionError("Unable to find answer for choice option")
+                        throw FHIRResponseConversionError("Only an option with a coding holds follow-up answers ('\(optionId)')")
                     }
                     answers[answerIdx].item = try responses.toFHIR(
                         using: .init(allTasks: task.kind.followUpTasks, inBaseLanguage: context.inBaseLanguage)

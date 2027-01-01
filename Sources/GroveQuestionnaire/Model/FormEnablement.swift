@@ -110,7 +110,10 @@ struct EnablementCache {
     var evaluation: FormEnablement?
     var observed: [QuestionnaireResponses.ResponsesPath: FormEnablement] = [:]
     var revision: QuestionnaireResponses.Revision?
+    /// Whether an evaluation, or the compilation of the rules, is being made; a lookup meanwhile is answered by none.
     var isEvaluating = false
+    /// Whether the rules are being compiled, which can ask a custom kind for its follow-up tasks.
+    var isCompiling = false
     /// How many evaluations of the answers have been made.
     var evaluationCount = 0
 }
@@ -320,17 +323,18 @@ struct FormEnablement {
             }
             let results = evaluation.conditions[occurrence]
             var nodes: [Bool] = []
+            // The nodes are passed for the call alone, so that no copy of them is alive while one is appended, which would
+            // copy them all.
+            func decides(_ operands: [Int], by decisive: EnablementOutcome, in nodes: [Bool]) -> Bool {
+                operands.contains { nodes[$0] && results[$0].outcome == decisive } || operands.allSatisfy { nodes[$0] }
+            }
             for (node, result) in zip(item.nodes, results) {
-                let decided = nodes
-                func decides(_ operands: [Int], by decisive: EnablementOutcome) -> Bool {
-                    operands.contains { decided[$0] && results[$0].outcome == decisive } || operands.allSatisfy { decided[$0] }
-                }
                 let isSettled = switch node {
                 case .unknown, .expression: true
                 case .comparison, .test(.some, _): result.source.map(isSourceSettled) ?? true
                 case .test(nil, let key): !emptyExpressions.contains(Tests.ExpressionKey(occurrence: occurrence, key: key))
-                case .all(let operands): decides(operands, by: .notMet)
-                case .any(let operands): decides(operands, by: .met)
+                case .all(let operands): decides(operands, by: .notMet, in: nodes)
+                case .any(let operands): decides(operands, by: .met, in: nodes)
                 }
                 nodes.append(isSettled)
             }

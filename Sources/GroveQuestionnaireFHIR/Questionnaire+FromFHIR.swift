@@ -429,6 +429,13 @@ extension ModelsR4.Questionnaire {
     ) throws(ConversionError) -> [(item: ModelsR4.QuestionnaireItem, isSynthesized: Bool)] {
         var topLevelItems: [(item: ModelsR4.QuestionnaireItem, isSynthesized: Bool)] = []
         var itemsIterator = items.makeIterator()
+        // A synthesized group takes an id that no item of the questionnaire has.
+        var taken: Set<String> = []
+        var pending = items
+        while let item = pending.popLast() {
+            taken.insert(item.linkId.value?.string ?? "")
+            pending += item.item ?? []
+        }
         var nextGroupIdx = 0
         while let item = itemsIterator.next() {
             guard let itemType = item.type.value else {
@@ -437,6 +444,9 @@ extension ModelsR4.Questionnaire {
             if itemType == .group {
                 topLevelItems.append((item, false))
                 continue
+            }
+            while taken.contains("___\(nextGroupIdx)") {
+                nextGroupIdx += 1
             }
             var groupedItems = [item]
             var nextGroup: ModelsR4.QuestionnaireItem?
