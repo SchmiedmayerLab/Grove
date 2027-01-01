@@ -619,6 +619,75 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
     }
 
+    /// The items in an empty container of a custom kind are evaluated alone, reading what the evaluation of the answers
+    /// decided: the expression of `summary` outside it runs once, and a lookup the engine makes while the container is
+    /// evaluated is answered by none, also for an item whose evaluation is kept.
+    @Test
+    func anEmptyCustomContainerReadsTheFinishedEvaluation() throws {
+        final class CountingEngine: QuestionnaireExpressionEngine {
+            let calls = Mutex<[String]>([])
+            let lookups = Mutex<[Bool]>([])
+            let summary = Mutex<GroveQuestionnaire.Questionnaire.Task?>(nil)
+
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                nil
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                calls.withLock { $0.append(expression) }
+                if expression == "inner", let summary = summary.withLock({ $0 }) {
+                    let enabled = responses.root.shouldEnable(task: summary)
+                    lookups.withLock { $0.append(enabled) }
+                }
+                return true
+            }
+        }
+        let engine = CountingEngine()
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "custom", title: "", kind: .custom(FollowUpKind.self, config: FollowUpConfig(followUpTasks: [
+                        .init(id: "played", title: "", kind: .boolean, enabledCondition: .expression("inner"))
+                    ]))),
+                    .init(id: "summary", title: "", kind: .boolean, enabledCondition: .expression("outer"))
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = engine
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["custom"] = .init(value: .string("entries"))
+        let summary = try Self.task("summary", in: responses)
+        let played = try #require(questionnaire.task(at: ["custom", "played"]))
+        engine.summary.withLock { $0 = summary }
+        #expect(responses.shouldEnable(task: summary))
+        // The evaluation of the answers has an occurrence of `played` without a container.
+        #expect(engine.calls.withLock { $0 } == ["inner", "outer"])
+        let evaluations = responses.enablementCache.evaluationCount
+        let empty = responses.view(appending: .init().appending(taskId: "custom").appending(choiceOption: "b"))
+        #expect(empty.shouldEnable(task: played))
+        #expect(empty.isEnablementSettled(for: played))
+        #expect(engine.calls.withLock { $0 } == ["inner", "outer", "inner"])
+        #expect(engine.lookups.withLock { $0 } == [false, false])
+        #expect(responses.enablementCache.evaluationCount - evaluations == 1)
+    }
+
     /// The container of an option that is not selected holds no occurrence, and asking about it evaluates nothing.
     @Test
     func anUnselectedOptionIsNotEvaluated() throws {

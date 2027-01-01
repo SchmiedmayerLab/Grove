@@ -9,6 +9,12 @@
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireResponses {
+    /// The occurrence of a custom kind in an evaluation of the answers.
+    private struct Owner {
+        let enablement: FormEnablement
+        let occurrence: Int
+    }
+
     /// The follow-up container that stands for the free-text answer of an open choice.
     ///
     /// No option has this id, so the container holds no responses. An exported response carries the free-text answer after
@@ -30,13 +36,20 @@ extension QuestionnaireResponses {
     ///
     /// - parameter answers: Answers to evaluate instead of the stored ones, in a form without expressions.
     func evaluateEnablement(
-        observing observed: ResponsesPath? = nil,
         answers: Responses? = nil,
         expression: ((String, String) -> EnablementExpressionResult)? = nil
     ) -> FormEnablement {
         let root = root
         root.enablementCache.evaluationCount += 1
-        return FormEnablement(form: enablementRules, responses: answers ?? root.responses, observing: observed) { text, itemId, scope in
+        return FormEnablement(form: enablementRules, responses: answers ?? root.responses, expression: root.expression(expression))
+    }
+
+    /// The result of an expression of the item with the id in the container at the path: from `expression`, or from the
+    /// questionnaire's engine, which records a failure.
+    private func expression(
+        _ expression: ((String, String) -> EnablementExpressionResult)?
+    ) -> (String, String, ResponsesPath) -> EnablementExpressionResult {
+        { [root] text, itemId, scope in
             if let expression {
                 return expression(text, itemId)
             }
@@ -53,9 +66,9 @@ extension QuestionnaireResponses {
         }
     }
 
-    /// The evaluation for the current answers, made once for each revision; `nil` while one is being made, or if the answers
-    /// changed meanwhile, which leaves the enablement unknown.
-    private func keptEnablement(observing observed: ResponsesPath? = nil) -> FormEnablement? {
+    /// The evaluation for the current answers, made once for each revision, or of the container at `observed` extending it;
+    /// `nil` while one is being made, or if the answers changed meanwhile, which leaves the enablement unknown.
+    private func keptEnablement(observing observed: (path: ResponsesPath, owner: Owner)? = nil) -> FormEnablement? {
         let root = root
         // Reading the responses lets an observing view re-render on any answer, also when the evaluation is kept.
         _ = root.responses
@@ -65,21 +78,34 @@ extension QuestionnaireResponses {
             root.enablementCache.observed = [:]
             root.enablementCache.revision = revision
         }
-        let kept = if let observed { root.enablementCache.observed[observed] } else { root.enablementCache.evaluation }
-        if let kept {
-            return kept
-        }
+        // A lookup while an evaluation is being made is answered by none.
         guard !root.enablementCache.isEvaluating else {
             return nil
         }
+        let kept = if let observed { root.enablementCache.observed[observed.path] } else { root.enablementCache.evaluation }
+        if let kept {
+            return kept
+        }
         root.enablementCache.isEvaluating = true
-        let evaluation = root.evaluateEnablement(observing: observed)
+        root.enablementCache.evaluationCount += observed == nil ? 0 : 1
+        let evaluation = if let observed {
+            FormEnablement(
+                extending: observed.owner.enablement,
+                beneath: observed.owner.occurrence,
+                observing: observed.path,
+                form: enablementRules,
+                responses: root.responses,
+                expression: root.expression(nil)
+            )
+        } else {
+            root.evaluateEnablement()
+        }
         root.enablementCache.isEvaluating = false
         guard root.revision == revision else {
             return nil
         }
         if let observed {
-            root.enablementCache.observed[observed] = evaluation
+            root.enablementCache.observed[observed.path] = evaluation
         } else {
             root.enablementCache.evaluation = evaluation
         }
@@ -88,10 +114,10 @@ extension QuestionnaireResponses {
 
     /// The evaluation that holds the task in this container and its occurrence there.
     ///
-    /// A container of a custom kind that holds nothing yet is evaluated again with the container as a scope of its own,
-    /// with its own limit, and kept for the revision: the items outside it read nothing in it, so they are decided as in
-    /// the evaluation of the answers. It takes no part in completion. Any other container the answers do not hold, such
-    /// as that of an option that is not selected, holds no occurrence.
+    /// The items in a container of a custom kind that holds nothing yet are evaluated as a scope of their own, reading what
+    /// the evaluation of the answers decided for every other item, with limits of their own, and kept for the revision. The
+    /// items outside it read nothing in it, and it takes no part in completion. Any other container the answers do not
+    /// hold, such as that of an option that is not selected, holds no occurrence.
     private func occurrence(of task: Questionnaire.Task) -> (FormEnablement, Int?)? {
         guard let enablement = keptEnablement() else {
             return nil
@@ -106,7 +132,7 @@ extension QuestionnaireResponses {
               case .task(let ownerTask) = enablementRules.items[enablement.items[owner]], case .custom = ownerTask.kind.variant else {
             return (enablement, nil)
         }
-        guard let observed = keptEnablement(observing: path) else {
+        guard let observed = keptEnablement(observing: (path, Owner(enablement: enablement, occurrence: owner))) else {
             return nil
         }
         return (observed, observed.lookup[key])

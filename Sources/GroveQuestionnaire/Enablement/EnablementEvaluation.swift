@@ -424,3 +424,37 @@ extension EnablementEvaluation {
         return !open.contains(occurrence)
     }
 }
+
+
+extension EnablementEvaluation {
+    /// Evaluates the occurrences a placement added to the one `base` evaluated, reading what `base` decided for the others.
+    /// The results of every node of the added occurrences are retained. Copying what `base` decided is a step for each 64
+    /// of its occurrences.
+    package init(
+        extending base: EnablementEvaluation,
+        rules: EnablementRules,
+        placement: EnablementPlacement,
+        budget: inout EnablementBudget,
+        test: (EnablementTest, inout EnablementBudget) throws(EnablementLimit) -> EnablementOutcome
+    ) throws(EnablementLimit) {
+        let start = base.reasons.count
+        let count = placement.occurrences.count
+        try budget.spend(steps: 1 + start / 64)
+        retainsEveryResult = true
+        reasons = base.reasons + Array(repeating: .dependencyCycle, count: count - start)
+        conditions = Array(repeating: [], count: count)
+        isEvaluated = Array(repeating: true, count: start) + Array(repeating: false, count: count - start)
+        for index in start..<count {
+            try evaluate(
+                index,
+                rules: rules,
+                placement: placement,
+                reportsConditions: true,
+                budget: &budget,
+                expression: { _, _ in .unavailable },
+                test: test
+            )
+        }
+        comparisons = [:]
+    }
+}

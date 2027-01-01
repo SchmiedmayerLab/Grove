@@ -127,6 +127,34 @@ struct FormEnablementWorkTests {
         #expect(steps(prefix) - steps("") == 2 * 1_000 * 3)
     }
 
+    /// An empty container of a custom kind has limits of its own: with the evaluation of the answers a step short of the
+    /// limit, the follow-up task in it is still evaluated, enabled and settled.
+    @Test
+    func anEmptyCustomContainerHasLimitsOfItsOwn() throws {
+        func responses(_ count: Int) -> QuestionnaireResponses {
+            let responses = QuestionnaireResponses(questionnaire: Self.questionnaire(
+                (0..<count).map { Task(id: "t\($0)", title: "", kind: .boolean) } + [
+                    .init(id: "custom", title: "", kind: .custom(ContainersKind.self, config: Config(followUpTasks: [
+                        .init(id: "played", title: "", kind: .boolean)
+                    ])))
+                ]
+            ))
+            responses.responses["custom"] = .init(value: .string("entries"))
+            responses.view(appending: .init().appending(taskId: "custom").appending(choiceOption: "a")).responses["played"] = .init(value: .bool(true))
+            return responses
+        }
+        let base = responses(0).evaluateEnablement().spentSteps
+        let perTask = responses(1).evaluateEnablement().spentSteps - base
+        let full = responses((EnablementBudget.maximumSteps - base) / perTask)
+        let evaluation = full.evaluateEnablement()
+        #expect(!evaluation.isBeyondLimit)
+        #expect(evaluation.spentSteps > EnablementBudget.maximumSteps - perTask)
+        let played = try #require(full.questionnaire.task(at: ["custom", "played"]))
+        let empty = full.view(appending: .init().appending(taskId: "custom").appending(choiceOption: "b"))
+        #expect(empty.shouldEnable(task: played))
+        #expect(empty.isEnablementSettled(for: played))
+    }
+
     /// Past the limit, every item is unknown and the responses cannot be submitted.
     @Test
     func beyondTheLimitEveryItemIsUnknown() throws {

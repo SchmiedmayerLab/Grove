@@ -152,11 +152,24 @@ package struct EnablementPlacement: Sendable {
         var scope: Int?
     }
 
+    /// Items placed in a container that holds nothing yet, after the occurrences of a finished placement.
+    private struct Addition {
+        /// The first occurrence beneath the container.
+        let start: Int
+        /// The occurrence of the finished placement before which the container lies in document order.
+        let insertion: Int
+        /// The occurrence the container belongs to.
+        let owner: Int
+        /// How many scopes the finished placement has.
+        let scopes: Int
+    }
+
     package private(set) var occurrences: [Occurrence] = []
     /// The occurrences inside each scope.
     private var scopes: [Range<Int>] = []
     /// The occurrences of each item that has any, so that an evaluation allocates nothing for items it never reaches.
     private var byItem: [Int: [Int]] = [:]
+    private var addition: Addition?
 
     /// Reads the answers in `root` and everything beneath them. Items may nest to any depth.
     package init<Answers: EnablementAnswers>(
@@ -166,7 +179,48 @@ package struct EnablementPlacement: Sendable {
         budget: inout EnablementBudget
     ) throws(EnablementLimit) {
         let level = try answers.open(root, for: rules.roots, budget: &budget)
-        var stack = [Frame<Answers>.level(level, items: rules.roots[...], in: Place())]
+        try place([.level(level, items: rules.roots[...], in: Place())], rules: rules, answers: &answers, budget: &budget)
+    }
+
+    /// Adds the items beneath `owner` in `slot`, a container that holds nothing yet, to a finished placement: the slot is a
+    /// scope of its own, and it lies before the occurrence `insertion` in document order. Its occurrences follow those of
+    /// the finished placement, which stay as they are; a condition inside the slot reads the nearest instance in document
+    /// order. Copying the finished placement is a step for each 64 of its occurrences and lists.
+    package init<Answers: EnablementAnswers>(
+        extending base: EnablementPlacement,
+        beneath owner: Int,
+        in slot: EnablementInstance<Answers.Container>.Slot,
+        before insertion: Int,
+        rules: EnablementRules,
+        answers: inout Answers,
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) {
+        try budget.spend(steps: 1 + (base.occurrences.count + base.scopes.count + base.byItem.count) / 64)
+        self = base
+        addition = Addition(start: base.occurrences.count, insertion: insertion, owner: owner, scopes: base.scopes.count)
+        let end = occurrences[owner].end
+        try place([.slots([slot][...], of: owner, closing: nil)], rules: rules, answers: &answers, budget: &budget)
+        occurrences[owner].end = end
+    }
+
+    /// How many of the ascending `indices` are less than `bound`.
+    private static func count(of indices: [Int], before bound: Int, budget: inout EnablementBudget) throws(EnablementLimit) -> Int {
+        var range = indices.startIndex..<indices.endIndex
+        while !range.isEmpty {
+            try budget.spend()
+            let middle = range.lowerBound + range.count / 2
+            range = indices[middle] < bound ? (middle + 1)..<range.upperBound : range.lowerBound..<middle
+        }
+        return range.lowerBound
+    }
+
+    private mutating func place<Answers: EnablementAnswers>(
+        _ frames: [Frame<Answers>],
+        rules: EnablementRules,
+        answers: inout Answers,
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) {
+        var stack = frames
         while let frame = stack.popLast() {
             switch frame {
             case let .level(level, items, place):
@@ -217,22 +271,17 @@ package struct EnablementPlacement: Sendable {
         }
     }
 
-    /// How many of the ascending `indices` are less than `bound`.
-    private static func count(of indices: [Int], before bound: Int, budget: inout EnablementBudget) throws(EnablementLimit) -> Int {
-        var range = indices.startIndex..<indices.endIndex
-        while !range.isEmpty {
-            try budget.spend()
-            let middle = range.lowerBound + range.count / 2
-            range = indices[middle] < bound ? (middle + 1)..<range.upperBound : range.lowerBound..<middle
-        }
-        return range.lowerBound
-    }
-
     /// Whether the occurrence `candidate` can be read from `occurrence`: it lies in no scope, or `occurrence` lies in its
-    /// scope as well. Each look is a step.
+    /// scope as well. Each look is a step. An added occurrence lies in a scope of the finished placement if its owner does.
     private func isVisible(_ candidate: Int, from occurrence: Int, budget: inout EnablementBudget) throws(EnablementLimit) -> Bool {
         try budget.spend()
-        return occurrences[candidate].scope.map { scopes[$0].contains(occurrence) } ?? true
+        guard let scope = occurrences[candidate].scope else {
+            return true
+        }
+        if let added = addition, occurrence >= added.start, scope < added.scopes {
+            return scopes[scope].contains(added.owner)
+        }
+        return scopes[scope].contains(occurrence)
     }
 
     /// The instance of the item `question` that a condition of the occurrence reads.
@@ -257,8 +306,14 @@ package struct EnablementPlacement: Sendable {
         // The occurrences beneath an item directly follow it. Fetching the item's occurrences is a step.
         try budget.spend()
         let candidates = byItem[question] ?? []
+        // From an added occurrence, the occurrences of the finished placement from `insertion` on follow it.
+        let added = addition.flatMap { occurrence >= $0.start ? $0 : nil }
         var preceding = try Self.count(of: candidates, before: occurrence, budget: &budget)
         while preceding > 0 {
+            if let added, candidates[preceding - 1] < added.start, candidates[preceding - 1] >= added.insertion {
+                preceding = try Self.count(of: candidates, before: added.insertion, budget: &budget)
+                continue
+            }
             if try isVisible(candidates[preceding - 1], from: occurrence, budget: &budget) {
                 return candidates[preceding - 1]
             }
@@ -270,6 +325,27 @@ package struct EnablementPlacement: Sendable {
                 return candidates[following]
             }
             following += 1
+        }
+        guard let added else {
+            return nil
+        }
+        return try firstVisible(of: candidates, in: added.insertion..<added.start, from: occurrence, budget: &budget)
+    }
+
+    /// The first of the candidates among the occurrences `range` that the occurrence can read.
+    private func firstVisible(
+        of candidates: [Int],
+        in range: Range<Int>,
+        from occurrence: Int,
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) -> Int? {
+        var next = try Self.count(of: candidates, before: range.lowerBound, budget: &budget)
+        let end = try Self.count(of: candidates, before: range.upperBound, budget: &budget)
+        while next < end {
+            if try isVisible(candidates[next], from: occurrence, budget: &budget) {
+                return candidates[next]
+            }
+            next += 1
         }
         return nil
     }

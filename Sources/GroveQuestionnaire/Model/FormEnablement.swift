@@ -7,168 +7,6 @@
 //
 
 
-/// The answers of a form, read in document order for the placement of its items.
-///
-/// A form holds one instance of each item. A question has a slot for each answer, or one without any; the follow-up tasks of
-/// a selected option are stored in its container, and the tasks nested beneath a question are stored next to it, beneath
-/// its first answer. A custom kind has a slot for each container it stores.
-@available(iOS 18, macOS 15, watchOS 11, *)
-struct FormAnswers: EnablementAnswers {
-    struct Container {
-        /// Where the follow-up tasks of the slot's option are stored.
-        var followUps: QuestionnaireResponses.ResponsesPath?
-        /// Where the other items are stored.
-        var flat: QuestionnaireResponses.ResponsesPath?
-        /// Where the expressions of the items without storage are evaluated.
-        var scope: QuestionnaireResponses.ResponsesPath
-    }
-
-    struct Key: Hashable {
-        let path: QuestionnaireResponses.ResponsesPath
-        let taskId: Questionnaire.Task.ID
-    }
-
-    private let responses: QuestionnaireResponses.Responses
-    private let form: FormEnablementRules
-    /// A container of a custom kind that holds nothing yet, which a view asks about. It is a scope: only the items inside it
-    /// read the items in it, so the items outside are decided as without it.
-    private let observed: QuestionnaireResponses.ResponsesPath?
-    /// Where each occurrence is stored, if it is.
-    private(set) var storage: [QuestionnaireResponses.ResponsesPath?] = []
-    /// Where the expressions of each occurrence are evaluated.
-    private(set) var scopes: [QuestionnaireResponses.ResponsesPath] = []
-    /// The occurrence of each stored task.
-    private(set) var lookup: [Key: Int] = [:]
-
-    init(_ responses: QuestionnaireResponses.Responses, form: FormEnablementRules, observing observed: QuestionnaireResponses.ResponsesPath?) {
-        self.responses = responses
-        self.form = form
-        self.observed = observed
-    }
-
-    /// The steps to read `count` answers or containers and put them in order: one for each, and one more for each doubling.
-    private static func steps(reading count: Int) -> Int {
-        (count + 1) * (Int.bitWidth - count.leadingZeroBitCount + 1)
-    }
-
-    func open(_ container: Container, for items: [Int], budget: inout EnablementBudget) -> Container {
-        container
-    }
-
-    func instanceCount(of item: Int, in level: Container) -> Int {
-        1
-    }
-
-    mutating func instance(
-        _ position: Int,
-        of item: Int,
-        in level: Container,
-        budget: inout EnablementBudget
-    ) throws(EnablementLimit) -> EnablementInstance<Container> {
-        let path = form.isFollowUp[item] ? level.followUps : level.flat
-        storage.append(path)
-        scopes.append(path ?? level.scope)
-        guard case .task(let task) = form.items[item] else {
-            return EnablementInstance(values: [], isAnswered: true, slots: [.init(answerIndex: nil, container: level)])
-        }
-        guard let path else {
-            let empty = Container(followUps: nil, flat: nil, scope: level.scope)
-            return EnablementInstance(values: [], isAnswered: false, slots: [.init(answerIndex: nil, container: empty)])
-        }
-        lookup[Key(path: path, taskId: task.id)] = storage.count - 1
-        let response = responses[path][task.id]
-        let (selected, options) = try read(response, of: task, item: item, at: path, budget: &budget)
-        let values = EnablementValue.answers(of: response.value, for: task, selected: selected, units: form.units[item] ?? [:])
-        let isAnswered = if case .instructional = task.kind.variant { true } else { response.value != .none }
-        var containers: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID?] = options
-        if case .custom = task.kind.variant {
-            // The items stored next to the task go into a container the answers hold, never into the one a view asks
-            // about, which is a scope; without another, they get a slot of their own, as in the evaluation of the answers.
-            if containers.allSatisfy({ $0.map { isObserved($0, of: task, at: path) } ?? false }) {
-                containers.insert(nil, at: 0)
-            }
-        } else {
-            containers += Array(repeating: nil, count: max(values.count, 1) - min(containers.count, max(values.count, 1)))
-        }
-        let flat = containers.firstIndex { id in id.map { !isObserved($0, of: task, at: path) } ?? true } ?? 0
-        let slots = containers.enumerated().map { index, id in
-            let followUps = id.map { path.appending(taskId: task.id).appending(choiceOption: $0) }
-            return EnablementInstance<Container>.Slot(
-                answerIndex: index < values.count ? index : nil,
-                container: Container(followUps: followUps, flat: index == flat ? path : nil, scope: followUps ?? path),
-                isScope: followUps != nil && followUps == observed
-            )
-        }
-        return EnablementInstance(values: values, isAnswered: isAnswered, slots: slots)
-    }
-
-    /// Whether the container of the task with the id is the one a view asks about.
-    private func isObserved(
-        _ id: Questionnaire.Task.Kind.ChoiceConfig.Option.ID,
-        of task: Questionnaire.Task,
-        at path: QuestionnaireResponses.ResponsesPath
-    ) -> Bool {
-        observed.map { path.appending(taskId: task.id).appending(choiceOption: id) == $0 } ?? false
-    }
-
-    func close(_ item: Int, in level: Container, budget: inout EnablementBudget) {}
-
-    /// The values of the selected options of a choice, in the order of the options, and the follow-up containers of the task
-    /// in the order of its answers: a choice has one for each selected option and one for its free text, which holds
-    /// nothing; a custom kind has the containers it stores, by their ids, and the one a view asks about. What the response
-    /// holds is paid for before it is read, and the options are read through their compiled positions.
-    private func read(
-        _ response: QuestionnaireResponses.Response,
-        of task: Questionnaire.Task,
-        item: Int,
-        at path: QuestionnaireResponses.ResponsesPath,
-        budget: inout EnablementBudget
-    ) throws(EnablementLimit) -> (selected: [EnablementValue], containers: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID]) {
-        switch task.kind.variant {
-        case .choice(let config):
-            let choice = response.value.choiceValue
-            try budget.spend(steps: Self.steps(reading: choice.selectedOptions.count))
-            guard let options = form.choices[item] else {
-                return ([], [])
-            }
-            let positions = Set(choice.selectedOptions.compactMap { options.positions[$0] }).sorted()
-            let containers = task.kind.followUpTasks.isEmpty ? [] : positions.map { config.options[$0].id }
-                + (choice.freeTextOtherResponse == nil ? [] : [QuestionnaireResponses.freeTextContainerId])
-            return (positions.map { options.values[$0] }, containers)
-        case .custom:
-            try budget.spend(steps: Self.steps(reading: response.nestedResponses.count))
-            guard !task.kind.followUpTasks.isEmpty else {
-                return ([], [])
-            }
-            var ids = response.nestedResponses.keys.map { identifier in
-                switch identifier {
-                case .choiceOption(let optionId): optionId
-                }
-            }
-            // Putting the ids in order compares their text: each id takes part in as many comparisons as reading the
-            // containers is charged for, each 64 bytes of it a step.
-            let textSteps = ids.reduce(0) { $0 + $1.utf8.count / 64 }
-            try budget.spend(steps: textSteps * (Int.bitWidth - ids.count.leadingZeroBitCount + 1))
-            if let observed, observed.count == path.count + 2, observed.starts(with: path),
-               observed[path.count] == .task(task.id), case .choiceOption(let id) = observed[path.count + 1], !ids.contains(id) {
-                ids.append(id)
-            }
-            return ([], ids.sorted())
-        case .fileAttachment:
-            try budget.spend(steps: (response.value.attachmentsValue?.count ?? 0) + 1)
-            return ([], [])
-        case .numeric:
-            // A unit is looked up by its code.
-            try budget.spend(steps: 1 + (response.value.quantityValue?.unitCode.utf8.count ?? 0) / 64)
-            return ([], [])
-        case .instructional, .boolean, .freeText, .dateTime:
-            try budget.spend()
-            return ([], [])
-        }
-    }
-}
-
-
 /// The tests of a form for one placement of its answers. A test other than an expression depends only on the answers of
 /// its source, so many occurrences share its outcome.
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -281,6 +119,12 @@ struct EnablementCache {
 /// Which occurrences of the items of a form are enabled, for one revision of its answers.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct FormEnablement {
+    private struct Kept {
+        let placement: EnablementPlacement
+        let evaluation: EnablementEvaluation
+        let answers: FormAnswers
+    }
+
     /// The item of each occurrence, in document order.
     let items: [Int]
     let states: [EnablementEvaluation.State]
@@ -292,6 +136,8 @@ struct FormEnablement {
     let isBeyondLimit: Bool
     /// The steps the evaluation spent.
     let spentSteps: Int
+    /// What an evaluation of the answers keeps to evaluate a container of a custom kind that holds nothing yet.
+    private let kept: Kept?
 
     /// The first occurrence whose enablement is unknown, in document order.
     var firstUnknown: Int? {
@@ -300,17 +146,15 @@ struct FormEnablement {
 
     /// Evaluates the answers once.
     ///
-    /// - parameters:
-    ///   - observed: A container of a custom kind that holds nothing yet, which becomes an occurrence.
-    ///   - expression: The result of an expression stated by the item with the id, evaluated in the container at the path.
+    /// - parameter expression: The result of an expression stated by the item with the id, evaluated in the container at the
+    ///   path.
     init(
         form: FormEnablementRules,
         responses: QuestionnaireResponses.Responses,
-        observing observed: QuestionnaireResponses.ResponsesPath? = nil,
         expression: @escaping (String, String, QuestionnaireResponses.ResponsesPath) -> EnablementExpressionResult
     ) {
         var budget = EnablementBudget()
-        var answers = FormAnswers(responses, form: form, observing: observed)
+        var answers = FormAnswers(responses, form: form)
         do {
             let placement = try EnablementPlacement(
                 rules: form.rules,
@@ -335,6 +179,68 @@ struct FormEnablement {
             storage = answers.storage
             lookup = answers.lookup
             isBeyondLimit = false
+            kept = Kept(placement: placement, evaluation: evaluation, answers: answers)
+        } catch {
+            items = []
+            states = []
+            settled = []
+            storage = []
+            lookup = [:]
+            isBeyondLimit = true
+            kept = nil
+        }
+        spentSteps = budget.spentSteps
+    }
+
+    /// Evaluates the items beneath the occurrence `owner` of a custom kind in `observed`, a container of it that holds nothing
+    /// yet, as a scope of their own, reading what the evaluation of the answers, `base`, decided for every other item. The
+    /// result holds only the items in the container, with limits of their own, and takes no part in completion.
+    init(
+        extending base: FormEnablement,
+        beneath owner: Int,
+        observing observed: QuestionnaireResponses.ResponsesPath,
+        form: FormEnablementRules,
+        responses: QuestionnaireResponses.Responses,
+        expression: @escaping (String, String, QuestionnaireResponses.ResponsesPath) -> EnablementExpressionResult
+    ) {
+        var budget = EnablementBudget()
+        do {
+            guard let kept = base.kept, case .choiceOption(let id)? = observed.last else {
+                throw EnablementLimit.steps
+            }
+            var answers = try FormAnswers(continuing: kept.answers, budget: &budget)
+            let placement = try EnablementPlacement(
+                extending: kept.placement,
+                beneath: owner,
+                in: .init(answerIndex: nil, container: .init(followUps: observed, flat: nil, scope: observed), isScope: true),
+                before: try Self.insertion(of: id, beneath: owner, in: kept, budget: &budget),
+                rules: form.rules,
+                answers: &answers,
+                budget: &budget
+            )
+            var tests = Tests(form: form, placement: placement, answers: answers, responses: responses, expression: expression)
+            let evaluation = try EnablementEvaluation(
+                extending: kept.evaluation,
+                rules: form.rules,
+                placement: placement,
+                budget: &budget
+            ) { request, budget throws(EnablementLimit) in
+                try tests.outcome(of: request, budget: &budget)
+            }
+            let start = kept.placement.occurrences.count
+            let settled = Self.settledness(
+                of: evaluation,
+                placement: placement,
+                rules: form.rules,
+                emptyExpressions: tests.emptyExpressions,
+                settled: base.settled
+            )
+            items = placement.occurrences[start...].map(\.item)
+            states = evaluation.reasons[start...].map(\.state)
+            self.settled = Array(settled[start...])
+            storage = Array(answers.storage[start...])
+            lookup = answers.lookup.mapValues { $0 - start }
+            isBeyondLimit = false
         } catch {
             items = []
             states = []
@@ -343,7 +249,39 @@ struct FormEnablement {
             lookup = [:]
             isBeyondLimit = true
         }
+        kept = nil
         spentSteps = budget.spentSteps
+    }
+
+    /// The occurrence before which the container `id` of `owner` lies: the first item in a container of the owner whose id
+    /// comes after it, or the end of the owner. Each item beneath the owner that is looked at is a step, and so is each 64
+    /// bytes of an id compared.
+    private static func insertion(
+        of id: Questionnaire.Task.Kind.ChoiceConfig.Option.ID,
+        beneath owner: Int,
+        in kept: Kept,
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) -> Int {
+        let occurrences = kept.placement.occurrences
+        guard let path = kept.answers.storage[owner], case .task(let task) = kept.answers.form.items[occurrences[owner].item] else {
+            return occurrences[owner].end
+        }
+        let depth = path.count + 2
+        var index = owner + 1
+        while index < occurrences[owner].end {
+            try budget.spend()
+            let scope = kept.answers.scopes[index]
+            // The first item of each stored container is one of the follow-up tasks stored in it.
+            if occurrences[index].parent == owner, scope.count == depth, scope[path.count] == .task(task.id),
+               case .choiceOption(let other) = scope[depth - 1] {
+                try budget.spend(steps: min(other.utf8.count, id.utf8.count) / 64)
+                if other > id {
+                    return index
+                }
+            }
+            index = occurrences[index].end
+        }
+        return occurrences[owner].end
     }
 
     /// Whether the enablement of each occurrence can still change with answers not yet given, in one pass over the results
@@ -352,13 +290,16 @@ struct FormEnablement {
     /// An answer of an enabled question settles what a condition reads of it, and so does a question being ruled out for
     /// good. An unanswered enabled question is unsettled, and so is an expression with an empty result. One settled part
     /// that does not hold settles an occurrence; otherwise every part has to be settled.
+    ///
+    /// - parameter base: Whether each occurrence of a finished evaluation that this one extends is settled.
     private static func settledness(
         of evaluation: EnablementEvaluation,
         placement: EnablementPlacement,
         rules: EnablementRules,
-        emptyExpressions: Set<Tests.ExpressionKey>
+        emptyExpressions: Set<Tests.ExpressionKey>,
+        settled base: [Bool] = []
     ) -> [Bool] {
-        var settled = Array(repeating: false, count: placement.occurrences.count)
+        var settled = base + Array(repeating: false, count: placement.occurrences.count - base.count)
         func isSourceSettled(_ source: Int) -> Bool {
             evaluation.reasons[source].state == .enabled ? placement.occurrences[source].isAnswered : settled[source]
         }

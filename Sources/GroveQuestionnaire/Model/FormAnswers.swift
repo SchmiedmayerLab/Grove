@@ -1,0 +1,159 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+
+/// The answers of a form, read in document order for the placement of its items.
+///
+/// A form holds one instance of each item. A question has a slot for each answer, or one without any; the follow-up tasks of
+/// a selected option are stored in its container, and the tasks nested beneath a question are stored next to it, beneath
+/// its first answer. A custom kind has a slot for each container it stores.
+@available(iOS 18, macOS 15, watchOS 11, *)
+struct FormAnswers: EnablementAnswers {
+    struct Container {
+        /// Where the follow-up tasks of the slot's option are stored.
+        var followUps: QuestionnaireResponses.ResponsesPath?
+        /// Where the other items are stored.
+        var flat: QuestionnaireResponses.ResponsesPath?
+        /// Where the expressions of the items without storage are evaluated.
+        var scope: QuestionnaireResponses.ResponsesPath
+    }
+
+    struct Key: Hashable {
+        let path: QuestionnaireResponses.ResponsesPath
+        let taskId: Questionnaire.Task.ID
+    }
+
+    private let responses: QuestionnaireResponses.Responses
+    let form: FormEnablementRules
+    /// Where each occurrence is stored, if it is.
+    private(set) var storage: [QuestionnaireResponses.ResponsesPath?] = []
+    /// Where the expressions of each occurrence are evaluated.
+    private(set) var scopes: [QuestionnaireResponses.ResponsesPath] = []
+    /// The occurrence of each stored task.
+    private(set) var lookup: [Key: Int] = [:]
+
+    init(_ responses: QuestionnaireResponses.Responses, form: FormEnablementRules) {
+        self.responses = responses
+        self.form = form
+    }
+
+    /// The answers read for a finished placement, to read more occurrences after its own; copying where its occurrences are
+    /// stored and evaluated is a step for each 64 entries.
+    init(continuing base: Self, budget: inout EnablementBudget) throws(EnablementLimit) {
+        try budget.spend(steps: 1 + base.storage.count / 32)
+        responses = base.responses
+        form = base.form
+        storage = base.storage
+        scopes = base.scopes
+    }
+
+    /// The steps to read `count` answers or containers and put them in order: one for each, and one more for each doubling.
+    private static func steps(reading count: Int) -> Int {
+        (count + 1) * (Int.bitWidth - count.leadingZeroBitCount + 1)
+    }
+
+    func open(_ container: Container, for items: [Int], budget: inout EnablementBudget) -> Container {
+        container
+    }
+
+    func instanceCount(of item: Int, in level: Container) -> Int {
+        1
+    }
+
+    mutating func instance(
+        _ position: Int,
+        of item: Int,
+        in level: Container,
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) -> EnablementInstance<Container> {
+        let path = form.isFollowUp[item] ? level.followUps : level.flat
+        storage.append(path)
+        scopes.append(path ?? level.scope)
+        guard case .task(let task) = form.items[item] else {
+            return EnablementInstance(values: [], isAnswered: true, slots: [.init(answerIndex: nil, container: level)])
+        }
+        guard let path else {
+            let empty = Container(followUps: nil, flat: nil, scope: level.scope)
+            return EnablementInstance(values: [], isAnswered: false, slots: [.init(answerIndex: nil, container: empty)])
+        }
+        lookup[Key(path: path, taskId: task.id)] = storage.count - 1
+        let response = responses[path][task.id]
+        let (selected, options) = try read(response, of: task, item: item, at: path, budget: &budget)
+        let values = EnablementValue.answers(of: response.value, for: task, selected: selected, units: form.units[item] ?? [:])
+        let isAnswered = if case .instructional = task.kind.variant { true } else { response.value != .none }
+        var containers: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID?] = options
+        if case .custom = task.kind.variant {
+            // Without a stored container, the items stored next to the task get a slot of their own.
+            if containers.isEmpty {
+                containers.insert(nil, at: 0)
+            }
+        } else {
+            containers += Array(repeating: nil, count: max(values.count, 1) - min(containers.count, max(values.count, 1)))
+        }
+        let slots = containers.enumerated().map { index, id in
+            let followUps = id.map { path.appending(taskId: task.id).appending(choiceOption: $0) }
+            return EnablementInstance<Container>.Slot(
+                answerIndex: index < values.count ? index : nil,
+                container: Container(followUps: followUps, flat: index == 0 ? path : nil, scope: followUps ?? path)
+            )
+        }
+        return EnablementInstance(values: values, isAnswered: isAnswered, slots: slots)
+    }
+
+    func close(_ item: Int, in level: Container, budget: inout EnablementBudget) {}
+
+    /// The values of the selected options of a choice, in the order of the options, and the follow-up containers of the task
+    /// in the order of its answers: a choice has one for each selected option and one for its free text, which holds
+    /// nothing; a custom kind has the containers it stores, by their ids, and the one a view asks about. What the response
+    /// holds is paid for before it is read, and the options are read through their compiled positions.
+    private func read(
+        _ response: QuestionnaireResponses.Response,
+        of task: Questionnaire.Task,
+        item: Int,
+        at path: QuestionnaireResponses.ResponsesPath,
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) -> (selected: [EnablementValue], containers: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID]) {
+        switch task.kind.variant {
+        case .choice(let config):
+            let choice = response.value.choiceValue
+            try budget.spend(steps: Self.steps(reading: choice.selectedOptions.count))
+            guard let options = form.choices[item] else {
+                return ([], [])
+            }
+            let positions = Set(choice.selectedOptions.compactMap { options.positions[$0] }).sorted()
+            let containers = task.kind.followUpTasks.isEmpty ? [] : positions.map { config.options[$0].id }
+                + (choice.freeTextOtherResponse == nil ? [] : [QuestionnaireResponses.freeTextContainerId])
+            return (positions.map { options.values[$0] }, containers)
+        case .custom:
+            try budget.spend(steps: Self.steps(reading: response.nestedResponses.count))
+            guard !task.kind.followUpTasks.isEmpty else {
+                return ([], [])
+            }
+            let ids = response.nestedResponses.keys.map { identifier in
+                switch identifier {
+                case .choiceOption(let optionId): optionId
+                }
+            }
+            // Putting the ids in order compares their text: each id takes part in as many comparisons as reading the
+            // containers is charged for, each 64 bytes of it a step.
+            let textSteps = ids.reduce(0) { $0 + $1.utf8.count / 64 }
+            try budget.spend(steps: textSteps * (Int.bitWidth - ids.count.leadingZeroBitCount + 1))
+            return ([], ids.sorted())
+        case .fileAttachment:
+            try budget.spend(steps: (response.value.attachmentsValue?.count ?? 0) + 1)
+            return ([], [])
+        case .numeric:
+            // A unit is looked up by its code.
+            try budget.spend(steps: 1 + (response.value.quantityValue?.unitCode.utf8.count ?? 0) / 64)
+            return ([], [])
+        case .instructional, .boolean, .freeText, .dateTime:
+            try budget.spend()
+            return ([], [])
+        }
+    }
+}
