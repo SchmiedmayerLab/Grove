@@ -110,14 +110,14 @@ extension QuestionnaireResponses.Response {
             }
             let tokens = ChoiceOptionTokens(config.options)
             let selected = try Set(response.selectedOptions.map { optionId in
-                guard let option = try ChoiceOptionResolver.token(optionId, in: tokens, options: config.options) else {
+                guard let position = try ChoiceOptionResolver.position(of: optionId, in: tokens, options: config.options) else {
                     throw FHIRResponseConversionError("Unable to find option for '\(optionId)'")
                 }
-                return option.id
+                return position
             })
             // Answers follow the order of the options, which is the document order enableWhen reads them in.
-            var answers = try config.options.filter { selected.contains($0.id) }.map { option in
-                QuestionnaireResponseItemAnswer(value: try option.toFHIRAnswerValue(displayed: context.inBaseLanguage))
+            var answers = try selected.sorted().map { position in
+                QuestionnaireResponseItemAnswer(value: try config.options[position].toFHIRAnswerValue(displayed: context.inBaseLanguage))
             }
             if let otherText = response.freeTextOtherResponse {
                 answers.append(.init(value: .string(otherText.asFHIRStringPrimitive())))
@@ -148,26 +148,30 @@ extension QuestionnaireResponses.Response {
         }
         switch task.kind.variant {
         case .choice(let taskConfig):
+            // The answers follow the order of the selected options, so each option's answer is found by its position.
+            let tokens = ChoiceOptionTokens(taskConfig.options)
+            let selected = Set(self.value.choiceValue.selectedOptions.compactMap { token in
+                if case .option(let position) = tokens.match(token) { position } else { nil }
+            })
+            let answerIndices = Dictionary(uniqueKeysWithValues: selected.sorted().enumerated().map { ($1, $0) })
+            guard var answers = responseItem.answer else {
+                throw FHIRResponseConversionError("Unable to find answer for choice option")
+            }
             for (nestingId, responses) in nestedResponses {
                 switch nestingId {
                 case .choiceOption(let optionId):
-                    guard let option = taskConfig.options.first(where: { $0.id == optionId }) else {
+                    guard let position = tokens.position(ofId: optionId) else {
                         throw FHIRResponseConversionError("Unable to find choice option '\(optionId)'")
                     }
-                    guard self.value.choiceValue.selectedOptions.contains(option.id) else {
-                        throw FHIRResponseConversionError("Found a nested answer for a choice option that isn't selected ('\(option.id)')")
-                    }
-                    let coding = option.toFHIRCoding(displayed: context.inBaseLanguage)
-                    guard var answers = responseItem.answer,
-                          let answerIdx = answers.firstIndex(where: { $0.value == .coding(coding) }) else {
-                        throw FHIRResponseConversionError("Unable to find answer for choice option")
+                    guard let answerIdx = answerIndices[position] else {
+                        throw FHIRResponseConversionError("Found a nested answer for a choice option that isn't selected ('\(optionId)')")
                     }
                     answers[answerIdx].item = try responses.toFHIR(
                         using: .init(allTasks: task.kind.followUpTasks, inBaseLanguage: context.inBaseLanguage)
                     )
-                    responseItem.answer = answers
                 }
             }
+            responseItem.answer = answers
         default:
             // Question: how to best handle this?
             throw FHIRResponseConversionError("Invalid Input")

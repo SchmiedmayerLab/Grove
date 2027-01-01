@@ -47,19 +47,19 @@ struct FormChoiceOptions {
     }
 
     /// The positions of the options the selection names, in their order, and their values; a token that names more than
-    /// one option adds a value that compares as unknown.
+    /// one option, or none, adds a value that compares as unknown, since the answer is there but cannot be read.
     func selection(of tokens: Set<Questionnaire.Task.Kind.ChoiceConfig.Option.ID>) -> (positions: [Int], values: [EnablementValue]) {
         var positions: Set<Int> = []
-        var isAmbiguous = false
+        var isUnreadable = false
         for token in tokens {
-            switch self.tokens.match(token) {
-            case .option(let position): positions.insert(position)
-            case .ambiguous: isAmbiguous = true
-            case .none: break
+            if case .option(let position) = self.tokens.match(token) {
+                positions.insert(position)
+            } else {
+                isUnreadable = true
             }
         }
         let sorted = positions.sorted()
-        return (sorted, sorted.map { values[$0] } + (isAmbiguous ? [.other] : []))
+        return (sorted, sorted.map { values[$0] } + (isUnreadable ? [.other] : []))
     }
 }
 

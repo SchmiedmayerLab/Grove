@@ -150,9 +150,10 @@ struct FormAnswers: EnablementAnswers {
     func close(_ item: Int, in level: Container, budget: inout EnablementBudget) {}
 
     /// The values of the selected options of a choice, in the order of the options, and the follow-up containers of the task
-    /// in the order of its answers: a choice has one for each selected option and one for its free text, which holds
-    /// nothing; a custom kind has the containers it stores, by their ids. What the response
-    /// holds is paid for before it is read, and the options are read through their compiled positions.
+    /// in the order of its answers: a choice has one for each selected option, and its free text and an unreadable token
+    /// have none, so their follow-up items occur without answers; a custom kind has the containers it stores, by their
+    /// ids. What the response holds is paid for before it is read, and the options are read through their compiled
+    /// positions.
     private func read(
         _ response: QuestionnaireResponses.Response,
         of task: Questionnaire.Task,
@@ -170,12 +171,12 @@ struct FormAnswers: EnablementAnswers {
                 return ([], [])
             }
             let selection = options.selection(of: choice.selectedOptions)
-            let containers = task.kind.followUpTasks.isEmpty ? [] : selection.positions.map { config.options[$0].id }
-                + (choice.freeTextOtherResponse == nil ? [] : [QuestionnaireResponses.freeTextContainerId])
+            // The free-text answer comes last and has no container, so its follow-up items occur without answers.
+            let containers = !form.hasFollowUps.contains(item) ? [] : selection.positions.map { config.options[$0].id }
             return (selection.values, containers)
         case .custom:
             try budget.spend(steps: Self.steps(reading: response.nestedResponses.count))
-            guard !task.kind.followUpTasks.isEmpty else {
+            guard form.hasFollowUps.contains(item) else {
                 return ([], [])
             }
             let ids = response.nestedResponses.keys.map { identifier in

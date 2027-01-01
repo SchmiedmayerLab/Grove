@@ -51,6 +51,11 @@ package struct ChoiceOptionTokens: Sendable {
         ids[id]
     }
 
+    /// The positions of the options with the code, or with it as their id.
+    package func positions(ofCode code: String) -> [Int] {
+        codes[code] ?? []
+    }
+
     /// The options that `token` names.
     package func match(_ token: String) -> Match {
         if let position = ids[token] {

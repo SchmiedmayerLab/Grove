@@ -318,12 +318,12 @@ struct EnableWhenTests {
             Option(id: "1", title: "Red", fhirCoding: .init(system: other, code: "red"))
         ]
         #expect(throws: ChoiceOptionResolver.ResolutionError.ambiguousCode(code: "red", optionIDs: ["1", "red"])) {
-            _ = try ChoiceOptionResolver.coding(system: nil, code: "red", in: misleading)
+            _ = try ChoiceOptionResolver.Codings(misleading).option(system: nil, code: "red")
         }
         let plain = [Option(id: "\(Self.colors)|red", title: "Red", fhirCoding: .init(system: system, code: "red")), Option(id: "red", title: "Red")]
-        #expect(try ChoiceOptionResolver.coding(system: nil, code: "red", in: plain)?.id == "red")
+        #expect(try ChoiceOptionResolver.Codings(plain).option(system: nil, code: "red")?.id == "red")
         // The form's own tokens are ids.
-        #expect(try ChoiceOptionResolver.token("red", in: misleading)?.id == "red")
+        #expect(try ChoiceOptionResolver.position(of: "red", in: ChoiceOptionTokens(misleading), options: misleading) == 0)
     }
 
     // MARK: Follow-up occurrences

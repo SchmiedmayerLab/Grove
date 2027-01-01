@@ -28,6 +28,22 @@ struct FormEnablementWorkTests {
         }
     }
 
+    /// A custom config that counts how often its follow-up tasks are asked for.
+    private struct CountingConfig: QuestionKindConfig {
+        nonisolated(unsafe) static var calls = 0
+
+        var followUpTasks: [Task] {
+            Self.calls += 1
+            return [.init(id: "played", title: "", kind: .boolean)]
+        }
+    }
+
+    private struct CountingKind: QuestionKindDefinition {
+        static func validate(response: QuestionnaireResponses.Response, for config: CountingConfig) -> QuestionnaireResponses.ResponseValidationResult {
+            .ok
+        }
+    }
+
     private static func questionnaire(_ tasks: [Task]) -> GroveQuestionnaire.Questionnaire {
         GroveQuestionnaire.Questionnaire(metadata: .init(id: "", url: nil, title: "", explainer: ""), sections: [.init(id: "section", tasks: tasks)])
     }
@@ -67,6 +83,24 @@ struct FormEnablementWorkTests {
         }
         responses.responses["custom"] = response
         return responses
+    }
+
+    /// Whether a task has follow-up tasks is compiled once: evaluating the answers again asks a custom config for none.
+    @Test
+    func anEvaluationAsksNoConfigForItsFollowUpTasks() {
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            .init(id: "custom", title: "", kind: .custom(CountingKind.self, config: CountingConfig()))
+        ]))
+        var response = QuestionnaireResponses.Response(value: .string("entries"))
+        var container = QuestionnaireResponses.Responses()
+        container["played"] = .init(value: .bool(true))
+        response.nestedResponses[.choiceOption("c")] = container
+        responses.responses["custom"] = response
+        _ = responses.evaluateEnablement()
+        let calls = CountingConfig.calls
+        _ = responses.evaluateEnablement()
+        _ = responses.evaluateEnablement()
+        #expect(CountingConfig.calls == calls)
     }
 
     /// A choice with a great many options and one selected reads only that one: the evaluation takes as many steps as with

@@ -106,6 +106,9 @@ public final class QuestionnaireResponses: Identifiable {
     /// Guards ``recalculateExpressions()`` against re-entrancy: storing a calculated
     /// value mutates the responses, which triggers the observer again.
     private var isRecalculating = false
+    /// How many recalculations stopped because an expression changed the answers while they were evaluated; the values
+    /// they computed were not stored.
+    @ObservationIgnored package private(set) var interruptedRecalculations = 0
 
     /// The authored expressions that failed while these responses were collected.
     ///
@@ -233,23 +236,12 @@ public final class QuestionnaireResponses: Identifiable {
         // A calculated item that reads another settles in the next pass, a chain of them in as many passes as it
         // is long; what has not settled by then is a cycle and stays as it is.
         for _ in calculatedTasks.indices {
-            var updated = responses
-            var isChanged = false
-            for task in calculatedTasks {
-                guard let expression = task.calculatedExpression else {
-                    continue
-                }
-                do {
-                    guard let value = try engine.evaluateValue(expression, for: task, in: self) else {
-                        continue
-                    }
-                    if updated[task.id].value != value {
-                        updated[task.id] = .init(value: value)
-                        isChanged = true
-                    }
-                } catch {
-                    recordExpressionFailure(expression, for: task.id, error: error)
-                }
+            let start = revision
+            let (updated, isChanged) = calculatedValues(of: calculatedTasks, with: engine)
+            // Values computed while an expression changed the answers describe neither; storing them would also undo the change.
+            guard revision == start else {
+                interruptedRecalculations += 1
+                return
             }
             // A changed value is recorded as it is written, since comparing the trees would follow their depth.
             guard isChanged else {
@@ -257,6 +249,32 @@ public final class QuestionnaireResponses: Identifiable {
             }
             responses = updated
         }
+    }
+
+    /// The answers with the value of every calculated task computed against the current answers, and whether one changed.
+    private func calculatedValues(
+        of calculatedTasks: some Sequence<Questionnaire.Task>,
+        with engine: any QuestionnaireExpressionEngine
+    ) -> (responses: Responses, isChanged: Bool) {
+        var updated = responses
+        var isChanged = false
+        for task in calculatedTasks {
+            guard let expression = task.calculatedExpression else {
+                continue
+            }
+            do {
+                guard let value = try engine.evaluateValue(expression, for: task, in: self) else {
+                    continue
+                }
+                if updated[task.id].value != value {
+                    updated[task.id] = .init(value: value)
+                    isChanged = true
+                }
+            } catch {
+                recordExpressionFailure(expression, for: task.id, error: error)
+            }
+        }
+        return (updated, isChanged)
     }
 }
 

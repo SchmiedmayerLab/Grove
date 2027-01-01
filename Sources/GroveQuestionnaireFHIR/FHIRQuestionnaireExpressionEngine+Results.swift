@@ -97,6 +97,7 @@ extension FHIRQuestionnaireExpressionEngine {
     ) throws -> QuestionnaireResponses.Response.Value? {
         var selected: Set<String> = []
         let tokens = ChoiceOptionTokens(options)
+        let codings = ChoiceOptionResolver.Codings(options)
         for value in result {
             switch value {
             case .object(let node):
@@ -107,12 +108,12 @@ extension FHIRQuestionnaireExpressionEngine {
                 if node.stringMember("system") != nil, system == nil {
                     throw FHIRPathEvaluationError.typeMismatch("Coding.system is not an absolute URI")
                 }
-                if let match = try ChoiceOptionResolver.coding(system: system, code: code, in: options) {
+                if let match = try codings.option(system: system, code: code) {
                     selected.insert(match.id)
                 }
             case .string(let string):
-                if let match = try ChoiceOptionResolver.token(string, in: tokens, options: options) {
-                    selected.insert(match.id)
+                if let position = try ChoiceOptionResolver.position(of: string, in: tokens, options: options) {
+                    selected.insert(options[position].id)
                 }
             default:
                 continue

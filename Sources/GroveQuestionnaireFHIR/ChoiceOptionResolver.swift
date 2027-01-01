@@ -31,45 +31,61 @@ enum ChoiceOptionResolver {
         }
     }
 
-    static func coding(system: URL?, code: String, in options: [Option]) throws -> Option? {
-        if let system {
-            return options.first {
-                $0.fhirCoding?.system == system && $0.fhirCoding?.code == code
+    /// The options of one item indexed by their codings, built once for every coding resolved against them.
+    struct Codings {
+        private let options: [Option]
+        private let tokens: ChoiceOptionTokens
+        /// The position of the first option with each coding, by its system and code.
+        private let coded: [URL: [String: Int]]
+        /// The position of the first option without a coding or an answer value with each id.
+        private let plain: [String: Int]
+
+        init(_ options: [Option]) {
+            var coded: [URL: [String: Int]] = [:]
+            var plain: [String: Int] = [:]
+            for (position, option) in options.enumerated() {
+                if let coding = option.fhirCoding, coded[coding.system]?[coding.code] == nil {
+                    coded[coding.system, default: [:]][coding.code] = position
+                }
+                if option.fhirCoding == nil, option.answerValue == nil, plain[option.id] == nil {
+                    plain[option.id] = position
+                }
             }
+            self.options = options
+            self.tokens = ChoiceOptionTokens(options)
+            self.coded = coded
+            self.plain = plain
         }
-        // A coding without a system is the option without a system, or otherwise a code-only input. The id alone
-        // doesn't decide: an option with that id may carry another code.
-        return try options.first { $0.fhirCoding == nil && $0.answerValue == nil && $0.id == code } ?? codeOnly(code, in: options)
+
+        /// The option a coding selects. With a system, that is the option with the same system and code. Without one, it is
+        /// the option without a system, or otherwise the one option whose id or code is `code`: the id alone doesn't
+        /// decide, since an option with that id may carry another code.
+        func option(system: URL?, code: String) throws -> Option? {
+            if let system {
+                return coded[system]?[code].map { options[$0] }
+            }
+            if let position = plain[code] {
+                return options[position]
+            }
+            let candidates = tokens.positions(ofCode: code)
+            guard candidates.count <= 1 else {
+                throw ResolutionError.ambiguousCode(code: code, optionIDs: candidates.map { options[$0].id }.sorted())
+            }
+            return candidates.first.map { options[$0] }
+        }
     }
 
-    /// Resolves a native option token as the form does: a token containing `|` is already qualified and therefore only
-    /// matches an exact option id; a bare token is the id of an option, or otherwise a code-only input.
-    static func token(_ token: String, in options: [Option]) throws -> Option? {
-        try self.token(token, in: ChoiceOptionTokens(options), options: options)
-    }
-
-    /// Resolves a native option token with the tokens of `options`, compiled once for all the tokens of a choice.
-    static func token(_ token: String, in tokens: ChoiceOptionTokens, options: [Option]) throws -> Option? {
+    /// Resolves a native option token as the form does, with the tokens of `options`, compiled once for all the tokens of a
+    /// choice: a token containing `|` is already qualified and therefore only matches an exact option id; a bare token is
+    /// the id of an option, or otherwise a code-only input. Returns the option's position.
+    static func position(of token: String, in tokens: ChoiceOptionTokens, options: [Option]) throws -> Int? {
         switch tokens.match(token) {
         case .option(let position):
-            return options[position]
+            return position
         case .ambiguous(let positions):
             throw ResolutionError.ambiguousCode(code: token, optionIDs: positions.map { options[$0].id }.sorted())
         case .none:
             return nil
         }
-    }
-
-    private static func codeOnly(_ code: String, in options: [Option]) throws -> Option? {
-        let candidates = options.filter { option in
-            option.id == code || option.fhirCoding?.code == code
-        }
-        guard candidates.count <= 1 else {
-            throw ResolutionError.ambiguousCode(
-                code: code,
-                optionIDs: candidates.map(\.id).sorted()
-            )
-        }
-        return candidates.first
     }
 }

@@ -32,6 +32,8 @@ private struct FormRulesBuilder {
     private(set) var isFollowUp: [Bool] = []
     private(set) var tests: [(test: FormEnablementRules.Test, isNegated: Bool)] = []
     private(set) var hasExpressions = false
+    /// The items of the tasks with follow-up tasks, whose list a custom kind may compute each time it is asked.
+    private(set) var hasFollowUps: Set<Int> = []
     /// The compiled options of each choice, by its item.
     private(set) var choices: [Int: FormChoiceOptions] = [:]
     /// The first unit option with each code, by the item of its quantity question.
@@ -67,24 +69,13 @@ private struct FormRulesBuilder {
                     continue
                 }
                 guard task.groupPath.count > depth else {
-                    let index = append(.task(task), condition: task.enabledCondition, place)
-                    if self.tasks[ExactText(task.id)] == nil {
-                        self.tasks[ExactText(task.id)] = index
-                    }
-                    switch task.kind.variant {
-                    case .choice(let config):
-                        choices[index] = FormChoiceOptions(config)
-                    case .numeric(let config) where !config.unitOptions.isEmpty:
-                        units[index] = Dictionary(config.unitOptions.map { ($0.code, $0) }) { first, _ in first }
-                    default:
-                        break
-                    }
+                    let (index, followUps) = append(task, place)
                     // Taken last to first: the follow-up tasks, the nested tasks, then the siblings that remain.
                     pending.append(.siblings(siblings.dropFirst(), depth: depth, place, byParent: byParent))
                     let nested = byParent[task.id, default: []][...]
                     let beneath = Place(parent: index, isFollowUp: place.isFollowUp)
                     pending.append(.siblings(nested, depth: task.groupPath.count, beneath, byParent: byParent))
-                    pending.append(.tasks(task.kind.followUpTasks, Place(parent: index, isFollowUp: true)))
+                    pending.append(.tasks(followUps, Place(parent: index, isFollowUp: true)))
                     continue
                 }
                 let group = task.groupPath[depth]
@@ -94,6 +85,28 @@ private struct FormRulesBuilder {
                 pending.append(.siblings(members, depth: depth + 1, Place(parent: index, isFollowUp: place.isFollowUp), byParent: byParent))
             }
         }
+    }
+
+    /// Appends the task with what the evaluation reads of it: its options or units, and whether it has follow-up tasks,
+    /// which are returned, since a custom kind may compute them each time it is asked.
+    private mutating func append(_ task: Questionnaire.Task, _ place: Place) -> (index: Int, followUps: [Questionnaire.Task]) {
+        let index = append(.task(task), condition: task.enabledCondition, place)
+        if tasks[ExactText(task.id)] == nil {
+            tasks[ExactText(task.id)] = index
+        }
+        switch task.kind.variant {
+        case .choice(let config):
+            choices[index] = FormChoiceOptions(config)
+        case .numeric(let config) where !config.unitOptions.isEmpty:
+            units[index] = Dictionary(config.unitOptions.map { ($0.code, $0) }) { first, _ in first }
+        default:
+            break
+        }
+        let followUps = task.kind.followUpTasks
+        if !followUps.isEmpty {
+            hasFollowUps.insert(index)
+        }
+        return (index, followUps)
     }
 
     private mutating func append(_ item: FormEnablementRules.Item, condition: Questionnaire.Condition, _ place: Place) -> Int {
@@ -261,6 +274,8 @@ struct FormEnablementRules {
     /// The first unit option with each code, by the item of its quantity question.
     let units: [Int: [String: Questionnaire.Task.Kind.NumericTaskConfig.UnitOption]]
     let hasExpressions: Bool
+    /// The items of the tasks with follow-up tasks.
+    let hasFollowUps: Set<Int>
 
     init(_ questionnaire: Questionnaire) {
         var builder = FormRulesBuilder()
@@ -275,5 +290,6 @@ struct FormEnablementRules {
         choices = builder.choices
         units = builder.units
         hasExpressions = builder.hasExpressions
+        hasFollowUps = builder.hasFollowUps
     }
 }

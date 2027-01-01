@@ -1162,14 +1162,11 @@ extension ModelsR4.QuestionnaireItem {
         where option.initialSelected?.value?.bool == true && config.options.indices.contains(index) {
             selected.insert(config.options[index].id)
         }
+        let codings = ChoiceOptionResolver.Codings(config.options)
         for initial in initial ?? [] {
             if case .coding(let coding) = initial.value, let code = coding.code?.value?.string {
                 do {
-                    guard let match = try ChoiceOptionResolver.coding(
-                        system: coding.system?.value?.url,
-                        code: code,
-                        in: config.options
-                    ) else {
+                    guard let match = try codings.option(system: coding.system?.value?.url, code: code) else {
                         throw ConversionError.other("Initial Coding '\(code)' is not one of the item's answer options")
                     }
                     selected.insert(match.id)
