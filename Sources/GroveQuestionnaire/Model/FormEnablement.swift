@@ -45,6 +45,11 @@ struct FormAnswers: EnablementAnswers {
         self.observed = observed
     }
 
+    /// The steps to read `count` answers or containers and put them in order: one for each, and one more for each doubling.
+    private static func steps(reading count: Int) -> Int {
+        (count + 1) * (Int.bitWidth - count.leadingZeroBitCount + 1)
+    }
+
     func open(_ container: Container, for items: [Int], budget: inout EnablementBudget) -> Container {
         container
     }
@@ -71,11 +76,9 @@ struct FormAnswers: EnablementAnswers {
         }
         lookup[Key(path: path, taskId: task.id)] = storage.count - 1
         let response = responses[path][task.id]
-        let values = EnablementValue.answers(of: response.value, for: task)
-        // Each answer read is a step.
-        try budget.spend(steps: values.count)
+        let (selected, options) = try read(response, of: task, item: item, at: path, budget: &budget)
+        let values = EnablementValue.answers(of: response.value, for: task, selected: selected)
         let isAnswered = if case .instructional = task.kind.variant { true } else { response.value != .none }
-        let options = task.kind.followUpTasks.isEmpty ? [] : followUpContainers(of: task, response: response, at: path)
         let slotCount = if case .custom = task.kind.variant { max(options.count, 1) } else { max(values.count, 1) }
         let slots = (0..<slotCount).map { index in
             let followUps = index < options.count
@@ -91,20 +94,33 @@ struct FormAnswers: EnablementAnswers {
 
     func close(_ item: Int, in level: Container, budget: inout EnablementBudget) {}
 
-    /// The follow-up containers of the task, in the order of its answers: a choice has one for each selected option, in
-    /// the order of the options, and one for its free text, which holds nothing. A custom kind has the containers it
-    /// stores, by their ids, and the one a view asks about.
-    private func followUpContainers(
+    /// The values of the selected options of a choice, in the order of the options, and the follow-up containers of the task
+    /// in the order of its answers: a choice has one for each selected option and one for its free text, which holds
+    /// nothing; a custom kind has the containers it stores, by their ids, and the one a view asks about. What the response
+    /// holds is paid for before it is read, and the options are read through their compiled positions.
+    private func read(
+        _ response: QuestionnaireResponses.Response,
         of task: Questionnaire.Task,
-        response: QuestionnaireResponses.Response,
-        at path: QuestionnaireResponses.ResponsesPath
-    ) -> [Questionnaire.Task.Kind.ChoiceConfig.Option.ID] {
+        item: Int,
+        at path: QuestionnaireResponses.ResponsesPath,
+        budget: inout EnablementBudget
+    ) throws(EnablementLimit) -> (selected: [EnablementValue], containers: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID]) {
         switch task.kind.variant {
         case .choice(let config):
             let choice = response.value.choiceValue
-            return config.options.map(\.id).filter { choice.selectedOptions.contains($0) }
+            try budget.spend(steps: Self.steps(reading: choice.selectedOptions.count))
+            guard let options = form.choices[item] else {
+                return ([], [])
+            }
+            let positions = Set(choice.selectedOptions.compactMap { options.positions[$0] }).sorted()
+            let containers = task.kind.followUpTasks.isEmpty ? [] : positions.map { config.options[$0].id }
                 + (choice.freeTextOtherResponse == nil ? [] : [QuestionnaireResponses.freeTextContainerId])
+            return (positions.map { options.values[$0] }, containers)
         case .custom:
+            try budget.spend(steps: Self.steps(reading: response.nestedResponses.count))
+            guard !task.kind.followUpTasks.isEmpty else {
+                return ([], [])
+            }
             var ids = response.nestedResponses.keys.map { identifier in
                 switch identifier {
                 case .choiceOption(let optionId): optionId
@@ -114,28 +130,88 @@ struct FormAnswers: EnablementAnswers {
                observed[path.count] == .task(task.id), case .choiceOption(let id) = observed[path.count + 1], !ids.contains(id) {
                 ids.append(id)
             }
-            return ids.sorted()
-        case .instructional, .boolean, .freeText, .dateTime, .numeric, .fileAttachment:
-            return []
+            return ([], ids.sorted())
+        case .fileAttachment:
+            try budget.spend(steps: (response.value.attachmentsValue?.count ?? 0) + 1)
+            return ([], [])
+        case .instructional, .boolean, .freeText, .dateTime, .numeric:
+            try budget.spend()
+            return ([], [])
         }
     }
 }
 
 
-/// The tests of a form other than expressions, for one placement of its answers.
+/// The tests of a form for one placement of its answers. A test other than an expression depends only on the answers of
+/// its source, so many occurrences share its outcome.
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct Tests {
+    /// A test with the source whose answers it reads, if it reads any.
+    struct Key: Hashable {
+        let key: Int
+        let source: Int?
+    }
+
+    /// An expression of an occurrence.
+    struct ExpressionKey: Hashable {
+        let occurrence: Int
+        let key: Int
+    }
+
     let form: FormEnablementRules
     let placement: EnablementPlacement
     let storage: [QuestionnaireResponses.ResponsesPath?]
+    let scopes: [QuestionnaireResponses.ResponsesPath]
     let responses: QuestionnaireResponses.Responses
+    let expression: (String, String, QuestionnaireResponses.ResponsesPath) -> EnablementExpressionResult
+    /// The expressions with an empty result.
+    private(set) var emptyExpressions: Set<ExpressionKey> = []
+    private var outcomes: [Key: EnablementOutcome] = [:]
 
-    func outcome(
+    init(
+        form: FormEnablementRules,
+        placement: EnablementPlacement,
+        answers: FormAnswers,
+        responses: QuestionnaireResponses.Responses,
+        expression: @escaping (String, String, QuestionnaireResponses.ResponsesPath) -> EnablementExpressionResult
+    ) {
+        self.form = form
+        self.placement = placement
+        self.storage = answers.storage
+        self.scopes = answers.scopes
+        self.responses = responses
+        self.expression = expression
+    }
+
+    /// The outcome of the test, negated if it is; reading a kept outcome is a step, and so is an expression.
+    mutating func outcome(of request: EnablementTest, budget: inout EnablementBudget) throws(EnablementLimit) -> EnablementOutcome {
+        let (test, isNegated) = form.tests[request.key]
+        try budget.spend()
+        let outcome: EnablementOutcome
+        if case .expression(let text) = test {
+            let result = expression(text, form.items[placement.occurrences[request.occurrence].item].id, scopes[request.occurrence])
+            if case .empty = result {
+                emptyExpressions.insert(ExpressionKey(occurrence: request.occurrence, key: request.key))
+            }
+            outcome = result.outcome
+        } else {
+            let source = request.readsAnswers ? request.source : nil
+            let key = Key(key: request.key, source: source)
+            if let known = outcomes[key] {
+                outcome = known
+            } else {
+                outcome = try self.outcome(of: test, source: source, budget: &budget)
+                outcomes[key] = outcome
+            }
+        }
+        return isNegated ? !outcome : outcome
+    }
+
+    private func outcome(
         of test: FormEnablementRules.Test,
-        _ request: EnablementTest,
+        source: Int?,
         budget: inout EnablementBudget
     ) throws(EnablementLimit) -> EnablementOutcome {
-        let source = request.readsAnswers ? request.source : nil
         switch test {
         case let .kindComparison(operation, value):
             try budget.spend()
@@ -187,6 +263,8 @@ struct FormEnablement {
     let lookup: [FormAnswers.Key: Int]
     /// Whether the evaluation exceeded a limit, which leaves every enablement unknown.
     let isBeyondLimit: Bool
+    /// The steps the evaluation spent.
+    let spentSteps: Int
 
     /// The first occurrence whose enablement is unknown, in document order.
     var firstUnknown: Int? {
@@ -202,7 +280,7 @@ struct FormEnablement {
         form: FormEnablementRules,
         responses: QuestionnaireResponses.Responses,
         observing observed: QuestionnaireResponses.ResponsesPath? = nil,
-        expression: (String, String, QuestionnaireResponses.ResponsesPath) -> EnablementExpressionResult
+        expression: @escaping (String, String, QuestionnaireResponses.ResponsesPath) -> EnablementExpressionResult
     ) {
         var budget = EnablementBudget()
         var answers = FormAnswers(responses, form: form, observing: observed)
@@ -213,33 +291,20 @@ struct FormEnablement {
                 root: .init(followUps: nil, flat: .init(), scope: .init()),
                 budget: &budget
             )
-            var emptyExpressions: Set<Int> = []
-            let scopes = answers.scopes
-            let tests = Tests(form: form, placement: placement, storage: answers.storage, responses: responses)
+            var tests = Tests(form: form, placement: placement, answers: answers, responses: responses, expression: expression)
             let evaluation = try EnablementEvaluation(
                 rules: form.rules,
                 placement: placement,
-                reportsConditions: true,
+                reportsConditions: false,
+                retainsResults: true,
                 budget: &budget,
                 expression: { _, _ in .unavailable }
             ) { request, budget throws(EnablementLimit) in
-                let (test, isNegated) = form.tests[request.key]
-                let outcome: EnablementOutcome
-                if case .expression(let text) = test {
-                    try budget.spend()
-                    let result = expression(text, form.items[placement.occurrences[request.occurrence].item].id, scopes[request.occurrence])
-                    if case .empty = result {
-                        emptyExpressions.insert(request.occurrence)
-                    }
-                    outcome = result.outcome
-                } else {
-                    outcome = try tests.outcome(of: test, request, budget: &budget)
-                }
-                return isNegated ? !outcome : outcome
+                try tests.outcome(of: request, budget: &budget)
             }
             items = placement.occurrences.map(\.item)
             states = evaluation.reasons.map(\.state)
-            settled = Self.settledness(of: evaluation, placement: placement, rules: form.rules, emptyExpressions: emptyExpressions)
+            settled = Self.settledness(of: evaluation, placement: placement, rules: form.rules, emptyExpressions: tests.emptyExpressions)
             storage = answers.storage
             lookup = answers.lookup
             isBeyondLimit = false
@@ -251,6 +316,7 @@ struct FormEnablement {
             lookup = [:]
             isBeyondLimit = true
         }
+        spentSteps = budget.spentSteps
     }
 
     /// Whether the enablement of each occurrence can still change with answers not yet given, in one pass over the results
@@ -263,7 +329,7 @@ struct FormEnablement {
         of evaluation: EnablementEvaluation,
         placement: EnablementPlacement,
         rules: EnablementRules,
-        emptyExpressions: Set<Int>
+        emptyExpressions: Set<Tests.ExpressionKey>
     ) -> [Bool] {
         var settled = Array(repeating: false, count: placement.occurrences.count)
         func isSourceSettled(_ source: Int) -> Bool {
@@ -294,7 +360,7 @@ struct FormEnablement {
                 let isSettled = switch node {
                 case .unknown, .expression: true
                 case .comparison, .test(.some, _): result.source.map(isSourceSettled) ?? true
-                case .test(nil, _): !emptyExpressions.contains(occurrence)
+                case .test(nil, let key): !emptyExpressions.contains(Tests.ExpressionKey(occurrence: occurrence, key: key))
                 case .all(let operands): decides(operands, by: .notMet)
                 case .any(let operands): decides(operands, by: .met)
                 }

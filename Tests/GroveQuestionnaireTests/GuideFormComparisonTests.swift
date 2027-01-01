@@ -181,7 +181,13 @@ struct GuideFormComparisonTests {
             return .refused
         }
         let source = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "source" })
-        let answered = EnablementValue.answers(of: responses.responses["source"].value, for: source)
+        let value = responses.responses["source"].value
+        var selected: [EnablementValue] = []
+        if case .choice(let config) = source.kind.variant {
+            let options = FormChoiceOptions(config)
+            selected = Set(value.choiceValue.selectedOptions.compactMap { options.positions[$0] }).sorted().map { options.values[$0] }
+        }
+        let answered = EnablementValue.answers(of: value, for: source, selected: selected)
         if answered.count != answers.count {
             return .exception("\(answered.count) of \(answers.count) answers held")
         }

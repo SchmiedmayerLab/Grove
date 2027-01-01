@@ -9,6 +9,50 @@
 import Foundation
 
 
+/// The type of the value of a choice option; an option without a value is a coding.
+@available(iOS 18, macOS 15, watchOS 11, *)
+private enum OptionType {
+    case string
+    case integer
+    case date
+    case time
+    case coding
+
+    init(_ value: Questionnaire.Task.Kind.ChoiceConfig.Option.AnswerValue?) {
+        self = switch value {
+        case .string: .string
+        case .integer: .integer
+        case .date: .date
+        case .time: .time
+        case nil: .coding
+        }
+    }
+}
+
+
+/// The options of a choice, compiled once for its item: the position of each option by its id, the value each states in
+/// an exported response, and the types of value they offer.
+@available(iOS 18, macOS 15, watchOS 11, *)
+struct FormChoiceOptions {
+    /// The position of the first option with each id.
+    let positions: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID: Int]
+    let values: [EnablementValue]
+    fileprivate let offered: Set<OptionType>
+    fileprivate let hasFreeText: Bool
+
+    init(_ config: Questionnaire.Task.Kind.ChoiceConfig) {
+        var positions: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID: Int] = [:]
+        for (position, option) in config.options.enumerated() where positions[option.id] == nil {
+            positions[option.id] = position
+        }
+        self.positions = positions
+        values = config.options.map { EnablementValue($0) }
+        offered = Set(config.options.map { OptionType($0.answerValue) })
+        hasFreeText = config.hasFreeTextOtherOption
+    }
+}
+
+
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension EnablementOperator {
     init(_ comparison: Questionnaire.Condition.ComparisonOperator) {
@@ -26,47 +70,31 @@ extension EnablementOperator {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension EnablementValue {
-    /// The type of the value of a choice option; an option without a value is a coding.
-    private enum OptionType {
-        case string
-        case integer
-        case date
-        case time
-        case coding
-
-        init(_ value: Questionnaire.Task.Kind.ChoiceConfig.Option.AnswerValue?) {
-            self = switch value {
-            case .string: .string
-            case .integer: .integer
-            case .date: .date
-            case .time: .time
-            case nil: .coding
-            }
-        }
-    }
-
     /// The value a condition compares the answers of `task` with, as the exported condition records it; `nil` when it is of
     /// a type the task's answers never have.
     ///
     /// The types are those the pair rules compare with each item type; a choice compares with the types of its options, and
     /// with text if it takes free text. An option named by ``Questionnaire/Condition/Value/SCMCOption(id:)`` stands for its
     /// value, and naming no option leaves the comparison without a value. A custom kind compares its own.
+    ///
+    /// - parameter options: The compiled options of a choice.
     init?( // swiftlint:disable:this cyclomatic_complexity
         _ value: Questionnaire.Condition.Value,
-        comparedWithAnswersOf task: Questionnaire.Task
+        comparedWithAnswersOf task: Questionnaire.Task,
+        options: FormChoiceOptions?
     ) {
         switch (task.kind.variant, value) {
         case let (.boolean, .bool(value)):
             self = .boolean(value)
         case let (.freeText, .string(value)):
             self = .string(value)
-        case let (.choice(config), .SCMCOption(id)):
-            guard let option = config.options.first(where: { $0.id == id }) else {
+        case let (.choice, .SCMCOption(id)):
+            guard let options, let position = options.positions[id] else {
                 return nil
             }
-            self = Self(option)
-        case let (.choice(config), value):
-            guard let expected = Self(value, ofOption: config) else {
+            self = options.values[position]
+        case let (.choice, value):
+            guard let options, let expected = Self(value, offeredBy: options) else {
                 return nil
             }
             self = expected
@@ -84,10 +112,10 @@ extension EnablementValue {
     }
 
     /// A value compared with the answers of a choice, if one of its options or its free text has the value's type.
-    private init?(_ value: Questionnaire.Condition.Value, ofOption config: Questionnaire.Task.Kind.ChoiceConfig) {
-        let offered = Set(config.options.map { OptionType($0.answerValue) })
+    private init?(_ value: Questionnaire.Condition.Value, offeredBy options: FormChoiceOptions) {
+        let offered = options.offered
         switch value {
-        case .string(let text) where config.hasFreeTextOtherOption || offered.contains(.string):
+        case .string(let text) where options.hasFreeText || offered.contains(.string):
             self = .string(text)
         case .integer(let number) where offered.contains(.integer):
             self = .number(Decimal(number))
@@ -120,7 +148,7 @@ extension EnablementValue {
     }
 
     /// The value of a selected option, as the exported response states it.
-    private init(_ option: Questionnaire.Task.Kind.ChoiceConfig.Option) {
+    fileprivate init(_ option: Questionnaire.Task.Kind.ChoiceConfig.Option) {
         self = switch option.answerValue {
         case .string(let string): .string(string)
         case .integer(let integer): .number(Decimal(integer))
@@ -137,11 +165,13 @@ extension EnablementValue {
     /// The answers the response holds for the task, in the order the exported response states them; a value that cannot
     /// be read counts as an answer no comparison decides.
     ///
-    /// A choice states its selected options in the order of the options, then its free text. A display and a question
-    /// whose answers no condition compares have one such answer while they have a response, so that it exists.
+    /// A choice states the values of its selected options, `selected`, in the order of the options, then its free text. A
+    /// display and a question whose answers no condition compares have one such answer while they have a response, so that
+    /// it exists.
     static func answers( // swiftlint:disable:this cyclomatic_complexity
         of response: QuestionnaireResponses.Response.Value,
-        for task: Questionnaire.Task
+        for task: Questionnaire.Task,
+        selected: [Self]
     ) -> [Self] {
         let answers: [Self]? // swiftlint:disable:this discouraged_optional_collection
         switch task.kind.variant {
@@ -159,14 +189,13 @@ extension EnablementValue {
                 // A unit the participant chose (unitOption) takes precedence over the fixed unit.
                 return [.quantity(.init(number, unit: config.recordedUnit(ofAnswerIn: response.quantityValue?.unitCode)))]
             }
-        case .choice(let config):
+        case .choice:
             guard case .choice(let choice) = response else {
                 answers = nil
                 break
             }
-            answers = config.options.filter { choice.selectedOptions.contains($0.id) }.map(Self.init)
-                // The open-choice free-text answer.
-                + (choice.freeTextOtherResponse.map { [.string($0)] } ?? [])
+            // The open-choice free-text answer follows the options.
+            answers = selected + (choice.freeTextOtherResponse.map { [.string($0)] } ?? [])
         case .instructional:
             return [.other]
         case .fileAttachment:

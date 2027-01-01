@@ -9,10 +9,31 @@
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct FormRulesBuilder {
+    /// Where tasks are added: the item enclosing them, and whether they are stored in the container of an option.
+    private struct Place {
+        let parent: Int?
+        let isFollowUp: Bool
+    }
+
+    /// Tasks still to add: a list of tasks, or siblings whose first `depth` groups are already added, with the tasks of
+    /// their list by the task they are nested beneath.
+    private enum Pending {
+        case tasks([Questionnaire.Task], Place)
+        case siblings(ArraySlice<Questionnaire.Task>, depth: Int, Place, byParent: [Questionnaire.Task.ID?: [Questionnaire.Task]])
+    }
+
+    /// A condition still to compile, or the combination of the last `count` operands compiled.
+    private enum Compiling {
+        case condition(Questionnaire.Condition, isNegated: Bool)
+        case combination(isAll: Bool, count: Int)
+    }
+
     private(set) var items: [FormEnablementRules.Item] = []
     private(set) var isFollowUp: [Bool] = []
     private(set) var tests: [(test: FormEnablementRules.Test, isNegated: Bool)] = []
     private(set) var hasExpressions = false
+    /// The compiled options of each choice, by its item.
+    private(set) var choices: [Int: FormChoiceOptions] = [:]
     private var parents: [Int?] = []
     private var conditions: [Questionnaire.Condition] = []
     /// The first task with each id, by its exact characters.
@@ -21,58 +42,58 @@ private struct FormRulesBuilder {
     mutating func add(_ section: Questionnaire.Section) {
         var parent: Int?
         if section.fhirGroupId != nil || section.enabledCondition != Questionnaire.Condition.none {
-            parent = append(.page(section), condition: section.enabledCondition, parent: nil, isFollowUp: false)
+            parent = append(.page(section), condition: section.enabledCondition, Place(parent: nil, isFollowUp: false))
         }
-        add(section.tasks, parent: parent, isFollowUp: false)
+        add(section.tasks, parent: parent)
     }
 
-    private mutating func add(_ tasks: [Questionnaire.Task], parent: Int?, isFollowUp: Bool) {
-        guard !tasks.isEmpty else {
-            return
-        }
-        let byParent = Dictionary(grouping: tasks, by: \.parentTaskId)
-        add(byParent[nil, default: []][...], depth: 0, parent: parent, isFollowUp: isFollowUp, byParent: byParent)
-    }
-
-    /// Adds sibling tasks whose first `depth` groups are already added, as ``Questionnaire/Section`` exports them.
-    private mutating func add(
-        _ siblings: ArraySlice<Questionnaire.Task>,
-        depth: Int,
-        parent: Int?,
-        isFollowUp: Bool,
-        byParent: [Questionnaire.Task.ID?: [Questionnaire.Task]]
-    ) {
-        var remaining = siblings
-        while let task = remaining.first {
-            guard task.groupPath.count > depth else {
-                remaining.removeFirst()
-                let index = append(.task(task), condition: task.enabledCondition, parent: parent, isFollowUp: isFollowUp)
-                if tasks[ExactText(task.id)] == nil {
-                    tasks[ExactText(task.id)] = index
+    /// Adds the tasks in document order, as ``Questionnaire/Section`` exports them: each task, then its follow-up tasks, then
+    /// the tasks nested beneath it. The tasks still to add are kept in an array, so that deep nesting cannot overflow the
+    /// stack.
+    private mutating func add(_ tasks: [Questionnaire.Task], parent: Int?) {
+        var pending = [Pending.tasks(tasks, Place(parent: parent, isFollowUp: false))]
+        while let next = pending.popLast() {
+            switch next {
+            case let .tasks(tasks, place):
+                guard !tasks.isEmpty else {
+                    continue
                 }
-                add(task.kind.followUpTasks, parent: index, isFollowUp: true)
-                let nested = byParent[task.id, default: []]
-                add(nested[...], depth: task.groupPath.count, parent: index, isFollowUp: isFollowUp, byParent: byParent)
-                continue
+                let byParent = Dictionary(grouping: tasks, by: \.parentTaskId)
+                pending.append(.siblings(byParent[nil, default: []][...], depth: 0, place, byParent: byParent))
+            case let .siblings(siblings, depth, place, byParent):
+                guard let task = siblings.first else {
+                    continue
+                }
+                guard task.groupPath.count > depth else {
+                    let index = append(.task(task), condition: task.enabledCondition, place)
+                    if self.tasks[ExactText(task.id)] == nil {
+                        self.tasks[ExactText(task.id)] = index
+                    }
+                    if case .choice(let config) = task.kind.variant {
+                        choices[index] = FormChoiceOptions(config)
+                    }
+                    // Taken last to first: the follow-up tasks, the nested tasks, then the siblings that remain.
+                    pending.append(.siblings(siblings.dropFirst(), depth: depth, place, byParent: byParent))
+                    let nested = byParent[task.id, default: []][...]
+                    let beneath = Place(parent: index, isFollowUp: place.isFollowUp)
+                    pending.append(.siblings(nested, depth: task.groupPath.count, beneath, byParent: byParent))
+                    pending.append(.tasks(task.kind.followUpTasks, Place(parent: index, isFollowUp: true)))
+                    continue
+                }
+                let group = task.groupPath[depth]
+                let members = siblings.prefix { $0.groupPath.count > depth && $0.groupPath[depth].id == group.id }
+                let index = append(.group(group), condition: group.condition, place)
+                pending.append(.siblings(siblings.dropFirst(members.count), depth: depth, place, byParent: byParent))
+                pending.append(.siblings(members, depth: depth + 1, Place(parent: index, isFollowUp: place.isFollowUp), byParent: byParent))
             }
-            let group = task.groupPath[depth]
-            let members = remaining.prefix { $0.groupPath.count > depth && $0.groupPath[depth].id == group.id }
-            remaining.removeFirst(members.count)
-            let index = append(.group(group), condition: group.condition, parent: parent, isFollowUp: isFollowUp)
-            add(members, depth: depth + 1, parent: index, isFollowUp: isFollowUp, byParent: byParent)
         }
     }
 
-    private mutating func append(
-        _ item: FormEnablementRules.Item,
-        condition: Questionnaire.Condition,
-        parent: Int?,
-        isFollowUp: Bool
-    ) -> Int {
+    private mutating func append(_ item: FormEnablementRules.Item, condition: Questionnaire.Condition, _ place: Place) -> Int {
         items.append(item)
         conditions.append(condition)
-        parents.append(parent)
-        self.isFollowUp.append(isFollowUp)
+        parents.append(place.parent)
+        isFollowUp.append(place.isFollowUp)
         return items.count - 1
     }
 
@@ -84,54 +105,69 @@ private struct FormRulesBuilder {
             var nodes: [EnablementRules.Node] = []
             let condition = conditions[index].simplified()
             if case .all(let conditions) = condition, conditions.isEmpty {} else {
-                compile(condition, isNegated: false, into: &nodes)
+                compile(condition, into: &nodes)
             }
             var kind = EnablementRules.Kind.group
             if case .task(let task) = items[index] {
                 kind = if case .instructional = task.kind.variant { .display } else { .question }
             }
-            compiled.append(EnablementRules.Item(kind: kind, parent: parents[index], nodes: nodes, conditionCount: nodes.count))
+            compiled.append(EnablementRules.Item(kind: kind, parent: parents[index], nodes: nodes))
         }
         return compiled
     }
 
-    /// Appends the nodes of a condition, or of its negation, and returns the position of the node that decides it.
+    /// Appends the nodes of a condition, each after its operands.
     ///
     /// A negation moves inwards until it reaches a comparison, which states the opposite where an operator can, or is
-    /// negated as a test of the form.
-    @discardableResult
-    private mutating func compile(
-        _ condition: Questionnaire.Condition,
-        isNegated: Bool,
-        into nodes: inout [EnablementRules.Node]
-    ) -> Int {
-        let node: EnablementRules.Node
-        switch condition {
-        case .not(let inner):
-            return compile(inner, isNegated: !isNegated, into: &nodes)
-        case .all(let conditions):
-            let operands = conditions.map { compile($0, isNegated: isNegated, into: &nodes) }
-            node = isNegated ? .any(operands) : .all(operands)
-        case .any(let conditions):
-            let operands = conditions.map { compile($0, isNegated: isNegated, into: &nodes) }
-            node = isNegated ? .all(operands) : .any(operands)
-        case .hasResponse(let taskId):
-            node = tasks[ExactText(taskId)].map { .comparison(question: $0, .exists, .boolean(!isNegated)) } ?? .unknown
-        case .isMissingResponse(let taskId):
-            if let question = tasks[ExactText(taskId)], case .task(let task) = items[question] {
-                // An optional or hidden question is never missing.
-                node = task.isOptional || task.isHidden ? (isNegated ? .all([]) : .any([])) : test(.missingResponse, question, isNegated)
-            } else {
-                node = .unknown
+    /// negated as a test of the form. The conditions still to compile are kept in an array, so that deep nesting cannot
+    /// overflow the stack.
+    private mutating func compile(_ condition: Questionnaire.Condition, into nodes: inout [EnablementRules.Node]) {
+        var pending = [Compiling.condition(condition, isNegated: false)]
+        // The positions of the nodes that decide the operands compiled so far.
+        var operands: [Int] = []
+        while let next = pending.popLast() {
+            let node: EnablementRules.Node
+            switch next {
+            case let .combination(isAll, count):
+                let combined = Array(operands.suffix(count))
+                operands.removeLast(count)
+                node = isAll ? .all(combined) : .any(combined)
+            case let .condition(.not(inner), isNegated):
+                pending.append(.condition(inner, isNegated: !isNegated))
+                continue
+            case let .condition(.all(conditions), isNegated), let .condition(.any(conditions), isNegated):
+                let isAll = if case .condition(.all, _) = next { true } else { false }
+                pending.append(.combination(isAll: isAll != isNegated, count: conditions.count))
+                // Taken last to first, so the operands are compiled in order.
+                pending.append(contentsOf: conditions.reversed().map { .condition($0, isNegated: isNegated) })
+                continue
+            case let .condition(condition, isNegated):
+                node = leaf(condition, isNegated: isNegated)
             }
+            nodes.append(node)
+            operands.append(nodes.count - 1)
+        }
+    }
+
+    /// The node of a condition that combines none.
+    private mutating func leaf(_ condition: Questionnaire.Condition, isNegated: Bool) -> EnablementRules.Node {
+        switch condition {
+        case .not, .all, .any:
+            return .unknown
+        case .hasResponse(let taskId):
+            return tasks[ExactText(taskId)].map { .comparison(question: $0, .exists, .boolean(!isNegated)) } ?? .unknown
+        case .isMissingResponse(let taskId):
+            guard let question = tasks[ExactText(taskId)], case .task(let task) = items[question] else {
+                return .unknown
+            }
+            // An optional or hidden question is never missing.
+            return task.isOptional || task.isHidden ? (isNegated ? .all([]) : .any([])) : test(.missingResponse, question, isNegated)
         case let .responseValueComparison(taskId, operation, value):
-            node = comparison(taskId, operation, value, isNegated: isNegated)
+            return comparison(taskId, operation, value, isNegated: isNegated)
         case .expression(let expression):
             hasExpressions = true
-            node = test(.expression(expression), nil, isNegated)
+            return test(.expression(expression), nil, isNegated)
         }
-        nodes.append(node)
-        return nodes.count - 1
     }
 
     /// A comparison that no value of the question's answers can decide is unknown and adds no dependency.
@@ -148,7 +184,8 @@ private struct FormRulesBuilder {
             return test(.kindComparison(operation, value), question, isNegated)
         }
         let operation = EnablementOperator(operation)
-        guard let expected = EnablementValue(value, comparedWithAnswersOf: task), expected.hasOrder || !operation.isOrdered else {
+        guard let expected = EnablementValue(value, comparedWithAnswersOf: task, options: choices[question]),
+              expected.hasOrder || !operation.isOrdered else {
             return .unknown
         }
         switch (operation, isNegated) {
@@ -212,6 +249,8 @@ struct FormEnablementRules {
     let isFollowUp: [Bool]
     /// The tests by their key, with whether their outcome is negated.
     let tests: [(test: Test, isNegated: Bool)]
+    /// The compiled options of each choice, by its item.
+    let choices: [Int: FormChoiceOptions]
     let hasExpressions: Bool
 
     init(_ questionnaire: Questionnaire) {
@@ -224,6 +263,7 @@ struct FormEnablementRules {
         items = builder.items
         isFollowUp = builder.isFollowUp
         tests = builder.tests
+        choices = builder.choices
         hasExpressions = builder.hasExpressions
     }
 }

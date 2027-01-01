@@ -101,9 +101,14 @@ package struct EnablementEvaluation: Sendable {
     private var isEvaluated: [Bool]
     /// Many occurrences can read the same answers, so each comparison is made once.
     private var comparisons: [Comparison: EnablementOutcome] = [:]
+    /// Whether ``conditions`` keeps the results of every node.
+    private var retainsEveryResult = false
 
     /// - parameters:
-    ///   - reportsConditions: Whether ``conditions`` is filled.
+    ///   - reportsConditions: Whether ``conditions`` is filled with the results of the item's conditions, which count
+    ///     towards the limit of reported results.
+    ///   - retainsResults: Whether ``conditions`` is filled with the results of every node instead, for the caller's own
+    ///     use; they count towards no limit but the steps.
     ///   - expression: The result of the expression of an occurrence's item, which may spend from the budget. It is not
     ///     asked about an occurrence that an enclosing item already disables.
     ///   - test: The outcome of a test of the caller, which may spend from the budget. It is not asked about an occurrence
@@ -112,6 +117,7 @@ package struct EnablementEvaluation: Sendable {
         rules: EnablementRules,
         placement: EnablementPlacement,
         reportsConditions: Bool,
+        retainsResults: Bool = false,
         budget: inout EnablementBudget,
         expression: (Int, inout EnablementBudget) throws(EnablementLimit) -> EnablementExpressionResult,
         test: (EnablementTest, inout EnablementBudget) throws(EnablementLimit) -> EnablementOutcome = { _, _ in .unknown }
@@ -122,15 +128,17 @@ package struct EnablementEvaluation: Sendable {
                 try budget.spend(conditionResults: rules.items[occurrence.item].conditionCount)
             }
         }
+        let keepsResults = reportsConditions || retainsResults
+        retainsEveryResult = retainsResults
         reasons = Array(repeating: .dependencyCycle, count: count)
-        conditions = Array(repeating: [], count: reportsConditions ? count : 0)
+        conditions = Array(repeating: [], count: keepsResults ? count : 0)
         isEvaluated = Array(repeating: false, count: count)
         for index in placement.occurrences.indices {
             try evaluate(
                 index,
                 rules: rules,
                 placement: placement,
-                reportsConditions: reportsConditions,
+                reportsConditions: keepsResults,
                 budget: &budget,
                 expression: expression,
                 test: test
@@ -331,7 +339,7 @@ package struct EnablementEvaluation: Sendable {
             }
         }
         if reportsConditions {
-            conditions[index] = Array(results.prefix(item.conditionCount))
+            conditions[index] = retainsEveryResult ? results : Array(results.prefix(item.conditionCount))
         }
         return Self.reason(of: item, outcome: results.last?.outcome)
     }

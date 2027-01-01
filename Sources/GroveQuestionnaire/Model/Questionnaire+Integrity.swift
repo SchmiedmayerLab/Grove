@@ -30,12 +30,16 @@ extension Questionnaire {
         }
     }
 
-    /// Every task in the questionnaire, follow-ups included, in questionnaire order.
+    /// Every task in the questionnaire, follow-ups included, in questionnaire order. The tasks still to visit are kept in an
+    /// array, so that deep follow-up tasks cannot overflow the stack.
     var allTasks: [Task] {
-        func tasks(of task: Task) -> [Task] {
-            [task] + task.kind.followUpTasks.flatMap(tasks(of:))
+        var tasks: [Task] = []
+        var pending = Array(sections.flatMap(\.tasks).reversed())
+        while let task = pending.popLast() {
+            tasks.append(task)
+            pending.append(contentsOf: task.kind.followUpTasks.reversed())
         }
-        return sections.flatMap { $0.tasks.flatMap(tasks(of:)) }
+        return tasks
     }
 
     /// Every linkId the questionnaire contains: sections, groups, tasks and follow-up tasks.
