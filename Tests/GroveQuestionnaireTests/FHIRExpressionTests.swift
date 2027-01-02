@@ -365,14 +365,18 @@ struct FHIRExpressionTests {
                 question: "pick".asFHIRStringPrimitive()
             )
         ]
+        let reason = #"FHIRPath type mismatch: Cannot express string("50%25") as a response for task 'pick'"#
         var note = ModelsR4.QuestionnaireItem(linkId: "note".asFHIRStringPrimitive(), type: .init(.string))
         note.text = "note".asFHIRStringPrimitive()
         if place == "initial", !offersBoth {
-            let error = #expect(throws: (any Error).self) {
+            let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
                 try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [pick, more, note]), clock: questionnaireResponseTestClock)
             }
-            #expect(String(describing: error).contains("initialExpression on item"))
-            #expect(String(describing: error).contains("Cannot express string("))
+            guard case .other(let message)? = error else {
+                Issue.record("The import refuses the initial expression")
+                return
+            }
+            #expect(message == "initialExpression on item 'pick' failed: \(reason)")
             return
         }
         let questionnaire = try GroveQuestionnaire.Questionnaire(
@@ -403,7 +407,7 @@ struct FHIRExpressionTests {
         } else {
             // The calculation ran, found no option with the code and left the answer empty.
             #expect(responses.responses["pick"].value == .none)
-            #expect(responses.expressionFailures.contains { $0.taskId == "pick" })
+            #expect(responses.expressionFailures == [.init(taskId: "pick", expression: "'50%25'", reason: reason)])
             #expect(!responses.shouldEnable(task: moreTask))
             #expect(responses.firstUndecidedItem() == nil)
             #expect(answers == nil)

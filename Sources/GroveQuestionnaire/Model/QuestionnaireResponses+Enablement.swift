@@ -9,9 +9,10 @@
 
 /// How a removal, or storing the answers of one, ended.
 private enum OneChangeOutcome {
-    /// Every answer of a disabled question is removed.
+    /// The change was stored and made no further revision.
     case complete
-    /// The answers changed while they were evaluated, so nothing was removed.
+    /// The answers changed while they were evaluated, or the recalculation after the change was interrupted; what was
+    /// stored stays.
     case interrupted
     /// A calculated answer changed with the removal, which can disable more questions.
     case recalculated
