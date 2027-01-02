@@ -1131,6 +1131,54 @@ struct EnableWhenTests {
         #expect(try !enabled("later", in: responses))
     }
 
+    /// A custom kind decides a comparison for every enabled occurrence of its question, also one without storage: `child`
+    /// is nested beneath each selected option of `parent` but stored once, the kind counts no answer as zero, and
+    /// `summary`, enabled when `child` equals zero, reads the last occurrence. With one or two options selected, `summary`
+    /// is enabled and keeps its answer.
+    @Test(arguments: [["a"], ["a", "b"]])
+    func customKindsCompareAnOccurrenceWithoutStorage(selected: Set<String>) throws {
+        struct Config: QuestionKindConfig {}
+        struct ZeroKind: QuestionKindDefinition {
+            static func validate(
+                response: QuestionnaireResponses.Response,
+                for config: Config
+            ) -> QuestionnaireResponses.ResponseValidationResult {
+                .ok
+            }
+
+            static func evaluateResponseValueComparison(
+                for config: Config,
+                response: QuestionnaireResponses.Response.Value,
+                operator: GroveQuestionnaire.Questionnaire.Condition.ComparisonOperator,
+                value: GroveQuestionnaire.Questionnaire.Condition.Value
+            ) -> Bool {
+                `operator` == .equal && value == .integer(0) && response == .none
+            }
+        }
+        let questionnaire = Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "parent", title: "", kind: .choice(.init(
+                        options: [.init(id: "a", title: "A"), .init(id: "b", title: "B")],
+                        allowsMultipleSelection: true
+                    ))),
+                    .init(id: "child", title: "", kind: .custom(ZeroKind.self, config: Config()), isOptional: true, parentTaskId: "parent"),
+                    .init(id: "summary", title: "", kind: .freeText(.init()), enabledCondition: .responseValueComparison(
+                        taskId: "child", operator: .equal, value: .integer(0)
+                    ))
+                ])
+            ]
+        )
+        _ = try questionnaire.validate()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["parent"] = .init(value: .choice(.init(selectedOptions: selected)))
+        responses.responses["summary"] = .init(value: .string("Keep"))
+        #expect(try enabled("summary", in: responses))
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(responses.responses["summary"].value == .string("Keep"))
+    }
+
     // MARK: Agreement with the pair rules
 
     /// A quantity condition compares with the answers as the exported condition does with the exported ones: only the

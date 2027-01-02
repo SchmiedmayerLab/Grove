@@ -150,7 +150,10 @@ extension ModelsR4.QuestionnaireResponse {
             inBaseLanguage: language.caseInsensitiveCompare(baseLanguage) == .orderedSame,
             droppingUnconvertibleAnswers: false
         )
-        try refuseElementsFHIRModelsCannotRead()
+        try refuseElementsFHIRModelsCannotRead(
+            of: other.questionnaire,
+            hasCallerElements: [subject, author, source].contains { $0 != nil } || identifier != nil
+        )
         self.language = FHIRPrimitive(ModelsR4.FHIRString(language))
         if let writerContext {
             apply(writerContext: writerContext)
@@ -186,7 +189,7 @@ extension ModelsR4.QuestionnaireResponse {
             inBaseLanguage: true,
             droppingUnconvertibleAnswers: true
         )
-        try refuseElementsFHIRModelsCannotRead()
+        try refuseElementsFHIRModelsCannotRead(of: responses.questionnaire, hasCallerElements: false)
     }
 
     /// The response for `other`, whose calculated answers are already settled for `status`.

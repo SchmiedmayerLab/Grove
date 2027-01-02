@@ -53,6 +53,12 @@ enum FHIRElementNesting {
             if let primitive, primitive.extension?.isEmpty ?? true {
                 continue
             }
+            // A dynamic cast reads through an optional, so the optional passes its value on without being counted itself.
+            let mirror = Mirror(reflecting: value)
+            if mirror.displayStyle == .optional {
+                pending += mirror.children.map { Pending(value: $0.value, elements: next.elements, linkId: next.linkId) }
+                continue
+            }
             var linkId = next.linkId
             var elements = next.elements
             if let item = value as? QuestionnaireResponseItem {
@@ -67,13 +73,21 @@ enum FHIRElementNesting {
                     return TooDeep(linkId: linkId)
                 }
             }
-            var current: Mirror? = Mirror(reflecting: value)
+            var current: Mirror? = mirror
             while let reflected = current {
                 pending += reflected.children.map { Pending(value: $0.value, elements: elements, linkId: linkId) }
                 current = reflected.superclassMirror
             }
         }
         return nil
+    }
+
+    /// Whether `questionnaire` has a task of a custom kind, whose own code writes its answers or its item's extensions;
+    /// Grove's own writer nests only a few elements.
+    static func hasCustomKinds(_ questionnaire: GroveQuestionnaire.Questionnaire) -> Bool {
+        questionnaire.allTasks.contains { task in
+            if case .custom = task.kind.variant { true } else { false }
+        }
     }
 
     /// The refusal of an element beyond ``maximumDepth``, naming its item, or `outsideItems`.
@@ -84,7 +98,7 @@ enum FHIRElementNesting {
 
     /// Whether `items` nest deeper than `levels` levels, the first level being 1, counting items beneath items and beneath
     /// answers. The walk goes into one item at a time and stops at the first item beyond the limit, so a response far beyond
-    /// it is not listed; it calls itself once for each level, at most `levels` deep.
+    /// it is not listed; it calls itself once for each level, at most `levels + 1` deep.
     static func nest(_ items: [QuestionnaireResponseItem], deeperThan levels: Int, level: Int = 1) -> Bool {
         for item in items {
             guard level <= levels else {
@@ -106,7 +120,10 @@ enum FHIRElementNesting {
 extension ModelsR4.QuestionnaireResponse {
     /// Refuses a response with elements nested deeper than ``FHIRElementNesting/maximumDepth``: custom code and the caller
     /// write elements as they choose.
-    func refuseElementsFHIRModelsCannotRead() throws {
+    func refuseElementsFHIRModelsCannotRead(of questionnaire: GroveQuestionnaire.Questionnaire, hasCallerElements: Bool) throws {
+        guard hasCallerElements || FHIRElementNesting.hasCustomKinds(questionnaire) else {
+            return
+        }
         if let tooDeep = FHIRElementNesting.firstTooDeep(in: self) {
             throw FHIRResponseConversionError(FHIRElementNesting.refusal(tooDeep, outsideItems: "the response outside its items"))
         }

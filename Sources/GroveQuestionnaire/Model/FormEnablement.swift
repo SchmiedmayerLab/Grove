@@ -81,11 +81,13 @@ private struct Tests {
         switch test {
         case let .kindComparison(operation, value):
             try budget.spend()
-            // The kind compares the answer of an enabled question; no answer equals the value.
-            guard let source, let response = customResponses[source], case .task(let task) = form.items[placement.occurrences[source].item],
+            // The kind compares the answer of an enabled question, also an occurrence without storage, which is unanswered;
+            // a disabled question has no answer, which equals no value.
+            guard let source, case .task(let task) = form.items[placement.occurrences[source].item],
                   case let .custom(questionKind, config) = task.kind.variant else {
                 return .init(operation == .notEqual)
             }
+            let response = customResponses[source] ?? .none
             return .init(questionKind.evaluateResponseValueComparison(for: config, response: response, operator: operation, value: value))
         case let .comparison(operation, expected):
             let values = source.map { placement.occurrences[$0].values } ?? []

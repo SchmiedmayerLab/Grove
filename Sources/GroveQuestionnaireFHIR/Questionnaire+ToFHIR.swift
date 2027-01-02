@@ -193,8 +193,8 @@ extension ModelsR4.Questionnaire {
             throw ContractError.emptyQuestionnaire
         }
         self.item = items
-        // Custom kinds write extensions as they choose; the questionnaire stays one that FHIRModels reads.
-        if let tooDeep = FHIRElementNesting.firstTooDeep(in: self) {
+        // Custom kinds write extensions as they choose; the questionnaire stays one that FHIRModels reads and encodes.
+        if FHIRElementNesting.hasCustomKinds(questionnaire), let tooDeep = FHIRElementNesting.firstTooDeep(in: self) {
             throw ExportError(FHIRElementNesting.refusal(tooDeep, outsideItems: "the questionnaire outside its items"))
         }
     }
