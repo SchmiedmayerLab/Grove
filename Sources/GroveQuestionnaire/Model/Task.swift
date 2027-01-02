@@ -31,6 +31,8 @@ extension Questionnaire {
             public var codes: [Code]
             /// How the group takes part in SDC observation extraction.
             public var observationExtraction: Questionnaire.ObservationExtraction?
+            /// Whether the group, and with it every task inside it, is hidden from the user (FHIR `questionnaire-hidden`).
+            public var isHidden: Bool
 
             /// Creates a group.
             public init(
@@ -39,7 +41,8 @@ extension Questionnaire {
                 shortTitle: Questionnaire.LocalizedText? = nil,
                 condition: Condition = .none,
                 codes: [Code] = [],
-                observationExtraction: Questionnaire.ObservationExtraction? = nil
+                observationExtraction: Questionnaire.ObservationExtraction? = nil,
+                isHidden: Bool = false
             ) {
                 self.id = id
                 self.title = title
@@ -47,6 +50,7 @@ extension Questionnaire {
                 self.condition = condition
                 self.codes = codes
                 self.observationExtraction = observationExtraction
+                self.isHidden = isHidden
             }
         }
 
@@ -109,19 +113,28 @@ extension Questionnaire {
         /// Use ``Questionnaire/Condition/none`` to specify that the task does not have a condition and should always be enabled.
         ///
         /// A task's `enabledCondition` can reference any other task in the questionnaire, including tasks
-        /// that appear after this one. Conditions referencing the task they belong to, or forming a
-        /// reference cycle, evaluate as if the referenced response were absent.
-        /// If this is a nested task, the condition is first evaluated in the current nesting scope (i.e., the preceding nested questions, and their responses);
-        /// if it does not evaluate to `true` in this scope, it is evaluated again in the parent scope (where it can access the responses to all preceding tasks as well),
-        /// and if necessary in that scope's parent scope, and so on.
+        /// that appear after this one. A task whose conditions reference the task itself, directly or through the conditions of
+        /// other tasks, is in a dependency cycle, and its enablement is unknown whatever its other conditions state.
+        /// A referenced task that occurs several times, such as a follow-up question beneath each selected option, is read at its
+        /// nearest occurrence: among the tasks this one is nested beneath, then the last one before it, then the first one after it.
         public var enabledCondition: Condition
         /// Whether the task's response is read-only (FHIR `item.readOnly`).
         public var isReadOnly: Bool
         /// Whether the task is hidden from the user (FHIR `questionnaire-hidden`).
         ///
-        /// Hidden tasks are not rendered, never block completion, and exist to carry
-        /// pre-populated or calculated values; their responses are still exported.
-        public var isHidden: Bool
+        /// Hidden tasks are not rendered, need no answer for the questionnaire to complete, and exist to carry
+        /// pre-populated or calculated values; their responses are still exported. Whether a hidden task is enabled must
+        /// still be decidable for the questionnaire to complete, as for any other task.
+        /// A task inside a hidden group or section, or nested beneath a hidden question, is hidden as well, whatever is
+        /// set here.
+        public var isHidden: Bool {
+            get { isMarkedHidden || isWithinHiddenItem || groupPath.contains(where: \.isHidden) }
+            set { isMarkedHidden = newValue }
+        }
+        /// Whether the task itself is marked as hidden, which is what an export states on its item.
+        package private(set) var isMarkedHidden: Bool
+        /// Whether the task belongs to a hidden section or is nested beneath a hidden question. Its section sets it.
+        var isWithinHiddenItem = false
         /// The task's pre-populated starting value (FHIR `item.initial` /
         /// `answerOption.initialSelected`), still editable by the user.
         public var initialValue: QuestionnaireResponses.Response.Value?
@@ -194,7 +207,7 @@ extension Questionnaire {
             self.isOptional = isOptional
             self.enabledCondition = enabledCondition
             self.isReadOnly = isReadOnly
-            self.isHidden = isHidden
+            self.isMarkedHidden = isHidden
             self.initialValue = initialValue
             self.initialExpression = initialExpression
             self.calculatedExpression = calculatedExpression

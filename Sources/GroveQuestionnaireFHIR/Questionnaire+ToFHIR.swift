@@ -19,30 +19,52 @@ public struct ExportError: LocalizedError {
     init(_ message: String) {
         errorDescription = message
     }
+
+    /// Runs `body`, whose error is described after `label` and the item `linkId` it concerns, such as "Item 'gate' cannot be
+    /// written: ...".
+    static func naming<Result>(_ linkId: String, as label: String = "Item", _ body: () throws -> Result) throws -> Result {
+        do {
+            return try body()
+        } catch {
+            let reason = (error as? any LocalizedError)?.errorDescription ?? String(describing: error)
+            throw ExportError("\(label) '\(linkId)' cannot be written: \(reason)")
+        }
+    }
 }
 
 
 /// What the export needs to know about the questionnaire beyond the item being written.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct FHIRExportContext {
-    /// Every task in the questionnaire, follow-ups included, keyed by its id.
-    private let tasksById: [GroveQuestionnaire.Questionnaire.Task.ID: GroveQuestionnaire.Questionnaire.Task]
+    /// Every task in the questionnaire, follow-ups included, keyed by its id; a condition names a task by its exact
+    /// characters, as the form reads it.
+    private let tasksById: [ExactText: GroveQuestionnaire.Questionnaire.Task]
+    /// The first option with each id, by its exact characters, of every choice task, keyed by the task's id.
+    private let optionsByTask: [ExactText: [ExactText: GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option]]
+    let questionnaire: GroveQuestionnaire.Questionnaire
 
     init(_ questionnaire: GroveQuestionnaire.Questionnaire) {
-        var tasksById: [GroveQuestionnaire.Questionnaire.Task.ID: GroveQuestionnaire.Questionnaire.Task] = [:]
-        func collect(_ tasks: [GroveQuestionnaire.Questionnaire.Task]) {
-            for task in tasks {
-                tasksById[task.id] = task
-                collect(task.kind.followUpTasks)
+        self.questionnaire = questionnaire
+        tasksById = Dictionary(questionnaire.allTasks.map { (ExactText($0.id), $0) }) { first, _ in first }
+        optionsByTask = tasksById.compactMapValues { task in
+            guard case .choice(let config) = task.kind.variant else {
+                return nil
             }
+            return Dictionary(config.options.map { (ExactText($0.id), $0) }) { first, _ in first }
         }
-        collect(questionnaire.sections.flatMap(\.tasks))
-        self.tasksById = tasksById
+    }
+
+    /// The option with the id of the given choice question.
+    func option(
+        _ optionId: String,
+        ofTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID
+    ) -> GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option? {
+        optionsByTask[ExactText(taskId)]?[ExactText(optionId)]
     }
 
     /// Whether FHIR records the answers of the given question as `dateTime`.
     func recordsDateTime(inTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) -> Bool {
-        guard case .dateTime(let config)? = tasksById[taskId]?.kind.variant else {
+        guard case .dateTime(let config)? = tasksById[ExactText(taskId)]?.kind.variant else {
             return false
         }
         return config.style == .dateAndTime
@@ -52,8 +74,8 @@ struct FHIRExportContext {
     ///
     /// qty-3 makes a coded `Quantity` without a system an error, so a unit whose system the
     /// question does not declare is carried as display text rather than as a code.
-    func quantity(_ value: Double, unitCode: String?, forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) -> Quantity {
-        quantity(value.shortestFHIRDecimal, unitCode: unitCode, forTaskWithId: taskId)
+    func quantity(_ value: Double, unitCode: String?, forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) throws -> Quantity {
+        quantity(try value.shortestFHIRDecimal(of: "quantity", onTaskWithId: taskId), unitCode: unitCode, forTaskWithId: taskId)
     }
 
     private func quantity(
@@ -78,7 +100,7 @@ struct FHIRExportContext {
         unit: String?,
         forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID
     ) -> Quantity {
-        let recorded = if case .numeric(let config)? = tasksById[taskId]?.kind.variant {
+        let recorded = if case .numeric(let config)? = tasksById[ExactText(taskId)]?.kind.variant {
             config.recordedUnit(ofConditionWith: system, code: code, text: unit)
         } else {
             RecordedQuantityUnit(system: system, code: code, text: unit)
@@ -87,10 +109,10 @@ struct FHIRExportContext {
     }
 
     private func unitSystem(ofUnit code: String, forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) -> URL? {
-        guard case .numeric(let config)? = tasksById[taskId]?.kind.variant else {
+        guard case .numeric(let config)? = tasksById[ExactText(taskId)]?.kind.variant else {
             return nil
         }
-        return config.unitOptions.first { $0.code == code }?.system ?? config.unitSystem
+        return config.unitOptions.first { $0.code.utf8.elementsEqual(code.utf8) }?.system ?? config.unitSystem
     }
 }
 
@@ -171,6 +193,10 @@ extension ModelsR4.Questionnaire {
             throw ContractError.emptyQuestionnaire
         }
         self.item = items
+        // Custom kinds write extensions as they choose; the questionnaire stays one that FHIRModels reads and encodes.
+        if FHIRElementNesting.hasCustomKinds(questionnaire), let tooDeep = FHIRElementNesting.firstTooDeep(in: self) {
+            throw ExportError(FHIRElementNesting.refusal(tooDeep, outsideItems: "the questionnaire outside its items"))
+        }
     }
 
     private static func publicationStatus(
@@ -209,7 +235,11 @@ extension ModelsR4.Questionnaire {
             if !section.codes.isEmpty {
                 group.code = section.codes.map(\.fhirCoding)
             }
-            let extensions = (section.shortTitle.map { [.shortText($0)] } ?? []) + (section.observationExtraction?.fhirExtensions ?? [])
+            var extensions = (section.shortTitle.map { [.shortText($0)] } ?? []) + (section.observationExtraction?.fhirExtensions ?? [])
+            if section.isHidden {
+                extensions.append(.hidden)
+            }
+            try group.applyCondition(section.enabledCondition, using: context, extensions: &extensions)
             group.extension = extensions.isEmpty ? nil : extensions
             group.item = sectionItems
             items.append(group)
@@ -262,6 +292,14 @@ extension ModelsR4.Questionnaire {
 
 
 extension ModelsR4.Extension {
+    /// Marks an item, and with it everything beneath it, as hidden from the user.
+    static var hidden: Extension {
+        Extension(
+            url: "http://hl7.org/fhir/StructureDefinition/questionnaire-hidden",
+            value: .boolean(FHIRPrimitive(FHIRBool(true)))
+        )
+    }
+
     /// The abbreviated title constrained displays fall back to (SDC `shortText`).
     @available(iOS 18, macOS 15, watchOS 11, *)
     static func shortText(_ shortTitle: GroveQuestionnaire.Questionnaire.LocalizedText) -> Extension {

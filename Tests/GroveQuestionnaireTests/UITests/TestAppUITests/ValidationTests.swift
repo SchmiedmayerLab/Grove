@@ -7,6 +7,7 @@
 //
 
 import XCTest
+import XCTestExtensions
 import XCTGroveQuestionnaire
 
 
@@ -23,24 +24,26 @@ final class ValidationTests: TestAppUITests, @unchecked Sendable {
         startQuestionKinds()
 
         questionnaire.question("website").enterText("example dot org")
-        XCTAssert(questionnaire.question("website").showsText(Self.notAWebAddress))
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("website").showsText(Self.notAWebAddress) })
 
         // FHIR regexes are anchored, so a path and a query have to be accepted along with the host
         try questionnaire.question("website").clearText()
         questionnaire.question("website").enterText("https://github.com/test")
-        XCTAssertFalse(questionnaire.question("website").showsText(Self.notAWebAddress))
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
     }
 
 
     @MainActor
-    func testFreeTextIsRejectedUntilItIsLongEnough() {
+    func testFreeTextIsRejectedUntilItIsLongEnough() throws {
         startQuestionKinds()
 
         questionnaire.question("about").enterText("ab")
-        XCTAssert(questionnaire.question("about").showsText("Length must be between 3 and 280"))
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("about").showsText("Length must be between 3 and 280") })
 
         questionnaire.question("about").enterText("cde")
-        XCTAssertFalse(questionnaire.question("about").showsText("Length must be between 3 and 280"))
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("about").showsText("Length must be between 3 and 280") })
+
+        try questionnaire.question("about").clearText()
     }
 
 
@@ -59,13 +62,13 @@ final class ValidationTests: TestAppUITests, @unchecked Sendable {
         questionnaire.question("website").enterText("example dot org")
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
         // the answer is what is wrong, so the page says so under the question rather than asking for one
-        XCTAssert(questionnaire.question("website").showsText(Self.notAWebAddress))
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("website").showsText(Self.notAWebAddress) })
         XCTAssertFalse(questionnaire.question("website").isMarkedAsBlocking)
 
         try questionnaire.question("website").clearText()
         // blank is an answer this question accepts, so the page stops objecting
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
-        XCTAssertFalse(questionnaire.question("website").showsText(Self.notAWebAddress))
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("website").showsText(Self.notAWebAddress) })
     }
 
 

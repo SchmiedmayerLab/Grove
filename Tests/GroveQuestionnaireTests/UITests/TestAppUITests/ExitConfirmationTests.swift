@@ -8,7 +8,7 @@
 
 import XCTest
 import XCTestExtensions
-import XCTGroveQuestionnaire
+@_spi(TestingSupport) import XCTGroveQuestionnaire
 
 
 /// What the Close button costs, and what it offers instead of costing it.
@@ -22,7 +22,7 @@ final class ExitConfirmationTests: TestAppUITests, @unchecked Sendable {
         questionnaire.close()
         XCTAssert(questionnaire.waitUntilDismissed())
         returnToRootPage()
-        XCTAssert(app.staticTexts["Completed, 0"].exists)
+        XCTAssert(waitUntil(timeout: 10) { app.staticTexts["Completed, 0"].exists })
     }
 
 
@@ -31,8 +31,7 @@ final class ExitConfirmationTests: TestAppUITests, @unchecked Sendable {
         launchAppAndStartExample("Simple Number Entry", in: .modelValues)
         try questionnaire.question("t0").enterNumber(5)
 
-        questionnaire.closeButton.tap()
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.exitOption(.discardAnswers).exists })
+        XCTAssert(questionnaire.tap(questionnaire.closeButton) { questionnaire.exitOption(.discardAnswers).exists })
         // a half-answered questionnaire has answers to lose, but none to hand off
         XCTAssertFalse(questionnaire.exitOption(.submitAnswers).exists)
         questionnaire.keepAnswering()
@@ -51,7 +50,7 @@ final class ExitConfirmationTests: TestAppUITests, @unchecked Sendable {
         questionnaire.close(choosing: .discardAnswers)
         XCTAssert(questionnaire.waitUntilDismissed())
         returnToRootPage()
-        XCTAssert(app.staticTexts["Completed, 0"].exists)
+        XCTAssert(waitUntil(timeout: 10) { app.staticTexts["Completed, 0"].exists })
     }
 
 
@@ -65,10 +64,9 @@ final class ExitConfirmationTests: TestAppUITests, @unchecked Sendable {
         questionnaire.question("flavour").select("Strawberry")
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
 
-        questionnaire.closeButton.tap()
-        XCTAssert(waitUntil(timeout: 10) { questionnaire.exitOption(.submitAnswers).exists })
+        XCTAssert(questionnaire.tap(questionnaire.closeButton) { questionnaire.exitOption(.submitAnswers).exists })
         XCTAssert(questionnaire.exitOption(.discardAnswers).exists)
-        questionnaire.exitOption(.submitAnswers).tap()
+        questionnaire.tap(questionnaire.exitOption(.submitAnswers)) { !questionnaire.isShowingExitConfirmation }
 
         // the answers go straight to the app, without the completion page this example enables
         XCTAssert(questionnaire.waitUntilDismissed())

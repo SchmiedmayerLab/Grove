@@ -30,6 +30,9 @@ extension ModelsR4.QuestionnaireItem {
             extensions.append(.shortText(shortTitle))
         }
         extensions += group.observationExtraction?.fhirExtensions ?? []
+        if group.isHidden {
+            extensions.append(.hidden)
+        }
         try applyCondition(group.condition, using: context, extensions: &extensions)
         self.extension = extensions.isEmpty ? nil : extensions
     }
@@ -66,73 +69,30 @@ extension ModelsR4.QuestionnaireItem {
         }
         // Follow-up questions are asked once per selected option — which is what FHIR
         // means by items nested beneath a question, answered in the context of each answer.
-        let followUps = try task.kind.followUpTasks.map { try QuestionnaireItem($0, using: context) }
+        let followUps = try context.questionnaire.followUpTasks(of: task).map { try QuestionnaireItem($0, using: context) }
         if !followUps.isEmpty && !isDisplay {
             self.item = (self.item ?? []) + followUps
         }
         self.extension = extensions.isEmpty ? nil : extensions
     }
 
-    /// Builds a section's items, restoring the structure the conversion flattened:
-    /// nested-group wrappers from each task's ``Questionnaire/Task/groupPath``, and
-    /// child questions beneath their parent per ``Questionnaire/Task/parentTaskId``.
-    ///
-    /// The response emitter rebuilds the same shape, so questionnaire and response
-    /// describe one tree.
+    /// Builds a section's items, restoring the structure the conversion flattened (see
+    /// ``Questionnaire/Section/itemTree(makeItem:makeGroup:)``).
     static func items(
         for section: GroveQuestionnaire.Questionnaire.Section,
         using context: FHIRExportContext
     ) throws -> [QuestionnaireItem] {
-        var itemsByTaskId: [String: QuestionnaireItem] = [:]
-        for task in section.tasks {
-            itemsByTaskId[task.id] = try QuestionnaireItem(task, using: context)
+        try section.itemTree { task, nested in
+            var item = try QuestionnaireItem(task, using: context)
+            if !nested.isEmpty {
+                item.item = (item.item ?? []) + nested
+            }
+            return item
+        } makeGroup: { group, items in
+            var wrapper = try QuestionnaireItem(group, using: context)
+            wrapper.item = items
+            return wrapper
         }
-        // Deepest-first, so a grandchild is attached before its parent moves.
-        for task in section.tasks.reversed() {
-            guard let parentId = task.parentTaskId,
-                  let child = itemsByTaskId.removeValue(forKey: task.id),
-                  var parent = itemsByTaskId[parentId] else {
-                continue
-            }
-            parent.item = (parent.item ?? []) + [child]
-            itemsByTaskId[parentId] = parent
-        }
-        var result: [QuestionnaireItem] = []
-        // The group wrappers currently open, outermost first.
-        var openGroups: [(linkId: String, item: QuestionnaireItem)] = []
-        func close(downTo depth: Int) {
-            while openGroups.count > depth {
-                let closed = openGroups.removeLast()
-                if var parent = openGroups.popLast() {
-                    parent.item.item = (parent.item.item ?? []) + [closed.item]
-                    openGroups.append(parent)
-                } else {
-                    result.append(closed.item)
-                }
-            }
-        }
-        for task in section.tasks where task.parentTaskId == nil {
-            guard let item = itemsByTaskId[task.id] else {
-                continue
-            }
-            let path = task.groupPath
-            var shared = 0
-            while shared < Swift.min(openGroups.count, path.count), openGroups[shared].linkId == path[shared].id {
-                shared += 1
-            }
-            close(downTo: shared)
-            for group in path[shared...] {
-                openGroups.append((group.id, try QuestionnaireItem(group, using: context)))
-            }
-            if var last = openGroups.popLast() {
-                last.item.item = (last.item.item ?? []) + [item]
-                openGroups.append(last)
-            } else {
-                result.append(item)
-            }
-        }
-        close(downTo: 0)
-        return result
     }
 
     private static func helpItem(for task: GroveQuestionnaire.Questionnaire.Task) -> QuestionnaireItem {
@@ -177,7 +137,7 @@ extension ModelsR4.QuestionnaireItem {
             guard let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type else {
                 throw ExportError("Custom question kind on '\(task.id)' has no FHIR export")
             }
-            return try questionKind.fhirItemType(for: task)
+            return try ExportError.naming(task.id) { try questionKind.fhirItemType(for: task) }
         }
     }
 
@@ -217,11 +177,8 @@ extension ModelsR4.QuestionnaireItem {
 
     private static func presentationExtensions(of task: GroveQuestionnaire.Questionnaire.Task) -> [Extension] {
         var extensions: [Extension] = []
-        if task.isHidden {
-            extensions.append(Extension(
-                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-hidden",
-                value: .boolean(FHIRPrimitive(FHIRBool(true)))
-            ))
+        if task.isMarkedHidden {
+            extensions.append(.hidden)
         }
         if let media = task.media {
             var attachment = Attachment()
@@ -320,15 +277,16 @@ extension ModelsR4.QuestionnaireItem {
         case .string(let string):
             return QuestionnaireItemInitial(value: .string(string.asFHIRStringPrimitive()))
         case .number(let number):
-            return initialNumber(number, for: task)
+            return try initialNumber(number, for: task)
         case let .quantity(number, unitCode):
             return QuestionnaireItemInitial(value: .quantity(
-                context.quantity(number, unitCode: unitCode, forTaskWithId: task.id)
+                try context.quantity(number, unitCode: unitCode, forTaskWithId: task.id)
             ))
-        case .date(let components):
-            return try initialDate(components, for: task)
-        case .choice(let choice):
-            return try initialCoding(forOption: choice.selectedOptions.first, on: task.id)
+        case let .date(components, secondFraction):
+            return try ExportError.naming(task.id) { try initialDate(components, secondFraction: secondFraction, for: task) }
+        case .choice:
+            // A choice with options writes its initial selection on them; one without has no option to select.
+            throw ExportError("Initial choice on '\(task.id)' selects no option of its question")
         case .attachments, .custom:
             throw ExportError("Initial value on '\(task.id)' is not exportable")
         }
@@ -337,16 +295,18 @@ extension ModelsR4.QuestionnaireItem {
     private static func initialNumber(
         _ number: Double,
         for task: GroveQuestionnaire.Questionnaire.Task
-    ) -> QuestionnaireItemInitial {
+    ) throws -> QuestionnaireItemInitial {
         if case .numeric(let config) = task.kind.variant, config.valueKind == .integer {
-            return QuestionnaireItemInitial(value: .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: Int(number))))))
+            let integer = try Int32(exporting: number, of: "initial value", onTaskWithId: task.id)
+            return QuestionnaireItemInitial(value: .integer(FHIRPrimitive(FHIRInteger(integer))))
         }
-        return QuestionnaireItemInitial(value: .decimal(number.shortestFHIRDecimal))
+        return QuestionnaireItemInitial(value: .decimal(try number.shortestFHIRDecimal(of: "initial value", onTaskWithId: task.id)))
     }
 
     /// A date initial value, typed like the question's answers: `valueDate`, `valueTime` or `valueDateTime`.
     private static func initialDate(
         _ components: DateComponents,
+        secondFraction: String,
         for task: GroveQuestionnaire.Questionnaire.Task
     ) throws -> QuestionnaireItemInitial {
         // Only a date question has a style; any other kind's date initial stays a date.
@@ -355,24 +315,12 @@ extension ModelsR4.QuestionnaireItem {
         } else {
             .dateOnly
         }
-        guard let value = style.fhirValue(of: components) else {
+        guard let value = try style.fhirValue(of: components, secondFraction: secondFraction) else {
             throw ExportError("Initial date on '\(task.id)' is missing a year")
         }
         return QuestionnaireItemInitial(value: value.initialValue)
     }
 
-    private static func initialCoding(
-        forOption optionId: String?,
-        on taskId: GroveQuestionnaire.Questionnaire.Task.ID
-    ) throws -> QuestionnaireItemInitial {
-        guard let optionId, let separator = optionId.firstIndex(of: "|") else {
-            throw ExportError("Initial choice on '\(taskId)' must reference a coded option")
-        }
-        return QuestionnaireItemInitial(value: .coding(Coding(
-            code: String(optionId[optionId.index(after: separator)...]).asFHIRStringPrimitive(),
-            system: FHIRPrimitive(FHIRURI(stringLiteral: String(optionId[..<separator])))
-        )))
-    }
 
     // MARK: Core Fields
 

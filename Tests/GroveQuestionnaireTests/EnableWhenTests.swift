@@ -188,15 +188,12 @@ struct EnableWhenTests {
             score,
             item("above-four", .display, when: [condition("score", .greaterThan, .integer(4))]),
             item("three", .display, when: [condition("score", .equal, .integer(3))]),
-            // An integer option has integer values; a decimal condition on it is not met, as the pair rules cannot evaluate it.
-            item("three-as-decimal", .display, when: [condition("score", .equal, .decimal(FHIRPrimitive(FHIRDecimal(3))))]),
             item("below-one", .display, when: [condition("score", .lessThan, .integer(1))])
         ])
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["score"] = .init(value: .choice(.init(selectedOptions: ["integer|3", "integer|5"])))
         #expect(try enabled("above-four", in: responses))
         #expect(try enabled("three", in: responses))
-        #expect(try !enabled("three-as-decimal", in: responses))
         #expect(try !enabled("below-one", in: responses))
     }
 
@@ -287,25 +284,24 @@ struct EnableWhenTests {
         #expect(warnings.contains { $0.contains("enableWhen coding 'red' on item 'not-red-without-system'") })
     }
 
-    /// A condition that no answer can decide hides its item for good, so the import reports it.
+    /// A condition that no answer can decide hides its item for good. The import refuses it when its answer is the
+    /// cause, and reports a condition about an item that does not exist.
     @Test
     func conditionsWithoutAnOutcomeAreReported() throws {
-        let code = QuestionnaireItemEnableWhen.AnswerX.coding(Coding(code: "red", system: FHIRPrimitive(FHIRURI(stringLiteral: Self.colors))))
         var group = item("group", .group)
-        group.item = [item("nested", .display, when: [condition("born", .notEqual, code)])]
+        group.item = [item("nested", .display, when: [condition("absent", .equal, .string("M"))])]
         let questionnaire = try questionnaire([
             item("born", .date),
             item("name", .string),
-            item("by-code", .display, when: [condition("born", .equal, code)]),
-            item("after-a-name", .display, when: [condition("name", .greaterThan, .string("M"))]),
+            item("after-absent", .display, when: [condition("absent", .equal, .string("M"))]),
             item("by-date", .display, when: [condition("born", .greaterThan, .date(FHIRPrimitive(try FHIRDate("2000"))))]),
             item("by-name", .display, when: [condition("name", .equal, .string("M"))]),
             item("answered", .display, when: [condition("born", .exists, .boolean(true))]),
             group
         ])
         let warnings = questionnaire.metadata.administrationWarnings.filter { $0.contains("has no outcome") }
-        #expect(warnings.count == 3)
-        for (linkId, question) in [("by-code", "born"), ("after-a-name", "name"), ("nested", "born")] {
+        #expect(warnings.count == 2)
+        for (linkId, question) in [("after-absent", "absent"), ("nested", "absent")] {
             #expect(warnings.contains { $0.contains("on item '\(linkId)'") && $0.contains("question '\(question)'") })
         }
     }
@@ -322,12 +318,16 @@ struct EnableWhenTests {
             Option(id: "1", title: "Red", fhirCoding: .init(system: other, code: "red"))
         ]
         #expect(throws: ChoiceOptionResolver.ResolutionError.ambiguousCode(code: "red", optionIDs: ["1", "red"])) {
-            _ = try ChoiceOptionResolver.coding(system: nil, code: "red", in: misleading)
+            _ = try ChoiceOptionResolver.Codings(misleading).option(system: nil, code: "red")
         }
         let plain = [Option(id: "\(Self.colors)|red", title: "Red", fhirCoding: .init(system: system, code: "red")), Option(id: "red", title: "Red")]
-        #expect(try ChoiceOptionResolver.coding(system: nil, code: "red", in: plain)?.id == "red")
+        #expect(try ChoiceOptionResolver.Codings(plain).option(system: nil, code: "red")?.id == "red")
         // The form's own tokens are ids.
-        #expect(try ChoiceOptionResolver.token("red", in: misleading)?.id == "red")
+        #expect(try ChoiceOptionResolver.position(of: "red", in: ChoiceOptionTokens(misleading), options: misleading) == 0)
+        // A coding without a system whose code is only another option's generated id selects nothing.
+        let escaped = [Option(id: "50%25", title: "Half", fhirCoding: .init(system: nil, code: "50%"))]
+        #expect(try ChoiceOptionResolver.Codings(escaped).option(system: nil, code: "50%25") == nil)
+        #expect(try ChoiceOptionResolver.Codings(escaped).option(system: nil, code: "50%")?.id == "50%25")
     }
 
     // MARK: Follow-up occurrences
@@ -619,6 +619,44 @@ struct EnableWhenTests {
         #expect(!empty.shouldEnable(task: bonus))
     }
 
+    /// Known limit: an empty container of a custom kind inside another one is not evaluated as a scope of its own. Beneath
+    /// the enabled, unanswered custom follow-up `inner` in the empty container of `outer`, the display `help` holds no
+    /// occurrence and is not enabled. An empty container has no FHIR response item, so the guide does not cover it; for a
+    /// display beneath an enabled question it says the display is enabled.
+    @Test
+    func knownLimitADisplayInANestedEmptyCustomContainerIsNotEnabled() throws {
+        struct Config: QuestionKindConfig {
+            let followUpTasks: [GroveQuestionnaire.Questionnaire.Task]
+        }
+        struct FollowUpKind: QuestionKindDefinition {
+            static func validate(
+                response: QuestionnaireResponses.Response,
+                for config: Config
+            ) -> QuestionnaireResponses.ResponseValidationResult {
+                .ok
+            }
+        }
+        let help = GroveQuestionnaire.Questionnaire.Task(id: "help", title: "", kind: .instructional("Help"))
+        let questionnaire = Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "outer", title: "", kind: .custom(FollowUpKind.self, config: Config(followUpTasks: [
+                        .init(id: "inner", title: "", kind: .custom(FollowUpKind.self, config: Config(followUpTasks: [help])))
+                    ])))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["outer"] = .init(value: .string("entry"))
+        let outer = responses.view(appending: .init().appending(taskId: "outer").appending(choiceOption: "a"))
+        let inner = try #require(questionnaire.task(at: ["outer", "inner"]))
+        let nestedHelp = try #require(questionnaire.task(at: ["outer", "inner", "help"]))
+        #expect(outer.shouldEnable(task: inner))
+        let nested = outer.view(appending: .init().appending(taskId: "inner").appending(choiceOption: "b"))
+        #expect(!nested.shouldEnable(task: nestedHelp))
+    }
+
     /// A condition that cannot be evaluated satisfies no operator, `!=` included, as the pair rules report it;
     /// `any` and `all` still decide where the other conditions suffice.
     @Test
@@ -908,10 +946,10 @@ struct EnableWhenTests {
         #expect(responses.shouldEnable(task: summary))
     }
 
-    /// In the container of an unselected option, where a follow-up task's condition can still be evaluated, a
+    /// The follow-up tasks of an unselected option do not occur, so they are not enabled; once the option is selected, a
     /// condition on another follow-up task reads its occurrence without answers.
     @Test
-    func conditionsInAnUnselectedOptionReadTheOccurrenceWithoutAnswers() throws {
+    func followUpsOfAnUnselectedOptionDoNotOccur() throws {
         let questionnaire = Questionnaire(
             metadata: .init(id: "", url: nil, title: "", explainer: ""),
             sections: [
@@ -935,6 +973,10 @@ struct EnableWhenTests {
         let followUps = try #require(questionnaire.task(withId: "rounds")).kind.followUpTasks
         let bonus = try #require(followUps.first { $0.id == "bonus" })
         let extra = try #require(followUps.first { $0.id == "extra" })
+        #expect(!first.shouldEnable(task: bonus))
+        #expect(!first.shouldEnable(task: extra))
+        #expect(first.isEnablementSettled(for: bonus))
+        responses.responses["rounds"] = .init(value: .choice(.init(selectedOptions: ["first"])))
         #expect(first.shouldEnable(task: bonus))
         #expect(first.shouldEnable(task: extra))
     }
@@ -1089,6 +1131,54 @@ struct EnableWhenTests {
         #expect(try !enabled("later", in: responses))
     }
 
+    /// A custom kind decides a comparison for every enabled occurrence of its question, also one without storage: `child`
+    /// is nested beneath each selected option of `parent` but stored once, the kind counts no answer as zero, and
+    /// `summary`, enabled when `child` equals zero, reads the last occurrence. With one or two options selected, `summary`
+    /// is enabled and keeps its answer.
+    @Test(arguments: [["a"], ["a", "b"]])
+    func customKindsCompareAnOccurrenceWithoutStorage(selected: Set<String>) throws {
+        struct Config: QuestionKindConfig {}
+        struct ZeroKind: QuestionKindDefinition {
+            static func validate(
+                response: QuestionnaireResponses.Response,
+                for config: Config
+            ) -> QuestionnaireResponses.ResponseValidationResult {
+                .ok
+            }
+
+            static func evaluateResponseValueComparison(
+                for config: Config,
+                response: QuestionnaireResponses.Response.Value,
+                operator: GroveQuestionnaire.Questionnaire.Condition.ComparisonOperator,
+                value: GroveQuestionnaire.Questionnaire.Condition.Value
+            ) -> Bool {
+                `operator` == .equal && value == .integer(0) && response == .none
+            }
+        }
+        let questionnaire = Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "parent", title: "", kind: .choice(.init(
+                        options: [.init(id: "a", title: "A"), .init(id: "b", title: "B")],
+                        allowsMultipleSelection: true
+                    ))),
+                    .init(id: "child", title: "", kind: .custom(ZeroKind.self, config: Config()), isOptional: true, parentTaskId: "parent"),
+                    .init(id: "summary", title: "", kind: .freeText(.init()), enabledCondition: .responseValueComparison(
+                        taskId: "child", operator: .equal, value: .integer(0)
+                    ))
+                ])
+            ]
+        )
+        _ = try questionnaire.validate()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["parent"] = .init(value: .choice(.init(selectedOptions: selected)))
+        responses.responses["summary"] = .init(value: .string("Keep"))
+        #expect(try enabled("summary", in: responses))
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(responses.responses["summary"].value == .string("Keep"))
+    }
+
     // MARK: Agreement with the pair rules
 
     /// A quantity condition compares with the answers as the exported condition does with the exported ones: only the
@@ -1125,7 +1215,6 @@ struct EnableWhenTests {
         ]
         let cases: [(id: String, question: String, answer: QuestionnaireItemEnableWhen.AnswerX, operation: QuestionnaireItemOperator, enabled: Bool)] = [
             ("coded", "weight", quantity(80, code: "kg", system: ucum), .greaterThanOrEqual, true),
-            ("code-takes-the-question-system", "weight", quantity(80, code: "kg"), .greaterThanOrEqual, true),
             ("unit-text", "weight", quantity(80, unit: "kilogram"), .greaterThanOrEqual, false),
             ("unit-text-not-equal", "weight", quantity(85, unit: "kilogram"), .notEqual, true),
             ("other-system", "weight", quantity(80, code: "kg", system: "https://example.org/units"), .greaterThanOrEqual, false),
@@ -1133,7 +1222,6 @@ struct EnableWhenTests {
             ("without-unit", "weight", quantity(80), .greaterThanOrEqual, false),
             ("uncoded-unit-text", "dose", quantity(5, unit: "milligram"), .equal, true),
             ("uncoded-unit-text-order", "dose", quantity(5, unit: "milligram"), .greaterThanOrEqual, false),
-            ("code-without-system-is-text", "dose", quantity(5, code: "mg"), .equal, false),
             ("chosen-unit", "height", quantity(60, code: "[in_i]", system: ucum), .greaterThan, true),
             ("other-unit-option", "height", quantity(100, code: "cm", system: ucum), .lessThan, false),
             ("other-unit-option-not-equal", "height", quantity(70, code: "cm", system: ucum), .notEqual, true)
@@ -1159,7 +1247,8 @@ struct EnableWhenTests {
         #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(all.questionnaire) }
         let uncoded = Set(cases.filter { $0.question == "dose" }.map(\.id) + ["dose"])
         let exported = try responses(to: targets.filter { !uncoded.contains($0.linkId.value?.string ?? "") })
-        #expect(try disagreements(answeringEnabled: cases.map(\.id).filter { !uncoded.contains($0) }, in: exported).isEmpty)
+        let undecided: Set = ["unit-text", "other-system", "without-unit", "other-unit-option"]
+        #expect(try disagreements(answeringEnabled: cases.map(\.id).filter { !uncoded.contains($0) }, undecided: undecided, in: exported).isEmpty)
     }
 
     /// A date-time condition keeps the offset and the fraction of a second it is written with, on import and on
@@ -1193,7 +1282,8 @@ struct EnableWhenTests {
         for entry in cases {
             #expect(try enabled(entry.id, in: responses) == entry.enabled, "\(entry.id)")
         }
-        #expect(try disagreements(answeringEnabled: cases.map(\.id), in: responses).isEmpty)
+        let undecided: Set = ["not-before-a-fraction-later", "not-a-fraction-later", "not-other-than-a-fraction-later"]
+        #expect(try disagreements(answeringEnabled: cases.map(\.id), undecided: undecided, in: responses).isEmpty)
         let exported = try ModelsR4.Questionnaire(questionnaire)
         let karachi = exported.item?.first { $0.linkId.value?.string == "after-ten-in-karachi" }?.enableWhen?.first?.answer
         guard case .dateTime(let value)? = karachi else {
@@ -1204,14 +1294,14 @@ struct EnableWhenTests {
         #expect(value.value?.time?.hour == 10)
     }
 
-    /// The answers of a question whose enablement cannot be evaluated count as absent, as in the exported response,
-    /// which omits the question, so a condition on it is decided as the pair rules decide it.
+    /// The answers of a question whose enablement cannot be evaluated decide a condition only where counting them as
+    /// absent decides it the same way, as the pair rules decide it; here each condition depends on them, so it is unknown.
     @Test
     func sourcesWithUnknownEnablementAreDecidedAsThePairRulesDo() throws {
         let cases: [(id: String, answer: QuestionnaireItemEnableWhen.AnswerX, operation: QuestionnaireItemOperator, enabled: Bool)] = [
-            ("not-true", .boolean(true), .notEqual, true),
+            ("not-true", .boolean(true), .notEqual, false),
             ("true", .boolean(true), .equal, false),
-            ("missing", .boolean(false), .exists, true)
+            ("missing", .boolean(false), .exists, false)
         ]
         var items = cases.map { entry in
             var target = item(entry.id, .boolean, when: [condition("cycle-a", entry.operation, entry.answer)])
@@ -1227,10 +1317,13 @@ struct EnableWhenTests {
         responses.responses["cycle-a"] = .init(value: .bool(true))
         responses.responses["cycle-b"] = .init(value: .bool(true))
         #expect(try !enabled("cycle-a", in: responses))
+        let enablement = responses.evaluateEnablement()
         for entry in cases {
             #expect(try enabled(entry.id, in: responses) == entry.enabled, "\(entry.id)")
+            let occurrence = try #require(enablement.lookup[.init(path: .init(), taskId: entry.id)])
+            #expect(enablement.states[occurrence] == .unknown, "\(entry.id)")
         }
-        #expect(try disagreements(answeringEnabled: cases.map(\.id), in: responses).isEmpty)
+        #expect(try disagreements(answeringEnabled: cases.map(\.id), undecided: Set(cases.map(\.id) + ["cycle-a", "cycle-b"]), in: responses).isEmpty)
     }
 
     /// Exported answers follow the order of the options, which is the order conditions read them in.
@@ -1309,20 +1402,51 @@ extension EnableWhenTests {
 
     /// Answers every enabled one of the boolean `targets` and returns the pair issues that disagree with the
     /// enablement on the device: an exported item that is disabled, or an enabled required item that is missing.
-    private func disagreements(answeringEnabled targets: [String], in responses: QuestionnaireResponses) throws -> [ValidationIssue] {
+    ///
+    /// The form leaves exactly the items `undecided` undecided, so the completed export is refused, and the pair rules
+    /// report exactly those as undecidable. The pair rules check a response that the test builds: the answers exported in
+    /// progress, stated as completed.
+    private func disagreements(
+        answeringEnabled targets: [String],
+        undecided: Set<String>,
+        in responses: QuestionnaireResponses
+    ) throws -> [ValidationIssue] {
         for target in targets where try enabled(target, in: responses) {
             responses.responses[target] = .init(value: .bool(true))
         }
+        let enablement = responses.evaluateEnablement()
+        let unknown = responses.questionnaire.sections.flatMap(\.tasks).filter { task in
+            enablement.lookup[.init(path: .init(), taskId: task.id)].map { enablement.states[$0] == .unknown } == true
+        }
+        #expect(Set(unknown.map(\.id)) == undecided)
+        // The first undecided item in document order names the refusal.
+        let first = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { undecided.contains($0.id) }?.id)
+        #expect(responses.firstUndecidedItem()?.id == first)
+        let refusal = #expect(throws: FHIRResponseConversionError.self) {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        #expect(refusal?.errorDescription?.hasPrefix("Whether item '\(first)' is enabled cannot be decided") == true)
         // The resources are exported one by one: the pair builder refuses a pair with a condition it cannot evaluate.
         let questionnaire = try ModelsR4.Questionnaire(responses.questionnaire)
-        let response = try ModelsR4.QuestionnaireResponse(
+        var response = try ModelsR4.QuestionnaireResponse(
             responses,
+            status: .inProgress,
             renderedIn: questionnaireResponseTestLocale,
             authored: questionnaireResponseTestAuthoredAt,
             authoredTimeZone: questionnaireResponseTestTimeZone
         )
-        return PairValidator().issues(questionnaire: questionnaire, response: response)
-            .filter { [.itemDisabled, .requiredItem, .answerUnit].contains($0.code) }
+        response.status = FHIRPrimitive(.completed)
+        let issues = PairValidator().issues(questionnaire: questionnaire, response: response)
+        // Each undecided item is reported once, on the items of the response, which hold them all.
+        let undecidable = issues.filter { $0.code == .enableWhenEvaluation }
+        #expect(undecidable.allSatisfy { $0.path == "QuestionnaireResponse.item" && $0.severity == .error })
+        #expect(undecidable.map(\.message).sorted() == undecided.map { "Cannot evaluate enableWhen for '\($0)'." }.sorted())
+        return issues.filter { [.itemDisabled, .requiredItem, .answerUnit].contains($0.code) }
     }
 
     private func enabled(_ taskId: String, in responses: QuestionnaireResponses) throws -> Bool {

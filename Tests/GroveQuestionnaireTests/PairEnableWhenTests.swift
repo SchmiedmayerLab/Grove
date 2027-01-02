@@ -287,8 +287,7 @@ struct PairEnableWhenTests {
         #expect(disabled(doesNotSmoke) == ["QuestionnaireResponse.item[1]"])
     }
 
-    /// An answer of a choice item with an `answerOption.value[x]` type other than Coding counts for enablement,
-    /// besides being reported as an answer of the wrong type.
+    /// An answer of a choice item with an `answerOption.value[x]` type other than Coding is valid and counts for enablement.
     @Test
     func choiceAnswersOfOptionValueTypesCount() throws {
         let items: [JSONObject] = [
@@ -301,7 +300,7 @@ struct PairEnableWhenTests {
         ]
         let issues = try issues(items: items, response: [answered("level", ["valueInteger": 3]), ["linkId": "three"], ["linkId": "not-three"]])
         #expect(disabled(issues) == ["QuestionnaireResponse.item[2]"])
-        #expect(issues.contains { $0.code == .answerType })
+        #expect(!issues.contains { $0.code == .answerType })
     }
 
     /// A condition on a calculated item reads the answer the response carries.
@@ -503,8 +502,8 @@ struct PairEnableWhenTests {
             .init(name: "integer >= 18, not met", source: number(.integer), answer: .number(17), condition: age >= 18, isShown: false),
             .init(name: "integer == 3", source: number(.integer), answer: .number(3), condition: age == 3, isShown: true),
             .init(name: "decimal >= integer", source: number(.decimal), answer: .number(80.5), condition: compare(.greaterThanOrEqual, .integer(80)), isShown: true),
-            .init(name: "choice = code without system", source: choice(), answer: selected("a"), condition: compare(.equal, .SCMCOption(id: "a")), isShown: false),
-            .init(name: "choice != code without system", source: choice(), answer: selected("a"), condition: compare(.notEqual, .SCMCOption(id: "a")), isShown: true),
+            .init(name: "choice = code without system", source: choice(), answer: selected("a"), condition: compare(.equal, .coding(system: nil, code: "a")), isShown: false),
+            .init(name: "choice != code without system", source: choice(), answer: selected("a"), condition: compare(.notEqual, .coding(system: nil, code: "a")), isShown: true),
             .init(name: "choice !=, not answered", source: choice(), answer: nil, condition: compare(.notEqual, .SCMCOption(id: "\(colors)|a")), isShown: true),
             .init(name: "integer !=, not answered", source: number(.integer), answer: nil, condition: compare(.notEqual, .integer(3)), isShown: true),
             .init(name: "several != one of them", source: choice(several: true), answer: selected("a", "b"), condition: compare(.notEqual, .SCMCOption(id: "\(colors)|a")), isShown: false),
@@ -566,9 +565,9 @@ struct PairEnableWhenTests {
         condition: String,
         holds: Bool? // swiftlint:disable:this discouraged_optional_boolean
     ) throws {
-        let answer = try #require(PairCondition(key: type, value: answer))
-        let expected = try #require(PairCondition(key: type.replacingOccurrences(of: "value", with: "answer"), value: condition))
-        #expect(PairCondition.test(operation, expected: expected, answers: [answer]) == holds)
+        let answer = try #require(EnablementValue(key: type, value: answer))
+        let expected = try #require(EnablementValue(key: type.replacingOccurrences(of: "value", with: "answer"), value: condition))
+        #expect(EnablementValue.test(try #require(.init(rawValue: operation)), expected: expected, answers: [answer]).holds == holds)
     }
 
     /// A date question's form compares the same way, from the components the export writes.
@@ -636,9 +635,9 @@ struct PairEnableWhenTests {
         func quantity(_ unit: [String: String]) -> JSONObject {
             (unit as JSONObject).merging(["value": 1]) { $1 }
         }
-        let answer = try #require(PairCondition(key: "valueQuantity", value: quantity(testCase.answer)))
-        let expected = try #require(PairCondition(key: "answerQuantity", value: quantity(testCase.condition)))
-        #expect(PairCondition.test(testCase.operation, expected: expected, answers: [answer]) == testCase.holds)
+        let answer = try #require(EnablementValue(key: "valueQuantity", value: quantity(testCase.answer)))
+        let expected = try #require(EnablementValue(key: "answerQuantity", value: quantity(testCase.condition)))
+        #expect(EnablementValue.test(try #require(.init(rawValue: testCase.operation)), expected: expected, answers: [answer]).holds == testCase.holds)
     }
 
     /// Dates, date-times and times compare as points in time at the precision they state, and quantities in the

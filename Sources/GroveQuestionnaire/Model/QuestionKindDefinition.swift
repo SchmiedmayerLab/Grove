@@ -76,22 +76,18 @@ extension QuestionKindDefinition {
 @available(iOS 18, macOS 15, watchOS 11, *)
 public protocol QuestionKindConfig: Hashable, Sendable {
     /// Any follow-up tasks a task with this config will ask, in response to some specific event (e.g., a selection)
+    ///
+    /// The questionnaire reads them once, when it is checked, and the form, the removal of answers, drafts, localization
+    /// and the export use what it read. Follow-up tasks nested deeper than ``Questionnaire/maximumItemNesting`` levels are
+    /// refused in the check.
     var followUpTasks: [Questionnaire.Task] { get }
-
-    /// Creates a functionally identical copy of the config, with any ``Questionnaire/Condition``s contained within simplified.
-    func withConditionsSimplified() -> Self
 }
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionKindConfig {
-    // swiftlint:disable missing_docs
+    // swiftlint:disable:next missing_docs
     public var followUpTasks: [Questionnaire.Task] { [] }
-
-    public func withConditionsSimplified() -> Self {
-        self
-    }
-    // swiftlint:enable missing_docs
 }
 
 

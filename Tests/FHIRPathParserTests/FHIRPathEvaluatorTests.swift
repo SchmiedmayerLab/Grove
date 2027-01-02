@@ -114,6 +114,20 @@ struct FHIRPathEvaluatorTests {
         #expect(try evaluate("1 / 0").isEmpty)
     }
 
+    /// An integer result beyond `Int` is an error instead of a trap, also where calendar arithmetic converts weeks to days.
+    @Test(arguments: [
+        "\(Int.max / 2 + 1) * 2",
+        "\(Int.max) + 1",
+        "(-\(Int.max) - 1) - 1",
+        "-(-\(Int.max) - 1)",
+        "(-\(Int.max) - 1) div -1",
+        "(-\(Int.max) - 1).abs()",
+        "@2026-01-01 + \(Int.max / 7 + 1) weeks"
+    ])
+    func integerOverflowFails(expression: String) throws {
+        #expect(throws: FHIRPathEvaluationError.self) { try evaluate(expression) }
+    }
+
     @Test
     func decimalArithmetic() throws {
         #expect(try evaluate("1.5 + 2.5") == [.decimal(4)])
@@ -176,6 +190,44 @@ struct FHIRPathEvaluatorTests {
         #expect(try evaluate("@T10:30 < @T11:00") == [.boolean(true)])
     }
 
+    /// FHIRPath takes the seconds and their fraction as one value: a fraction of zeros only reads as the whole second, and
+    /// other fractions stay unsupported. Only a fraction of the seconds is dropped: a point elsewhere leaves the text
+    /// unreadable, and so do an offset beyond 14 hours, however many digits its hours have, a clock with an extra digit, and text after the
+    /// value.
+    @Test
+    func aFractionOfZerosIsTheWholeSecond() throws {
+        let time = try #require(FHIRPathValue.parseTemporal("12:00:00.000"))
+        #expect(time == FHIRPathValue.parseTemporal("12:00:00"))
+        guard case .time = time else {
+            Issue.record("A time of day reads as a time")
+            return
+        }
+        let dateTime = try #require(FHIRPathValue.parseTemporal("2026-08-29T18:00:00.0+02:00"))
+        #expect(dateTime == FHIRPathValue.parseTemporal("2026-08-29T18:00:00+02:00"))
+        guard case .dateTime(let components) = dateTime else {
+            Issue.record("A date with a time reads as a dateTime")
+            return
+        }
+        #expect(components.timeZone?.secondsFromGMT() == 2 * 3_600)
+        #expect(FHIRPathValue.parseTemporal("12:00:00.001") == nil)
+        #expect(FHIRPathValue.parseTemporal("12:00:00.100") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026.0") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T12:30.0Z") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T00:00:00.000+9223372036854775807:00") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T00:00:00+00:9223372036854775807") == nil)
+        #expect(FHIRPathValue.parseTemporal("12:00:00.000pm") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T12:00:00.0Zjunk") == nil)
+        #expect(FHIRPathValue.parseTemporal("0012-01-01T00:00:00.000+9223372036854775807:00") == nil)
+        #expect(FHIRPathValue.parseTemporal("012:00:00.000") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T012:00:00.000Z") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T12:00:00.000+001:00") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-1-01T12:00:00.000Z") == nil)
+        #expect(FHIRPathValue.parseTemporal("12.0:00:00") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01.000T12:00:00Z") == nil)
+        #expect(try evaluate("@T12:00:00.000 = @T12:00:00") == [.boolean(true)])
+        #expect(try evaluate("@2026-08-29T18:00:00.000+02:00 = @2026-08-29T16:00:00Z") == [.boolean(true)])
+    }
+
     @Test
     func offsetDateTimeComparisons() throws {
         // The offsets invert the component ordering: 00:30+02:00 is 22:30Z on the previous day.
@@ -200,6 +252,7 @@ struct FHIRPathEvaluatorTests {
     func dateArithmetic() throws {
         #expect(try evaluate("@2020-01-31 + 1 month") == [.date(DateComponents(year: 2020, month: 2, day: 29))])
         #expect(try evaluate("@2026-08-14 - 18 years") == [.date(DateComponents(year: 2008, month: 8, day: 14))])
+        #expect(try evaluate("@2026-01-01 + 10001 years") == [.date(DateComponents(year: 12027, month: 1, day: 1))])
         let timeZone = try #require(TimeZone(secondsFromGMT: -7 * 3600))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -282,6 +335,30 @@ struct FHIRPathEvaluatorTests {
         #expect(try evaluate("item.where(linkId = 'name').answer.value", context: context) == [.string("Grove")])
         #expect(try evaluate("QuestionnaireResponse.item.count()", context: context) == [.integer(4)])
         #expect(try evaluate("status = 'in-progress'", context: context) == [.boolean(true)])
+    }
+
+    /// A primitive element with extensions and no value is an element when the context reads them: it exists, and it is no
+    /// boolean. Otherwise navigation reads values only, and `null` in a list of primitives stays an element.
+    @Test
+    func navigatesPrimitivesWithoutValue() throws {
+        let json = """
+        {
+            "required": true,
+            "_readOnly": {"extension": [{"url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason", "valueCode": "unknown"}]},
+            "code": ["a", null, "c"],
+            "_code": [null, {"extension": [{"url": "http://example.org/note", "valueString": "b"}]}, null]
+        }
+        """
+        let node = try FHIRPathNode(jsonData: Data(json.utf8))
+        var context = FHIRPathEvaluationContext(focus: [.object(node)], clock: Self.clock)
+        #expect(try evaluate("readOnly.exists()", context: context) == [.boolean(false)])
+        #expect(try evaluate("code.count()", context: context) == [.integer(3)])
+        context.readsPrimitivesWithoutValue = true
+        #expect(try evaluate("required", context: context) == [.boolean(true)])
+        #expect(try evaluate("readOnly.exists()", context: context) == [.boolean(true)])
+        #expect(try evaluate("readOnly.extension.count()", context: context) == [.integer(1)])
+        #expect(try evaluate("code.count()", context: context) == [.integer(3)])
+        #expect(try evaluate("missing.exists()", context: context) == [.boolean(false)])
     }
 
     @Test

@@ -15,6 +15,8 @@ import ModelsR4
 extension QuestionnaireResponses.Response {
     struct FHIRConversionContext { // maybe also use this for the CustomResponseValue conversion?
         let task: GroveQuestionnaire.Questionnaire.Task
+        /// The questionnaire, whose follow-up tasks were read once.
+        let questionnaire: GroveQuestionnaire.Questionnaire
         /// Whether the response is rendered in the questionnaire's base language, the only one in which items carry
         /// their question text and codings their display.
         let inBaseLanguage: Bool
@@ -26,7 +28,8 @@ extension QuestionnaireResponses.Response {
         // QUESTION do we need to place responses to tasks contained in a FHIR group in an empty QuestionnaireResponseItem?
         // (RKoF currently doesn't)
         let task = context.task
-        if !nestedResponses.isEmpty, task.kind.followUpTasks.isEmpty {
+        let followUps = context.questionnaire.followUpTasks(of: task)
+        if !nestedResponses.isEmpty, followUps.isEmpty {
             throw FHIRResponseConversionError("Unexpectedly found nested responses in task without nested tasks")
         }
         var responseItem = QuestionnaireResponseItem(
@@ -53,6 +56,8 @@ extension QuestionnaireResponses.Response {
         default:
             break
         }
+        // The index of a choice's options and the answer of each selected option, kept for the follow-up answers.
+        var choice: (tokens: ChoiceOptionTokens, answerIndices: [Int: Int])?
         switch self.value {
         case .none:
             guard nestedResponses.isEmpty else {
@@ -75,8 +80,8 @@ extension QuestionnaireResponses.Response {
             responseItem.answer = [
                 .init(value: .boolean(response.asPrimitive()))
             ]
-        case .date(let response):
-            let value = try dateAnswerValue(response, for: task)
+        case let .date(response, secondFraction):
+            let value = try dateAnswerValue(response, secondFraction: secondFraction, for: task)
             responseItem.answer = [.init(value: value)]
         case .number(let response):
             guard case .numeric(let config) = task.kind.variant else {
@@ -91,9 +96,9 @@ extension QuestionnaireResponses.Response {
                 }
                 value = .integer(FHIRPrimitive(FHIRInteger(integer)))
             case .quantity:
-                value = .quantity(Quantity(config.recordedUnit(ofAnswerIn: nil), value: response.shortestFHIRDecimal))
+                value = .quantity(Quantity(config.recordedUnit(ofAnswerIn: nil), value: try response.shortestFHIRDecimal(of: "answer", onTaskWithId: task.id)))
             case .decimal:
-                value = .decimal(response.shortestFHIRDecimal)
+                value = .decimal(try response.shortestFHIRDecimal(of: "answer", onTaskWithId: task.id))
             }
             responseItem.answer = [.init(value: value)]
         case let .quantity(response, unitCode):
@@ -102,21 +107,27 @@ extension QuestionnaireResponses.Response {
             }
             // The participant chose the unit (questionnaire-unitOption).
             responseItem.answer = [
-                .init(value: .quantity(Quantity(config.recordedUnit(ofAnswerIn: unitCode), value: response.shortestFHIRDecimal)))
+                .init(value: .quantity(Quantity(
+                    config.recordedUnit(ofAnswerIn: unitCode),
+                    value: try response.shortestFHIRDecimal(of: "answer", onTaskWithId: task.id)
+                )))
             ]
         case .choice(let response):
             guard case .choice(let config) = task.kind.variant else {
                 throw FHIRResponseConversionError("Invalid Input")
             }
-            let selected = try response.selectedOptions.map { optionId in
-                guard let option = try ChoiceOptionResolver.token(optionId, in: config.options) else {
+            let tokens = ChoiceOptionTokens(config.options)
+            let selected = try Set(response.selectedOptions.map { optionId in
+                guard let position = try ChoiceOptionResolver.position(of: optionId, in: tokens, options: config.options) else {
                     throw FHIRResponseConversionError("Unable to find option for '\(optionId)'")
                 }
-                return option
-            }
+                return position
+            })
             // Answers follow the order of the options, which is the document order enableWhen reads them in.
-            var answers = try config.options.filter { option in selected.contains { $0.id == option.id } }.map { option in
-                QuestionnaireResponseItemAnswer(value: try option.toFHIRAnswerValue(displayed: context.inBaseLanguage))
+            let positions = selected.sorted()
+            choice = (tokens, Dictionary(uniqueKeysWithValues: positions.enumerated().map { ($1, $0) }))
+            var answers = try positions.map { position in
+                QuestionnaireResponseItemAnswer(value: try config.options[position].toFHIRAnswerValue(displayed: context.inBaseLanguage))
             }
             if let otherText = response.freeTextOtherResponse {
                 answers.append(.init(value: .string(otherText.asFHIRStringPrimitive())))
@@ -146,27 +157,30 @@ extension QuestionnaireResponses.Response {
             return responseItem
         }
         switch task.kind.variant {
-        case .choice(let taskConfig):
+        case .choice:
+            // The answers follow the order of the selected options, so each option's answer is found by its position.
+            guard let (tokens, answerIndices) = choice, var answers = responseItem.answer else {
+                throw FHIRResponseConversionError("Unable to find answer for choice option")
+            }
             for (nestingId, responses) in nestedResponses {
                 switch nestingId {
                 case .choiceOption(let optionId):
-                    guard let option = taskConfig.options.first(where: { $0.id == optionId }) else {
+                    guard let position = tokens.position(ofId: optionId) else {
                         throw FHIRResponseConversionError("Unable to find choice option '\(optionId)'")
                     }
-                    guard self.value.choiceValue.selectedOptions.contains(option.id) else {
-                        throw FHIRResponseConversionError("Found a nested answer for a choice option that isn't selected ('\(option.id)')")
+                    guard let answerIdx = answerIndices[position] else {
+                        throw FHIRResponseConversionError("Found a nested answer for a choice option that isn't selected ('\(optionId)')")
                     }
-                    let coding = option.toFHIRCoding(displayed: context.inBaseLanguage)
-                    guard var answers = responseItem.answer,
-                          let answerIdx = answers.firstIndex(where: { $0.value == .coding(coding) }) else {
-                        throw FHIRResponseConversionError("Unable to find answer for choice option")
+                    // Only an answer that is a coding carries items beneath it.
+                    guard case .coding = answers[answerIdx].value else {
+                        throw FHIRResponseConversionError("Only an option with a coding holds follow-up answers ('\(optionId)')")
                     }
                     answers[answerIdx].item = try responses.toFHIR(
-                        using: .init(allTasks: task.kind.followUpTasks, inBaseLanguage: context.inBaseLanguage)
+                        using: .init(allTasks: followUps, questionnaire: context.questionnaire, inBaseLanguage: context.inBaseLanguage)
                     )
-                    responseItem.answer = answers
                 }
             }
+            responseItem.answer = answers
         default:
             // Question: how to best handle this?
             throw FHIRResponseConversionError("Invalid Input")
@@ -177,12 +191,13 @@ extension QuestionnaireResponses.Response {
     /// The FHIR answer value for a date answer, typed to match the item's date/time style.
     private func dateAnswerValue(
         _ response: DateComponents,
+        secondFraction: String,
         for task: GroveQuestionnaire.Questionnaire.Task
     ) throws -> QuestionnaireResponseItemAnswer.ValueX {
         guard case .dateTime(let config) = task.kind.variant else {
             throw FHIRResponseConversionError("Invalid Input")
         }
-        guard let value = config.style.fhirValue(of: response) else {
+        guard let value = try config.style.fhirValue(of: response, secondFraction: secondFraction) else {
             throw FHIRResponseConversionError("Date answer is missing a year")
         }
         return value.answerValue

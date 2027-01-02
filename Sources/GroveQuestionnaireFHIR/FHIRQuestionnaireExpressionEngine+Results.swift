@@ -30,8 +30,8 @@ extension FHIRQuestionnaireExpressionEngine {
             numberValue(from: first)
         case .freeText:
             stringValue(from: first)
-        case .dateTime:
-            dateValue(from: first)
+        case .dateTime(let config):
+            dateValue(from: first, as: config.style.temporalKind)
         case .choice(let config):
             try choiceValue(from: result, options: config.options)
         case .instructional, .fileAttachment, .custom:
@@ -74,28 +74,40 @@ extension FHIRQuestionnaireExpressionEngine {
         }
     }
 
-    private static func dateValue(from value: FHIRPathValue) -> QuestionnaireResponses.Response.Value? {
+    private static func dateValue(from value: FHIRPathValue, as kind: EnablementTemporal.Kind) -> QuestionnaireResponses.Response.Value? {
         switch value {
         case .date(let components), .dateTime(let components), .time(let components):
             return .date(components)
         case .string(let string):
-            switch FHIRPathValue.parseTemporal(string) {
-            case .date(let components), .dateTime(let components):
-                return .date(components)
-            default:
+            // A FHIR dateTime (with `T`), time (with `:`) or date, read as answers are, keeps its offset and the digits of
+            // its fraction; other text is no date. A time question takes the clock of a time or of a dateTime with one, and
+            // a date question takes no bare time. The value must then be one the question's answers can hold.
+            let type: GroveQuestionnaire.Questionnaire.Condition.TemporalType =
+                string.contains("T") ? .dateTime : string.contains(":") ? .time : .date
+            guard let temporal = GroveQuestionnaire.Questionnaire.Condition.Temporal(fhir: string, type: type),
+                  kind == .time ? temporal.components.hour != nil : type != .time else {
                 return nil
             }
+            let components = kind == .time
+                ? DateComponents(hour: temporal.components.hour, minute: temporal.components.minute, second: temporal.components.second)
+                : temporal.components
+            guard EnablementTemporal(components, fraction: temporal.secondFraction, kind: kind) != nil else {
+                return nil
+            }
+            return .date(components, secondFraction: temporal.secondFraction)
         default:
             return nil
         }
     }
 
-    /// Codings (or code strings) select the options they match.
+    /// Codings select the options they match, and a code string selects the option with that code, preferring one without
+    /// a system.
     private static func choiceValue(
         from result: [FHIRPathValue],
         options: [GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option]
     ) throws -> QuestionnaireResponses.Response.Value? {
         var selected: Set<String> = []
+        let codings = ChoiceOptionResolver.Codings(options)
         for value in result {
             switch value {
             case .object(let node):
@@ -106,11 +118,14 @@ extension FHIRQuestionnaireExpressionEngine {
                 if node.stringMember("system") != nil, system == nil {
                     throw FHIRPathEvaluationError.typeMismatch("Coding.system is not an absolute URI")
                 }
-                if let match = try ChoiceOptionResolver.coding(system: system, code: code, in: options) {
+                if let match = try codings.option(system: system, code: code) {
                     selected.insert(match.id)
                 }
             case .string(let string):
-                if let match = try ChoiceOptionResolver.token(string, in: options) {
+                // A string is a code, as a coding without a system states it, and not a stored option id: the id of an
+                // imported option writes its code percent-encoded, so `50%25` is the code of one option and the id of
+                // another.
+                if let match = try codings.option(expressionCode: string) {
                     selected.insert(match.id)
                 }
             default:

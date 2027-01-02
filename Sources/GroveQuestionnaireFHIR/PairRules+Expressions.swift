@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveQuestionnaire
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension PairRules {
@@ -192,7 +193,7 @@ extension PairContext {
             return
         }
         let linkID = element["linkId"] as? String
-        let hasAnswer = linkID.map { !(allAnswers[$0] ?? []).isEmpty } ?? true
+        let hasAnswer = linkID.map { !(allAnswers[ExactText($0)] ?? []).isEmpty } ?? true
         let isContainer = ["group", "display"].contains(element["type"] as? String ?? "")
         for constraint in PairRules.extensions(
             element,

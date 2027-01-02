@@ -38,14 +38,15 @@ public struct DynamicMultiChoiceQuestion: TypedQuestion {
     // `Answer?` is the TypedQuestion contract: nil means the participant has not answered,
     // which an empty selection does not.
     // swiftlint:disable:next identifier_name discouraged_optional_collection
-    public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Set<String>? {
+    public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Set<String>? {
         let selected = value.choiceValue.selectedOptions
         guard !selected.isEmpty else {
             return nil
         }
-        return Set(selected.map { optionId in
-            optionId.contains("|") ? String(optionId.split(separator: "|", maxSplits: 1).last ?? "") : optionId
-        })
+        let tokens = ChoiceOptionTokens(single.options)
+        let codes = Set(selected.compactMap { single.code(of: $0, in: tokens) })
+        // A selection of which no token names an option for certain is no answer, as for a single choice.
+        return codes.isEmpty ? nil : codes
     }
 
     /// Bounds the number of selections (`questionnaire-minOccurs`/`maxOccurs`).
@@ -74,7 +75,7 @@ public struct DynamicMultiChoiceQuestion: TypedQuestion {
     }
 
     public func _storeAnswer(_ answer: Set<String>) -> QuestionnaireResponses.Response.Value { // swiftlint:disable:this identifier_name
-        .choice(.init(selectedOptions: Set(answer.map(single.optionId(for:)))))
+        .choice(.init(selectedOptions: Set(single.optionIds(for: Array(answer)))))
     }
 
     func makeConfig() -> Questionnaire.Task.Kind.ChoiceConfig {
@@ -92,6 +93,6 @@ public struct DynamicMultiChoiceQuestion: TypedQuestion {
 
     /// A condition that holds while the option with the given code is selected.
     public func selected(_ code: String) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: id, operator: .equal, value: .SCMCOption(id: single.optionId(for: code)))
+        single.selected(code)
     }
 }

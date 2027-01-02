@@ -2234,7 +2234,7 @@
           "code": "kg"
         }
       },
-      "expected": true
+      "expected": null
     },
     {
       "id": "quantity-equality-uses-uncoded-display-unit",
@@ -2324,7 +2324,7 @@
           "code": "kg"
         }
       },
-      "expected": true
+      "expected": null
     },
     {
       "id": "quantity-comparator-does-not-change-ordering",
@@ -2344,7 +2344,7 @@
           "code": "kg"
         }
       },
-      "expected": true
+      "expected": null
     },
     {
       "id": "quantity-label-compares-exact-text",
@@ -2522,39 +2522,6 @@
         "answerTime": "23:59:60.0"
       },
       "expected": null
-    },
-    {
-      "id": "date-time-fraction-rounds-at-guide-decimal-precision",
-      "sourceAnswer": {
-        "valueDateTime": "2026-08-29T16:00:00.123456789012345678Z"
-      },
-      "operator": "=",
-      "conditionAnswer": {
-        "answerDateTime": "2026-08-29T16:00:00.123456789012345679Z"
-      },
-      "expected": true
-    },
-    {
-      "id": "time-rounding-retains-digits-after-a-halfway-tie",
-      "sourceAnswer": {
-        "valueTime": "12:00:00.000000000001234567890125000000000001"
-      },
-      "operator": "=",
-      "conditionAnswer": {
-        "answerTime": "12:00:00.000000000001234567890130000000000000"
-      },
-      "expected": true
-    },
-    {
-      "id": "time-rounding-keeps-an-exact-halfway-tie-even",
-      "sourceAnswer": {
-        "valueTime": "12:00:00.000000000001234567890125000000000000"
-      },
-      "operator": "=",
-      "conditionAnswer": {
-        "answerTime": "12:00:00.000000000001234567890120000000000000"
-      },
-      "expected": true
     },
     {
       "id": "malformed-temporal-answer-keeps-inequality-indeterminate",

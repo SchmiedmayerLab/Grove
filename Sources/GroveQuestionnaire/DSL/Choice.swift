@@ -21,7 +21,9 @@ public struct Choice: Hashable, Sendable {
     /// Creates a coded answer option.
     /// - parameter code: The option's code (its stable wire identity).
     /// - parameter title: The user-displayed label.
-    /// - parameter system: The code's system; defaults to the questionnaire-local system.
+    /// - parameter system: The code's system; defaults to the question's system. Without either, the option is a coding
+    ///     without a system, whose id is the code as ``Questionnaire/Task/Kind-swift.struct/ChoiceConfig/Option/token(_:)``
+    ///     writes it.
     public init(_ code: String, _ title: String, system: URL? = nil) {
         self.code = code
         self.title = title
@@ -43,12 +45,14 @@ public struct Choice: Hashable, Sendable {
         return copy
     }
 
+    /// The option, with the id an imported coding with the same system and code has.
     func option(defaultSystem: URL?) -> Questionnaire.Task.Kind.ChoiceConfig.Option {
         let system = system ?? defaultSystem
+        let token = Questionnaire.Task.Kind.ChoiceConfig.Option.token(code)
         return .init(
-            id: system.map { "\($0.absoluteString)|\(code)" } ?? code,
+            id: system.map { "\($0.absoluteString)|\(token)" } ?? token,
             title: .init(title),
-            fhirCoding: system.map { .init(system: $0, code: code) },
+            fhirCoding: .init(system: system, code: code),
             weight: weight,
             isExclusive: isExclusive
         )

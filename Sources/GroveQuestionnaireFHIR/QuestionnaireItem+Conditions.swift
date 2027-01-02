@@ -70,21 +70,41 @@ extension ModelsR4.QuestionnaireItem {
             return .string(string.asFHIRStringPrimitive())
         case let .quantity(quantity, system, code, text):
             return .quantity(context.conditionQuantity(quantity, system: system, code: code, unit: text, forTaskWithId: taskId))
-        case .date(let components):
-            return try enableWhenAnswer(forDate: components, isDateTime: context.recordsDateTime(inTaskWithId: taskId))
+        case .temporal(let value):
+            return try enableWhenAnswer(for: value, isDateTime: context.recordsDateTime(inTaskWithId: taskId))
         case .SCMCOption(let optionId):
-            return enableWhenAnswer(forOption: optionId)
+            return try enableWhenAnswer(forOption: optionId, ofTaskWithId: taskId, using: context)
+        case let .coding(system, code):
+            // The system is written as stated; one that is no URI, or that a URI would write otherwise, names no other system.
+            let uri = try system.map { system in
+                guard let url = URL(string: system), url.absoluteString.utf8.elementsEqual(system.utf8) else {
+                    throw ExportError("A condition on the answer of '\(taskId)' names the coding system '\(system)', which is not a URI as written")
+                }
+                return FHIRPrimitive(FHIRURI(url))
+            }
+            return .coding(Coding(code: code.asFHIRStringPrimitive(), system: uri))
         }
     }
 
-    /// `isDateTime` states whether the question's answers are FHIR `dateTime`s: a condition on them is one too, also
-    /// when it names only a date.
+    /// A value without a type takes that of the question's answers. `isDateTime` states whether those are FHIR
+    /// `dateTime`s: a condition on them is one too, also when it names only a date.
     private static func enableWhenAnswer(
-        forDate components: DateComponents,
+        for value: GroveQuestionnaire.Questionnaire.Condition.Temporal,
         isDateTime: Bool
     ) throws -> QuestionnaireItemEnableWhen.AnswerX {
-        let time = FHIRTime(timeOf: components)
-        guard let year = components.year else {
+        let components = value.components
+        let isDateTime = value.type.map { $0 == .dateTime } ?? isDateTime
+        // A condition the form reads as no value, such as a day the calendar does not have or a time without an hour, is
+        // not written.
+        let kind: EnablementTemporal.Kind = components.year == nil || value.type == .time
+            ? .time
+            : isDateTime || components.hour != nil ? .dateTime : .date
+        guard kind != .time || components.hour != nil,
+              EnablementTemporal(components, fraction: value.secondFraction, kind: kind) != nil else {
+            throw ExportError("The date or time of an enableWhen condition is no value FHIR can write")
+        }
+        let time = try FHIRTime(timeOf: components, secondFraction: value.secondFraction)
+        guard let year = components.year, value.type != .time else {
             return .time(FHIRPrimitive(time))
         }
         let date = FHIRDate(
@@ -96,21 +116,33 @@ extension ModelsR4.QuestionnaireItem {
             return isDateTime ? .dateTime(FHIRPrimitive(DateTime(date: date))) : .date(FHIRPrimitive(date))
         }
         // R4 gives a dateTime with a time an offset; without one, the instant the condition names is open.
-        guard let timeZone = components.timeZone else {
+        guard components.timeZone != nil else {
             throw ExportError("A dateTime enableWhen condition with a time of day needs a time zone")
         }
-        return .dateTime(FHIRPrimitive(DateTime(date: date, time: time, timezone: timeZone)))
+        return .dateTime(FHIRPrimitive(DateTime(date: date, time: time, timezone: components.fixedOffsetZone)))
     }
 
-    /// Option tokens are `system|code` (or a bare code).
-    private static func enableWhenAnswer(forOption optionId: String) -> QuestionnaireItemEnableWhen.AnswerX {
-        guard let separator = optionId.firstIndex(of: "|") else {
-            return .coding(Coding(code: optionId.asFHIRStringPrimitive()))
+    /// The value of the option, as the exported response states it when the option is selected.
+    private static func enableWhenAnswer(
+        forOption optionId: String,
+        ofTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID,
+        using context: FHIRExportContext
+    ) throws -> QuestionnaireItemEnableWhen.AnswerX {
+        guard let option = context.option(optionId, ofTaskWithId: taskId) else {
+            throw ExportError("The condition on question '\(taskId)' names option '\(optionId)', which the question does not offer")
         }
-        return .coding(Coding(
-            code: String(optionId[optionId.index(after: separator)...]).asFHIRStringPrimitive(),
-            system: FHIRPrimitive(FHIRURI(stringLiteral: String(optionId[..<separator])))
-        ))
+        switch try option.toFHIRAnswerValue(displayed: false) {
+        case .string(let string): return .string(string)
+        case .integer(let integer): return .integer(integer)
+        case .date(let date): return .date(date)
+        case .time(let time): return .time(time)
+        case .coding(var coding):
+            // The weight belongs to the answer, not to the condition.
+            coding.extension = nil
+            return .coding(coding)
+        default:
+            throw ExportError("Option '\(optionId)' of question '\(taskId)' has no value a condition states")
+        }
     }
 
     /// Writes a condition as `enableWhen` comparisons, or as an SDC `enableWhenExpression`
@@ -120,17 +152,17 @@ extension ModelsR4.QuestionnaireItem {
         using context: FHIRExportContext,
         extensions: inout [Extension]
     ) throws {
-        var condition = condition.simplified()
-        // Single-element conjunctions/disjunctions carry no combinator semantics.
-        while true {
-            if case .all(let set) = condition, set.count == 1, let inner = set.first {
-                condition = inner
-            } else if case .any(let set) = condition, set.count == 1, let inner = set.first {
-                condition = inner
-            } else {
-                break
-            }
+        let owner = linkId.value?.string ?? ""
+        try ExportError.naming(owner, as: "The condition of") {
+            try applySimplifiedCondition(condition.simplified(), using: context, extensions: &extensions)
         }
+    }
+
+    private mutating func applySimplifiedCondition(
+        _ condition: GroveQuestionnaire.Questionnaire.Condition,
+        using context: FHIRExportContext,
+        extensions: inout [Extension]
+    ) throws {
         switch condition {
         case true:
             return

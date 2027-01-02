@@ -31,6 +31,11 @@ public struct DynamicChoiceQuestion: TypedQuestion {
     var orientation = Questionnaire.Task.Kind.ChoiceConfig.Orientation.vertical
     var followUps: [Questionnaire.Task] = []
 
+    /// The options of the declared choices.
+    var options: [Questionnaire.Task.Kind.ChoiceConfig.Option] {
+        choices.map { $0.option(defaultSystem: system) }
+    }
+
     /// Creates a single-select choice question.
     /// - parameter id: The question's linkId.
     /// - parameter title: The question text.
@@ -43,10 +48,18 @@ public struct DynamicChoiceQuestion: TypedQuestion {
         self.choices = choices
     }
 
-    public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> String? { // swiftlint:disable:this identifier_name
-        value.choiceValue.selectedOptions.first.map { optionId in
-            optionId.contains("|") ? String(optionId.split(separator: "|", maxSplits: 1).last ?? "") : optionId
+    public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> String? { // swiftlint:disable:this identifier_name
+        let tokens = ChoiceOptionTokens(options)
+        return value.choiceValue.selectedOptions.first.flatMap { code(of: $0, in: tokens) }
+    }
+
+    /// The code of the declared choice that `token` selects, as the form resolves it with `tokens`, those of ``options``:
+    /// by its option's id, else by a code no other choice has; `nil` for a token that selects none, or several.
+    func code(of token: String, in tokens: ChoiceOptionTokens) -> String? {
+        guard case .option(let position) = tokens.match(token) else {
+            return nil
         }
+        return choices[position].code
     }
 
     /// Adds a free-text "Other" option (FHIR item type `open-choice`).
@@ -89,21 +102,43 @@ public struct DynamicChoiceQuestion: TypedQuestion {
     }
 
     public func _storeAnswer(_ answer: String) -> QuestionnaireResponses.Response.Value { // swiftlint:disable:this identifier_name
-        .choice(.init(selectedOptions: [optionId(for: answer)]))
+        .choice(.init(selectedOptions: Set(optionIds(for: [answer]))))
     }
 
-    /// The stored option id for an answer code: options are identified by their
-    /// `system|code` token, so a bare code is resolved against the declared choices.
-    func optionId(for code: String) -> Questionnaire.Task.Kind.ChoiceConfig.Option.ID {
-        guard !code.contains("|") else {
-            return code
+    /// The stored option ids for answers, each a code: the id of the first declared choice with exactly that code, when
+    /// every choice with it is the same coding, listed again. A code of different codings, such as in two systems, or of
+    /// none is kept as it is, so the form reads it as a token that names no option for certain, leaves the enablement of a
+    /// condition on it unknown, and the export refuses it; if an option has it as its id, also in another Unicode
+    /// normalization, it is kept behind as many NUL characters as it takes to be neither an option's id nor a declared code,
+    /// so that it selects no other answer and names no option in other characters. The codes are indexed once.
+    func optionIds(for codes: [String]) -> [Questionnaire.Task.Kind.ChoiceConfig.Option.ID] {
+        let options = options
+        var positions: [ExactText: [Int]] = [:]
+        for (position, choice) in choices.enumerated() {
+            positions[ExactText(choice.code), default: []].append(position)
         }
-        return choices.first { $0.code == code }?.option(defaultSystem: system).id ?? code
+        // Canonical, as the questionnaire's check finds the option a condition names.
+        let ids = Set(options.map(\.id))
+        return codes.map { code in
+            if let matching = positions[ExactText(code)], let first = matching.first,
+               matching.allSatisfy({ options[$0].fhirCoding == options[first].fhirCoding }) {
+                return options[first].id
+            }
+            guard ids.contains(code) else {
+                return code
+            }
+            // Each NUL makes the token longer than the one before, so the ids and codes it could meet run out.
+            var token = "\u{0}\(code)"
+            while ids.contains(token) || positions[ExactText(token)] != nil {
+                token = "\u{0}\(token)"
+            }
+            return token
+        }
     }
 
     func makeConfig() -> Questionnaire.Task.Kind.ChoiceConfig {
         .init(
-            options: choices.map { $0.option(defaultSystem: system) },
+            options: options,
             hasFreeTextOtherOption: hasOtherOption,
             freeTextOtherOptionLabel: otherOptionLabel.map { .init($0) },
             allowsMultipleSelection: allowsMultipleSelection,
@@ -121,6 +156,6 @@ public struct DynamicChoiceQuestion: TypedQuestion {
 
     /// A condition that holds while the option with the given code is selected.
     public func selected(_ code: String) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: id, operator: .equal, value: .SCMCOption(id: optionId(for: code)))
+        .responseValueComparison(taskId: id, operator: .equal, value: .SCMCOption(id: optionIds(for: [code])[0]))
     }
 }

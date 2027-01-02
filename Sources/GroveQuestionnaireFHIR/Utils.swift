@@ -28,8 +28,13 @@ extension Double {
     ///
     /// `asFHIRDecimalPrimitive()` expands the binary value, so a typed `36.52` would be exported as
     /// `36.52000000000000512` and no longer equal an `answerDecimal` of `36.52`.
-    var shortestFHIRDecimal: FHIRPrimitive<FHIRDecimal> {
-        FHIRPrimitive(FHIRDecimal(Decimal(shortestDigitsOf: self) ?? Decimal(self)))
+    ///
+    /// Throws for a value FHIR cannot write: one that is not finite or lies outside the range of `Decimal`.
+    func shortestFHIRDecimal(of name: String, onTaskWithId taskId: String) throws -> FHIRPrimitive<FHIRDecimal> {
+        guard let decimal = Decimal(shortestDigitsOf: self) else {
+            throw ExportError("The \(name) \(self) of '\(taskId)' is not a decimal FHIR can write")
+        }
+        return FHIRPrimitive(FHIRDecimal(decimal))
     }
 }
 
@@ -50,29 +55,16 @@ extension Quantity {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRTime {
-    /// The whole seconds of the time.
-    var wholeSeconds: Int {
-        var seconds = second
-        var whole = Decimal()
-        NSDecimalRound(&whole, &seconds, 0, .down)
-        return NSDecimalNumber(decimal: whole).intValue
-    }
-
-    /// The fraction of a second in nanoseconds, finer digits dropped; `nil` for a whole second.
-    var nanoseconds: Int? {
-        var fraction = (second - Decimal(wholeSeconds)) * 1_000_000_000
-        var nanoseconds = Decimal()
-        NSDecimalRound(&nanoseconds, &fraction, 0, .down)
-        let value = NSDecimalNumber(decimal: nanoseconds).intValue
-        return value == 0 ? nil : value
-    }
-
-    /// The time of day of `components`, with its fraction of a second.
-    init(timeOf components: DateComponents) {
-        self = FHIRTime(
-            hour: UInt8(clamping: components.hour ?? 0),
-            minute: UInt8(clamping: components.minute ?? 0),
-            second: Decimal(components.second ?? 0) + Decimal(components.nanosecond ?? 0) / 1_000_000_000
-        ).withASCIISeconds()
+    /// The time of day of `components`, with the digits after the second's decimal point as written, or else those of
+    /// the nanosecond.
+    init(timeOf components: DateComponents, secondFraction: String = "") throws {
+        let clock = [components.hour, components.minute, components.second]
+            .map { String(repeating: "0", count: max(0, 2 - String($0 ?? 0).count)) + String($0 ?? 0) }
+            .joined(separator: ":")
+        let fraction = components.fractionDigits(writtenAs: secondFraction, as: .time)
+        guard EnablementTemporal(components, fraction: fraction, kind: .time) != nil else {
+            throw FHIRResponseConversionError("The fraction '\(fraction)' of the second \(clock) cannot be written")
+        }
+        try self.init(fraction.isEmpty ? clock : "\(clock).\(fraction)")
     }
 }

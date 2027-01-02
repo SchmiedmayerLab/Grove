@@ -227,6 +227,9 @@ extension FHIRPathFunctionCall {
         case "abs":
             switch try input.singleton {
             case .integer(let value):
+                guard value != .min else {
+                    throw FHIRPathEvaluationError.overflow("abs()")
+                }
                 return [.integer(Swift.abs(value))]
             case .decimal(let value):
                 return [.decimal(Swift.abs(value))]

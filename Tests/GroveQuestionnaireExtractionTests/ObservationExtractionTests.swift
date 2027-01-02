@@ -170,6 +170,26 @@ struct ObservationExtractionTests {
         #expect(codes == ["29463-7", "85354-9"])
     }
 
+    @Test("Hidden questions and groups extract as shown ones do")
+    func hiddenItemsExtract() throws {
+        var questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
+        let hidden = Extension(
+            url: "http://hl7.org/fhir/StructureDefinition/questionnaire-hidden",
+            value: .boolean(FHIRPrimitive(FHIRBool(true)))
+        )
+        questionnaire.item = questionnaire.item?.map { item in
+            var item = item
+            item.extension = (item.extension ?? []) + [hidden]
+            return item
+        }
+        let record = try QuestionnaireExchangeProjection.exchangeRecord(
+            questionnaire: questionnaire,
+            response: try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self),
+            context: try Self.context()
+        )
+        #expect(try record.observations == Self.projected().observations)
+    }
+
     @Test("The weight takes the moment of answering and the answered unit")
     func weightCarriesAuthoredAndUnit() throws {
         let (_, observations) = try Self.projected()

@@ -245,7 +245,8 @@ extension Questionnaire.Task.Kind.Variant: Hashable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire.Task.Kind {
-    /// The task's follow-up tasks.
+    /// The task's follow-up tasks, as its config gives them now; only the questionnaire's check reads them, and everything
+    /// else uses ``Questionnaire/followUpTasks(of:)``.
     package var followUpTasks: [Questionnaire.Task] {
         switch variant {
         case .choice(let config):

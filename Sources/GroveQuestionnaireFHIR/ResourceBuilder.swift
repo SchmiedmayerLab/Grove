@@ -56,7 +56,7 @@ public struct ResourceBuilder: Sendable {
         authored: Date,
         authoredTimeZone: TimeZone
     ) throws -> ModelsR4.QuestionnaireResponse {
-        var response = try ModelsR4.QuestionnaireResponse(
+        try ModelsR4.QuestionnaireResponse(
             source,
             subject: subject,
             author: author,
@@ -66,12 +66,9 @@ public struct ResourceBuilder: Sendable {
             repositoryID: repositoryID,
             renderedIn: locale,
             authored: authored,
-            authoredTimeZone: authoredTimeZone
+            authoredTimeZone: authoredTimeZone,
+            writerContext: writerContext
         )
-        if let writerContext {
-            response.apply(writerContext: writerContext)
-        }
-        return response
     }
 
     /// Creates an exact Questionnaire/QuestionnaireResponse pair and validates them against each other.
@@ -111,18 +108,20 @@ public struct ResourceBuilder: Sendable {
             from: source.questionnaire,
             repositoryID: questionnaireRepositoryID
         )
-        let response = try response(
-            from: source,
+        // The response's completion check evaluates this questionnaire, the one the pair holds.
+        let response = try ModelsR4.QuestionnaireResponse(
+            source,
             subject: subject,
             author: author,
             source: responseSource,
-            writerContext: writerContext,
             status: status,
             identifier: identifier,
             repositoryID: responseRepositoryID,
             renderedIn: locale,
             authored: authored,
-            authoredTimeZone: authoredTimeZone
+            authoredTimeZone: authoredTimeZone,
+            writerContext: writerContext,
+            exportedQuestionnaire: questionnaire
         )
         let evaluator = try PairExpressionEvaluator.fhirPath(questionnaire: questionnaire, response: response)
         return try ResourcePair(

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveQuestionnaire
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension PairRules {
@@ -137,11 +138,11 @@ extension PairRules {
 
     static func collectDefinitionIDs(
         _ definitions: [FHIRJSONObject],
-        into identifiers: inout Set<String>
+        into identifiers: inout Set<ExactText>
     ) {
         for definition in definitions {
             if let linkID = definition["linkId"] as? String {
-                identifiers.insert(linkID)
+                identifiers.insert(ExactText(linkID))
             }
             collectDefinitionIDs(
                 definition["item"] as? [FHIRJSONObject] ?? [],

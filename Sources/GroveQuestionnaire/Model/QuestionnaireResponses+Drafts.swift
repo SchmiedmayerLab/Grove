@@ -39,19 +39,36 @@ extension QuestionnaireResponses {
         case questionnaireMismatch
         /// The draft contains a response that cannot be serialized.
         case unsupportedResponseValue(taskId: String)
+        /// The draft nests responses deeper than ``Questionnaire/maximumItemNesting`` levels.
+        case nestedTooDeeply
+        /// The draft holds follow-up responses to one option under its id and under its code, and both answer the same
+        /// question.
+        case conflictingFollowUpResponses(optionId: String)
+        /// The draft names a task with characters that are canonically equivalent to its id but not the same, which the
+        /// responses could not hold apart from it.
+        case differentlyWrittenTaskId(String)
+        /// The draft holds two selected tokens, or follow-up responses under two keys, that are canonically equivalent but
+        /// not the same once each is read as the option it names, which the responses could not hold apart.
+        case differentlyWrittenOptionKey(String)
     }
 
     /// Restores previously collected responses from a draft.
     ///
     /// - Throws: ``DraftError/questionnaireMismatch`` when the draft was taken from a
-    ///     different questionnaire or version.
+    ///     different questionnaire or version, also one written in other characters, ``DraftError/nestedTooDeeply`` when its responses nest deeper than
+    ///     any questionnaire can, and ``DraftError/conflictingFollowUpResponses(optionId:)`` when it holds follow-up
+    ///     answers to the same question under an option's id and under its code,
+    ///     ``DraftError/differentlyWrittenTaskId(_:)`` when it names a task in other characters than its id, and
+    ///     ``DraftError/differentlyWrittenOptionKey(_:)`` when two selected tokens of a choice, or two keys of follow-up
+    ///     responses, differ only in their Unicode normalization once read as options.
     public convenience init(questionnaire: Questionnaire, resuming draft: Draft) throws {
-        guard draft.questionnaireId == questionnaire.id,
-              draft.questionnaireVersion == questionnaire.metadata.version else {
+        // The id and the version as written: in other characters they name another questionnaire.
+        guard FHIRComparison.isSameText(draft.questionnaireId, questionnaire.id),
+              FHIRComparison.isSameText(draft.questionnaireVersion, questionnaire.metadata.version) else {
             throw DraftError.questionnaireMismatch
         }
         self.init(id: draft.responsesId, questionnaire: questionnaire)
-        self.responses = try draft.responses.restored()
+        self.responses = try draft.responses.restored(level: 1, tasks: questionnaire.sections.flatMap(\.tasks), of: questionnaire)
     }
 
     /// Takes a serializable snapshot of the current responses.
@@ -80,10 +97,21 @@ extension QuestionnaireResponses {
             }
         }
 
-        func restored() throws -> Responses {
+        /// The responses of `tasks` at `level`, the top level being the first.
+        func restored(level: Int, tasks: [Questionnaire.Task], of questionnaire: Questionnaire) throws -> Responses {
+            guard entries.isEmpty || level <= Questionnaire.maximumItemNesting else {
+                throw DraftError.nestedTooDeeply
+            }
+            let tasks = Dictionary(tasks.map { ($0.id, $0) }) { first, _ in first }
             var responses = Responses()
             for (taskId, encoded) in entries {
-                if let response = try encoded.restored() {
+                let task = tasks[taskId]
+                // The responses are keyed by canonically equivalent ids, so a key written otherwise than its task's id is
+                // refused, since it would name the task for some readers and not for others.
+                if let task, !task.id.utf8.elementsEqual(taskId.utf8) {
+                    throw DraftError.differentlyWrittenTaskId(taskId)
+                }
+                if let response = try encoded.restored(level: level, task: task, of: questionnaire) {
                     responses[taskId] = response
                 }
             }
@@ -95,7 +123,7 @@ extension QuestionnaireResponses {
         enum EncodedValue: Codable, Hashable, Sendable {
             case string(String)
             case bool(Bool)
-            case date(DateComponents)
+            case date(DateComponents, secondFraction: String)
             case number(Double)
             case quantity(Double, unitCode: String)
             case choice(selectedOptions: [String], freeTextOtherResponse: String?)
@@ -115,8 +143,8 @@ extension QuestionnaireResponses {
                 value = .string(string)
             case .bool(let bool):
                 value = .bool(bool)
-            case .date(let components):
-                value = .date(components)
+            case let .date(components, secondFraction):
+                value = .date(components, secondFraction: secondFraction)
             case .number(let number):
                 value = .number(number)
             case let .quantity(number, unitCode):
@@ -141,22 +169,58 @@ extension QuestionnaireResponses {
             }
         }
 
-        func restored() throws -> Response? {
+        /// The selected tokens, each as the id of the option it names. The selection holds tokens by canonical equivalence, so
+        /// two that read as tokens in other characters, which it would hold as one, are refused.
+        private static func restoredSelection(_ tokens: [String], id: (String) -> String) throws -> Set<String> {
+            var selected: [String: ExactText] = [:]
+            for token in tokens {
+                let optionId = id(token)
+                if let earlier = selected[optionId] {
+                    guard earlier == ExactText(optionId) else {
+                        throw DraftError.differentlyWrittenOptionKey(optionId)
+                    }
+                } else {
+                    selected[optionId] = ExactText(optionId)
+                }
+            }
+            return Set(selected.keys)
+        }
+
+        /// The response of `task` at `level`, the top level being the first.
+        ///
+        /// A selected token that names exactly one option, such as its code, and a container keyed by one, are restored as
+        /// that option's id, so everything that reads the selection by id finds it; containers under the option's id and
+        /// under its code are combined. The nested responses are restored
+        /// first, so a draft nested too deeply is refused also when a value in it cannot be restored.
+        func restored(level: Int, task: Questionnaire.Task?, of questionnaire: Questionnaire) throws -> Response? {
+            let tokens: ChoiceOptionTokens?
+            let options: [Questionnaire.Task.Kind.ChoiceConfig.Option]
+            if case .choice(let config) = task?.kind.variant {
+                tokens = ChoiceOptionTokens(config.options)
+                options = config.options
+            } else {
+                tokens = nil
+                options = []
+            }
+            func id(of token: String) -> String {
+                if case .option(let position) = tokens?.match(token) { options[position].id } else { token }
+            }
+            let nested = try restoredNestedResponses(level: level, task: task, of: questionnaire, id: id(of:))
             let restoredValue: Response.Value
             switch value {
             case .string(let string):
                 restoredValue = .string(string)
             case .bool(let bool):
                 restoredValue = .bool(bool)
-            case .date(let components):
-                restoredValue = .date(components)
+            case let .date(components, secondFraction):
+                restoredValue = .date(components, secondFraction: secondFraction)
             case .number(let number):
                 restoredValue = .number(number)
             case let .quantity(number, unitCode):
                 restoredValue = .quantity(number, unitCode: unitCode)
             case let .choice(selectedOptions, freeTextOtherResponse):
                 restoredValue = .choice(.init(
-                    selectedOptions: Set(selectedOptions),
+                    selectedOptions: try Self.restoredSelection(selectedOptions, id: id(of:)),
                     freeTextOtherResponse: freeTextOtherResponse
                 ))
             case .attachments(let urls):
@@ -169,10 +233,42 @@ extension QuestionnaireResponses {
                 restoredValue = .attachments(attachments)
             }
             var response = Response(value: restoredValue)
-            for (optionId, nested) in nestedResponses {
-                response.nestedResponses[.choiceOption(optionId)] = try nested.restored()
-            }
+            response.nestedResponses = nested
             return response
+        }
+
+        /// The nested responses of `task` at `level`, each under the id of the option its key names; containers under an
+        /// option's id and under its code are combined, unless both answer a question. Keys are combined only when they are
+        /// the same characters once read: the responses key containers by canonical equivalence.
+        private func restoredNestedResponses(
+            level: Int,
+            task: Questionnaire.Task?,
+            of questionnaire: Questionnaire,
+            id: (String) -> String
+        ) throws -> [Response.NestedResponseIdentifier: Responses] {
+            var nested: [Response.NestedResponseIdentifier: Responses] = [:]
+            var written: [Response.NestedResponseIdentifier: ExactText] = [:]
+            for (token, responses) in nestedResponses {
+                let optionId = id(token)
+                let key = Response.NestedResponseIdentifier.choiceOption(optionId)
+                let restored = try responses.restored(level: level + 1, tasks: task.map(questionnaire.followUpTasks(of:)) ?? [], of: questionnaire)
+                guard var merged = nested[key] else {
+                    nested[key] = restored
+                    written[key] = ExactText(optionId)
+                    continue
+                }
+                guard written[key] == ExactText(optionId) else {
+                    throw DraftError.differentlyWrittenOptionKey(optionId)
+                }
+                for (taskId, response) in restored {
+                    guard merged[taskId].value == .none, merged[taskId].nestedResponses.isEmpty else {
+                        throw DraftError.conflictingFollowUpResponses(optionId: id(token))
+                    }
+                    merged[taskId] = response
+                }
+                nested[key] = merged
+            }
+            return nested
         }
     }
 }

@@ -191,8 +191,9 @@ extension Questionnaire.Task.Kind {
 
         /// The options the user can select from.
         ///
-        /// - Important: The options, as identified by their ``Option/id``s must be distinct.
-        ///     If a `ChoiceConfig` contains multiple options with identical identifiers, the behaviour is undefined.
+        /// - Important: The options have distinct ``Option/id``s, also in another Unicode normalization. One answer listed
+        ///     twice, with the same identifier and answer, is selected by its first option; the questionnaire's check refuses
+        ///     any other options that share an identifier (``Questionnaire/IntegrityError/duplicateOption(taskId:optionId:)``).
         public var options: [Option]
         /// Whether the user should be offered an "Other" option where they can enter arbitrary text.
         public var hasFreeTextOtherOption: Bool
@@ -242,11 +243,13 @@ extension Questionnaire.Task.Kind {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire.Task.Kind.ChoiceConfig {
     public struct Option: Hashable, Identifiable, Sendable {
+        /// The FHIR Coding an option stands for. A Coding may have no system, as FHIR allows; its code is then compared
+        /// with codes that have no system either.
         public struct FHIRCoding: Hashable, Sendable {
-            public let system: URL
+            public let system: URL?
             public let code: String
 
-            public init(system: URL, code: String) {
+            public init(system: URL?, code: String) {
                 self.system = system
                 self.code = code
             }
@@ -257,21 +260,25 @@ extension Questionnaire.Task.Kind.ChoiceConfig {
             case string(String)
             case integer(Int)
             case date(DateComponents)
-            case time(DateComponents)
+            /// A time of day; `secondFraction` holds the digits after the second's decimal point as written, and when it
+            /// is empty, the nanosecond of the components states the fraction.
+            case time(DateComponents, secondFraction: String = "")
         }
 
         /// The option's identifier.
         ///
-        /// Option identifiers must be unique within a single task. Options created from
-        /// FHIR codings use the `system|code` token (or the bare code when the coding
-        /// has no system) so that identical codes from different systems stay distinct.
+        /// Option identifiers are unique within a single task, as ``ChoiceConfig/options`` describes. Options created from
+        /// FHIR codings use the `system|code` token, or the code alone when the coding has no system, so that identical codes
+        /// from different systems stay distinct. In a token, the code, and the value of an option created from another FHIR
+        /// value, are written as ``token(_:)`` writes them.
         public let id: String
         /// The option's user-displayed title (FHIR `answerOption` display).
         public let title: Questionnaire.LocalizedText
         public let subtitle: Questionnaire.LocalizedText
         /// The option's FHIR coding, if it was created from one.
         public let fhirCoding: FHIRCoding?
-        /// The option's non-coding FHIR value, if it was created from one.
+        /// The option's non-coding FHIR value, if it was created from one. An option has a coding or such a value, not both;
+        /// the questionnaire's check refuses one with both.
         public let answerValue: AnswerValue?
         /// The option's scoring weight: FHIR `itemWeight`, else R4's `ordinalValue`.
         public let weight: Decimal?
@@ -295,5 +302,32 @@ extension Questionnaire.Task.Kind.ChoiceConfig {
             self.weight = weight
             self.isExclusive = isExclusive
         }
+
+        /// `text` as it is written in an option's identifier: every byte outside printable ASCII, and `%`, is written as `%`
+        /// and two hexadecimal digits. The identifier then holds only ASCII, whose canonical equivalence is its identity, so
+        /// options whose texts differ only in their Unicode normalization keep different identifiers in every set of
+        /// selected options.
+        public static func token(_ text: String) -> String {
+            guard text.utf8.contains(where: { $0 < 0x20 || $0 > 0x7E || $0 == UInt8(ascii: "%") }) else {
+                return text
+            }
+            var token = ""
+            for byte in text.utf8 {
+                if byte < 0x20 || byte > 0x7E || byte == UInt8(ascii: "%") {
+                    token += "%" + String(byte, radix: 16, uppercase: true).leftPadded(to: 2)
+                } else {
+                    token.unicodeScalars.append(Unicode.Scalar(byte))
+                }
+            }
+            return token
+        }
+    }
+}
+
+
+extension String {
+    /// The string with leading zeros up to `length` characters.
+    fileprivate func leftPadded(to length: Int) -> String {
+        String(repeating: "0", count: max(0, length - count)) + self
     }
 }

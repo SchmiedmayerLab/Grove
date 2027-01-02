@@ -74,12 +74,20 @@ extension Questionnaire {
     public func checkDeclaration<Declaration: DeclaredInstrument>(
         of declaration: Declaration.Type
     ) throws(DeclarationMismatch) {
-        let declared = Set(declaration.declaredLinkIDs)
+        // A linkId in other characters, also canonically equivalent ones, is another linkId.
+        let declared = declaration.declaredLinkIDs
         let present = allLinkIDs
-        let missing = declared.subtracting(present)
+        let declaredTexts = Set(declared.map(ExactText.init))
+        let presentTexts = Set(present.map(ExactText.init))
+        // Each id once, by its exact characters.
+        func distinct(_ ids: [String]) -> [String] {
+            var seen: Set<ExactText> = []
+            return ids.filter { seen.insert(ExactText($0)).inserted }
+        }
+        let missing = distinct(declared.filter { !presentTexts.contains(ExactText($0)) })
         guard !missing.isEmpty else {
             return
         }
-        throw DeclarationMismatch(missing: missing.sorted(), unexpected: present.subtracting(declared).sorted())
+        throw DeclarationMismatch(missing: missing.sorted(), unexpected: distinct(present.filter { !declaredTexts.contains(ExactText($0)) }).sorted())
     }
 }

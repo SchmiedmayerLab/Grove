@@ -72,8 +72,8 @@ Section("symptoms", title: "Your Symptoms") {
 }
 ```
 
-The section's title captions its page, and every named group captions the questions it
-covers, outermost group first — so a name written at any depth reaches the participant.
+The section's title captions its page, and every named group with a question to show
+captions the questions it covers, outermost group first — so a name written at any depth reaches the participant.
 
 ``Instruction`` is text with no answer; its content is Markdown. Both builders accept `if`
 and `for`, so a section can be assembled from configuration:
@@ -125,7 +125,7 @@ Every component shares the modifiers below:
 | -------- | ------ |
 | ``QuestionnaireComponent/optional(_:)`` | The participant may skip it (FHIR `required`) |
 | ``QuestionnaireComponent/readOnly(_:)`` | Shown, not editable |
-| ``QuestionnaireComponent/hidden(_:)`` | Kept in the response but never rendered |
+| ``QuestionnaireComponent/hidden(_:)`` | Kept in the response but never rendered; on a ``Group`` or a question with nested items, this includes everything beneath it |
 | ``QuestionnaireComponent/enabledWhen(_:)`` | Shown only while the condition holds |
 | ``QuestionnaireComponent/subtitle(_:)`` / ``QuestionnaireComponent/help(_:)`` | Secondary text, guidance below the item |
 | ``QuestionnaireComponent/prefix(_:)`` / ``QuestionnaireComponent/shortTitle(_:)`` | Item numbering, abbreviated title |
@@ -315,6 +315,22 @@ they are not, which is the right behavior for a declaration the macro already ch
 content built from data — an imported FHIR resource, sections assembled at runtime — use
 ``Questionnaire/validated(metadata:sections:)``, which reports a
 ``Questionnaire/IntegrityError`` instead of trapping.
+
+Items nest at most ``Questionnaire/maximumItemNesting`` levels: each group a task is placed
+in, each task it is nested beneath and each task whose follow-up it is adds a level, as does
+a section that is a FHIR group, such as one with a condition, and a question with a footer
+needs one more level for the help item it is exported with. A task nested beneath another
+is placed in that task's groups, so its own group path is empty or starts with them. A deeper
+task is reported as ``Questionnaire/IntegrityError/taskNestedTooDeeply(taskId:)``, a group
+path that leaves the parent's groups as
+``Questionnaire/IntegrityError/groupPathOutsideParent(taskId:parentId:)``, and a
+draft whose responses nest deeper is refused with
+``QuestionnaireResponses/DraftError/nestedTooDeeply``.
+
+An instructional task holds no answer. A calculated expression on one is reported as
+``Questionnaire/IntegrityError/calculatedInstructionalTask(taskId:)``, and a condition that
+asks whether one has a response as
+``Questionnaire/IntegrityError/responseOfInstructionalTask(taskId:conditionOn:)``.
 
 When the questionnaire comes from a server but the app was written against a Swift
 declaration, check the two against each other once before reading answers:

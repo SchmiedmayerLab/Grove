@@ -51,6 +51,15 @@ public indirect enum FHIRPathNode: Hashable, Sendable {
         return descendants
     }
 
+    /// The elements of a list, or the value itself.
+    private var positions: [FHIRPathNode] {
+        if case .array(let elements) = self {
+            elements
+        } else {
+            [self]
+        }
+    }
+
     private var flattened: [FHIRPathNode] {
         switch self {
         case .array(let elements):
@@ -115,6 +124,40 @@ public indirect enum FHIRPathNode: Hashable, Sendable {
             }
             .sorted { $0.key < $1.key }
             .flatMap { $0.value.flattened }
+    }
+
+    /// The elements FHIRPath navigates to for a name: like ``children(named:)``, and also a primitive element that has
+    /// extensions but no value, which FHIR JSON writes only as `_name`. Such an element is an object without a value.
+    package func elements(named name: String) -> [FHIRPathNode] {
+        guard case .object(let members) = self else {
+            return []
+        }
+        // A list of primitives and its `_name` list correspond by position; `null` stands for a missing value or element.
+        func merged(_ key: String) -> [FHIRPathNode] {
+            let values = members[key]?.positions ?? []
+            let extensions = members["_\(key)"]?.positions ?? []
+            return (0..<max(values.count, extensions.count)).compactMap { position in
+                if position < values.count, values[position] != .null {
+                    return values[position]
+                }
+                if position < extensions.count, case .object = extensions[position] {
+                    return extensions[position]
+                }
+                return nil
+            }
+        }
+        if members[name] != nil || members["_\(name)"] != nil {
+            return merged(name)
+        }
+        // Choice elements: `value` matches `valueBoolean`, also when only `_valueBoolean` is present.
+        var choices: Set<String> = []
+        for key in members.keys {
+            let bare = key.hasPrefix("_") ? key.dropFirst() : Substring(key)
+            if bare.count > name.count, bare.hasPrefix(name), bare[bare.index(bare.startIndex, offsetBy: name.count)].isUppercase {
+                choices.insert(String(bare))
+            }
+        }
+        return choices.sorted().flatMap(merged)
     }
 
     /// The string member with the given name, if present.

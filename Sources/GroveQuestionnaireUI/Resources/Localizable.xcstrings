@@ -926,6 +926,22 @@
         }
       }
     },
+    "The answers changed while they were checked, so the questionnaire was not submitted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Antworten haben sich während der Prüfung geändert, daher wurde der Fragebogen nicht abgeschickt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las respuestas cambiaron durante la comprobación, por lo que el cuestionario no se envió."
+          }
+        }
+      }
+    },
     "This will de-select the '%@' option and discard all responses below." : {
       "localizations" : {
         "de" : {
@@ -986,6 +1002,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unidad"
+          }
+        }
+      }
+    },
+    "Whether “%@” is asked cannot be decided, so the questionnaire cannot be submitted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ob „%@“ gefragt wird, lässt sich nicht entscheiden, daher kann der Fragebogen nicht abgeschickt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede decidir si se pregunta «%@», por lo que el cuestionario no se puede enviar."
           }
         }
       }
@@ -1072,6 +1104,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tus respuestas no se guardarán."
+          }
+        }
+      }
+    },
+    "“%@” holds a date or time that cannot be saved, so the questionnaire cannot be submitted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ enthält ein Datum oder eine Uhrzeit, die sich nicht speichern lässt, daher kann der Fragebogen nicht abgeschickt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» contiene una fecha u hora que no se puede guardar, por lo que el cuestionario no se puede enviar."
           }
         }
       }

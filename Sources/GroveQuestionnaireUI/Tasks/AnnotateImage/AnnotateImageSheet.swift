@@ -43,6 +43,7 @@ struct AnnotateImageSheet: View {
                     isDrawingEnabled: isErasing || selectedRegion != nil,
                     drawing: $response.drawing,
                     contentInsets: contentInsets,
+                    overlayInsets: overlayInsets,
                     history: history
                 )
                 VStack(spacing: 0) {
@@ -82,13 +83,21 @@ struct AnnotateImageSheet: View {
         return selectedRegion.map { AnnotationDrawingStyle.tool(for: $0, image: image) } ?? PKInkingTool(.crayon)
     }
 
+    /// How far the prompt and the region picker reach into the editor.
+    private var overlayInsets: UIEdgeInsets {
+        UIEdgeInsets(
+            top: promptBottom,
+            left: 0,
+            bottom: regionPickerTop > 0 ? max(editorHeight - regionPickerTop, 0) : 0,
+            right: 0
+        )
+    }
+
     private var contentInsets: UIEdgeInsets {
         UIEdgeInsets(
-            top: promptBottom + Self.overlaySpacing,
+            top: overlayInsets.top + Self.overlaySpacing,
             left: Self.imageMargin,
-            bottom: regionPickerTop > 0
-                ? max(editorHeight - regionPickerTop, 0) + Self.overlaySpacing
-                : 0,
+            bottom: regionPickerTop > 0 ? overlayInsets.bottom + Self.overlaySpacing : 0,
             right: Self.imageMargin
         )
     }

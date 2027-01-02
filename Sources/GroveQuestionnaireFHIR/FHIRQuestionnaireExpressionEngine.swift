@@ -13,10 +13,11 @@ import ModelsR4
 import Synchronization
 
 
-/// A parsed expression per source string, so an expression evaluated on every render is parsed once.
+/// A parsed expression per source string, so an expression evaluated on every render is parsed once. A source is known by
+/// its exact characters: canonically equivalent sources can differ, as in a regular expression.
 @available(iOS 18, macOS 15, watchOS 11, *)
 private final class ParsedExpressions: Sendable {
-    private let parsed = Mutex<[String: ParsedFHIRPathExpression]>([:])
+    private let parsed = Mutex<[ExactText: ParsedFHIRPathExpression]>([:])
 
     /// How many expressions have been parsed, for the tests that hold parsing to once per expression.
     var count: Int {
@@ -24,12 +25,13 @@ private final class ParsedExpressions: Sendable {
     }
 
     func expression(_ source: String) throws -> ParsedFHIRPathExpression {
-        if let known = parsed.withLock({ $0[source] }) {
+        let key = ExactText(source)
+        if let known = parsed.withLock({ $0[key] }) {
             return known
         }
         let expression = try FHIRPathExpression.parse(source)
         parsed.withLock {
-            $0[source] = expression
+            $0[key] = expression
         }
         return expression
     }
@@ -45,10 +47,11 @@ private final class ParsedExpressions: Sendable {
 private final class ResponseState: Sendable {
     /// What has been asked of the state so far, by the scope it was asked in and the expression asked.
     private struct Results {
-        var globals: [String: [FHIRPathValue]] = [:]
-        var hasGlobals = false
-        var booleans: [GroveQuestionnaire.Questionnaire.ExpressionScope: [String: GroveQuestionnaire.Questionnaire.ExpressionBoolean]] = [:]
-        var values: [GroveQuestionnaire.Questionnaire.ExpressionScope: [String: QuestionnaireResponses.Response.Value?]] = [:]
+        /// The questionnaire-level variables, by whether they read primitives without a value.
+        var globals: [Bool: [String: [FHIRPathValue]]] = [:]
+        /// The results by the exact text of the expression: canonically equivalent expressions can differ.
+        var booleans: [GroveQuestionnaire.Questionnaire.ExpressionScope: [ExactText: GroveQuestionnaire.Questionnaire.ExpressionBoolean]] = [:]
+        var values: [GroveQuestionnaire.Questionnaire.ExpressionScope: [ExactText: QuestionnaireResponses.Response.Value?]] = [:]
     }
 
     let revision: QuestionnaireResponses.Revision?
@@ -59,6 +62,12 @@ private final class ResponseState: Sendable {
     let clock: FHIRPathClock
     /// `%resource.descendants()`, walked once for this state; the questionnaire's come from the engine.
     let descendants: FHIRPathDescendantsCache
+    /// The descendants of `%resource` and `%questionnaire` for evaluations that read primitives without a value, which
+    /// reach more elements.
+    let descendantsWithPrimitives = FHIRPathDescendantsCache(
+        constants: ["resource"],
+        parent: FHIRPathDescendantsCache(constants: ["questionnaire"])
+    )
     private let results = Mutex(Results())
 
     init(
@@ -75,16 +84,17 @@ private final class ResponseState: Sendable {
         self.descendants = FHIRPathDescendantsCache(constants: ["resource"], parent: questionnaireDescendants)
     }
 
-    /// The questionnaire-level variables, evaluated on first use and kept for the state's lifetime.
-    func globals(_ evaluate: () throws -> [String: [FHIRPathValue]]) rethrows -> [String: [FHIRPathValue]] {
-        if let known = results.withLock({ $0.hasGlobals ? $0.globals : nil }) {
+    /// The questionnaire-level variables, evaluated on first use and kept for the state's lifetime; separately for
+    /// evaluations that read primitives without a value.
+    func globals(
+        readingPrimitivesWithoutValue reads: Bool,
+        _ evaluate: () throws -> [String: [FHIRPathValue]]
+    ) rethrows -> [String: [FHIRPathValue]] {
+        if let known = results.withLock({ $0.globals[reads] }) {
             return known
         }
         let evaluated = try evaluate()
-        results.withLock {
-            $0.globals = evaluated
-            $0.hasGlobals = true
-        }
+        results.withLock { $0.globals[reads] = evaluated }
         return evaluated
     }
 
@@ -93,12 +103,13 @@ private final class ResponseState: Sendable {
         in scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
         _ evaluate: () throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean
     ) rethrows -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
-        if let known = results.withLock({ $0.booleans[scope]?[expression] }) {
+        let key = ExactText(expression)
+        if let known = results.withLock({ $0.booleans[scope]?[key] }) {
             return known
         }
         let result = try evaluate()
         results.withLock {
-            $0.booleans[scope, default: [:]][expression] = result
+            $0.booleans[scope, default: [:]][key] = result
         }
         return result
     }
@@ -108,12 +119,13 @@ private final class ResponseState: Sendable {
         in scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
         _ evaluate: () throws -> QuestionnaireResponses.Response.Value?
     ) rethrows -> QuestionnaireResponses.Response.Value? {
-        if let known = results.withLock({ $0.values[scope]?[expression] }) {
+        let key = ExactText(expression)
+        if let known = results.withLock({ $0.values[scope]?[key] }) {
             return known
         }
         let result = try evaluate()
         results.withLock {
-            $0.values[scope, default: [:]][expression] = result
+            $0.values[scope, default: [:]][key] = result
         }
         return result
     }
@@ -207,6 +219,30 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
         self.questionnaireDescendants = engine.questionnaireDescendants
     }
 
+    /// The result of an `enableWhenExpression`: a boolean, or `nil` when it is empty.
+    ///
+    /// Any other result has no meaning for enablement. FHIRPath itself would take a single value of another type as true.
+    private static func enablement(from result: [FHIRPathValue]) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        guard let value = result.first else {
+            return nil
+        }
+        guard result.count == 1, case .boolean(let isEnabled) = value else {
+            throw FHIRPathEvaluationError.typeMismatch("An enableWhenExpression gives a boolean or nothing")
+        }
+        return isEnabled
+    }
+
+    /// An engine for `questionnaire`, with this engine's launch context and clock: `%questionnaire`, `%qitem` and the
+    /// questionnaire's variables are read from it.
+    func reading(_ questionnaire: ModelsR4.Questionnaire) throws -> FHIRQuestionnaireExpressionEngine {
+        try FHIRQuestionnaireExpressionEngine(
+            questionnaire: questionnaire,
+            variables: GroveQuestionnaire.Questionnaire.expressionUsage(of: questionnaire).variables,
+            launchContext: launchContext,
+            clock: clock
+        )
+    }
+
     /// The same engine reading another clock; what depends on the questionnaire alone is shared.
     func reading(_ clock: QuestionnaireClock) -> FHIRQuestionnaireExpressionEngine {
         FHIRQuestionnaireExpressionEngine(self, clock: clock)
@@ -223,8 +259,20 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
             questionnaireDescendants: questionnaireDescendants
         )
         return PairExpressionEvaluator(scopedEvaluation: { expression, _, scope in
-            let context = try self.evaluationContext(scope: scope, state: state, clock: state.clock)
-            return switch try self.expressions.expression(expression).evaluateBoolean(context: context) {
+            // Only an enableWhenExpression, the one expression of an item scope here, tells a boolean element without
+            // a value from an empty result.
+            let isEnablement = if case .item = scope { true } else { false }
+            let context = try self.evaluationContext(
+                scope: scope,
+                state: state,
+                clock: state.clock,
+                readsPrimitivesWithoutValue: isEnablement
+            )
+            let parsed = try self.expressions.expression(expression)
+            if isEnablement {
+                return try Self.enablement(from: parsed.evaluate(context: context))
+            }
+            return switch try parsed.evaluateBoolean(context: context) {
             case .true: true
             case .false: false
             case .empty: nil
@@ -246,6 +294,16 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
             case .empty: .empty
             }
         }
+    }
+
+    public func evaluateEnablement(
+        _ expression: String,
+        scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+        in responses: QuestionnaireResponses
+    ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        let state = try state(for: responses)
+        let context = try evaluationContext(scope: scope, state: state, clock: state.clock, readsPrimitivesWithoutValue: true)
+        return try Self.enablement(from: expressions.expression(expression).evaluate(context: context))
     }
 
     public func evaluateValue(
@@ -301,7 +359,8 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
     private func evaluationContext(
         scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
         state: ResponseState?,
-        clock: FHIRPathClock
+        clock: FHIRPathClock,
+        readsPrimitivesWithoutValue: Bool = false
     ) throws -> FHIRPathEvaluationContext {
         var constants: [String: [FHIRPathValue]] = [:]
         constants["questionnaire"] = [.object(questionnaireNode)]
@@ -318,11 +377,22 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
             constants: constants,
             clock: clock
         )
-        context.descendants = state?.descendants ?? questionnaireDescendants
+        context.descendants = readsPrimitivesWithoutValue
+            ? state?.descendantsWithPrimitives
+            : state?.descendants ?? questionnaireDescendants
+        context.readsPrimitivesWithoutValue = readsPrimitivesWithoutValue
+        // The caches know a constant by its name. A variable that takes the name of a cached constant, which the
+        // Questionnaire must not declare, binds it to other values, so such a form keeps no descendants for the
+        // enablement of pair validation.
+        if readsPrimitivesWithoutValue, variables.contains(where: { $0.name == "resource" || $0.name == "questionnaire" }) {
+            context.descendants = nil
+        }
         // `variable`s may reference earlier variables and the response. A questionnaire-level one reads the
         // same response for every expression, so a state evaluates it once; an item-level one is visible
         // only to the item that declares it and that item's descendants, and reads the declaring item.
-        let globals = try state?.globals { try evaluateVariables(in: context) } ?? evaluateVariables(in: context)
+        let globals = try state?.globals(readingPrimitivesWithoutValue: readsPrimitivesWithoutValue) {
+            try evaluateVariables(in: context)
+        } ?? evaluateVariables(in: context)
         context.constants.merge(globals) { _, global in global }
         for variable in variables {
             guard case let .item(declaring, covered) = variable.scope, let taskId = scope.taskId, covered.contains(taskId) else {

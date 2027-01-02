@@ -8,22 +8,34 @@
 
 import CoreFoundation
 import Foundation
+import GroveQuestionnaire
 
 // The constraint matrix stays explicit so each R4 answer family fails closed at its own boundary.
 // swiftlint:disable cyclomatic_complexity large_tuple
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension PairContext {
+    /// The inline answer options of `item`, indexed once, also for an item repeated beneath many answers.
+    mutating func inlineOptions(of item: Int) -> PairRules.InlineOptions {
+        if let options = indexedOptions[item] {
+            return options
+        }
+        let options = PairRules.InlineOptions(rules.items[item].definition)
+        indexedOptions[item] = options
+        return options
+    }
+
     // Every family in the IG's deterministic answer checker is handled in one pass.
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     mutating func validateAnswerConstraints(
-        definition: FHIRJSONObject,
+        of item: Int,
         answers: [FHIRJSONObject],
         path: String
     ) {
-        let expectedTypes = PairRules.answerTypes[
-            definition["type"] as? String ?? ""
-        ] ?? []
+        // The answer types and options are read once per item, also for an item repeated beneath many answers.
+        let definition = rules.items[item].definition
+        let expectedTypes = rules.items[item].answerKeys
+        let optionIndex = inlineOptions(of: item)
         var selectedOptions: [FHIRJSONObject] = []
         for (index, answer) in answers.enumerated() {
             let answerPath = "\(path).answer[\(index)]"
@@ -37,7 +49,7 @@ extension PairContext {
                 continue
             }
             if ["valueDate", "valueDateTime", "valueTime"].contains(answerValue.key),
-               PairCondition(key: answerValue.key, value: answerValue.value) == nil {
+               EnablementValue(key: answerValue.key, value: answerValue.value) == nil {
                 issues.append(.init(
                     code: .answerType,
                     path: answerPath,
@@ -45,14 +57,10 @@ extension PairContext {
                 ))
                 continue
             }
-            let options = definition["answerOption"] as? [FHIRJSONObject] ?? []
-            if !options.isEmpty,
+            if optionIndex.isDeclared,
                ["valueCoding", "valueString", "valueInteger", "valueDate", "valueTime"]
                 .contains(answerValue.key) {
-                let selected = PairRules.selectedInlineOption(
-                    definition,
-                    value: answerValue.value
-                )
+                let selected = optionIndex.selected(answerValue.value)
                 let isOpenText = definition["type"] as? String == "open-choice"
                     && answerValue.key == "valueString"
                 if selected == nil, !isOpenText {
@@ -221,7 +229,9 @@ extension PairContext {
             let valid = bound.minimum
                 ? PairRules.lessThanOrEqual(value.value, answer.value, valueKey: answer.key)
                 : PairRules.lessThanOrEqual(answer.value, value.value, valueKey: answer.key)
-            if value.key != answer.key || valid != true {
+            // A quantity with a comparator states a bound, whose value is unknown, so it satisfies no bound.
+            let isBounded = [answer.value, value.value].contains { ($0 as? FHIRJSONObject)?["comparator"] != nil }
+            if value.key != answer.key || valid != true || isBounded {
                 issues.append(.init(
                     code: bound.code,
                     path: path,

@@ -61,8 +61,8 @@ extension PairRules {
         }
     }
 
-    static func questionnaireAnswerValues(_ response: FHIRJSONObject) -> [String: [Any]] {
-        var values: [String: [Any]] = [:]
+    static func questionnaireAnswerValues(_ response: FHIRJSONObject) -> [ExactText: [Any]] {
+        var values: [ExactText: [Any]] = [:]
         collectResponseValues(
             response["item"] as? [FHIRJSONObject] ?? [],
             into: &values
@@ -72,10 +72,10 @@ extension PairRules {
 
     static func collectResponseValues(
         _ items: [FHIRJSONObject],
-        into values: inout [String: [Any]]
+        into values: inout [ExactText: [Any]]
     ) {
         for item in items {
-            let linkID = item["linkId"] as? String ?? ""
+            let linkID = ExactText(item["linkId"] as? String ?? "")
             if values[linkID] == nil {
                 values[linkID] = []
             }
@@ -89,18 +89,6 @@ extension PairRules {
                 )
             }
             collectResponseValues(item["item"] as? [FHIRJSONObject] ?? [], into: &values)
-        }
-    }
-
-    static func selectedInlineOption(
-        _ item: FHIRJSONObject,
-        value: Any
-    ) -> FHIRJSONObject? {
-        (item["answerOption"] as? [FHIRJSONObject] ?? []).first { option in
-            guard let candidate = extensionValue(option)?.value else {
-                return false
-            }
-            return valuesEqual(value, candidate)
         }
     }
 
@@ -143,10 +131,10 @@ extension PairRules {
             guard let left = left as? String, let right = right as? String else {
                 return nil
             }
-            return PairTemporal.compareDateTimeBounds(left, right).map { $0 != .orderedDescending }
+            return EnablementTemporal.compareDateTimeBounds(left, right).map { $0 != .orderedDescending }
         case "valueDate", "valueTime":
-            guard case .temporal(let left, _)? = PairCondition(key: valueKey, value: left),
-                  case .temporal(let right, _)? = PairCondition(key: valueKey, value: right) else {
+            guard case .temporal(let left, _)? = EnablementValue(key: valueKey, value: left),
+                  case .temporal(let right, _)? = EnablementValue(key: valueKey, value: right) else {
                 return nil
             }
             return left.compareAsBound(to: right).map { $0 != .orderedDescending }
@@ -168,6 +156,10 @@ extension PairRules {
     // Tri-state: nil means the JSON value is not a FHIR boolean.
     // swiftlint:disable:next discouraged_optional_boolean
     static func boolean(_ value: Any?) -> Bool? {
+        // The numbers 0 and 1 would convert to a boolean.
+        guard !(value is NSDecimalNumber) else {
+            return nil
+        }
         guard let number = value as? NSNumber,
               CFGetTypeID(number) == CFBooleanGetTypeID() else {
             return value as? Bool
@@ -239,5 +231,77 @@ extension PairRules {
             return nil
         }
         return QuantityIdentity(value: value, system: system, code: code)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension PairRules {
+    /// The inline options of an item, indexed once by the value each states, so that each answer finds the first option
+    /// equal to it, by ``valuesEqual(_:_:)``, without comparing it with every option.
+    struct InlineOptions {
+        /// A value as ``valuesEqual(_:_:)`` compares it, for the values it compares by one property: a coding by its system and
+        /// code, a number by its value, and text.
+        private enum Key: Hashable {
+            case coding(system: String?, code: String)
+            case number(String)
+            case text(String)
+        }
+
+        private let options: [(option: FHIRJSONObject, value: Any)]
+        /// The position of the first option with each key.
+        private let first: [Key: Int]
+        /// The positions of the options whose value has no key, which an answer is compared with one by one.
+        private let unkeyed: [Int]
+        /// Whether the item lists inline answer options, also ones without a value.
+        let isDeclared: Bool
+
+        init(_ item: FHIRJSONObject) {
+            let declared = item["answerOption"] as? [FHIRJSONObject] ?? []
+            let options = declared.compactMap { option in
+                extensionValue(option).map { (option: option, value: $0.value) }
+            }
+            var first: [Key: Int] = [:]
+            var unkeyed: [Int] = []
+            for (position, option) in options.enumerated() {
+                if let key = Self.key(option.value) {
+                    if first[key] == nil {
+                        first[key] = position
+                    }
+                } else {
+                    unkeyed.append(position)
+                }
+            }
+            self.options = options
+            self.first = first
+            self.unkeyed = unkeyed
+            self.isDeclared = !declared.isEmpty
+        }
+
+        /// The key of a value that ``valuesEqual(_:_:)`` compares by one property, tried in its order; a quantity has none.
+        private static func key(_ value: Any) -> Key? {
+            if comparableQuantity(value) != nil {
+                return nil
+            }
+            if let coding = codingKey(value) {
+                return .coding(system: coding.system, code: coding.code)
+            }
+            if let number = decimal(value) {
+                return .number(NSDecimalNumber(decimal: number).stringValue)
+            }
+            return (value as? String).map(Key.text)
+        }
+
+        /// The first option whose value equals `value`.
+        func selected(_ value: Any) -> FHIRJSONObject? {
+            guard let key = Self.key(value) else {
+                return options.first { valuesEqual(value, $0.value) }?.option
+            }
+            let keyed = first[key]
+            let earlier = unkeyed.first { position in
+                position < (keyed ?? options.count) && valuesEqual(value, options[position].value)
+            }
+            return (earlier ?? keyed).map { options[$0].option }
+        }
     }
 }

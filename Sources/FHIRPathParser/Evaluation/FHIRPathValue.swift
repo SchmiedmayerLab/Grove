@@ -121,7 +121,11 @@ public enum FHIRPathValue: Hashable, Sendable {
     }
 
     /// Parses a FHIR-formatted date, dateTime, or time string.
+    ///
+    /// FHIRPath takes the seconds and their fraction as one value, so a fraction of zeros only, as in `12:00:00.000`, reads
+    /// as the whole second. Other fractions are not supported.
     public static func parseTemporal(_ string: String) -> FHIRPathValue? {
+        let string = withoutZeroFraction(string)
         let literal = string.hasPrefix("@") ? string : "@\(string)"
         // A bare time of day ("13:30") only parses with the @T prefix.
         guard let (result, timeZone) = (try? DateTimeLiteralParser.parse(literal)) ?? (try? DateTimeLiteralParser.parse("@T\(string)")) else {
@@ -141,6 +145,27 @@ public enum FHIRPathValue: Hashable, Sendable {
             components.timeZone = timeZone
             return .dateTime(components)
         }
+    }
+
+    /// `string` without the fraction of its seconds if that fraction has only zeros: the point follows a time `hh:mm:ss` or
+    /// a dateTime `YYYY-MM-DDThh:mm:ss`, each field of its full width, and after the digits comes nothing, or for a dateTime
+    /// an offset `Z` or `±hh:mm`.
+    private static func withoutZeroFraction(_ string: String) -> String {
+        guard let point = string.firstIndex(of: ".") else {
+            return string
+        }
+        func shape(_ text: Substring) -> String {
+            String(text.map { $0.isASCIIDigit ? "9" : $0 })
+        }
+        let digits = string[string.index(after: point)...].prefix { $0.isASCIIDigit }
+        let clock = shape(string[..<point].drop { $0 == "@" })
+        let offset = shape(string[digits.endIndex...])
+        let isClock = (["99:99:99", "T99:99:99"].contains(clock) && offset.isEmpty)
+            || (clock == "9999-99-99T99:99:99" && ["", "Z", "+99:99", "-99:99"].contains(offset))
+        guard !digits.isEmpty, digits.allSatisfy({ $0 == "0" }), isClock else {
+            return string
+        }
+        return String(string[..<point] + string[digits.endIndex...])
     }
 }
 
@@ -279,5 +304,13 @@ extension [FHIRPathValue] {
                 throw FHIRPathEvaluationError.typeMismatch("Expected a single value, got \(count)")
             }
         }
+    }
+}
+
+
+extension Character {
+    /// Whether the character is one of the ASCII digits 0 to 9.
+    fileprivate var isASCIIDigit: Bool {
+        isASCII && isNumber
     }
 }

@@ -60,7 +60,7 @@ extension FHIRPathEvaluator {
         case nil:
             return []
         case .integer(let integer):
-            return [.integer(-integer)]
+            return [.integer(try Self.checked(0.subtractingReportingOverflow(integer), "-"))]
         case .decimal(let decimal):
             return [.decimal(-decimal)]
         case let .quantity(quantity, unit):
@@ -252,7 +252,8 @@ extension FHIRPathEvaluator {
         case let (.string(lhsString), .string(rhsString)) where operatorText == "+":
             return [.string(lhsString + rhsString)]
         case let (.integer(lhsInt), .integer(rhsInt)):
-            return [.integer(operatorText == "+" ? lhsInt + rhsInt : lhsInt - rhsInt)]
+            let result = operatorText == "+" ? lhsInt.addingReportingOverflow(rhsInt) : lhsInt.subtractingReportingOverflow(rhsInt)
+            return [.integer(try Self.checked(result, operatorText))]
         case (.date, _), (.dateTime, _), (.time, _):
             guard case let .quantity(amount, unit) = rhs else {
                 throw FHIRPathEvaluationError.typeMismatch("Cannot apply '\(operatorText)' to \(lhs) and \(rhs)")
@@ -271,14 +272,22 @@ extension FHIRPathEvaluator {
         }
     }
 
+    /// The result of an integer operation, which fails instead of trapping when it overflows.
+    private static func checked(_ result: (partialValue: Int, overflow: Bool), _ operation: String) throws -> Int {
+        guard !result.overflow else {
+            throw FHIRPathEvaluationError.overflow("'\(operation)'")
+        }
+        return result.partialValue
+    }
+
     private static func applyMultiplicative(_ lhs: Int, _ rhs: Int, operatorText: String) throws -> [FHIRPathValue] {
         switch operatorText {
         case "*":
-            return [.integer(lhs * rhs)]
+            return [.integer(try checked(lhs.multipliedReportingOverflow(by: rhs), operatorText))]
         case "div":
-            return rhs == 0 ? [] : [.integer(lhs / rhs)]
+            return rhs == 0 ? [] : [.integer(try checked(lhs.dividedReportingOverflow(by: rhs), operatorText))]
         case "mod":
-            return rhs == 0 ? [] : [.integer(lhs % rhs)]
+            return rhs == 0 ? [] : [.integer(try checked(lhs.remainderReportingOverflow(dividingBy: rhs), operatorText))]
         case "/":
             return rhs == 0 ? [] : [.decimal(Decimal(lhs) / Decimal(rhs))]
         default:

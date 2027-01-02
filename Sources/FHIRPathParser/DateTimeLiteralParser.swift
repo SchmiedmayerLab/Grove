@@ -161,12 +161,21 @@ extension DateTimeLiteralParser {
     }
     
     
+    /// Refuses text after a complete literal.
+    private func expectEnd() throws(ParseError) {
+        guard isAtEnd else {
+            throw .invalidInput(reason: "Unexpected text after the date or time")
+        }
+    }
+
+
     /// Implements parsing of the `DATE` and `TIME` rules defined in the grammar.
     consuming private func run() throws(ParseError) -> (Result, TimeZone?) {
         try expectAndConsume("@")
         if current == "T" {
             consume()
             let time = try parseTimeFormat()
+            try expectEnd()
             return (.time(time), nil)
         } else {
             let date = try parseDateFormat()
@@ -189,6 +198,7 @@ extension DateTimeLiteralParser {
                     } else {
                         // ...and also specifies a time zone.
                         let timeZone = try parseTimeZoneOffsetFormat()
+                        try expectEnd()
                         return (.dateTime(dateTime), timeZone)
                     }
                 }
@@ -283,13 +293,9 @@ extension DateTimeLiteralParser {
             let hours = try parseInt()
             try expectAndConsume(":")
             let minutes = try parseInt()
-            var offsetInSeconds = 0
-            offsetInSeconds += hours * 60 * 60
-            offsetInSeconds += minutes * 60
-            offsetInSeconds *= `operator` == "-" ? -1 : 1
-            guard hours <= 14, minutes < 60,
-                  !(hours == 14 && minutes != 0),
-                  let timeZone = TimeZone(secondsFromGMT: offsetInSeconds) else {
+            // The offset is checked before it is computed, so no number of hours can overflow.
+            guard hours <= 14, minutes < 60, !(hours == 14 && minutes != 0),
+                  let timeZone = TimeZone(secondsFromGMT: (hours * 3_600 + minutes * 60) * (`operator` == "-" ? -1 : 1)) else {
                 throw .invalidInput(reason: "Invalid time-zone offset")
             }
             return timeZone

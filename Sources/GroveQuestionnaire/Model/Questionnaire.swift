@@ -27,6 +27,9 @@ private import GroveFoundation
 /// ### Initializers
 /// - ``init(metadata:sections:)``
 ///
+/// ### Limits
+/// - ``maximumItemNesting``
+///
 /// ### Instance Properties
 /// - ``id``
 /// - ``metadata``
@@ -42,6 +45,15 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
     // the reason being that we will potentially make significant changes to the data structures here, which would break
     // the decoding of questionnaires encoded with older versions of the package.
 
+    /// How many levels of items a questionnaire may nest, a top-level item being the first.
+    ///
+    /// Each group a task is placed in, each task it is nested beneath and each task whose follow-up it is adds a level, as
+    /// does a section that is a FHIR group, such as one with a condition, so the FHIR export of every questionnaire that
+    /// passes the check stays within the nesting the import reads. A questionnaire and its responses are read, changed and released by code that follows their
+    /// nesting, so the limit bounds the stack this needs. It also keeps every exported response readable: FHIRModels
+    /// decodes elements up to 64 steps beneath the resource, and each question beneath an answer takes four of them.
+    public static var maximumItemNesting: Int { 12 }
+
     /// Questionnaire metadata.
     public let metadata: Metadata
     /// The questionnaire's content
@@ -51,20 +63,25 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
     /// Wired up by the FHIR conversion layer when the source questionnaire uses
     /// expression-based features; excluded from equality and hashing.
     public var expressionEngine: (any QuestionnaireExpressionEngine)?
+    /// The follow-up tasks of each task that has them, read once when the questionnaire is checked; everything reads them
+    /// from here, so a custom kind whose list changes later changes nothing. Excluded from equality and hashing.
+    private(set) var followUps: [Task.ID: [Task]] = [:]
 
     public var id: String {
         metadata.id
     }
 
-    /// Creates a questionnaire whose identifiers are known to be unique.
+    /// Creates a questionnaire that is known to pass the integrity check.
     ///
-    /// Authored questionnaires are checked at compile time by ``Instrument()``, so a
-    /// collision here is a programmer error and traps. Use ``validated(metadata:sections:)``
-    /// for content assembled from data, such as an imported FHIR resource.
+    /// The check covers unique identifiers, the placement of nested and follow-up tasks, the nesting limit
+    /// ``maximumItemNesting``, conditions on instructional tasks, and date and time options and initial values FHIR can
+    /// write; a questionnaire that fails it is a programmer error
+    /// and traps. Use ``validated(metadata:sections:)`` for content assembled from data, such as an imported FHIR resource,
+    /// which reports each ``IntegrityError`` instead.
     public init(metadata: Metadata, sections: [Section]) {
         self.init(unchecked: metadata, sections: sections)
         do {
-            try validate()
+            followUps = try validate()
         } catch {
             preconditionFailure(error.description)
         }
@@ -75,11 +92,11 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
         self.sections = sections
     }
 
-    /// Creates a questionnaire from content whose identifiers may collide, reporting the
-    /// collision instead of trapping on it.
+    /// Creates a questionnaire from content that may fail the integrity check, reporting the
+    /// ``IntegrityError`` instead of trapping on it.
     public static func validated(metadata: Metadata, sections: [Section]) throws(IntegrityError) -> Self {
-        let questionnaire = Self(unchecked: metadata, sections: sections)
-        try questionnaire.validate()
+        var questionnaire = Self(unchecked: metadata, sections: sections)
+        questionnaire.followUps = try questionnaire.validate()
         return questionnaire
     }
 
@@ -90,48 +107,6 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
     public func hash(into hasher: inout Hasher) {
         hasher.combine(metadata)
         hasher.combine(sections)
-    }
-
-
-    /// Creates a functionally identical copy of this questionnaire, with all ``Condition``s simplified.
-    package func withConditionsSimplified() -> Self {
-        var copy = Questionnaire(
-            unchecked: metadata,
-            sections: sections.map { section in
-                var section = section
-                section.tasks = section.tasks.map { task in
-                    task.withConditionsSimplified()
-                }
-                return section
-            }
-        )
-        copy.expressionEngine = expressionEngine
-        return copy
-    }
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension Questionnaire.Task {
-    /// Creates a functionally identical copy of this task, with all ``Condition``s simplified.
-    package func withConditionsSimplified() -> Self {
-        var copy = self
-        copy.enabledCondition.simplify()
-        for index in copy.groupPath.indices {
-            copy.groupPath[index].condition.simplify()
-        }
-        switch copy.kind.variant {
-        case .boolean, .dateTime, .freeText, .numeric, .instructional, .fileAttachment:
-            break
-        case .choice(var config):
-            config.followUpTasks = config.followUpTasks.map {
-                $0.withConditionsSimplified()
-            }
-            copy.kind = .choice(config)
-        case let .custom(questionKind, config):
-            copy.kind = .init(variant: .custom(questionKind: questionKind, config: config.withConditionsSimplified()))
-        }
-        return copy
     }
 }
 
@@ -153,9 +128,9 @@ extension Questionnaire {
         }
     }
 
-    /// Finds the top-level task with the specified id.
+    /// Finds the top-level task with the specified id, by its exact characters.
     func task(withId taskId: Task.ID) -> Task? {
-        sections.lazy.flatMap(\.tasks).first { $0.id == taskId }
+        sections.lazy.flatMap(\.tasks).first { $0.id.utf8.elementsEqual(taskId.utf8) }
     }
     
     /// Obtains the (potentially nested) task at the specified path.
@@ -174,7 +149,7 @@ extension Questionnaire {
             return nil
         }
         while let nextId = iterator.next() {
-            guard let nextTask = current.kind.followUpTasks.first(where: { $0.id == nextId }) else {
+            guard let nextTask = followUpTasks(of: current).first(where: { $0.id.utf8.elementsEqual(nextId.utf8) }) else {
                 return nil
             }
             current = nextTask
@@ -283,32 +258,50 @@ extension Questionnaire {
         public var title: LocalizedText
         /// An abbreviated title for constrained displays (SDC `shortText`).
         public var shortTitle: LocalizedText?
-        public var tasks: [Task]
+        public var tasks: [Task] {
+            didSet {
+                Self.passHiddenStateDown(to: &tasks, isSectionHidden: isHidden)
+            }
+        }
         /// The codes identifying the section's FHIR group (`item.code`).
         public var codes: [Task.Code]
         /// How the section's FHIR group takes part in SDC observation extraction.
         public var observationExtraction: ObservationExtraction?
         /// The linkId of the top-level FHIR group this section was created from, if any.
         ///
-        /// `nil` for natively authored sections and for sections synthesized around
-        /// ungrouped top-level FHIR items. When set, a generated `QuestionnaireResponse`
+        /// `nil` for sections synthesized around ungrouped top-level FHIR items, and for
+        /// sections created without one. A hidden section and a section with a condition always have one, because their
+        /// group carries the mark or the condition. When set, a generated `QuestionnaireResponse`
         /// wraps this section's answers in an item with this linkId, mirroring the
         /// questionnaire's structure.
-        public var fhirGroupId: String?
+        public var fhirGroupId: String? {
+            didSet {
+                if fhirGroupId == nil, isHidden || enabledCondition != Condition.none {
+                    fhirGroupId = id
+                }
+            }
+        }
+        /// Whether the section, and with it every task inside it, is hidden from the user (FHIR `questionnaire-hidden`).
+        public let isHidden: Bool
+        /// Controls when the section, and with it every task inside it, is enabled.
+        public let enabledCondition: Condition
 
         /// Creates a `Section`.
         ///
         /// - parameter id: The section's identifier. Must be unique among all sections within a ``Questionnaire``.
         /// - parameter title: The section's display title.
         /// - parameter shortTitle: An abbreviated title for constrained displays (SDC `shortText`).
-        /// - parameter enabledCondition: A ``Questionnaire/Condition`` determining whether the section should be enabled.
-        ///     Note that the condition may only reference tasks that precede this section within the questionnaire.
-        ///     If the section's `enabledCondition` evaluates to `true`, but all of the section's task ``Questionnaire/Task/enabledCondition``s evaluate to `false`, the section will be skipped entirely.
-        /// - parameter tasks: The section's ``Questionnaire/Task``s.
+        /// - parameter enabledCondition: A ``Questionnaire/Condition`` determining whether the section, and with it every task
+        ///     inside it, is enabled. If the section's `enabledCondition` evaluates to `true`, but all of the section's task
+        ///     ``Questionnaire/Task/enabledCondition``s evaluate to `false`, the section will be skipped entirely. A section with
+        ///     a condition is a FHIR group, which states it, and takes `id` as its linkId without a `fhirGroupId`.
+        /// - parameter tasks: The section's ``Questionnaire/Task``s. A section that is a FHIR group holds at least one.
         ///     Note that if a section does not contain any tasks, it may be skipped unconditionally by the `QuestionnaireSheet`.
         /// - parameter codes: The codes identifying the section's FHIR group.
         /// - parameter observationExtraction: How the section's FHIR group takes part in SDC observation extraction.
         /// - parameter fhirGroupId: The linkId of the FHIR group this section mirrors, if any.
+        /// - parameter isHidden: Whether the section is hidden from the user, with every task inside it. A hidden section is a FHIR
+        ///     group, which carries the mark, and takes `id` as its linkId without a `fhirGroupId`.
         public init(
             id: String,
             title: LocalizedText = "",
@@ -317,19 +310,37 @@ extension Questionnaire {
             tasks: [Task],
             codes: [Task.Code] = [],
             observationExtraction: ObservationExtraction? = nil,
-            fhirGroupId: String? = nil
+            fhirGroupId: String? = nil,
+            isHidden: Bool = false
         ) {
             self.id = id
             self.title = title
             self.shortTitle = shortTitle
             self.codes = codes
             self.observationExtraction = observationExtraction
-            self.fhirGroupId = fhirGroupId
-            // we don't actually support section-level conditions, so instead we simply propagate the condition down into the tasks
-            self.tasks = tasks.map { task in
-                var task = task
-                task.enabledCondition = task.enabledCondition && enabledCondition
-                return task
+            self.fhirGroupId = fhirGroupId ?? (isHidden || enabledCondition != Condition.none ? id : nil)
+            self.isHidden = isHidden
+            self.enabledCondition = enabledCondition
+            self.tasks = tasks
+            Self.passHiddenStateDown(to: &self.tasks, isSectionHidden: isHidden)
+        }
+
+        /// Tells every task whether the section hides it or a question it is nested beneath does.
+        private static func passHiddenStateDown(to tasks: inout [Task], isSectionHidden: Bool) {
+            var hidden: Set<Task.ID> = []
+            var foundCount = -1
+            // A nested task usually follows its question, so the second pass finds nothing new and ends this.
+            while foundCount != hidden.count {
+                foundCount = hidden.count
+                for index in tasks.indices {
+                    let isWithin = isSectionHidden || tasks[index].parentTaskId.map { hidden.contains($0) } == true
+                    if tasks[index].isWithinHiddenItem != isWithin {
+                        tasks[index].isWithinHiddenItem = isWithin
+                    }
+                    if tasks[index].isHidden {
+                        hidden.insert(tasks[index].id)
+                    }
+                }
             }
         }
     }

@@ -66,6 +66,11 @@ public final class QuestionnaireResponses: Identifiable {
         // periphery:ignore - read by synthesized Equatable to distinguish response roots
         private let rootInstanceId = UUID()
         fileprivate var number = 0
+
+        /// Whether this revision is the one that directly follows `other` of the same root.
+        package func isSuccessor(of other: Self) -> Bool {
+            rootInstanceId == other.rootInstanceId && number == other.number + 1
+        }
     }
 
     /// An id identifying this responses instance
@@ -85,9 +90,9 @@ public final class QuestionnaireResponses: Identifiable {
             }
             switch _variant {
             case .root(let responses):
-                let sanitized = responses.sanitized() ?? Responses()
-                if sanitized != responses {
-                    _variant = .root(sanitized)
+                let sanitized = responses.sanitized()
+                if sanitized.isChanged {
+                    _variant = .root(sanitized.responses)
                 }
                 _revision.number += 1
                 recalculateExpressions()
@@ -101,6 +106,9 @@ public final class QuestionnaireResponses: Identifiable {
     /// Guards ``recalculateExpressions()`` against re-entrancy: storing a calculated
     /// value mutates the responses, which triggers the observer again.
     private var isRecalculating = false
+    /// How many recalculations stopped because an expression changed the answers while they were evaluated; the values
+    /// they computed were not stored.
+    @ObservationIgnored package private(set) var interruptedRecalculations = 0
 
     /// The authored expressions that failed while these responses were collected.
     ///
@@ -108,7 +116,17 @@ public final class QuestionnaireResponses: Identifiable {
     /// participant did: the evaluator refuses to guess, so the failure is kept here (and
     /// logged) instead of being read as "the condition did not hold". Each expression is
     /// recorded once. Not observed — conditions are evaluated while views render.
-    @ObservationIgnored public private(set) var expressionFailures: [ExpressionFailure] = []
+    public var expressionFailures: [ExpressionFailure] {
+        root.describeExpressionFailures()
+        return root.describedFailures
+    }
+    @ObservationIgnored private var describedFailures: [ExpressionFailure] = []
+    /// The failures recorded but not yet described: an error's description can be of any size, so it is made after the
+    /// evaluation that met the failure, outside its steps.
+    @ObservationIgnored private var undescribedFailures: [(failure: ExpressionFailure, error: any Error)] = []
+    /// The item and the exact text of the expression of each of ``expressionFailures``, so that recording one again is a
+    /// lookup; canonically equivalent expressions can differ.
+    @ObservationIgnored private var recordedFailures: Set<[ExactText?]> = []
     
     var pathFromRoot: ResponsesPath {
         switch _variant {
@@ -174,6 +192,8 @@ public final class QuestionnaireResponses: Identifiable {
         self.id = id
         self.questionnaire = questionnaire
         _variant = .root(Responses())
+        // Found before any evaluation, which a lookup meanwhile is answered with.
+        enablementCache.firstTask = questionnaire.sections.lazy.flatMap(\.tasks).first.map { (id: $0.id, title: $0.title) }
         // FHIR initial[x] / initialSelected: seed declared starting values, which the
         // user can still edit (and which satisfy required readOnly items).
         for task in questionnaire.sections.lazy.flatMap(\.tasks) {
@@ -224,28 +244,63 @@ public final class QuestionnaireResponses: Identifiable {
         // the engine derived from the answers, and one per calculated item made an answer cost as many encodings.
         // A calculated item that reads another settles in the next pass, a chain of them in as many passes as it
         // is long; what has not settled by then is a cycle and stays as it is.
+        // A pass may deselect an option, or empty a value, that a later pass restores, so nested answers come from the
+        // answers before the recalculation as well.
+        let original = responses
         for _ in calculatedTasks.indices {
-            var updated = responses
-            for task in calculatedTasks {
-                guard let expression = task.calculatedExpression else {
-                    continue
-                }
-                do {
-                    guard let value = try engine.evaluateValue(expression, for: task, in: self) else {
-                        continue
-                    }
-                    if updated[task.id].value != value {
-                        updated[task.id] = .init(value: value)
-                    }
-                } catch {
-                    recordExpressionFailure(expression, for: task.id, error: error)
-                }
+            let start = revision
+            let (updated, isChanged) = calculatedValues(of: calculatedTasks, keeping: original, with: engine)
+            // Values computed while an expression changed the answers describe neither; storing them would also undo the change.
+            guard revision == start else {
+                interruptedRecalculations += 1
+                return
             }
-            guard updated != responses else {
+            // A changed value is recorded as it is written, since comparing the trees would follow their depth.
+            guard isChanged else {
                 return
             }
             responses = updated
         }
+    }
+
+    /// The answers with the value of every calculated task computed against the current answers, and whether one changed;
+    /// a changed value keeps the nested answers `original` held, of a choice those of its selected options.
+    private func calculatedValues(
+        of calculatedTasks: some Sequence<Questionnaire.Task>,
+        keeping original: Responses,
+        with engine: any QuestionnaireExpressionEngine
+    ) -> (responses: Responses, isChanged: Bool) {
+        var updated = responses
+        var isChanged = false
+        for task in calculatedTasks {
+            guard let expression = task.calculatedExpression else {
+                continue
+            }
+            do {
+                guard let value = try engine.evaluateValue(expression, for: task, in: self) else {
+                    continue
+                }
+                if !isWritten(value, as: updated[task.id].value) {
+                    // The follow-up answers of a choice option, stored under its id, stay while any token selects it; the
+                    // containers of a custom kind name no option and stay, until sanitizing takes those of an empty value.
+                    var kept = updated[task.id].nestedResponses
+                    kept.merge(original[task.id].nestedResponses) { current, _ in current }
+                    if case .choice(let config) = task.kind.variant {
+                        let (tokens, selected) = ChoiceOptionTokens.selection(of: value, options: config.options)
+                        kept = kept.filter { identifier, _ in
+                            switch identifier {
+                            case .choiceOption(let optionId): tokens.isSelected(optionId, among: selected)
+                            }
+                        }
+                    }
+                    updated[task.id] = .init(value: value, nestedResponses: kept)
+                    isChanged = true
+                }
+            } catch {
+                recordExpressionFailure(expression, for: task.id, error: error)
+            }
+        }
+        return (updated, isChanged)
     }
 }
 
@@ -269,19 +324,30 @@ extension QuestionnaireResponses {
     func recordExpressionFailure(_ expression: String, for taskId: Questionnaire.Task.ID?, error: some Error) {
         switch _variant {
         case .root:
-            guard !expressionFailures.contains(where: { $0.taskId == taskId && $0.expression == expression }) else {
+            guard recordedFailures.insert([taskId.map(ExactText.init), ExactText(expression)]).inserted else {
                 return
             }
+            undescribedFailures.append((.init(taskId: taskId, expression: expression, reason: ""), error))
+        case .view(let parent, pathFromParent: _):
+            parent.recordExpressionFailure(expression, for: taskId, error: error)
+        }
+    }
+
+    /// Describes and logs the failures recorded since the last description.
+    func describeExpressionFailures() {
+        let root = root
+        let failures = root.undescribedFailures
+        root.undescribedFailures = []
+        for (failure, error) in failures {
+            let (taskId, expression) = (failure.taskId, failure.expression)
             let reason = String(describing: error)
-            expressionFailures.append(.init(taskId: taskId, expression: expression, reason: reason))
+            root.describedFailures.append(.init(taskId: taskId, expression: expression, reason: reason))
             let owner = taskId ?? questionnaire.id
             #if canImport(os)
             Self.logger.error("Expression on '\(owner, privacy: .public)' failed: \(expression, privacy: .public) — \(reason, privacy: .public)")
             #else
             Self.logger.error("Expression on '\(owner)' failed: \(expression) — \(reason)")
             #endif
-        case .view(let parent, pathFromParent: _):
-            parent.recordExpressionFailure(expression, for: taskId, error: error)
         }
     }
 }
@@ -305,7 +371,7 @@ extension QuestionnaireResponses {
     package func isMissingResponse(for task: Questionnaire.Task) -> Bool {
         // NOTE: on platforms without UIKit (eg macOS, which isn't officially supported yet), a required annotate-image
         // task can never satisfy this check; see the non-UIKit branch of `AnnotateImageQuestionKind.makeView(for:using:response:)` for more info.
-        // A hidden task is never shown, so it can never block completion.
+        // A hidden task is never shown, so its missing answer never blocks completion.
         !task.isOptional && !task.isHidden && shouldEnable(task: task) && !hasResponse(for: task)
     }
     
@@ -352,44 +418,20 @@ extension QuestionnaireResponses {
 }
 
 
+/// Whether `value` is `stored` with its texts written in the same characters: a value in another Unicode normalization
+/// is equal to it, but a condition and the export read it as another value.
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension QuestionnaireResponses {
-    /// Removes all responses that were collected for tasks that are currently disabled.
-    ///
-    /// When collecting responses to a questionnaire, whether a task `Y` is enabled or disabled can change even after a response has already been collected for that task,
-    /// if the user goes back to a previous task `X` and changes the response there, since `Y`'s ``Questionnaire/Task/enabledCondition`` might depend on the `X`'s response.
-    ///
-    /// While answering a questionnaire, the ``QuestionnaireResponses`` will keep the response collected for task `Y`, even if a change to `X` would mean that `Y` is no longer enabled;
-    /// this ensures that the user doesn't have to re-enter potentially large amounts of data if they (accidentally) change an earlier task's response.
-    ///
-    /// This function goes through the entire questionnaire, in order, re-evaluates each task's ``Questionnaire/Task/enabledCondition``, and removes all responses whose task's
-    /// are no longer enabled.
-    package func purgeResponsesToDisabledTasks() {
-        _purgeResponsesToDisabledTasks(questionnaire.sections.lazy.flatMap(\.tasks))
+private func isWritten(_ value: QuestionnaireResponses.Response.Value, as stored: QuestionnaireResponses.Response.Value) -> Bool {
+    guard value == stored else {
+        return false
     }
-    
-    private func _purgeResponsesToDisabledTasks(_ allTasks: some Sequence<Questionnaire.Task>) {
-        for task in allTasks {
-            guard shouldEnable(task: task) else {
-                responses[task.id] = .init(value: .none)
-                continue
-            }
-            if !responses[task.id].nestedResponses.isEmpty && task.kind.followUpTasks.isEmpty {
-                // Found nested responses for a task that doesn't have nested questions
-                responses[task.id].nestedResponses.removeAll()
-            }
-            switch task.kind.variant {
-            case .choice(let config):
-                for option in config.options {
-                    self
-                        .view(appending: ResponsesPath().appending(taskId: task.id).appending(choiceOption: option.id))
-                        ._purgeResponsesToDisabledTasks(task.kind.followUpTasks)
-                }
-            case .instructional:
-                responses[task.id] = .init(value: .none)
-            case .boolean, .freeText, .dateTime, .numeric, .fileAttachment, .custom:
-                break
-            }
-        }
+    switch (value, stored) {
+    case let (.string(lhs), .string(rhs)), let (.quantity(_, lhs), .quantity(_, rhs)):
+        return lhs.utf8.elementsEqual(rhs.utf8)
+    case let (.choice(lhs), .choice(rhs)):
+        return Set(lhs.selectedOptions.map(ExactText.init)) == Set(rhs.selectedOptions.map(ExactText.init))
+            && (lhs.freeTextOtherResponse ?? "").utf8.elementsEqual((rhs.freeTextOtherResponse ?? "").utf8)
+    default:
+        return true
     }
 }

@@ -32,6 +32,11 @@ extension GroveQuestionnaire.QuestionnaireResponses {
         /// - throws: If the response was invalid, or there was some other error turning it into a `ModelsR4.QuestionnaireResponseItemAnswer`.
         /// - returns: An array of `ModelsR4.QuestionnaireResponseItemAnswer` objects, which will be inserted into the `ModelsR4.QuestionnaireResponse` to which this response belongs.
         ///     In most cases this array should contain only a single element, but if the custom response represents multiple actual responses, it should contain one element per response.
+        ///
+        /// Elements in an answer, primitives with extensions included, may enclose each other at most eight deep, not
+        /// counting response items and answers, and the items beneath an answer nest no deeper than
+        /// ``GroveQuestionnaire/Questionnaire/maximumItemNesting`` levels in the response; the export refuses a response with
+        /// deeper ones, in any status.
         func toFHIR(
             for task: GroveQuestionnaire.Questionnaire.Task
         ) throws -> [ModelsR4.QuestionnaireResponseItemAnswer]
@@ -88,12 +93,52 @@ extension ModelsR4.QuestionnaireResponse {
         authored: Date,
         authoredTimeZone: TimeZone
     ) throws {
+        try self.init(
+            other,
+            subject: subject,
+            author: author,
+            source: source,
+            status: status,
+            identifier: identifier,
+            repositoryID: repositoryID,
+            renderedIn: locale,
+            authored: authored,
+            authoredTimeZone: authoredTimeZone,
+            writerContext: nil
+        )
+    }
+
+    /// The response with `writerContext` applied, as ``ResourceBuilder`` exports it. A completed or amended response is checked
+    /// once it is complete, so that its expressions read every element it states, against `exportedQuestionnaire`, the
+    /// questionnaire written beside it, or else the questionnaire written without a repository id.
+    init( // swiftlint:disable:this function_default_parameter_at_end
+        _ other: GroveQuestionnaire.QuestionnaireResponses,
+        subject: Reference? = nil,
+        author: Reference? = nil,
+        source: Reference? = nil,
+        status: QuestionnaireResponseStatus,
+        identifier: Identifier?,
+        repositoryID: RepositoryID?,
+        renderedIn locale: Locale,
+        authored: Date,
+        authoredTimeZone: TimeZone,
+        writerContext: QuestionnaireWriterContext?,
+        exportedQuestionnaire: ModelsR4.Questionnaire? = nil
+    ) throws {
         guard let baseLanguage = other.questionnaire.metadata.language,
               let language = other.questionnaire.renderingLanguage(for: locale) else {
             throw ContractError.missingQuestionnaireLanguage
         }
+        // The calculated answers are settled once, for the items and for the check. A view of follow-up answers is written
+        // as the whole response it belongs to, which the check reads.
+        let answers = other.root
+        let answersRevision = answers.revision
+        let settled = answers.settled(status: status, authored: authored, in: authoredTimeZone)
+        // A custom kind's encoder, or its questionnaire item, may change the answers while they are written; the check then
+        // reads other answers. The settled answers may be a copy, so both are checked.
+        let revision = settled.revision
         try self.init(
-            other,
+            settled,
             subject: subject,
             author: author,
             source: source,
@@ -105,7 +150,23 @@ extension ModelsR4.QuestionnaireResponse {
             inBaseLanguage: language.caseInsensitiveCompare(baseLanguage) == .orderedSame,
             droppingUnconvertibleAnswers: false
         )
+        try refuseElementsFHIRModelsCannotRead()
         self.language = FHIRPrimitive(ModelsR4.FHIRString(language))
+        if let writerContext {
+            apply(writerContext: writerContext)
+        }
+        if [.completed, .amended].contains(status) {
+            func refuseChangedAnswers() throws {
+                guard settled.revision == revision, answers.revision == answersRevision else {
+                    throw FHIRResponseConversionError(
+                        "The answers changed while the response was built, so the response cannot be \(status.rawValue)."
+                    )
+                }
+            }
+            try refuseChangedAnswers()
+            try refuseUndecidedEnablement(of: settled, in: exportedQuestionnaire, status: status)
+            try refuseChangedAnswers()
+        }
     }
 
     /// A best-effort, non-exportable snapshot of the answers so far, for expression evaluation.
@@ -125,8 +186,10 @@ extension ModelsR4.QuestionnaireResponse {
             inBaseLanguage: true,
             droppingUnconvertibleAnswers: true
         )
+        try refuseElementsFHIRModelsCannotRead()
     }
 
+    /// The response for `other`, whose calculated answers are already settled for `status`.
     private init(
         _ other: GroveQuestionnaire.QuestionnaireResponses,
         subject: Reference? = nil,
@@ -186,7 +249,7 @@ extension ModelsR4.QuestionnaireResponse {
             self.identifier = responseIdentifier
         }
         let items = try Self.items(
-            for: other.settled(status: status, authored: authored, in: authoredTimeZone),
+            for: other,
             inBaseLanguage: inBaseLanguage,
             droppingUnconvertibleAnswers: droppingUnconvertibleAnswers
         )
@@ -204,11 +267,20 @@ extension ModelsR4.QuestionnaireResponse {
         for section in other.questionnaire.sections {
             let sectionItems = try other.responses.toFHIR(
                 section: section,
+                of: other.questionnaire,
                 inBaseLanguage: inBaseLanguage,
                 droppingUnconvertibleAnswers: droppingUnconvertibleAnswers
             )
             guard !sectionItems.isEmpty else {
                 continue
+            }
+            // An answer writer may nest items beneath its answers; the response nests no deeper than a questionnaire.
+            let groupLevels = section.fhirGroupId == nil ? 0 : 1
+            guard !FHIRElementNesting.nest(sectionItems, deeperThan: GroveQuestionnaire.Questionnaire.maximumItemNesting - groupLevels) else {
+                throw FHIRResponseConversionError(
+                    "The answers of section '\(section.id)' nest items deeper than "
+                        + "\(GroveQuestionnaire.Questionnaire.maximumItemNesting) levels"
+                )
             }
             if let groupId = section.fhirGroupId {
                 // The section mirrors a FHIR group: wrap its answers in the group's item.
@@ -235,6 +307,7 @@ extension QuestionnaireResponses.Responses {
         /// For non-nested tasks, this simply contains all root-level tasks in the questionnaire.
         /// For nested tasks, this contains all nested tasks for the nested task's parent task.
         let allTasks: [GroveQuestionnaire.Questionnaire.Task]
+        let questionnaire: GroveQuestionnaire.Questionnaire
         let inBaseLanguage: Bool
     }
 
@@ -245,7 +318,7 @@ extension QuestionnaireResponses.Responses {
             guard let task = context.allTasks.first(where: { $0.id == taskId }) else {
                 throw FHIRResponseConversionError("Unable to find task '\(taskId)'")
             }
-            return try response.toFHIR(using: .init(task: task, inBaseLanguage: context.inBaseLanguage))
+            return try response.toFHIR(using: .init(task: task, questionnaire: context.questionnaire, inBaseLanguage: context.inBaseLanguage))
         }
         // sort the items by task
         let tasksIdsByOverallPosition: [String: Int] = context.allTasks
@@ -263,119 +336,46 @@ extension QuestionnaireResponses.Responses {
         return positioned.sorted { $0.position < $1.position }.map(\.item)
     }
 
-    /// Builds the response items for one section, restoring the questionnaire's structure:
-    /// nested-group wrappers from each task's ``Questionnaire/Task/groupPath``, and
-    /// child-question answers beneath their parent per ``Questionnaire/Task/parentTaskId``.
+    /// Builds the response items for one section, restoring the questionnaire's structure (see
+    /// ``Questionnaire/Section/itemTree(makeItem:makeGroup:)``).
     fileprivate func toFHIR(
         section: GroveQuestionnaire.Questionnaire.Section,
+        of questionnaire: GroveQuestionnaire.Questionnaire,
         inBaseLanguage: Bool,
         droppingUnconvertibleAnswers: Bool
     ) throws -> [QuestionnaireResponseItem] {
-        let items = try flatItems(for: section, inBaseLanguage: inBaseLanguage, droppingUnconvertibleAnswers: droppingUnconvertibleAnswers)
-        let nested = attachingChildItems(to: items, in: section)
-        return groupWrappedItems(nested, in: section, inBaseLanguage: inBaseLanguage)
-    }
-
-    /// The flat response item of every responded task in the section, keyed by task id.
-    private func flatItems(
-        for section: GroveQuestionnaire.Questionnaire.Section,
-        inBaseLanguage: Bool,
-        droppingUnconvertibleAnswers: Bool
-    ) throws -> [String: QuestionnaireResponseItem] {
-        var itemsByTaskId: [String: QuestionnaireResponseItem] = [:]
-        for task in section.tasks {
+        try section.itemTree { task, nested in
+            var item: QuestionnaireResponseItem?
             do {
                 // The subscript yields an empty response for unanswered tasks; toFHIR maps those to nil.
-                if let item = try self[task.id].toFHIR(using: .init(task: task, inBaseLanguage: inBaseLanguage)) {
-                    itemsByTaskId[task.id] = item
-                }
+                item = try self[task.id].toFHIR(using: .init(task: task, questionnaire: questionnaire, inBaseLanguage: inBaseLanguage))
             } catch {
                 guard droppingUnconvertibleAnswers else {
                     throw error
                 }
             }
-        }
-        return itemsByTaskId
-    }
-
-    /// Attaches child-question items beneath their parent (FHIR: in context of the answer).
-    ///
-    /// Children are processed deepest-first so grandchildren are attached before their
-    /// parent is itself attached elsewhere.
-    private func attachingChildItems(
-        to items: [String: QuestionnaireResponseItem],
-        in section: GroveQuestionnaire.Questionnaire.Section
-    ) -> [String: QuestionnaireResponseItem] {
-        var itemsByTaskId = items
-        for task in section.tasks.reversed() {
-            guard let parentId = task.parentTaskId, let childItem = itemsByTaskId.removeValue(forKey: task.id) else {
-                continue
+            guard !nested.isEmpty else {
+                return item
             }
-            // A parent without an answer of its own (e.g. an optional question that was
-            // skipped while an unconditional child was answered) carries the children on an
-            // answerless parent item, which FHIR permits.
-            var parent = itemsByTaskId[parentId] ?? QuestionnaireResponseItem(linkId: parentId.asFHIRStringPrimitive())
+            // The items beneath a question are enabled only while it has an answer, which then carries them. Answers kept for a
+            // child of an unanswered question go on the item itself, where the pair rules report them.
+            var parent = item ?? QuestionnaireResponseItem(linkId: task.id.asFHIRStringPrimitive())
             if var answers = parent.answer, !answers.isEmpty {
-                answers[0].item = (answers[0].item ?? []) + [childItem]
+                answers[0].item = (answers[0].item ?? []) + nested
                 parent.answer = answers
             } else {
-                parent.item = (parent.item ?? []) + [childItem]
+                parent.item = (parent.item ?? []) + nested
             }
-            itemsByTaskId[parentId] = parent
+            return parent
+        } makeGroup: { group, items in
+            var wrapper = QuestionnaireResponseItem(linkId: group.id.asFHIRStringPrimitive())
+            if inBaseLanguage && !group.title.base.isEmpty {
+                // A QuestionnaireResponse group item carries the group's text, never its enableWhen.
+                wrapper.text = group.title.base.asFHIRStringPrimitive()
+            }
+            wrapper.item = items
+            return wrapper
         }
-        return itemsByTaskId
-    }
-
-    /// Assembles the items in task order, restoring the nested-group wrappers each task's
-    /// ``Questionnaire/Task/groupPath`` names.
-    private func groupWrappedItems(
-        _ itemsByTaskId: [String: QuestionnaireResponseItem],
-        in section: GroveQuestionnaire.Questionnaire.Section,
-        inBaseLanguage: Bool
-    ) -> [QuestionnaireResponseItem] {
-        var result: [QuestionnaireResponseItem] = []
-        // Stack of currently open group wrappers, outermost first.
-        var openGroups: [(linkId: String, item: QuestionnaireResponseItem)] = []
-        func close(downTo depth: Int) {
-            while openGroups.count > depth {
-                let closed = openGroups.removeLast()
-                if openGroups.isEmpty {
-                    result.append(closed.item)
-                } else {
-                    var parent = openGroups.removeLast()
-                    parent.item.item = (parent.item.item ?? []) + [closed.item]
-                    openGroups.append(parent)
-                }
-            }
-        }
-        for task in section.tasks where task.parentTaskId == nil {
-            guard let item = itemsByTaskId[task.id] else {
-                continue
-            }
-            // Find the shared prefix between the open groups and this task's path.
-            let path = task.groupPath
-            var shared = 0
-            while shared < Swift.min(openGroups.count, path.count), openGroups[shared].linkId == path[shared].id {
-                shared += 1
-            }
-            close(downTo: shared)
-            for group in path[shared...] {
-                var wrapper = QuestionnaireResponseItem(linkId: group.id.asFHIRStringPrimitive())
-                if inBaseLanguage && !group.title.base.isEmpty {
-                    // A QuestionnaireResponse group item carries the group's text, never its enableWhen.
-                    wrapper.text = group.title.base.asFHIRStringPrimitive()
-                }
-                openGroups.append((group.id, wrapper))
-            }
-            if var last = openGroups.popLast() {
-                last.item.item = (last.item.item ?? []) + [item]
-                openGroups.append(last)
-            } else {
-                result.append(item)
-            }
-        }
-        close(downTo: 0)
-        return result
     }
 }
 
@@ -387,7 +387,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
     func toFHIRCoding(displayed: Bool) -> Coding {
         let display: FHIRPrimitive<ModelsR4.FHIRString>? = displayed ? title.base.asFHIRStringPrimitive() : nil
         var coding = if let fhirCoding {
-            Coding(code: fhirCoding.code.asFHIRStringPrimitive(), display: display, system: fhirCoding.system.asFHIRURIPrimitive())
+            Coding(code: fhirCoding.code.asFHIRStringPrimitive(), display: display, system: fhirCoding.system?.asFHIRURIPrimitive())
         } else {
             Coding(code: id.asFHIRStringPrimitive(), display: display, system: nil)
         }
@@ -416,16 +416,12 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
             }
             return .integer(FHIRPrimitive(FHIRInteger(value)))
         case .date(let components):
-            guard let year = components.year else {
-                throw FHIRResponseConversionError("Date answer option is missing a year")
+            guard let date = components.optionFHIRDate else {
+                throw FHIRResponseConversionError("Date answer option is missing a year or is not a date of the calendar")
             }
-            return .date(FHIRPrimitive(FHIRDate(
-                year: year,
-                month: components.month.map(numericCast),
-                day: components.day.map(numericCast)
-            )))
-        case .time(let components):
-            return .time(FHIRPrimitive(FHIRTime(timeOf: components)))
+            return .date(FHIRPrimitive(date))
+        case let .time(components, secondFraction):
+            return .time(FHIRPrimitive(try FHIRTime(timeOf: components, secondFraction: secondFraction)))
         case nil:
             return .coding(toFHIRCoding(displayed: displayed))
         }
@@ -468,7 +464,8 @@ extension QuestionnaireResponseItemAnswer {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension GroveQuestionnaire.QuestionnaireResponses {
     /// The answers as a completed or amended response states them: every calculated item recomputed at `authored`, in
-    /// its zone, so evaluating the response again later on any device yields the same values.
+    /// the offset the written `authored` carries, so evaluating the response again later on any device, as pair
+    /// validation does, yields the same values.
     fileprivate func settled(
         status: QuestionnaireResponseStatus,
         authored: Date?,
@@ -479,7 +476,7 @@ extension GroveQuestionnaire.QuestionnaireResponses {
             return self
         }
         var questionnaire = questionnaire
-        questionnaire.expressionEngine = engine.reading(.fixed(at: authored, in: timeZone))
+        questionnaire.expressionEngine = engine.reading(.fixed(at: authored, in: timeZone.fixedOffset(at: authored)))
         let settled = GroveQuestionnaire.QuestionnaireResponses(id: id, questionnaire: questionnaire)
         settled.responses = responses
         return settled

@@ -34,8 +34,9 @@ public struct ChoiceQuestion<Option: QuestionnaireOption>: TypedQuestion {
         self.coded = DynamicChoiceQuestion(id, title, system: Option.system, choices: Option.choices)
     }
 
-    public static func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Option? { // swiftlint:disable:this identifier_name
-        DynamicChoiceQuestion._extractAnswer(from: value).flatMap(Option.init(rawValue:))
+    public func _extractAnswer(from value: QuestionnaireResponses.Response.Value) -> Option? { // swiftlint:disable:this identifier_name
+        // The case with exactly the code: a raw value in another normalization names another option.
+        coded._extractAnswer(from: value).flatMap { code in Option.allCases.first { $0.rawValue.utf8.elementsEqual(code.utf8) } }
     }
 
     /// Adds a free-text "Other" option (FHIR item type `open-choice`).

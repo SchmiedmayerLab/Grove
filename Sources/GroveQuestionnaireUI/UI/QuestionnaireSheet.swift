@@ -10,6 +10,20 @@ private import GroveViews
 public import SwiftUI
 
 
+/// The responses cannot be submitted, because whether an item is asked cannot be decided, a question holds a date or time
+/// FHIR cannot write, or the answers changed while the answers of disabled questions were removed.
+struct UndecidedEnablementError: LocalizedError {
+    enum Reason: Equatable {
+        case undecided
+        case unwritableAnswer
+        case answersChanged
+    }
+
+    let reason: Reason
+    let errorDescription: String?
+}
+
+
 /// Presents a `Questionnaire` for answering.
 ///
 /// ![A questionnaire page with one question per card and a continue button.](Overview)
@@ -81,14 +95,19 @@ public struct QuestionnaireSheet: View {
                     progress: progress,
                     completionAction: completionAction
                 ) { result in
-                    responses.purgeResponsesToDisabledTasks()
+                    try Self.prepare(result, of: responses, in: questionnaire.renderingLanguage(for: locale))
                     try await resultHandler(result)
                 }
             } else {
-                ContentUnavailableView(
-                    LocalizedStringResource("Questionnaire is Empty", bundle: .module),
-                    systemImage: "exclamationmark.triangle"
-                )
+                switch Self.emptyContent(for: responses, in: questionnaire.renderingLanguage(for: locale)) {
+                case .undecided(let explanation):
+                    ContentUnavailableView(explanation, systemImage: "exclamationmark.triangle")
+                case .empty:
+                    ContentUnavailableView(
+                        LocalizedStringResource("Questionnaire is Empty", bundle: .module),
+                        systemImage: "exclamationmark.triangle"
+                    )
+                }
             }
         }
         .accessibilityIdentifier("GroveQuestionnaireNavStack")
@@ -138,10 +157,9 @@ public struct QuestionnaireSheet: View {
         completionAction: CompletionAction = .submit,
         resultHandler: @escaping @MainActor (Result) async throws -> Void
     ) {
-        let simplified = questionnaire.withConditionsSimplified()
         let responses = responses ?? QuestionnaireResponses(questionnaire: questionnaire)
-        self.questionnaire = simplified
-        self.firstSection = simplified.sections.first { responses.rendersContent(in: $0) }
+        self.questionnaire = questionnaire
+        self.firstSection = questionnaire.sections.first { responses.rendersContent(in: $0) }
         self.completionStepConfig = completionStepConfig
         self.progress = progress
         self.progressRange = progressRange
@@ -176,11 +194,70 @@ public struct QuestionnaireSheet: View {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireSheet {
+    /// What the sheet shows when no page has content: why the questionnaire cannot be submitted, if whether an item is
+    /// asked cannot be decided, or that there is nothing to answer.
+    enum EmptyContent: Equatable {
+        case undecided(String)
+        case empty
+    }
+
     /// Where the bar stands a `fraction` of the way through the run, within the part of the bar the questionnaire fills,
     /// whose bounds are kept inside the whole bar.
     nonisolated static func barFraction(_ fraction: Double, within range: ClosedRange<Double>) -> Double {
         let range = range.clamped(to: 0...1)
         return range.lowerBound + fraction * (range.upperBound - range.lowerBound)
+    }
+
+    /// Why the responses cannot be submitted while whether an item is asked cannot be decided, naming the first such item in
+    /// `language`; `nil` when every item is decided.
+    nonisolated static func undecidedExplanation(for responses: QuestionnaireResponses, in language: String?) -> String? {
+        guard let item = responses.firstUndecidedItem() else {
+            return nil
+        }
+        let title = item.title.resolved(in: language)
+        let name = title.isEmpty ? item.id : title
+        return String(localized: "Whether “\(name)” is asked cannot be decided, so the questionnaire cannot be submitted.", bundle: .module)
+    }
+
+    /// What the sheet shows for `responses` when no page has content, with an explanation in `language`.
+    nonisolated static func emptyContent(for responses: QuestionnaireResponses, in language: String?) -> EmptyContent {
+        undecidedExplanation(for: responses, in: language).map { .undecided($0) } ?? .empty
+    }
+
+    /// Prepares the responses for the result handler: removes the answers of disabled questions and, for a completed
+    /// questionnaire, refuses the responses while whether an item is asked cannot be decided or a question that is asked
+    /// holds a date or time FHIR cannot write, before and after the removal,
+    /// or if the removal stopped because the answers changed meanwhile. The explanation is in `language`.
+    nonisolated static func prepare(_ result: Result, of responses: QuestionnaireResponses, in language: String?) throws {
+        guard case .completed = result else {
+            responses.purgeResponsesToDisabledTasks()
+            return
+        }
+        // Checked before the answers of disabled questions are removed, so that a refusal loses nothing.
+        try refuseUndecidedEnablement(of: responses, in: language)
+        guard responses.purgeResponsesToDisabledTasks() else {
+            throw UndecidedEnablementError(reason: .answersChanged, errorDescription: String(
+                localized: "The answers changed while they were checked, so the questionnaire was not submitted.",
+                bundle: .module
+            ))
+        }
+        try refuseUndecidedEnablement(of: responses, in: language)
+    }
+
+    /// Refuses to submit the responses while whether an item is asked cannot be decided, or while a question that is asked
+    /// holds a date or time FHIR cannot write, naming the first such item.
+    nonisolated private static func refuseUndecidedEnablement(of responses: QuestionnaireResponses, in language: String?) throws {
+        if let explanation = undecidedExplanation(for: responses, in: language) {
+            throw UndecidedEnablementError(reason: .undecided, errorDescription: explanation)
+        }
+        if let item = responses.firstUnwritableItem() {
+            let title = item.title.resolved(in: language)
+            let name = title.isEmpty ? item.id : title
+            throw UndecidedEnablementError(reason: .unwritableAnswer, errorDescription: String(
+                localized: "“\(name)” holds a date or time that cannot be saved, so the questionnaire cannot be submitted.",
+                bundle: .module
+            ))
+        }
     }
 }
 

@@ -42,7 +42,7 @@ extension ModelsR4.QuestionnaireItem {
         case .custom(let questionKind, config: _):
             // `itemType(for:)` already refused a kind without FHIR encoding support.
             if let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type {
-                extensions += try questionKind.fhirItemExtensions(for: task)
+                extensions += try Self.itemExtensions(of: questionKind, for: task)
             }
         case .instructional, .boolean:
             break
@@ -55,10 +55,16 @@ extension ModelsR4.QuestionnaireItem {
         extensions: inout [Extension]
     ) throws {
         self.repeats = config.allowsMultipleSelection ? FHIRPrimitive(FHIRBool(true)) : nil
-        let preSelected: Set<String> = if case .choice(let choice)? = task.initialValue {
-            choice.selectedOptions
-        } else {
-            []
+        // Each initial token selects its option as the form resolves it; one that selects none, or several, is refused.
+        var preSelected: Set<Int> = []
+        if case .choice(let choice)? = task.initialValue {
+            let tokens = ChoiceOptionTokens(config.options)
+            for token in choice.selectedOptions {
+                guard case .option(let position) = tokens.match(token) else {
+                    throw ExportError("The initial choice '\(token)' on '\(task.id)' selects no single option")
+                }
+                preSelected.insert(position)
+            }
         }
         let answerOptions = try config.answerOptions(preSelected: preSelected, on: task.id)
         self.answerOption = answerOptions.isEmpty ? nil : answerOptions
@@ -113,7 +119,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
                 value: .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: maxDecimalPlaces))))
             ))
         }
-        extensions += boundExtensions(forTaskWithId: taskId, using: context)
+        extensions += try boundExtensions(forTaskWithId: taskId, using: context)
         if case .slider(let step) = inputMode {
             extensions.append(Extension(
                 url: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
@@ -126,7 +132,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
             ))
             extensions.append(Extension(
                 url: "http://hl7.org/fhir/StructureDefinition/questionnaire-sliderStepValue",
-                value: .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: Int(step)))))
+                value: .integer(FHIRPrimitive(FHIRInteger(try Int32(exporting: step, of: "slider step", onTaskWithId: taskId))))
             ))
         }
         return extensions + (try unitExtensions(forTaskWithId: taskId))
@@ -135,28 +141,28 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
     private func boundExtensions(
         forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID,
         using context: FHIRExportContext
-    ) -> [Extension] {
+    ) throws -> [Extension] {
         // A bound must be typed like the answer it bounds: a decimal bound on an
         // integer item fails validation, and only SDC's min/maxQuantity carries a unit.
-        func boundExtension(_ value: Double, core: String, quantity: String) -> Extension {
+        func boundExtension(_ value: Double, core: String, quantity: String) throws -> Extension {
             switch valueKind {
             case .integer:
                 Extension(
                     url: FHIRPrimitive(FHIRURI(stringLiteral: core)),
-                    value: .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: Int(value)))))
+                    value: .integer(FHIRPrimitive(FHIRInteger(try Int32(exporting: value, of: "bound", onTaskWithId: taskId))))
                 )
             case .decimal:
                 Extension(
                     url: FHIRPrimitive(FHIRURI(stringLiteral: core)),
-                    value: .decimal(value.shortestFHIRDecimal)
+                    value: .decimal(try value.shortestFHIRDecimal(of: "bound", onTaskWithId: taskId))
                 )
             case .quantity:
-                Extension(url: FHIRPrimitive(FHIRURI(stringLiteral: quantity)), value: .quantity(boundQuantity(value)))
+                Extension(url: FHIRPrimitive(FHIRURI(stringLiteral: quantity)), value: .quantity(try boundQuantity(value)))
             }
         }
         // The bound states its unit as the question displays it, in every language the question offers.
-        func boundQuantity(_ value: Double) -> Quantity {
-            var quantity = context.quantity(value, unitCode: unitCode, forTaskWithId: taskId)
+        func boundQuantity(_ value: Double) throws -> Quantity {
+            var quantity = try context.quantity(value, unitCode: unitCode, forTaskWithId: taskId)
             if !unit.base.isEmpty {
                 quantity.unit = unit.asFHIRStringPrimitive()
             }
@@ -164,14 +170,14 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
         }
         var extensions: [Extension] = []
         if let minimum {
-            extensions.append(boundExtension(
+            extensions.append(try boundExtension(
                 minimum,
                 core: "http://hl7.org/fhir/StructureDefinition/minValue",
                 quantity: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-minQuantity"
             ))
         }
         if let maximum {
-            extensions.append(boundExtension(
+            extensions.append(try boundExtension(
                 maximum,
                 core: "http://hl7.org/fhir/StructureDefinition/maxValue",
                 quantity: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-maxQuantity"
@@ -208,7 +214,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
         for unitOption in unitOptions {
             // An answer in an option without a system takes the question's, and the option states the same one.
             let system = unitOption.system ?? unitSystem
-            if valueKind == .quantity, unitOption.code == unitCode, system == unitSystem {
+            if valueKind == .quantity, unitCode.map({ unitOption.code.utf8.elementsEqual($0.utf8) }) == true, system == unitSystem {
                 continue
             }
             try requireSystem(system, ofUnit: unitOption.code)
@@ -238,7 +244,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig {
             guard let components = bound.value else {
                 return nil
             }
-            guard let value = style.fhirValue(of: components) else {
+            guard let value = try ExportError.naming(taskId, { try style.fhirValue(of: components) }) else {
                 throw ExportError("Date bound on '\(taskId)' is missing a year")
             }
             return Extension(url: FHIRPrimitive(FHIRURI(stringLiteral: bound.url)), value: value.extensionValue)
@@ -249,14 +255,38 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig {
-    /// The `answerOption` list, each option carrying its pre-selection, exclusivity and weight.
+    /// Refuses options that are written as answer options an import gives one id, such as a code with a system and its
+    /// token as a code without one, unless they are written as the same answer, listed again: the import would refuse the
+    /// questionnaire.
+    private static func refuseImportedIdCollisions(
+        of written: [QuestionnaireItemAnswerOption],
+        options: [Option],
+        on taskId: GroveQuestionnaire.Questionnaire.Task.ID
+    ) throws {
+        // The ids are ASCII, so the dictionary's canonical comparison is exact.
+        var first: [String: (option: Option, value: QuestionnaireItemAnswerOption.ValueX)] = [:]
+        for (answerOption, option) in zip(written, options) {
+            guard let id = answerOption.value.importedOptionId else {
+                continue
+            }
+            if let earlier = first[id] {
+                guard earlier.value.isSameWrittenAnswer(as: answerOption.value) else {
+                    throw ExportError("Choice options '\(earlier.option.id)' and '\(option.id)' on '\(taskId)' are written as answer options with one id")
+                }
+            } else {
+                first[id] = (option, answerOption.value)
+            }
+        }
+    }
+
+    /// The `answerOption` list, each option carrying its pre-selection, by position, exclusivity and weight.
     fileprivate func answerOptions(
-        preSelected: Set<Option.ID>,
+        preSelected: Set<Int>,
         on taskId: GroveQuestionnaire.Questionnaire.Task.ID
     ) throws -> [QuestionnaireItemAnswerOption] {
-        try options.map { option in
+        let written = try options.enumerated().map { position, option in
             var answerOption = QuestionnaireItemAnswerOption(value: try option.answerOptionValue(on: taskId))
-            if preSelected.contains(option.id) {
+            if preSelected.contains(position) {
                 answerOption.initialSelected = FHIRPrimitive(FHIRBool(true))
             }
             var optionExtensions: [Extension] = []
@@ -277,6 +307,8 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig {
             answerOption.extension = optionExtensions.isEmpty ? nil : optionExtensions
             return answerOption
         }
+        try Self.refuseImportedIdCollisions(of: written, options: options, on: taskId)
+        return written
     }
 
     /// How the options are laid out, and how many of them may be selected.
@@ -338,25 +370,57 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
         switch answerValue {
         case .string(let string):
             // A displayed translation of a string value rides on the value itself; the base stays the stored answer.
-            return .string(title.base == string ? title.asFHIRStringPrimitive() : string.asFHIRStringPrimitive())
+            // The title stands for the value only with the same characters; a canonically equivalent title is another answer.
+            return .string(title.base.utf8.elementsEqual(string.utf8) ? title.asFHIRStringPrimitive() : string.asFHIRStringPrimitive())
         case .integer(let integer):
             guard let value = Int32(exactly: integer) else {
                 throw ExportError("Choice option '\(id)' on '\(taskId)' is out of range for a FHIR integer")
             }
             return .integer(FHIRPrimitive(FHIRInteger(value)))
         case .date(let components):
-            guard let year = components.year else {
-                throw ExportError("Choice option '\(id)' on '\(taskId)' is missing a year")
+            guard let date = components.optionFHIRDate else {
+                throw ExportError("Choice option '\(id)' on '\(taskId)' is missing a year or is not a date of the calendar")
             }
-            return .date(FHIRPrimitive(FHIRDate(
-                year: year,
-                month: components.month.map { UInt8(clamping: $0) },
-                day: components.day.map { UInt8(clamping: $0) }
-            )))
-        case .time(let components):
-            return .time(FHIRPrimitive(FHIRTime(timeOf: components)))
+            return .date(FHIRPrimitive(date))
+        case let .time(components, secondFraction):
+            return .time(FHIRPrimitive(try ExportError.naming(taskId) { try FHIRTime(timeOf: components, secondFraction: secondFraction) }))
         case nil:
-            throw ExportError("Choice option '\(id)' on '\(taskId)' has no coding; declare a system")
+            throw ExportError("Choice option '\(id)' on '\(taskId)' has neither a coding nor another answer value")
         }
+    }
+}
+
+
+extension DateComponents {
+    /// The FHIR date of a date answer option, read by the rule of the form: a date of the Gregorian calendar with a year
+    /// from 1 to 9999, and a day only with its month; `nil` otherwise. A nanosecond on a date is left out.
+    var optionFHIRDate: FHIRDate? {
+        guard let year, EnablementTemporal(self, fraction: "", kind: .date) != nil else {
+            return nil
+        }
+        return FHIRDate(year: year, month: month.map { UInt8($0) }, day: day.map { UInt8($0) })
+    }
+}
+
+
+extension Int32 {
+    /// The integer part of `value`, as an integer item writes it; a value without one in this range is refused.
+    init(exporting value: Double, of name: String, onTaskWithId taskId: String) throws {
+        guard let integer = Int32(exactly: value.rounded(.towardZero)) else {
+            throw ExportError("The \(name) \(value) of '\(taskId)' is not an integer FHIR can write")
+        }
+        self = integer
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension ModelsR4.QuestionnaireItem {
+    /// The extensions a custom kind writes on its question.
+    fileprivate static func itemExtensions(
+        of questionKind: any QuestionKindDefinitionWithFHIREncodingSupport.Type,
+        for task: GroveQuestionnaire.Questionnaire.Task
+    ) throws -> [Extension] {
+        try ExportError.naming(task.id) { try questionKind.fhirItemExtensions(for: task) }
     }
 }

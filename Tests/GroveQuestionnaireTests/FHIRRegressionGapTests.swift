@@ -221,6 +221,160 @@ struct FHIRRegressionGapTests {
 
     // MARK: Answer-type details
 
+    /// The completed export evaluates the response as written: an answer the written item does not count, other text of a
+    /// closed choice or a second selection of a single choice, leaves the section gated on it enabled in the written response,
+    /// where an expression nobody evaluates leaves an item undecided, so the response is refused although the form counts
+    /// the answer and decides every item. Without the answer the written item does not count, it is exported.
+    @Test(arguments: ["other", "second"])
+    func aChoiceAnswerTheWrittenItemDoesNotCountRefusesTheCompletedResponse(answer: String) throws {
+        typealias Condition = GroveQuestionnaire.Questionnaire.Condition
+        let gate: Condition = answer == "other"
+            ? .not(.hasResponse(taskId: "color"))
+            : .responseValueComparison(taskId: "color", operator: .notEqual, value: .SCMCOption(id: "urn:colors|b"))
+        let options = ["a", "b"].map { code in
+            GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option(
+                id: "urn:colors|\(code)",
+                title: .init(code),
+                fhirCoding: .init(system: URL(string: "urn:colors"), code: code)
+            )
+        }
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/written-choice",
+                url: URL(string: "https://example.org/fhir/Questionnaire/written-choice"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Written choice",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "entry", tasks: [
+                    .init(
+                        id: "color",
+                        title: "Color",
+                        kind: .choice(.init(options: options, allowsMultipleSelection: false)),
+                        isOptional: true
+                    )
+                ]),
+                .init(id: "later", enabledCondition: gate, tasks: [
+                    .init(id: "note", title: "Note", kind: .boolean, isOptional: true, enabledCondition: .expression("true"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let written: QuestionnaireResponses.ChoiceResponse = answer == "other"
+            ? .init(selectedOptions: [], freeTextOtherResponse: "blue")
+            : .init(selectedOptions: ["urn:colors|a", "urn:colors|b"])
+        responses.responses["color"] = .init(value: .choice(written))
+        // The form counts the answer: the section is disabled, and no item is undecided.
+        let later = try #require(questionnaire.sections.last?.tasks.first)
+        #expect(!responses.shouldEnable(task: later))
+        #expect(responses.firstUndecidedItem() == nil)
+        func export(status: QuestionnaireResponseStatus) throws -> ModelsR4.QuestionnaireResponse {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: status,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
+                _ = try export(status: status)
+            }
+            #expect(error?.errorDescription == "Whether item 'note' is enabled cannot be decided, so the response cannot be \(status.rawValue).")
+        }
+        /// Each written answer of `color`, with its type: its text, or the system and code of its coding.
+        func writtenAnswers(_ response: ModelsR4.QuestionnaireResponse) -> [String] {
+            (response.item?.first?.answer ?? []).map { answer in
+                switch answer.value {
+                case .string(let text):
+                    "string \(text.value?.string ?? "")"
+                case .coding(let coding):
+                    "coding \(coding.system?.value?.url.absoluteString ?? "")|\(coding.code?.value?.string ?? "")"
+                default:
+                    "other \(String(describing: answer.value))"
+                }
+            }
+        }
+        let inProgress = try export(status: .inProgress)
+        #expect(inProgress.item?.map(\.linkId.value?.string) == ["color"])
+        #expect(writtenAnswers(inProgress) == (answer == "other" ? ["string blue"] : ["coding urn:colors|a", "coding urn:colors|b"]))
+        // With one selection, which the written item counts, the section is disabled in the written response as well.
+        responses.responses["color"] = .init(value: .choice(.init(selectedOptions: ["urn:colors|b"])))
+        let completed = try export(status: .completed)
+        #expect(completed.item?.map(\.linkId.value?.string) == ["color"])
+        #expect(writtenAnswers(completed) == ["coding urn:colors|b"])
+    }
+
+    /// A question beneath a closed choice answered with other text, which the written item does not count, is evaluated in
+    /// the written response although the report does not visit it there: `note` holds while `color` has no answer, and a
+    /// month compared with a day of it has no outcome, so the completed response is refused. The form counts the text and
+    /// disables `note`.
+    @Test
+    func aQuestionBeneathAnAnswerTheWrittenItemDoesNotCountIsChecked() throws {
+        typealias Condition = GroveQuestionnaire.Questionnaire.Condition
+        let day15 = try #require(Condition.Temporal(type: .date, components: DateComponents(year: 2026, month: 8, day: 15)))
+        let options = ["a", "b"].map { code in
+            GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option(
+                id: "urn:colors|\(code)",
+                title: .init(code),
+                fhirCoding: .init(system: URL(string: "urn:colors"), code: code)
+            )
+        }
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/written-nested-choice",
+                url: URL(string: "https://example.org/fhir/Questionnaire/written-nested-choice"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Written nested choice",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "entry", tasks: [
+                    .init(id: "day", title: "Day", kind: .dateTime(.init(style: .dateOnly)), isOptional: true),
+                    .init(
+                        id: "color",
+                        title: "Color",
+                        kind: .choice(.init(options: options, allowsMultipleSelection: false)),
+                        isOptional: true
+                    ),
+                    .init(
+                        id: "note",
+                        title: "Note",
+                        kind: .boolean,
+                        isOptional: true,
+                        enabledCondition: .all([
+                            .not(.hasResponse(taskId: "color")),
+                            .responseValueComparison(taskId: "day", operator: .lessThan, value: .temporal(day15))
+                        ]),
+                        parentTaskId: "color"
+                    )
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["day"] = .init(value: .date(DateComponents(year: 2026, month: 8)))
+        responses.responses["color"] = .init(value: .choice(.init(selectedOptions: [], freeTextOtherResponse: "blue")))
+        let note = try #require(questionnaire.task(withId: "note"))
+        #expect(!responses.shouldEnable(task: note))
+        #expect(responses.firstUndecidedItem() == nil)
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
+                _ = try ModelsR4.QuestionnaireResponse(
+                    responses,
+                    status: status,
+                    renderedIn: questionnaireResponseTestLocale,
+                    authored: questionnaireResponseTestAuthoredAt,
+                    authoredTimeZone: questionnaireResponseTestTimeZone
+                )
+            }
+            #expect(error?.errorDescription == "Whether item 'note' is enabled cannot be decided, so the response cannot be \(status.rawValue).")
+        }
+    }
+
     @Test
     func decimalItemDoesNotChangeItsAnswerTypeBecauseOfAUnitHint() throws {
         var decimal = ModelsR4.QuestionnaireItem(linkId: "weight".asFHIRStringPrimitive(), type: .init(.decimal))

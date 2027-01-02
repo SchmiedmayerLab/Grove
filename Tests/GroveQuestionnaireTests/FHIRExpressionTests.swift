@@ -17,6 +17,29 @@ import Testing
 /// variable, launchContext + initialExpression, and targetConstraint.
 @Suite
 struct FHIRExpressionTests {
+    /// Temporal text an expression gives, the style of the question it answers, and the answer it gives there, if any.
+    struct TemporalText: Sendable {
+        let text: String
+        let style: GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style
+        let answer: DateComponents?
+    }
+
+
+    static let temporalTexts: [TemporalText] = {
+        let clock = DateComponents(hour: 12, minute: 30, second: 0)
+        let instant = DateComponents(timeZone: TimeZone(secondsFromGMT: 0), year: 2026, month: 12, day: 3, hour: 12, minute: 30, second: 0)
+        return [
+            TemporalText(text: "12:30:00.50", style: .timeOnly, answer: clock),
+            TemporalText(text: "12:30:00.50", style: .dateOnly, answer: nil),
+            TemporalText(text: "12:30:00.50", style: .dateAndTime, answer: nil),
+            TemporalText(text: "2026-12-03T12:30:00.50Z", style: .timeOnly, answer: clock),
+            TemporalText(text: "2026-12-03T12:30:00.50Z", style: .dateAndTime, answer: instant),
+            TemporalText(text: "2026-12-03T12:30:00.50Z", style: .dateOnly, answer: nil),
+            TemporalText(text: "2026-12-03T12:30:00Z", style: .dateOnly, answer: instant),
+            TemporalText(text: "2026-12-03", style: .timeOnly, answer: nil)
+        ]
+    }()
+
     private func fhirPath(_ expression: String) -> ModelsR4.Expression {
         ModelsR4.Expression(
             expression: expression.asFHIRStringPrimitive(),
@@ -105,6 +128,51 @@ struct FHIRExpressionTests {
         #expect(responses.shouldEnable(task: target))
         responses.responses["age"] = .init(value: .number(15))
         #expect(!responses.shouldEnable(task: target))
+    }
+
+    /// An `enableWhenExpression` on a nested group gates the items beneath it, as on a top-level group.
+    @Test(arguments: [true, false])
+    func enableWhenExpressionOnANestedGroupGatesItsItems(outcome: Bool) throws {
+        let questionnaire = try GroveQuestionnaire.Questionnaire(
+            makeQuestionnaire(items: [nestedGroup(enabledBy: "\(outcome)")]),
+            clock: questionnaireResponseTestClock
+        )
+        let target = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "consent" })
+        #expect(target.groupPath.map(\.condition) == [.expression("\(outcome)")])
+        #expect(QuestionnaireResponses(questionnaire: questionnaire).shouldEnable(task: target) == outcome)
+    }
+
+    /// SDC allows an `enableWhenExpression` only in the absence of `enableWhen`.
+    @Test
+    func aNestedGroupWithBothKindsOfConditionIsRefused() throws {
+        var group = nestedGroup(enabledBy: "true")
+        group.item?[1].enableWhen = [
+            QuestionnaireItemEnableWhen(
+                answer: .boolean(FHIRPrimitive(FHIRBool(true))),
+                operator: .init(.exists),
+                question: "age".asFHIRStringPrimitive()
+            )
+        ]
+        #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+            try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [group]), clock: questionnaireResponseTestClock)
+        }
+    }
+
+    private func nestedGroup(enabledBy expression: String) -> ModelsR4.QuestionnaireItem {
+        func item(_ linkId: String, _ type: QuestionnaireItemType, items: [ModelsR4.QuestionnaireItem] = []) -> ModelsR4.QuestionnaireItem {
+            var item = ModelsR4.QuestionnaireItem(linkId: linkId.asFHIRStringPrimitive(), type: .init(type))
+            item.text = linkId.asFHIRStringPrimitive()
+            item.item = items.isEmpty ? nil : items
+            return item
+        }
+        var adults = item("adults", .group, items: [item("consent", .boolean)])
+        adults.extension = [
+            Extension(
+                url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression",
+                value: .expression(fhirPath(expression))
+            )
+        ]
+        return item("page", .group, items: [item("age", .integer), adults])
     }
 
     // MARK: calculatedExpression
@@ -286,6 +354,362 @@ struct FHIRExpressionTests {
         responses.responses["g.a"] = .init(value: .bool(true))
         #expect(responses.shouldEnable(task: target))
         #expect(responses.expressionFailures.isEmpty)
+    }
+
+    /// A code string an initial or calculated expression gives selects the option with that code, also where the id of
+    /// another option has the same characters: the imported id of code `50%` is `50%25`. With `50%` and `50%25` offered,
+    /// `'50%25'` selects `50%25`, the question enabled by it is enabled, and the export writes that code. With only `50%`
+    /// offered, the import refuses the initial expression, which names no option, and the calculated one selects nothing.
+    /// Calculated values are computed when an answer is written.
+    @Test(arguments: [("initial", true), ("initial", false), ("calculated", true), ("calculated", false)])
+    func expressionCodeStringsSelectTheOptionWithThatCode(place: String, offersBoth: Bool) throws {
+        var pick = ModelsR4.QuestionnaireItem(linkId: "pick".asFHIRStringPrimitive(), type: .init(.choice))
+        pick.text = "pick".asFHIRStringPrimitive()
+        pick.answerOption = (offersBoth ? ["50%", "50%25"] : ["50%"]).map {
+            QuestionnaireItemAnswerOption(value: .coding(Coding(code: $0.asFHIRStringPrimitive())))
+        }
+        pick.extension = [
+            Extension(
+                url: place == "initial"
+                    ? "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression"
+                    : "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression",
+                value: .expression(fhirPath("'50%25'"))
+            )
+        ]
+        if place == "calculated" {
+            pick.readOnly = FHIRPrimitive(FHIRBool(true))
+        }
+        var more = ModelsR4.QuestionnaireItem(linkId: "more".asFHIRStringPrimitive(), type: .init(.string))
+        more.text = "more".asFHIRStringPrimitive()
+        more.enableWhen = [
+            QuestionnaireItemEnableWhen(
+                answer: .coding(Coding(code: (offersBoth ? "50%25" : "50%").asFHIRStringPrimitive())),
+                operator: FHIRPrimitive(QuestionnaireItemOperator.equal),
+                question: "pick".asFHIRStringPrimitive()
+            )
+        ]
+        let reason = #"FHIRPath type mismatch: Cannot express string("50%25") as a response for task 'pick'"#
+        var note = ModelsR4.QuestionnaireItem(linkId: "note".asFHIRStringPrimitive(), type: .init(.string))
+        note.text = "note".asFHIRStringPrimitive()
+        if place == "initial", !offersBoth {
+            let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+                try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [pick, more, note]), clock: questionnaireResponseTestClock)
+            }
+            guard case .other(let message)? = error else {
+                Issue.record("The import refuses the initial expression")
+                return
+            }
+            #expect(message == "initialExpression on item 'pick' failed: \(reason)")
+            return
+        }
+        let questionnaire = try GroveQuestionnaire.Questionnaire(
+            makeQuestionnaire(items: [pick, more, note]),
+            clock: questionnaireResponseTestClock
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["note"] = .init(value: .string("Written"))
+        let moreTask = try #require(questionnaire.allTasks.first { $0.id == "more" })
+        let written = try ModelsR4.QuestionnaireResponse(
+            responses,
+            status: .inProgress,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let answers = written.item?.first { $0.linkId.value?.string == "pick" }?.answer
+        if offersBoth {
+            #expect(responses.responses["pick"].value == .choice(.init(selectedOptions: ["50%2525"])))
+            #expect(responses.shouldEnable(task: moreTask))
+            #expect(answers?.count == 1)
+            guard case .coding(let coding)? = answers?.first?.value else {
+                Issue.record("The selection is written as a coding")
+                return
+            }
+            #expect(coding.system == nil)
+            #expect(coding.code?.value?.string == "50%25")
+        } else {
+            // The calculation ran, found no option with the code and left the answer empty.
+            #expect(responses.responses["pick"].value == .none)
+            #expect(responses.expressionFailures == [.init(taskId: "pick", expression: "'50%25'", reason: reason)])
+            #expect(!responses.shouldEnable(task: moreTask))
+            #expect(responses.firstUndecidedItem() == nil)
+            #expect(answers == nil)
+        }
+    }
+
+    /// A code string an expression gives counts codes only: beside a code `50%` without a system, whose imported id is
+    /// `50%25`, the string `'50%25'` selects the one option with that code, in `urn:s`. Two options in different systems
+    /// with that code make it ambiguous: the import refuses the initial expression, and the calculation selects nothing.
+    @Test(arguments: [("initial", false), ("initial", true), ("calculated", false), ("calculated", true)])
+    func expressionCodeStringsCountCodesAcrossSystems(place: String, isShared: Bool) throws {
+        var pick = ModelsR4.QuestionnaireItem(linkId: "pick".asFHIRStringPrimitive(), type: .init(.choice))
+        pick.text = "pick".asFHIRStringPrimitive()
+        let codings = isShared
+            ? [Coding(code: "50%25", system: "urn:s"), Coding(code: "50%25", system: "urn:t")]
+            : [Coding(code: "50%"), Coding(code: "50%25", system: "urn:s")]
+        pick.answerOption = codings.map { QuestionnaireItemAnswerOption(value: .coding($0)) }
+        pick.extension = [
+            Extension(
+                url: place == "initial"
+                    ? "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression"
+                    : "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression",
+                value: .expression(fhirPath("'50%25'"))
+            )
+        ]
+        if place == "calculated" {
+            pick.readOnly = FHIRPrimitive(FHIRBool(true))
+        }
+        var more = ModelsR4.QuestionnaireItem(linkId: "more".asFHIRStringPrimitive(), type: .init(.string))
+        more.text = "more".asFHIRStringPrimitive()
+        more.enableWhen = [
+            QuestionnaireItemEnableWhen(
+                answer: .coding(Coding(code: "50%25", system: "urn:s")),
+                operator: FHIRPrimitive(QuestionnaireItemOperator.equal),
+                question: "pick".asFHIRStringPrimitive()
+            )
+        ]
+        var note = ModelsR4.QuestionnaireItem(linkId: "note".asFHIRStringPrimitive(), type: .init(.string))
+        note.text = "note".asFHIRStringPrimitive()
+        let ambiguity = "Code-only choice '50%25' is ambiguous across options: urn:s|50%2525, urn:t|50%2525."
+        if place == "initial", isShared {
+            let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+                try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [pick, more, note]), clock: questionnaireResponseTestClock)
+            }
+            guard case .other(let message)? = error else {
+                Issue.record("The import refuses the initial expression")
+                return
+            }
+            #expect(message.hasPrefix("initialExpression on item 'pick' failed: "))
+            #expect(message.contains(ambiguity))
+            return
+        }
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [pick, more, note]), clock: questionnaireResponseTestClock)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["note"] = .init(value: .string("Written"))
+        let moreTask = try #require(questionnaire.allTasks.first { $0.id == "more" })
+        let written = try ModelsR4.QuestionnaireResponse(
+            responses,
+            status: .inProgress,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let answers = written.item?.first { $0.linkId.value?.string == "pick" }?.answer
+        if isShared {
+            #expect(responses.responses["pick"].value == .none)
+            #expect(responses.expressionFailures.count == 1)
+            #expect(responses.expressionFailures.first?.taskId == "pick")
+            #expect(responses.expressionFailures.first?.expression == "'50%25'")
+            #expect(responses.expressionFailures.first?.reason.contains(ambiguity) == true)
+            #expect(responses.evaluateEnablement().states == [.enabled, .disabled, .enabled])
+            #expect(responses.firstUndecidedItem() == nil)
+            #expect(answers == nil)
+        } else {
+            #expect(responses.responses["pick"].value == .choice(.init(selectedOptions: ["urn:s|50%2525"])))
+            #expect(responses.expressionFailures.isEmpty)
+            #expect(responses.shouldEnable(task: moreTask))
+            #expect(answers?.count == 1)
+            guard case .coding(let coding)? = answers?.first?.value else {
+                Issue.record("The selection is written as a coding")
+                return
+            }
+            #expect(coding.system?.value?.url.absoluteString == "urn:s")
+            #expect(coding.code?.value?.string == "50%25")
+        }
+    }
+
+    /// A code string an expression gives names no option when two options with different ids have that coding, with or
+    /// without a system, whatever their order; one answer listed twice with the same id is its first listing.
+    @Test(arguments: ["urn:s", ""], [["a", "b"], ["b", "a"], ["a", "a"]])
+    func anExpressionCodeOfTwoOptionsIsAmbiguous(system: String, ids: [String]) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let selected: Set<String> = ids[0] == ids[1] ? [ids[0]] : []
+        let coding = Task.Kind.ChoiceConfig.Option.FHIRCoding(system: system.isEmpty ? nil : URL(string: system), code: "red")
+        let form = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    Task(
+                        id: "pick",
+                        title: "Pick",
+                        kind: .choice(.init(
+                            options: ids.map { Task.Kind.ChoiceConfig.Option(id: $0, title: "Option", fhirCoding: coding) },
+                            allowsMultipleSelection: false
+                        )),
+                        calculatedExpression: "'red'"
+                    ),
+                    Task(id: "note", title: "Note", kind: .freeText(.init()), isOptional: true),
+                    Task(id: "more", title: "More", kind: .boolean, enabledCondition: .hasResponse(taskId: "pick"))
+                ])
+            ]
+        )
+        let questionnaire = try form.withExpressionEngine(clock: questionnaireResponseTestClock)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["note"] = .init(value: .string("Written"))
+        let expected: QuestionnaireResponses.Response.Value = selected.isEmpty ? .none : .choice(.init(selectedOptions: selected))
+        #expect(responses.responses["pick"].value == expected)
+        let failures = responses.expressionFailures
+        #expect(failures.map(\.taskId) == (selected.isEmpty ? ["pick"] : []))
+        #expect(failures.map(\.expression) == (selected.isEmpty ? ["'red'"] : []))
+        if selected.isEmpty {
+            #expect(failures.first?.reason.contains("Code-only choice 'red' is ambiguous across options: a, b.") == true)
+        }
+        let moreState: EnablementEvaluation.State = selected.isEmpty ? .disabled : .enabled
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled, moreState])
+    }
+
+    /// A coding without a system that an expression gives is ambiguous between two options with different ids and that
+    /// coding, whatever their order; one answer listed twice with the same id is its first listing.
+    @Test(arguments: [["a", "b"], ["b", "a"], ["a", "a"]])
+    func anExpressionCodingOfTwoOptionsIsAmbiguous(ids: [String]) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let coding = Task.Kind.ChoiceConfig.Option.FHIRCoding(system: nil, code: "red")
+        let form = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    Task(
+                        id: "seed",
+                        title: "Seed",
+                        kind: .choice(.init(options: [.init(id: "seed-red", title: "Red", fhirCoding: coding)], allowsMultipleSelection: false))
+                    ),
+                    Task(
+                        id: "pick",
+                        title: "Pick",
+                        kind: .choice(.init(
+                            options: ids.map { Task.Kind.ChoiceConfig.Option(id: $0, title: "Option", fhirCoding: coding) },
+                            allowsMultipleSelection: false
+                        )),
+                        calculatedExpression: "%resource.item.where(linkId = 'seed').answer.value"
+                    ),
+                    Task(id: "more", title: "More", kind: .boolean, enabledCondition: .hasResponse(taskId: "pick"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: try form.withExpressionEngine(clock: questionnaireResponseTestClock))
+        responses.responses["seed"] = .init(value: .choice(.init(selectedOptions: ["seed-red"])))
+        let isAmbiguous = ids[0] != ids[1]
+        let expected: QuestionnaireResponses.Response.Value = isAmbiguous ? .none : .choice(.init(selectedOptions: ["a"]))
+        #expect(responses.responses["pick"].value == expected)
+        #expect(responses.expressionFailures.map(\.taskId) == (isAmbiguous ? ["pick"] : []))
+        if isAmbiguous {
+            #expect(responses.expressionFailures.first?.reason.contains("Code-only choice 'red' is ambiguous across options: a, b.") == true)
+        }
+        let moreState: EnablementEvaluation.State = isAmbiguous ? .disabled : .enabled
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled, moreState])
+    }
+
+    /// A time question takes the clock of a time or of a dateTime an initial or calculated expression gives as text, with
+    /// the digits of its fraction. A date question takes no bare time, and a date-only question no fraction of a second:
+    /// the import refuses such an initial expression, and such a calculated one answers nothing.
+    @Test(arguments: temporalTexts, [false, true])
+    func anExpressionTemporalTextAnswersQuestionsThatHoldIt(_ temporal: TemporalText, isInitial: Bool) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let text = temporal.text
+        let expected: QuestionnaireResponses.Response.Value? = temporal.answer.map { .date($0, secondFraction: text.contains(".") ? "50" : "") }
+        if isInitial {
+            let type: QuestionnaireItemType = switch temporal.style {
+            case .dateOnly: .date
+            case .timeOnly: .time
+            case .dateAndTime: .dateTime
+            }
+            var item = ModelsR4.QuestionnaireItem(linkId: "at".asFHIRStringPrimitive(), type: .init(type))
+            item.text = "at".asFHIRStringPrimitive()
+            item.extension = [
+                Extension(
+                    url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+                    value: .expression(fhirPath("'\(text)'"))
+                )
+            ]
+            guard let expected else {
+                let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+                    try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [item]), clock: questionnaireResponseTestClock)
+                }
+                guard case .other(let message)? = error else {
+                    Issue.record("The import refuses the initial expression")
+                    return
+                }
+                #expect(message.hasPrefix("initialExpression on item 'at' failed: "))
+                return
+            }
+            let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [item]), clock: questionnaireResponseTestClock)
+            #expect(questionnaire.allTasks.first?.initialValue == expected)
+            return
+        }
+        let form = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    Task(id: "at", title: "At", kind: .dateTime(.init(style: temporal.style)), calculatedExpression: "'\(text)'"),
+                    Task(id: "note", title: "Note", kind: .freeText(.init()), isOptional: true),
+                    Task(id: "more", title: "More", kind: .boolean, enabledCondition: .hasResponse(taskId: "at"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: try form.withExpressionEngine(clock: questionnaireResponseTestClock))
+        responses.responses["note"] = .init(value: .string("Written"))
+        #expect(responses.responses["at"].value == (expected ?? .none))
+        #expect(responses.expressionFailures.map(\.taskId) == (expected == nil ? ["at"] : []))
+        if expected == nil {
+            #expect(responses.expressionFailures.first?.expression == "'\(text)'")
+            #expect(responses.expressionFailures.first?.reason.contains("as a response for task 'at'") == true)
+        }
+        let moreState: EnablementEvaluation.State = expected == nil ? .disabled : .enabled
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled, moreState])
+    }
+
+    /// A dateTime an initial expression copies from another item's initial value keeps its text as written, the digits of
+    /// its fraction and its offset, so a condition on that text is met.
+    @Test
+    func anExpressionCopiesADateTimeAsWritten() throws {
+        let written = "2026-12-03T09:30:00.000+09:00"
+        var seed = ModelsR4.QuestionnaireItem(linkId: "seed".asFHIRStringPrimitive(), type: .init(.dateTime))
+        seed.text = "seed".asFHIRStringPrimitive()
+        seed.initial = [QuestionnaireItemInitial(value: .dateTime(FHIRPrimitive(try DateTime(written))))]
+        var copy = ModelsR4.QuestionnaireItem(linkId: "copy".asFHIRStringPrimitive(), type: .init(.dateTime))
+        copy.text = "copy".asFHIRStringPrimitive()
+        copy.extension = [
+            Extension(
+                url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+                value: .expression(fhirPath("%questionnaire.item.where(linkId = 'seed').initial.value"))
+            )
+        ]
+        var check = ModelsR4.QuestionnaireItem(linkId: "check".asFHIRStringPrimitive(), type: .init(.boolean))
+        check.text = "check".asFHIRStringPrimitive()
+        check.enableWhen = [
+            QuestionnaireItemEnableWhen(
+                answer: .dateTime(FHIRPrimitive(try DateTime(written))),
+                operator: FHIRPrimitive(QuestionnaireItemOperator.equal),
+                question: "copy".asFHIRStringPrimitive()
+            )
+        ]
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [seed, copy, check]), clock: questionnaireResponseTestClock)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let components = DateComponents(timeZone: TimeZone(secondsFromGMT: 9 * 3_600), year: 2026, month: 12, day: 3, hour: 9, minute: 30, second: 0)
+        #expect(responses.responses["copy"].value == .date(components, secondFraction: "000"))
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled, .enabled])
+    }
+
+    /// A date an initial expression gives as text is read as answers in FHIR JSON are: a day the calendar does not have,
+    /// 2026-02-29, is refused with the expression's item, and 2024-02-29 is the answer.
+    @Test
+    func anExpressionGivesNoDayTheCalendarLacks() throws {
+        func questionnaire(_ text: String) throws -> GroveQuestionnaire.Questionnaire {
+            var day = ModelsR4.QuestionnaireItem(linkId: "day".asFHIRStringPrimitive(), type: .init(.date))
+            day.text = "day".asFHIRStringPrimitive()
+            day.extension = [
+                Extension(
+                    url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+                    value: .expression(fhirPath("'\(text)'"))
+                )
+            ]
+            return try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [day]), clock: questionnaireResponseTestClock)
+        }
+        let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) { try questionnaire("2026-02-29") }
+        #expect(error?.errorDescription?.hasPrefix("initialExpression on item 'day' failed") == true)
+        #expect(error?.errorDescription?.contains("Cannot express string(\"2026-02-29\") as a response for task 'day'") == true)
+        let responses = QuestionnaireResponses(questionnaire: try questionnaire("2024-02-29"))
+        #expect(responses.responses["day"].value == .date(DateComponents(year: 2024, month: 2, day: 29)))
     }
 
     // MARK: launchContext + initialExpression

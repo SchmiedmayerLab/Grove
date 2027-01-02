@@ -297,7 +297,8 @@ extension TaskView.ChoiceAnswering {
             let innerResponses = responses.view(
                 appending: QuestionnaireResponses.ResponsePath(taskId: task.id).appending(choiceOption: option.id)
             )
-            if config.followUpTasks.contains(where: { innerResponses.shouldEnable(task: $0) }) {
+            // The section the sheet shows, so that both decide alike which questions are hidden.
+            if innerResponses.rendersContent(in: Questionnaire.Section(id: "", tasks: config.followUpTasks)) {
                 isShowingFollowUpQuestionsSheet = true
             } else if !config.allowsMultipleSelection {
                 scrollToNextTask()
