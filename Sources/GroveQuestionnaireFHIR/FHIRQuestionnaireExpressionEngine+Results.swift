@@ -30,8 +30,8 @@ extension FHIRQuestionnaireExpressionEngine {
             numberValue(from: first)
         case .freeText:
             stringValue(from: first)
-        case .dateTime:
-            dateValue(from: first)
+        case .dateTime(let config):
+            dateValue(from: first, as: config.style.temporalKind)
         case .choice(let config):
             try choiceValue(from: result, options: config.options)
         case .instructional, .fileAttachment, .custom:
@@ -74,15 +74,19 @@ extension FHIRQuestionnaireExpressionEngine {
         }
     }
 
-    private static func dateValue(from value: FHIRPathValue) -> QuestionnaireResponses.Response.Value? {
+    private static func dateValue(from value: FHIRPathValue, as kind: EnablementTemporal.Kind) -> QuestionnaireResponses.Response.Value? {
         switch value {
         case .date(let components), .dateTime(let components), .time(let components):
             return .date(components)
         case .string(let string):
             // A FHIR dateTime (with `T`), time (with `:`) or date, read as answers are, keeps its offset and the digits of
-            // its fraction; other text is no date.
+            // its fraction; other text is no date. A time answers only a time question, and only a time does.
+            let isTime = !string.contains("T") && string.contains(":")
+            guard isTime == (kind == .time) else {
+                return nil
+            }
             let type: GroveQuestionnaire.Questionnaire.Condition.TemporalType =
-                string.contains("T") ? .dateTime : string.contains(":") ? .time : .date
+                string.contains("T") ? .dateTime : isTime ? .time : .date
             return GroveQuestionnaire.Questionnaire.Condition.Temporal(fhir: string, type: type)
                 .map { .date($0.components, secondFraction: $0.secondFraction) }
         default:

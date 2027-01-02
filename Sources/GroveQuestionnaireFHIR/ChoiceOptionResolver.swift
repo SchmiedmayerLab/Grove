@@ -70,8 +70,8 @@ enum ChoiceOptionResolver {
             if system != nil {
                 return coded[system]?[ExactText(code)].map { options[$0] }
             }
-            if let position = coded[nil]?[ExactText(code)] ?? plain[ExactText(code)] {
-                return options[position]
+            if let option = try systemlessOption(code: code) ?? plain[ExactText(code)].map({ options[$0] }) {
+                return option
             }
             let candidates = tokens.positions(ofCode: code)
             guard candidates.count <= 1 else {
@@ -89,13 +89,27 @@ enum ChoiceOptionResolver {
         /// system. Only codes count here, since an expression states a code and never an option id; two options with
         /// different ids and that code make it ambiguous.
         func option(expressionCode code: String) throws -> Option? {
-            let candidates = tokens.positions(ofCode: code).filter { options[$0].fhirCoding?.code.utf8.elementsEqual(code.utf8) == true }
-            let systemless = candidates.filter { options[$0].fhirCoding?.system == nil }
-            let chosen = systemless.isEmpty ? plain[ExactText(code)].map { [$0] } ?? candidates : systemless
-            guard chosen.count <= 1 else {
-                throw ResolutionError.ambiguousCode(code: code, optionIDs: chosen.map { options[$0].id }.sorted())
+            if let option = try systemlessOption(code: code) ?? plain[ExactText(code)].map({ options[$0] }) {
+                return option
             }
-            return chosen.first.map { options[$0] }
+            return try one(of: codedPositions(code: code), code: code)
+        }
+
+        /// The one option whose coding has no system and the code; two with different ids make it ambiguous.
+        private func systemlessOption(code: String) throws -> Option? {
+            try one(of: codedPositions(code: code).filter { options[$0].fhirCoding?.system == nil }, code: code)
+        }
+
+        /// The options whose coding has the code, in any system, an id listed again left out.
+        private func codedPositions(code: String) -> [Int] {
+            tokens.positions(ofCode: code).filter { options[$0].fhirCoding?.code.utf8.elementsEqual(code.utf8) == true }
+        }
+
+        private func one(of positions: [Int], code: String) throws -> Option? {
+            guard positions.count <= 1 else {
+                throw ResolutionError.ambiguousCode(code: code, optionIDs: positions.map { options[$0].id }.sorted())
+            }
+            return positions.first.map { options[$0] }
         }
     }
 

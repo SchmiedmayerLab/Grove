@@ -535,6 +535,70 @@ struct FHIRExpressionTests {
         #expect(responses.evaluateEnablement().states == [.enabled, .enabled, moreState])
     }
 
+    /// A coding without a system that an expression gives is ambiguous between two options with different ids and that
+    /// coding, whatever their order; one answer listed twice with the same id is its first listing.
+    @Test(arguments: [["a", "b"], ["b", "a"], ["a", "a"]])
+    func anExpressionCodingOfTwoOptionsIsAmbiguous(ids: [String]) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let coding = Task.Kind.ChoiceConfig.Option.FHIRCoding(system: nil, code: "red")
+        let form = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    Task(
+                        id: "seed",
+                        title: "Seed",
+                        kind: .choice(.init(options: [.init(id: "seed-red", title: "Red", fhirCoding: coding)], allowsMultipleSelection: false))
+                    ),
+                    Task(
+                        id: "pick",
+                        title: "Pick",
+                        kind: .choice(.init(
+                            options: ids.map { Task.Kind.ChoiceConfig.Option(id: $0, title: "Option", fhirCoding: coding) },
+                            allowsMultipleSelection: false
+                        )),
+                        calculatedExpression: "%resource.item.where(linkId = 'seed').answer.value"
+                    ),
+                    Task(id: "more", title: "More", kind: .boolean, enabledCondition: .hasResponse(taskId: "pick"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: try form.withExpressionEngine(clock: questionnaireResponseTestClock))
+        responses.responses["seed"] = .init(value: .choice(.init(selectedOptions: ["seed-red"])))
+        let isAmbiguous = ids[0] != ids[1]
+        let expected: QuestionnaireResponses.Response.Value = isAmbiguous ? .none : .choice(.init(selectedOptions: ["a"]))
+        #expect(responses.responses["pick"].value == expected)
+        #expect(responses.expressionFailures.map(\.taskId) == (isAmbiguous ? ["pick"] : []))
+        if isAmbiguous {
+            #expect(responses.expressionFailures.first?.reason.contains("Code-only choice 'red' is ambiguous across options: a, b.") == true)
+        }
+        let moreState: EnablementEvaluation.State = isAmbiguous ? .disabled : .enabled
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled, moreState])
+    }
+
+    /// A time an expression gives as text answers a time question, with the digits of its fraction, and no date question.
+    @Test(arguments: [(GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.timeOnly, true), (.dateOnly, false), (.dateAndTime, false)])
+    func anExpressionTimeAnswersOnlyATimeQuestion(style: GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style, isAnswered: Bool) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let form = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    Task(id: "at", title: "At", kind: .dateTime(.init(style: style)), calculatedExpression: "'12:30:00.50'"),
+                    Task(id: "note", title: "Note", kind: .freeText(.init()), isOptional: true),
+                    Task(id: "more", title: "More", kind: .boolean, enabledCondition: .hasResponse(taskId: "at"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: try form.withExpressionEngine(clock: questionnaireResponseTestClock))
+        responses.responses["note"] = .init(value: .string("Written"))
+        let time: QuestionnaireResponses.Response.Value = .date(DateComponents(hour: 12, minute: 30, second: 0), secondFraction: "50")
+        #expect(responses.responses["at"].value == (isAnswered ? time : .none))
+        #expect(responses.expressionFailures.map(\.taskId) == (isAnswered ? [] : ["at"]))
+        let moreState: EnablementEvaluation.State = isAnswered ? .enabled : .disabled
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled, moreState])
+    }
+
     /// A dateTime an initial expression copies from another item's initial value keeps its text as written, the digits of
     /// its fraction and its offset, so a condition on that text is met.
     @Test
