@@ -10,7 +10,7 @@ import Foundation
 
 
 extension FHIRPathExpressionPlan {
-    static func unquote(_ text: String) -> String {
+    package static func unquote(_ text: String) -> String {
         var result = text
         // A leading combining mark can share a grapheme cluster with the opening quote.
         let scalars = text.unicodeScalars

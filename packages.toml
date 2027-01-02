@@ -36,11 +36,11 @@
 
 [FHIRModelsExtensions]
 platforms = ["iOS", "macOS", "macCatalyst", "watchOS", "visionOS", "tvOS", "Linux"]
-targets = ["FHIRModelsExtensions", "FHIRPathParser", "FHIRQuestionnaires"]
-tests = ["FHIRModelsExtensionsTests", "FHIRPathParserTests"]
+targets = ["FHIRModelsExtensions", "FHIRPathParser", "FHIRPathRuntime", "FHIRQuestionnaires"]
+tests = ["FHIRModelsExtensionsTests", "FHIRPathParserTests", "FHIRPathRuntimeTests"]
 # Pure FHIR data handling, so the whole package compiles off-Apple; the test targets build
 # there too, which checks more than the sources alone.
-linuxTargets = ["FHIRQuestionnaires", "FHIRModelsExtensionsTests", "FHIRPathParserTests"]
+linuxTargets = ["FHIRQuestionnaires", "FHIRModelsExtensionsTests", "FHIRPathParserTests", "FHIRPathRuntimeTests"]
 
 [Grove]
 platforms = ["iOS", "macOS", "macCatalyst", "watchOS", "visionOS", "tvOS", "Linux"]

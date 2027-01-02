@@ -10,11 +10,11 @@ import Foundation
 
 
 extension DateComponents {
-    static var supportedKeyPaths: [WritableKeyPath<Self, Int?>] {
+    package static var supportedKeyPaths: [WritableKeyPath<Self, Int?>] {
         [\.year, \.month, \.weekOfYear, \.day, \.hour, \.minute, \.second, \.nanosecond]
     }
     
-    static prefix func - (components: Self) -> Self {
+    package static prefix func - (components: Self) -> Self {
         var components = components
         for keyPath in Self.supportedKeyPaths {
             // check if the value is set
@@ -36,7 +36,7 @@ extension DateComponents {
 
 
 extension Calendar {
-    func components(byAdding rhs: DateComponents, to lhs: DateComponents) -> DateComponents? {
+    package func components(byAdding rhs: DateComponents, to lhs: DateComponents) -> DateComponents? {
         if !lhs.hasYear && rhs.hasYear {
             // swap so that lhs has a year
             return components(byAdding: lhs, to: rhs)

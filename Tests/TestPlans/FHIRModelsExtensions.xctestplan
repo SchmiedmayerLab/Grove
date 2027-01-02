@@ -23,6 +23,11 @@
       },
       {
         "containerPath" : "container:",
+        "identifier" : "FHIRPathRuntime",
+        "name" : "FHIRPathRuntime"
+      },
+      {
+        "containerPath" : "container:",
         "identifier" : "FHIRQuestionnaires",
         "name" : "FHIRQuestionnaires"
       }
@@ -42,6 +47,13 @@
           "containerPath" : "container:",
           "identifier" : "FHIRPathParserTests",
           "name" : "FHIRPathParserTests"
+        }
+      },
+      {
+        "target" : {
+          "containerPath" : "container:",
+          "identifier" : "FHIRPathRuntimeTests",
+          "name" : "FHIRPathRuntimeTests"
         }
       }
   ],

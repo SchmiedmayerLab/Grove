@@ -14,7 +14,7 @@ import Foundation
 ///
 /// Building evaluation on the resource's JSON form keeps the evaluator independent
 /// of any particular FHIR model library: callers encode whatever resource types they
-/// use (e.g. `ModelsR4`) and hand the tree to ``FHIRPathExpression``.
+/// use (e.g. `ModelsR4`) and hand the tree to `FHIRPathExpression`.
 public indirect enum FHIRPathNode: Hashable, Sendable {
     case object([String: FHIRPathNode])
     case array([FHIRPathNode])

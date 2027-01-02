@@ -9,6 +9,7 @@
 // swiftlint:disable line_length
 
 @testable import FHIRPathParser
+@testable import FHIRPathRuntime
 import Foundation
 import Testing
 

@@ -129,7 +129,7 @@ extension FHIRPathExpressionPlan.Node {
     }
 
     /// Charge before decoding each recursive node, including nodes in lazy function arguments.
-    init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         guard let budget = decoder.userInfo[FHIRPathPlanBudget.decoderKey] as? FHIRPathPlanBudget else {
             throw FHIRPathEvaluationError.malformedExpression("missing bounded plan decoder")
         }

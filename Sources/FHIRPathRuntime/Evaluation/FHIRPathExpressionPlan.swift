@@ -19,7 +19,7 @@ public struct FHIRPathExpressionPlan: Equatable, Sendable {
     public let version: Int
     let root: Node
 
-    init(root: Node) {
+    package init(root: Node) {
         self.version = Self.formatVersion
         self.root = root
     }
@@ -41,6 +41,11 @@ public struct FHIRPathExpressionPlan: Equatable, Sendable {
     @available(iOS 18, macOS 15, watchOS 11, *)
     public func evaluate(context: FHIRPathEvaluationContext) throws -> [FHIRPathValue] {
         try FHIRPathEvaluator(context: context).evaluate(root, focus: context.focus)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    package func evaluateBoolean(context: FHIRPathEvaluationContext) throws -> FHIRPathBoolean {
+        try FHIRPathEvaluator.singletonBoolean(of: evaluate(context: context))
     }
 }
 
@@ -68,7 +73,7 @@ extension FHIRPathExpressionPlan {
         }
     }
 
-    indirect enum Node: Codable, Equatable, Sendable {
+    package indirect enum Node: Codable, Equatable, Sendable {
         case literal(Literal)
         case constant(String)
         case invocation(receiver: Node?, operation: Invocation)
@@ -82,7 +87,7 @@ extension FHIRPathExpressionPlan {
         case typeArgument(String)
     }
 
-    enum Literal: Codable, Equatable, Sendable {
+    package enum Literal: Codable, Equatable, Sendable {
         case empty
         case boolean(Bool)
         // Retain token spellings, including numeric/temporal precision and the original string budget cost.
@@ -92,7 +97,7 @@ extension FHIRPathExpressionPlan {
         case quantity(number: String, unit: String)
     }
 
-    enum Invocation: Codable, Equatable, Sendable {
+    package enum Invocation: Codable, Equatable, Sendable {
         case member(String)
         case function(name: String, arguments: [Node], bareIdentifier: Bool)
         case `this`
@@ -100,12 +105,12 @@ extension FHIRPathExpressionPlan {
         case total
     }
 
-    enum UnaryOperator: String, Codable, Sendable {
+    package enum UnaryOperator: String, Codable, Sendable {
         case plus = "+"
         case minus = "-"
     }
 
-    enum BinaryOperator: String, Codable, Sendable {
+    package enum BinaryOperator: String, Codable, Sendable {
         case plus = "+"
         case minus = "-"
         case concatenate = "&"
@@ -130,7 +135,7 @@ extension FHIRPathExpressionPlan {
         case implies
     }
 
-    enum TypeOperator: String, Codable, Sendable {
+    package enum TypeOperator: String, Codable, Sendable {
         case typeCheck = "is"
         case cast = "as"
     }
