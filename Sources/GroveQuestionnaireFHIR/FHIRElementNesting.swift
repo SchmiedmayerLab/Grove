@@ -22,7 +22,7 @@ enum FHIRElementNesting {
         var pending: [(value: Any, depth: Int)] = [(value, 0)]
         while let (value, depth) = pending.popLast() {
             var childDepth = depth
-            if value is Element, !(value is QuestionnaireResponseItem), !(value is QuestionnaireResponseItemAnswer) {
+            if value is any Element, !(value is QuestionnaireResponseItem), !(value is QuestionnaireResponseItemAnswer) {
                 childDepth += 1
                 guard childDepth <= maximumDepth else {
                     return true

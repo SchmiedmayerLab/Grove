@@ -330,8 +330,8 @@ struct FHIRChoiceFeatureTests {
     func aCodeOfOneAnswerListedTwiceSelectsItsFirstOption() throws {
         typealias Option = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option
         func responses(_ systems: [String]) throws -> QuestionnaireResponses {
-            let options = try systems.map { system in
-                Option(id: "\(system)|red", title: "Red", fhirCoding: .init(system: try #require(URL(string: system)), code: "red"))
+            let options = systems.map { system in
+                Option(id: "\(system)|red", title: "Red", fhirCoding: .init(system: URL(string: system), code: "red"))
             }
             let questionnaire = GroveQuestionnaire.Questionnaire(
                 metadata: .init(

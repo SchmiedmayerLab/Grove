@@ -901,8 +901,8 @@ struct FHIRConversionCustomTasksTests {
         }
         let month = "day: date 2026-08"
         let inches = "height: quantity 70 http://unitsofmeasure.org|[in_i] in"
-        let heights = [written: inches, unwritten: "height: "]
-        #expect(try writtenAnswers(export(status: .inProgress)) == ["a", "b"].map { "urn:sizes|\($0) \(heights[$0] ?? ""); \(month)" })
+        let writtenHeights = [written: inches, unwritten: "height: "]
+        #expect(try writtenAnswers(export(status: .inProgress)) == ["a", "b"].map { "urn:sizes|\($0) \(writtenHeights[$0] ?? ""); \(month)" })
         // Written with a value in both places, the response is exported with one quantity of 70 inches beneath each answer.
         view(unwritten).responses["height"] = .init(value: .number(70))
         #expect(try writtenAnswers(export(status: .completed)) == ["a", "b"].map { "urn:sizes|\($0) \(inches); \(month)" })

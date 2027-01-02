@@ -125,7 +125,7 @@ private struct DeepCoding: QuestionnaireResponses.CustomResponseValueProtocolWit
     }
 
     func toFHIR(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [QuestionnaireResponseItemAnswer] {
-        let coding = Coding(code: "deep".asFHIRStringPrimitive(), system: "urn:deep".asFHIRURIPrimitive())
+        var coding = Coding(code: "deep".asFHIRStringPrimitive(), system: "urn:deep".asFHIRURIPrimitive())
         if levels > 1 {
             coding.extension = [nestedExtension(levels - 1)]
         }
@@ -258,7 +258,7 @@ struct QuestionnaireWritingRefusalTests {
 
     /// Elements that custom code writes, an item's extensions or an answer, may nest at most eight deep: one nested
     /// deeper is refused before anything encodes it, and one exactly as deep is written.
-    @Test(.serialized)
+    @Test
     func elementsCustomCodeNestsTooDeeplyAreRefused() throws {
         defer {
             DeepExtensionKind.levels = 1
