@@ -151,7 +151,7 @@ extension ModelsR4.QuestionnaireResponse {
             droppingUnconvertibleAnswers: false
         )
         try refuseElementsFHIRModelsCannotRead(
-            of: other.questionnaire,
+            of: settled,
             hasCallerElements: [subject, author, source].contains { $0 != nil } || identifier != nil
         )
         self.language = FHIRPrimitive(ModelsR4.FHIRString(language))
@@ -189,7 +189,7 @@ extension ModelsR4.QuestionnaireResponse {
             inBaseLanguage: true,
             droppingUnconvertibleAnswers: true
         )
-        try refuseElementsFHIRModelsCannotRead(of: responses.questionnaire, hasCallerElements: false)
+        try refuseElementsFHIRModelsCannotRead(of: responses, hasCallerElements: false)
     }
 
     /// The response for `other`, whose calculated answers are already settled for `status`.

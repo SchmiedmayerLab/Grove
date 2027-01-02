@@ -48,8 +48,8 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
     /// How many levels of items a questionnaire may nest, a top-level item being the first.
     ///
     /// Each group a task is placed in, each task it is nested beneath and each task whose follow-up it is adds a level, as
-    /// does a section that is a FHIR group, such as one with a condition, so every questionnaire that passes the check is
-    /// also imported again from its FHIR export. A questionnaire and its responses are read, changed and released by code that follows their
+    /// does a section that is a FHIR group, such as one with a condition, so the FHIR export of every questionnaire that
+    /// passes the check stays within the nesting the import reads. A questionnaire and its responses are read, changed and released by code that follows their
     /// nesting, so the limit bounds the stack this needs. It also keeps every exported response readable: FHIRModels
     /// decodes elements up to 64 steps beneath the resource, and each question beneath an answer takes four of them.
     public static var maximumItemNesting: Int { 12 }

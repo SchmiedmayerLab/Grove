@@ -84,7 +84,7 @@ struct ConditionExportTests {
         }
         let evaluation = try enablement.evaluate(answers: JSONSerialization.data(withJSONObject: answers(questionnaire.item ?? [])))
         return try Dictionary(uniqueKeysWithValues: evaluation.occurrences.map { occurrence in
-            (try #require(enablement[occurrence.itemID].linkID), try #require(occurrence.isEnabled))
+            (try #require(enablement[occurrence.itemID].linkID), try #require(occurrence.isEnabled as Bool?)) // swiftlint:disable:this discouraged_optional_boolean
         })
     }
 

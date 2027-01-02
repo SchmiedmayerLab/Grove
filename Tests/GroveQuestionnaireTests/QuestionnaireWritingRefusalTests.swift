@@ -300,10 +300,12 @@ struct QuestionnaireWritingRefusalTests {
     /// - coding: the Coding and seven extensions; eight are refused.
     /// - reference: the Reference, its Identifier and six extensions; seven are refused.
     /// - primitive: the string with extensions and seven extensions; eight are refused.
+    /// - built-in: as primitive, written by a custom value stored for a free-text question, with no subject, author,
+    ///   source or identifier.
     /// - items: eleven items nested beneath the answer make the question 12 items deep, the most a response holds, and the
     ///   innermost answer holds eight extensions, whose innermost lies at coding-path component 64 (48 for the answer, two
     ///   for each extension), the deepest FHIRModels reads; nine are refused.
-    @Test(.serialized, arguments: ["coding", "reference", "primitive", "items"])
+    @Test(.serialized, arguments: ["coding", "reference", "primitive", "built-in", "items"])
     func answersNestAtMostEightElements(shape: String) throws {
         func answer(_ levels: Int) -> QuestionnaireResponseItemAnswer {
             switch shape {
@@ -314,7 +316,7 @@ struct QuestionnaireWritingRefusalTests {
             case "reference":
                 let identifier = Identifier(extension: [nestedExtension(levels)], value: "deep".asFHIRStringPrimitive())
                 return QuestionnaireResponseItemAnswer(value: .reference(Reference(identifier: identifier)))
-            case "primitive":
+            case "primitive", "built-in":
                 var string = FHIRPrimitive(FHIRString("deep"))
                 string.extension = [nestedExtension(levels)]
                 return QuestionnaireResponseItemAnswer(value: .string(string))
@@ -333,9 +335,9 @@ struct QuestionnaireWritingRefusalTests {
                 return answer
             }
         }
-        let accepted = ["coding": 7, "reference": 6, "primitive": 7, "items": 8][shape] ?? 0
+        let accepted = ["coding": 7, "reference": 6, "primitive": 7, "built-in": 7, "items": 8][shape] ?? 0
         let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
-            .init(id: "coded", title: "Coded", kind: .custom(PlainKind.self, config: .init()))
+            .init(id: "coded", title: "Coded", kind: shape == "built-in" ? .freeText(.init()) : .custom(PlainKind.self, config: .init()))
         ]))
         responses.responses["coded"] = .init(value: .custom(WrittenAnswers([answer(accepted)])))
         let written = try readAgain(onThread { try Self.export(responses, status: .inProgress) })

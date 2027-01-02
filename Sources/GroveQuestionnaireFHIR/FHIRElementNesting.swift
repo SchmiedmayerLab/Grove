@@ -90,6 +90,16 @@ enum FHIRElementNesting {
         }
     }
 
+    /// Whether `responses` hold a custom value, which writes its own answers, on a question of any kind.
+    static func holdCustomValues(_ responses: QuestionnaireResponses.Responses) -> Bool {
+        responses.contains { _, response in
+            if case .custom = response.value {
+                return true
+            }
+            return response.nestedResponses.values.contains { holdCustomValues($0) }
+        }
+    }
+
     /// The refusal of an element beyond ``maximumDepth``, naming its item, or `outsideItems`.
     static func refusal(_ tooDeep: TooDeep, outsideItems: String) -> String {
         "The elements of \(tooDeep.linkId.map { "item '\($0)'" } ?? outsideItems) nest more than \(maximumDepth) elements within "
@@ -119,9 +129,12 @@ enum FHIRElementNesting {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ModelsR4.QuestionnaireResponse {
     /// Refuses a response with elements nested deeper than ``FHIRElementNesting/maximumDepth``: custom code and the caller
-    /// write elements as they choose.
-    func refuseElementsFHIRModelsCannotRead(of questionnaire: GroveQuestionnaire.Questionnaire, hasCallerElements: Bool) throws {
-        guard hasCallerElements || FHIRElementNesting.hasCustomKinds(questionnaire) else {
+    /// write elements as they choose, through a custom kind, a custom value on a question of any kind, or the subject,
+    /// author, source and identifier.
+    func refuseElementsFHIRModelsCannotRead(of responses: GroveQuestionnaire.QuestionnaireResponses, hasCallerElements: Bool) throws {
+        guard hasCallerElements
+            || FHIRElementNesting.hasCustomKinds(responses.questionnaire)
+            || FHIRElementNesting.holdCustomValues(responses.responses) else {
             return
         }
         if let tooDeep = FHIRElementNesting.firstTooDeep(in: self) {
