@@ -20,14 +20,19 @@ import GroveQuestionnaire
 enum ChoiceOptionResolver {
     typealias Option = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option
 
-    enum ResolutionError: LocalizedError, Equatable {
+    enum ResolutionError: LocalizedError, CustomStringConvertible, Equatable {
         case ambiguousCode(code: String, optionIDs: [String])
 
-        var errorDescription: String? {
+        /// The message, also where the error is written with `String(describing:)` or interpolated.
+        var description: String {
             switch self {
             case let .ambiguousCode(code, optionIDs):
                 "Code-only choice '\(code)' is ambiguous across options: \(optionIDs.joined(separator: ", "))."
             }
+        }
+
+        var errorDescription: String? {
+            description
         }
     }
 
@@ -84,14 +89,13 @@ enum ChoiceOptionResolver {
         /// system. Only codes count here, since an expression states a code and never an option id; two options with
         /// different ids and that code make it ambiguous.
         func option(expressionCode code: String) throws -> Option? {
-            if let position = coded[nil]?[ExactText(code)] ?? plain[ExactText(code)] {
-                return options[position]
-            }
             let candidates = tokens.positions(ofCode: code).filter { options[$0].fhirCoding?.code.utf8.elementsEqual(code.utf8) == true }
-            guard candidates.count <= 1 else {
-                throw ResolutionError.ambiguousCode(code: code, optionIDs: candidates.map { options[$0].id }.sorted())
+            let systemless = candidates.filter { options[$0].fhirCoding?.system == nil }
+            let chosen = systemless.isEmpty ? plain[ExactText(code)].map { [$0] } ?? candidates : systemless
+            guard chosen.count <= 1 else {
+                throw ResolutionError.ambiguousCode(code: code, optionIDs: chosen.map { options[$0].id }.sorted())
             }
-            return candidates.first.map { options[$0] }
+            return chosen.first.map { options[$0] }
         }
     }
 

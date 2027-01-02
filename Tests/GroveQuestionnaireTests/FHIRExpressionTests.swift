@@ -495,12 +495,13 @@ struct FHIRExpressionTests {
         }
     }
 
-    /// A code string an expression gives names no option when two options with different ids have that coding, whatever
-    /// their order; one answer listed twice with the same id is its first listing.
-    @Test(arguments: [(["a", "b"], Set<String>()), (["b", "a"], Set<String>()), (["a", "a"], Set(["a"]))])
-    func anExpressionCodeOfTwoOptionsIsAmbiguous(ids: [String], selected: Set<String>) throws {
+    /// A code string an expression gives names no option when two options with different ids have that coding, with or
+    /// without a system, whatever their order; one answer listed twice with the same id is its first listing.
+    @Test(arguments: ["urn:s", ""], [["a", "b"], ["b", "a"], ["a", "a"]])
+    func anExpressionCodeOfTwoOptionsIsAmbiguous(system: String, ids: [String]) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
-        let coding = Task.Kind.ChoiceConfig.Option.FHIRCoding(system: URL(string: "urn:s"), code: "red")
+        let selected: Set<String> = ids[0] == ids[1] ? [ids[0]] : []
+        let coding = Task.Kind.ChoiceConfig.Option.FHIRCoding(system: system.isEmpty ? nil : URL(string: system), code: "red")
         let form = GroveQuestionnaire.Questionnaire(
             metadata: .init(id: "", url: nil, title: "", explainer: ""),
             sections: [
@@ -524,7 +525,12 @@ struct FHIRExpressionTests {
         responses.responses["note"] = .init(value: .string("Written"))
         let expected: QuestionnaireResponses.Response.Value = selected.isEmpty ? .none : .choice(.init(selectedOptions: selected))
         #expect(responses.responses["pick"].value == expected)
-        #expect(responses.expressionFailures.map(\.taskId) == (selected.isEmpty ? ["pick"] : []))
+        let failures = responses.expressionFailures
+        #expect(failures.map(\.taskId) == (selected.isEmpty ? ["pick"] : []))
+        #expect(failures.map(\.expression) == (selected.isEmpty ? ["'red'"] : []))
+        if selected.isEmpty {
+            #expect(failures.first?.reason.contains("Code-only choice 'red' is ambiguous across options: a, b.") == true)
+        }
         let moreState: EnablementEvaluation.State = selected.isEmpty ? .disabled : .enabled
         #expect(responses.evaluateEnablement().states == [.enabled, .enabled, moreState])
     }
