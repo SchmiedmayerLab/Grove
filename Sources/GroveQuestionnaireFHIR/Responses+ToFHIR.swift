@@ -124,9 +124,9 @@ extension ModelsR4.QuestionnaireResponse {
         }
         // The calculated answers are settled once, for the items and for the check. A view of follow-up answers is written
         // as the whole response it belongs to, which the check reads.
-        let source = other.root
-        let sourceRevision = source.revision
-        let settled = source.settled(status: status, authored: authored, in: authoredTimeZone)
+        let answers = other.root
+        let answersRevision = answers.revision
+        let settled = answers.settled(status: status, authored: authored, in: authoredTimeZone)
         // A custom kind's encoder, or its questionnaire item, may change the answers while they are written; the check then
         // reads other answers. The settled answers may be a copy, so both are checked.
         let revision = settled.revision
@@ -149,7 +149,7 @@ extension ModelsR4.QuestionnaireResponse {
         }
         if [.completed, .amended].contains(status) {
             func refuseChangedAnswers() throws {
-                guard settled.revision == revision, source.revision == sourceRevision else {
+                guard settled.revision == revision, answers.revision == answersRevision else {
                     throw FHIRResponseConversionError(
                         "The answers changed while the response was built, so the response cannot be \(status.rawValue)."
                     )
