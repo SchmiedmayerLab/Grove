@@ -304,6 +304,7 @@ struct PairContext {
     var issues: [ValidationIssue]
     /// The linkIds of the items reported as undecidable, in the order they were checked.
     var undecided: [String] = []
+    var indexedOptions: [Int: PairRules.InlineOptions] = [:] // By item, for inlineOptions(of:).
 
     // The explicit recursion mirrors QuestionnaireResponse's group and answer contexts.
     /// - parameter place: The occurrence and answer the items lie beneath; `nil` where they are not evaluated, such as
@@ -421,7 +422,7 @@ struct PairContext {
                 message: "A \(itemType) item cannot carry answers."
             ))
         } else if PairRules.answerTypes[itemType] != nil {
-            validateAnswerConstraints(definition: definition, answers: answers, path: path)
+            validateAnswerConstraints(definition: definition, inlineOptions: inlineOptions(of: item), answers: answers, path: path)
             if completed,
                definition["required"] as? Bool == true,
                isEnabled,

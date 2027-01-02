@@ -15,16 +15,26 @@ import GroveQuestionnaire
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension PairContext {
+    /// The inline answer options of `item`, indexed once, also for an item repeated beneath many answers.
+    mutating func inlineOptions(of item: Int) -> PairRules.InlineOptions {
+        if let options = indexedOptions[item] {
+            return options
+        }
+        let options = PairRules.InlineOptions(rules.items[item].definition)
+        indexedOptions[item] = options
+        return options
+    }
+
     // Every family in the IG's deterministic answer checker is handled in one pass.
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     mutating func validateAnswerConstraints(
         definition: FHIRJSONObject,
+        inlineOptions: PairRules.InlineOptions,
         answers: [FHIRJSONObject],
         path: String
     ) {
         let expectedTypes = PairRules.answerTypes(of: definition)
         var selectedOptions: [FHIRJSONObject] = []
-        let inlineOptions = PairRules.InlineOptions(definition)
         for (index, answer) in answers.enumerated() {
             let answerPath = "\(path).answer[\(index)]"
             guard let answerValue = PairRules.answerValue(answer),
@@ -45,8 +55,7 @@ extension PairContext {
                 ))
                 continue
             }
-            let options = definition["answerOption"] as? [FHIRJSONObject] ?? []
-            if !options.isEmpty,
+            if inlineOptions.isDeclared,
                ["valueCoding", "valueString", "valueInteger", "valueDate", "valueTime"]
                 .contains(answerValue.key) {
                 let selected = inlineOptions.selected(answerValue.value)

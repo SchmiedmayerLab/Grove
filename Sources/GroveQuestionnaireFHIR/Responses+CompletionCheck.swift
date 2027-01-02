@@ -102,13 +102,13 @@ extension ModelsR4.QuestionnaireResponse {
             .reading(questionnaire)
             .pairEvaluator(response: self)
             .undescribingErrors()
-        let undecided = try PairRules.undecidedItems(questionnaire: questionnaire, response: self, expressionEvaluator: evaluator)
+        let undecided = try PairRules.firstUndecidedItem(questionnaire: questionnaire, response: self, expressionEvaluator: evaluator)
         guard !undecided.isBeyondLimit else {
             throw FHIRResponseConversionError(
                 "Evaluating whether the items are enabled takes too much work, so the response cannot be \(status.rawValue)."
             )
         }
-        if let linkId = undecided.linkIDs.first {
+        if let linkId = undecided.linkID {
             throw FHIRResponseConversionError(
                 "Whether item '\(linkId)' is enabled cannot be decided, so the response cannot be \(status.rawValue)."
             )

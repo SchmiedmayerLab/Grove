@@ -688,12 +688,12 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
     }
 
-    /// A container removed together with an answer starts the visit again: `B` is disabled by its gate, and its removal also
-    /// removes the unused container of `rounds`, or the answer of a display that is all its container holds, which disables
-    /// `A` and `C` while `A` is answered. Visited from the start, `A` goes first, which enables `C` again, so its answer
-    /// stays.
+    /// Unused containers go before any disabled answer, and the visit then starts again: the unused container of `rounds`,
+    /// or the answer of a display that is all its container holds, goes first, which disables `A` and `C` while `A` is
+    /// answered. Visited from the start, `A` goes first, which enables `C` again, so its answer stays; `B`, disabled by its
+    /// gate, goes too.
     @Test(arguments: [false, true])
-    func aContainerRemovedWithAnAnswerStartsTheVisitAgain(holdsOnlyADisplay: Bool) throws {
+    func unusedContainersGoBeforeTheDisabledAnswers(holdsOnlyADisplay: Bool) throws {
         final class ContainerEngine: QuestionnaireExpressionEngine {
             func evaluateBoolean(
                 _ expression: String,
@@ -760,9 +760,9 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
     }
 
-    /// The containers of a removed answer count as removed containers: `B` is disabled by its gate and holds an unused
-    /// container, which `A` and `C` read. Removing `B` removes the container too, so the visit starts again, and `A` goes
-    /// first, which enables `C` again, so its answer stays.
+    /// The containers of a removed answer count as removed containers: `B` is disabled by its gate, and its selected option
+    /// holds an answered follow-up, which `A` and `C` read. Nothing goes before `B`, whose removal takes the container too,
+    /// so the visit starts again, and `A` goes first, which enables `C` again, so its answer stays.
     @Test
     func theContainersOfARemovedAnswerStartTheVisitAgain() throws {
         final class OwnContainerEngine: QuestionnaireExpressionEngine {
@@ -815,7 +815,6 @@ struct FormEnablementTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["B"] = .init(value: .choice(.init(selectedOptions: ["a"])))
         responses.view(appending: .init().appending(taskId: "B").appending(choiceOption: "a")).responses["played"] = .init(value: .bool(true))
-        responses.responses["B"].value = .choice(.init(selectedOptions: ["b"]))
         responses.responses["A"] = .init(value: .string("A"))
         responses.responses["C"] = .init(value: .string("C"))
         #expect(try responses.shouldEnable(task: Self.task("C", in: responses)))

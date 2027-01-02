@@ -6,57 +6,87 @@
 // SPDX-License-Identifier: MIT
 //
 
+import FMCore
+import Foundation
 import GroveQuestionnaire
 import ModelsR4
 
 
-/// How deep the FHIR elements that custom code or a caller writes may nest. FHIRModels encodes a resource recursively, so
-/// an element nested without bound, such as a long chain of extensions, would exhaust the stack where the resource is
-/// encoded.
+/// How deep a written resource may nest. FHIRModels reads a resource only to a depth of
+/// `JSONDecoder.fhirModelsDefaultMaxDepth` coding-path components, and encodes it recursively, so elements that custom code
+/// or a caller nests without bound, such as a long chain of extensions, would give a resource no default decoder reads, or
+/// exhaust the stack where it is encoded.
+@available(iOS 18, macOS 15, watchOS 11, *)
 enum FHIRElementNesting {
-    /// A value still to walk, with the elements and response items that enclose it.
+    /// A value still to walk, at its coding-path depth, with the linkId of the innermost item that holds it.
     private struct Pending {
         let value: Any
-        let elements: Int
-        let items: Int
+        let depth: Int
+        let linkId: String?
     }
 
-    /// The most elements, extensions included, that may enclose each other in one value, not counting response items and
-    /// answers.
-    static let maximumDepth = 8
+    /// An element deeper than ``maximumDepth``.
+    struct TooDeep: Equatable {
+        /// The linkId of the innermost item that holds the element, or `nil` for one outside the items.
+        let linkId: String?
+    }
 
-    /// Whether `value` nests elements deeper than ``maximumDepth``, or response items deeper than
-    /// ``GroveQuestionnaire/Questionnaire/maximumItemNesting``. The walk is iterative and depth first, and stops at the
-    /// first element or item beyond its limit, so a value beyond them is not walked further.
-    static func isTooDeep(_ value: Any) -> Bool {
-        var pending = [Pending(value: value, elements: 0, items: 0)]
+    /// The most coding-path components from the resource to an element in it: FHIRModels' default decoding limit.
+    static let maximumDepth = JSONDecoder.fhirModelsDefaultMaxDepth
+
+    /// The first element of `resource` whose coding path, as FHIRModels encodes it, has more than ``maximumDepth``
+    /// components, or `nil` if there is none.
+    ///
+    /// A property and an array index each add a component; an optional or a choice of types adds none, and a primitive's
+    /// extensions lie beneath its `_name` key, which takes the place of its name. The walk is iterative and depth first, and
+    /// stops at the first element beyond the limit, so a value beyond it is not walked further.
+    static func firstTooDeep(in resource: any ModelsR4.Resource) -> TooDeep? {
+        var pending = [Pending(value: resource, depth: 0, linkId: nil)]
         while let next = pending.popLast() {
-            let (value, elements, items) = (next.value, next.elements, next.items)
-            let mirror = Mirror(reflecting: value)
-            // An optional holds its value without being an element itself.
-            if mirror.displayStyle == .optional {
-                pending += mirror.children.map { Pending(value: $0.value, elements: elements, items: items) }
+            let value = next.value
+            // A primitive's value holds no element.
+            if value is any FHIRPrimitiveType || value is String {
                 continue
             }
-            var elementDepth = elements
-            var itemDepth = items
-            if value is QuestionnaireResponseItem {
-                itemDepth += 1
-                guard itemDepth <= GroveQuestionnaire.Questionnaire.maximumItemNesting else {
-                    return true
+            var linkId = next.linkId
+            if let item = value as? QuestionnaireResponseItem {
+                linkId = item.linkId.value?.string
+            } else if let item = value as? QuestionnaireItem {
+                linkId = item.linkId.value?.string
+            }
+            // FHIRModels checks the depth where it decodes an element or a resource; a primitive's `_name` object is
+            // neither, and its extensions are elements.
+            if value is any ElementReadOnly || value is any ModelsR4.Resource {
+                guard next.depth <= maximumDepth else {
+                    return TooDeep(linkId: linkId)
                 }
-            } else if value is any ElementReadOnly, !(value is QuestionnaireResponseItemAnswer) {
-                elementDepth += 1
-                guard elementDepth <= maximumDepth else {
-                    return true
-                }
+            }
+            let mirror = Mirror(reflecting: value)
+            let childDepth = switch mirror.displayStyle {
+            case .optional, .enum: next.depth
+            default: next.depth + 1
             }
             var current: Mirror? = mirror
             while let reflected = current {
-                pending += reflected.children.map { Pending(value: $0.value, elements: elementDepth, items: itemDepth) }
+                pending += reflected.children.map { Pending(value: $0.value, depth: childDepth, linkId: linkId) }
                 current = reflected.superclassMirror
             }
         }
-        return false
+        return nil
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension ModelsR4.QuestionnaireResponse {
+    /// Refuses a response with an element deeper than FHIRModels reads: custom code and the caller write elements as they
+    /// choose.
+    func refuseElementsFHIRModelsCannotRead() throws {
+        if let tooDeep = FHIRElementNesting.firstTooDeep(in: self) {
+            let place = tooDeep.linkId.map { "item '\($0)'" } ?? "the response outside its items"
+            throw FHIRResponseConversionError(
+                "The elements of \(place) nest deeper than the \(FHIRElementNesting.maximumDepth) levels FHIRModels reads"
+            )
+        }
     }
 }

@@ -253,9 +253,12 @@ extension PairRules {
         private let first: [Key: Int]
         /// The positions of the options whose value has no key, which an answer is compared with one by one.
         private let unkeyed: [Int]
+        /// Whether the item lists inline answer options, also ones without a value.
+        let isDeclared: Bool
 
         init(_ item: FHIRJSONObject) {
-            let options = (item["answerOption"] as? [FHIRJSONObject] ?? []).compactMap { option in
+            let declared = item["answerOption"] as? [FHIRJSONObject] ?? []
+            let options = declared.compactMap { option in
                 extensionValue(option).map { (option: option, value: $0.value) }
             }
             var first: [Key: Int] = [:]
@@ -272,6 +275,7 @@ extension PairRules {
             self.options = options
             self.first = first
             self.unkeyed = unkeyed
+            self.isDeclared = !declared.isEmpty
         }
 
         /// The key of a value that ``valuesEqual(_:_:)`` compares by one property, tried in its order; a quantity has none.

@@ -353,13 +353,16 @@ extension QuestionnaireResponses {
 
         /// Selects an option, applying `questionnaire-optionExclusive` semantics:
         /// selecting an exclusive option clears all other selections (and the free-text
-        /// "other" response); selecting any option clears exclusive selections.
+        /// "other" response); selecting any option clears exclusive selections. An answer listed twice is exclusive as
+        /// its first option states.
         package mutating func select(_ optionId: Option.ID, in config: Questionnaire.Task.Kind.ChoiceConfig) {
-            if config.options.first(where: { $0.id == optionId })?.isExclusive == true {
+            var listed: Set<Option.ID> = []
+            let firstOptions = config.options.filter { listed.insert($0.id).inserted }
+            if firstOptions.first(where: { $0.id == optionId })?.isExclusive == true {
                 selectedOptions = [optionId]
                 freeTextOtherResponse = nil
             } else {
-                selectedOptions.subtract(config.options.lazy.filter(\.isExclusive).map(\.id))
+                selectedOptions.subtract(firstOptions.lazy.filter(\.isExclusive).map(\.id))
                 selectedOptions.insert(optionId)
             }
         }

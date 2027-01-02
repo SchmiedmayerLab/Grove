@@ -50,9 +50,7 @@ extension QuestionnaireResponses.Response {
                 }
                 // Swallowing an encoding error here would emit a contentless item for an
                 // answered question — silent data loss. Let the conversion fail instead.
-                let answers = try questionKind.toFHIR(self, for: task)
-                try Self.refuseDeepElements(answers, for: task)
-                responseItem.answer = answers
+                responseItem.answer = try questionKind.toFHIR(self, for: task)
                 return responseItem
             }
         default:
@@ -147,9 +145,7 @@ extension QuestionnaireResponses.Response {
                 )
             }
             if !value.isEmpty {
-                let answers = try value.toFHIR(for: context.task)
-                try Self.refuseDeepElements(answers, for: context.task)
-                responseItem.answer = answers
+                responseItem.answer = try value.toFHIR(for: context.task)
             } else {
                 responseItem.answer = nil
             }
@@ -201,18 +197,5 @@ extension QuestionnaireResponses.Response {
             throw FHIRResponseConversionError("Date answer is missing a year")
         }
         return value.answerValue
-    }
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension QuestionnaireResponses.Response {
-    /// Refuses answers that custom code wrote for `task` with elements nested deeper than ``FHIRElementNesting/maximumDepth``.
-    fileprivate static func refuseDeepElements(_ answers: [QuestionnaireResponseItemAnswer], for task: GroveQuestionnaire.Questionnaire.Task) throws {
-        guard !FHIRElementNesting.isTooDeep(answers) else {
-            throw FHIRResponseConversionError(
-                "The answers written for '\(task.id)' nest elements deeper than \(FHIRElementNesting.maximumDepth) levels"
-            )
-        }
     }
 }

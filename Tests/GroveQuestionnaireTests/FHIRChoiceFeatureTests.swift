@@ -374,7 +374,10 @@ struct FHIRChoiceFeatureTests {
             responses.view(appending: .init().appending(taskId: "pick").appending(choiceOption: "\(system)|red"))
         }
         let twice = try responses([("urn:s", "Red"), ("urn:s", "Rouge")])
-        #expect(twice.responses["pick"].value.choiceValue.selectedOptions == ["red"])
+        // The code names the first option, and the draft restores it as that option's id, which both options have.
+        let config = try choiceConfig(of: twice.questionnaire, taskId: "pick")
+        #expect(ChoiceOptionTokens(config.options).match("red") == .option(0))
+        #expect(twice.responses["pick"].value.choiceValue.selectedOptions == ["urn:s|red"])
         let pick = try #require(twice.questionnaire.sections.first?.tasks.first)
         let detail = try #require(twice.questionnaire.followUpTasks(of: pick).first)
         #expect(container(twice, "urn:s").shouldEnable(task: detail))
@@ -401,6 +404,37 @@ struct FHIRChoiceFeatureTests {
         } catch {
             #expect(error.localizedDescription.contains("Code-only choice 'red' is ambiguous across options: urn:a|red, urn:b|red."))
         }
+    }
+
+    /// One answer listed twice is exclusive as its first option states: with `red` listed first as an ordinary option and
+    /// again as an exclusive one, selecting `blue` keeps `red`, and the follow-up answer beneath `red` stays.
+    @Test
+    func anAnswerListedTwiceIsExclusiveAsItsFirstOptionStates() throws {
+        typealias Option = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option
+        func option(_ code: String, isExclusive: Bool = false) -> Option {
+            Option(id: "urn:s|\(code)", title: .init(code), fhirCoding: .init(system: URL(string: "urn:s"), code: code), isExclusive: isExclusive)
+        }
+        let config = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig(
+            options: [option("red"), option("red", isExclusive: true), option("blue")],
+            allowsMultipleSelection: true,
+            followUpTasks: [.init(id: "detail", title: "Detail", kind: .freeText(.init()), isOptional: true)]
+        )
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [.init(id: "section", tasks: [.init(id: "pick", title: "Pick", kind: .choice(config))])]
+        )
+        _ = try questionnaire.validate()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        var choice = QuestionnaireResponses.ChoiceResponse(selectedOptions: [])
+        choice.select("urn:s|red", in: config)
+        responses.responses["pick"] = .init(value: .choice(choice))
+        let red = responses.view(appending: .init().appending(taskId: "pick").appending(choiceOption: "urn:s|red"))
+        red.responses["detail"] = .init(value: .string("Keep"))
+        choice.select("urn:s|blue", in: config)
+        responses.responses["pick"].value = .choice(choice)
+        #expect(choice.selectedOptions == ["urn:s|red", "urn:s|blue"])
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(red.responses["detail"].value == .string("Keep"))
     }
 
     /// Native options whose codings an import would give one id, such as a code with a system and its `system|code` token

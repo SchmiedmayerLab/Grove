@@ -19,6 +19,7 @@ public import ModelsR4
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 private typealias ConversionError = GroveQuestionnaire.Questionnaire.ConversionError
+@available(iOS 18, macOS 15, watchOS 11, *)
 private typealias Option = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option
 
 

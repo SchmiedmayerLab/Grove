@@ -428,16 +428,11 @@ extension Int32 {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ModelsR4.QuestionnaireItem {
-    /// The extensions a custom kind writes on its question, refused when their elements nest deeper than
-    /// ``FHIRElementNesting/maximumDepth``.
+    /// The extensions a custom kind writes on its question.
     fileprivate static func itemExtensions(
         of questionKind: any QuestionKindDefinitionWithFHIREncodingSupport.Type,
         for task: GroveQuestionnaire.Questionnaire.Task
     ) throws -> [Extension] {
-        let written = try ExportError.naming(task.id) { try questionKind.fhirItemExtensions(for: task) }
-        guard !FHIRElementNesting.isTooDeep(written) else {
-            throw ExportError("The extensions of '\(task.id)' nest elements deeper than \(FHIRElementNesting.maximumDepth) levels")
-        }
-        return written
+        try ExportError.naming(task.id) { try questionKind.fhirItemExtensions(for: task) }
     }
 }

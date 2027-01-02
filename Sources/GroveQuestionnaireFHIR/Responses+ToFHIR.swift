@@ -33,9 +33,10 @@ extension GroveQuestionnaire.QuestionnaireResponses {
         /// - returns: An array of `ModelsR4.QuestionnaireResponseItemAnswer` objects, which will be inserted into the `ModelsR4.QuestionnaireResponse` to which this response belongs.
         ///     In most cases this array should contain only a single element, but if the custom response represents multiple actual responses, it should contain one element per response.
         ///
-        /// Elements in an answer may enclose each other at most eight deep, not counting response items and answers, and the
-        /// items beneath an answer nest no deeper than ``GroveQuestionnaire/Questionnaire/maximumItemNesting`` levels in the
-        /// response; the export refuses a response with deeper ones, in any status.
+        /// The items beneath an answer nest no deeper than ``GroveQuestionnaire/Questionnaire/maximumItemNesting`` levels
+        /// in the response, and no element lies deeper than the 64 coding-path components FHIRModels reads by default
+        /// (`JSONDecoder.fhirModelsDefaultMaxDepth`), counted from the response; the export refuses a response with deeper
+        /// ones, in any status.
         func toFHIR(
             for task: GroveQuestionnaire.Questionnaire.Task
         ) throws -> [ModelsR4.QuestionnaireResponseItemAnswer]
@@ -124,12 +125,6 @@ extension ModelsR4.QuestionnaireResponse {
         writerContext: QuestionnaireWriterContext?,
         exportedQuestionnaire: ModelsR4.Questionnaire? = nil
     ) throws {
-        // The response states these as given; the completion check encodes them.
-        guard !FHIRElementNesting.isTooDeep([subject, author, source, identifier] as [Any?]) else {
-            throw FHIRResponseConversionError(
-                "The subject, author, source or identifier nests elements deeper than \(FHIRElementNesting.maximumDepth) levels"
-            )
-        }
         guard let baseLanguage = other.questionnaire.metadata.language,
               let language = other.questionnaire.renderingLanguage(for: locale) else {
             throw ContractError.missingQuestionnaireLanguage
@@ -155,6 +150,7 @@ extension ModelsR4.QuestionnaireResponse {
             inBaseLanguage: language.caseInsensitiveCompare(baseLanguage) == .orderedSame,
             droppingUnconvertibleAnswers: false
         )
+        try refuseElementsFHIRModelsCannotRead()
         self.language = FHIRPrimitive(ModelsR4.FHIRString(language))
         if let writerContext {
             apply(writerContext: writerContext)
@@ -190,6 +186,7 @@ extension ModelsR4.QuestionnaireResponse {
             inBaseLanguage: true,
             droppingUnconvertibleAnswers: true
         )
+        try refuseElementsFHIRModelsCannotRead()
     }
 
     /// The response for `other`, whose calculated answers are already settled for `status`.

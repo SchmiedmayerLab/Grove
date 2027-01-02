@@ -13,35 +13,36 @@ import ModelsR4
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension PairRules {
-    /// The linkIds of the items whose enablement the pair rules leave undecided for the response, in the order the rules
-    /// check them, and whether evaluating the enablement takes too much work. Only a completed or amended response has any.
-    /// Every occurrence the evaluation leaves unknown counts, also one the report does not visit, such as a question beneath
-    /// an answer that does not count.
-    static func undecidedItems(
+    /// The linkId of the first item whose enablement the pair rules leave undecided for the response, in the order the
+    /// rules check them, or whether evaluating the enablement takes too much work. Only a completed or amended response has
+    /// one. Every occurrence the evaluation leaves unknown counts, also one the report does not visit, such as a question
+    /// beneath an answer that does not count; the occurrences are read by position, and only the linkId returned is read.
+    static func firstUndecidedItem(
         questionnaire: ModelsR4.Questionnaire,
         response: ModelsR4.QuestionnaireResponse,
         expressionEvaluator: PairExpressionEvaluator?
-    ) throws -> (linkIDs: [String], isBeyondLimit: Bool) {
+    ) throws -> (linkID: String?, isBeyondLimit: Bool) {
         let context = validated(
             questionnaire: try object(questionnaire),
             response: try object(response),
             valueSets: [],
             expressionEvaluator: expressionEvaluator
         )
-        var linkIDs = context.undecided
-        var listed = Set(linkIDs.map(ExactText.init))
+        guard context.occurrences.limit == nil else {
+            return (nil, true)
+        }
+        if let linkID = context.undecided.first {
+            return (linkID, false)
+        }
         for (occurrence, reason) in context.occurrences.reasons.enumerated() {
             switch reason {
             case .conditionUnknown, .expressionUnknown, .dependencyCycle:
-                let linkID = context.rules.items[context.occurrences.occurrences[occurrence].item].linkID ?? ""
-                if listed.insert(ExactText(linkID)).inserted {
-                    linkIDs.append(linkID)
-                }
+                return (context.rules.items[context.occurrences.occurrences[occurrence].item].linkID ?? "", false)
             case .ancestorUnknown, .unconditional, .conditionsMet, .conditionsNotMet, .ancestorDisabled, .parentUnanswered:
-                break
+                continue
             }
         }
-        return (linkIDs, context.occurrences.limit != nil)
+        return (nil, false)
     }
 
     /// The result of an item's `enableWhenExpression` at the path `path` writes; the path is written only for an evaluation.

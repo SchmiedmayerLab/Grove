@@ -110,27 +110,47 @@ private struct DeepExtensionKind: QuestionKindDefinitionWithFHIREncodingSupport 
     }
 }
 
-/// A reference `levels` elements deep: references and the identifiers that assign them, alternately, around an innermost
-/// reference that holds an extension when `levels` is even.
-private func nestedReference(_ levels: Int) -> Reference {
-    let isEven = levels.isMultiple(of: 2)
-    var reference = Reference(
-        display: "innermost",
-        extension: isEven ? [Extension(url: "https://example.org/fhir/StructureDefinition/level")] : nil
-    )
-    var depth = isEven ? 2 : 1
-    while depth < levels {
-        reference = Reference(identifier: Identifier(assigner: reference))
-        depth += 2
+/// An identifier assigned by a reference whose identifier is assigned in turn, `levels` identifiers deep.
+private func nestedIdentifier(_ levels: Int) -> Identifier {
+    var identifier = Identifier(value: "innermost".asFHIRStringPrimitive())
+    for _ in 1..<max(levels, 1) {
+        identifier = Identifier(assigner: Reference(identifier: identifier))
     }
-    return reference
+    return identifier
 }
 
-/// An extension whose `valueRange` has a low Quantity with `extensions` extensions nested in it.
-private func rangeExtension(quantityExtensions extensions: Int) -> Extension {
-    var low = Quantity(value: FHIRPrimitive(FHIRDecimal(1)))
-    low.extension = [nestedExtension(extensions)]
-    return Extension(url: "https://example.org/fhir/StructureDefinition/range", value: .range(ModelsR4.Range(low: low)))
+/// A string whose extension holds a string with an extension, `levels` strings deep, itself included.
+private func extendedString(_ levels: Int) -> FHIRPrimitive<FHIRString> {
+    var string = FHIRPrimitive(FHIRString("innermost"))
+    for _ in 1..<max(levels, 1) {
+        string = FHIRPrimitive(
+            FHIRString("level"),
+            extension: [Extension(url: "https://example.org/fhir/StructureDefinition/level", value: .string(string))]
+        )
+    }
+    return string
+}
+
+/// Runs `body` with the stack it takes to encode a resource 64 coding-path components deep: a debug build of FHIRModels'
+/// encoder needs more than the default.
+private func onDeepStack<Value>(_ body: @escaping () throws -> Value) throws -> Value {
+    try onThread(withStack: 8192, body)
+}
+
+/// `value` written as JSON and read again with FHIRModels' default decoder, which reads 64 coding-path components deep.
+private func readAgain<Value: Codable>(_ value: Value) throws -> Value {
+    try onDeepStack { try JSONDecoder().decode(Value.self, from: JSONEncoder().encode(value)) }
+}
+
+/// How many extensions the first extension of `extensions` holds, nested in each other, itself included.
+private func chainLength(_ extensions: [Extension]) -> Int {
+    var length = 0
+    var current = extensions.first
+    while let next = current {
+        length += 1
+        current = next.extension?.first
+    }
+    return length
 }
 
 /// A custom value that writes `answers`.
@@ -275,60 +295,102 @@ struct QuestionnaireWritingRefusalTests {
         #expect(error?.errorDescription == "The answers of section 'entry' nest items deeper than \(maximum) levels")
     }
 
-    /// Elements that custom code writes, an item's extensions or an answer, may nest at most eight deep, counting
-    /// extensions, complex values held directly such as a Range's low Quantity, and references with their identifiers: one
-    /// nested deeper is refused before anything encodes it, and one exactly as deep is written.
-    @Test(.serialized, arguments: ["extension chain", "range", "reference chain"])
-    func elementsCustomCodeNestsTooDeeplyAreRefused(shape: String) throws {
+    /// The extensions a custom kind writes on its item may reach the 64 coding-path components FHIRModels reads: an
+    /// extension chain beneath the top-level item `deep` starts at component 4 (`item`, index, `extension`, index) and adds
+    /// two per extension. A chain of 31 ends at 64 and is written and read again whole; one of 32 ends at 66 and is refused,
+    /// naming the item, and FHIRModels cannot read it.
+    @Test
+    func extensionsOfAnItemReachTheDepthFHIRModelsReads() throws {
         defer {
             DeepExtensionKind.extensions = []
         }
-        let maximum = FHIRElementNesting.maximumDepth
-        /// The extension of the item, nested `depth` elements deep.
-        func itemExtension(depth: Int) -> Extension {
-            switch shape {
-            case "extension chain":
-                nestedExtension(depth)
-            case "range":
-                rangeExtension(quantityExtensions: depth - 3)
-            default:
-                Extension(url: "https://example.org/fhir/StructureDefinition/reference", value: .reference(nestedReference(depth - 1)))
-            }
-        }
         let extended = Self.questionnaire([.init(id: "deep", title: "Deep", kind: .custom(DeepExtensionKind.self, config: .init()))])
-        DeepExtensionKind.extensions = [itemExtension(depth: maximum)]
-        _ = try ModelsR4.Questionnaire(extended)
-        DeepExtensionKind.extensions = [itemExtension(depth: maximum + 1)]
+        DeepExtensionKind.extensions = [nestedExtension(31)]
+        var written = try readAgain(ModelsR4.Questionnaire(extended))
+        let item = try #require(written.item?.first)
+        #expect(item.linkId.value?.string == "deep")
+        #expect(chainLength((item.extension ?? []).filter { $0.url.value?.url.absoluteString == "https://example.org/fhir/StructureDefinition/level" }) == 31)
+        DeepExtensionKind.extensions = [nestedExtension(32)]
         let error = #expect(throws: ExportError.self) {
             try ModelsR4.Questionnaire(extended)
         }
-        #expect(error?.errorDescription == "The extensions of 'deep' nest elements deeper than \(maximum) levels")
-        // The answer holds the extension in its value's coding, one element more.
-        func answer(depth: Int) -> QuestionnaireResponseItemAnswer {
-            var coding = Coding(code: "deep".asFHIRStringPrimitive(), system: "urn:deep".asFHIRURIPrimitive())
-            coding.extension = [itemExtension(depth: depth - 1)]
-            return QuestionnaireResponseItemAnswer(value: .coding(coding))
+        #expect(error?.errorDescription == "The elements of item 'deep' nest deeper than the 64 levels FHIRModels reads")
+        written.item?[0].extension = [nestedExtension(32)]
+        #expect(throws: DecodingError.self) {
+            _ = try readAgain(written)
         }
+    }
+
+    /// An answer custom code writes may reach the 64 coding-path components FHIRModels reads, counted from the response:
+    /// the top-level question's answer lies at component 4, and each shape adds its own. A value at the limit is written
+    /// and read again whole, one a step deeper is refused, in progress too, naming the item, and FHIRModels cannot read it.
+    ///
+    /// - coding: `valueCoding` (5), then two per extension: 29 end at 63, 30 at 65.
+    /// - reference: `valueReference` (5), its `identifier` (6), then two per extension: 29 end at 64, 30 at 66.
+    /// - primitive: `_valueString` (5), then two per extension: 29 end at 63, 30 at 65.
+    /// - items: eleven items nested beneath the answer bring the innermost answer to 48, so the question is 12 items deep;
+    ///   its `_valueString` is at 49, and each string held in an extension adds three: 5 end at 63, 6 at 66.
+    @Test(.serialized, arguments: ["coding", "reference", "primitive", "items"])
+    func answersReachTheDepthFHIRModelsReads(shape: String) throws {
+        func answer(_ levels: Int) -> QuestionnaireResponseItemAnswer {
+            switch shape {
+            case "coding":
+                var coding = Coding(code: "deep".asFHIRStringPrimitive(), system: "urn:deep".asFHIRURIPrimitive())
+                coding.extension = [nestedExtension(levels)]
+                return QuestionnaireResponseItemAnswer(value: .coding(coding))
+            case "reference":
+                let identifier = Identifier(extension: [nestedExtension(levels)], value: "deep".asFHIRStringPrimitive())
+                return QuestionnaireResponseItemAnswer(value: .reference(Reference(identifier: identifier)))
+            case "primitive":
+                var string = FHIRPrimitive(FHIRString("deep"))
+                string.extension = [nestedExtension(levels)]
+                return QuestionnaireResponseItemAnswer(value: .string(string))
+            default:
+                // Each item lies beneath the answer of the one before.
+                var item = QuestionnaireResponseItem(linkId: "level-10".asFHIRStringPrimitive())
+                item.answer = [QuestionnaireResponseItemAnswer(value: .string(extendedString(levels + 1)))]
+                for level in (0..<10).reversed() {
+                    var answer = QuestionnaireResponseItemAnswer(value: .string("entry"))
+                    answer.item = [item]
+                    item = QuestionnaireResponseItem(answer: [answer], linkId: "level-\(level)".asFHIRStringPrimitive())
+                }
+                var answer = QuestionnaireResponseItemAnswer(value: .string("entry"))
+                answer.item = [item]
+                return answer
+            }
+        }
+        let (accepted, refused) = shape == "items" ? (5, 6) : (29, 30)
         let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
             .init(id: "coded", title: "Coded", kind: .custom(PlainKind.self, config: .init()))
         ]))
-        responses.responses["coded"] = .init(value: .custom(WrittenAnswers([answer(depth: maximum)])))
-        #expect(try Self.export(responses, status: .inProgress).item?.first?.answer?.count == 1)
-        responses.responses["coded"] = .init(value: .custom(WrittenAnswers([answer(depth: maximum + 1)])))
-        let refusal = #expect(throws: FHIRResponseConversionError.self) {
-            _ = try Self.export(responses, status: .inProgress)
+        responses.responses["coded"] = .init(value: .custom(WrittenAnswers([answer(accepted)])))
+        var written = try readAgain(onDeepStack { try Self.export(responses, status: .inProgress) })
+        let item = try #require(written.item?.first)
+        #expect(item.answer?.count == 1)
+        #expect(try item.answer?.first == readAgain(answer(accepted)))
+        responses.responses["coded"] = .init(value: .custom(WrittenAnswers([answer(refused)])))
+        let innermost = shape == "items" ? "level-10" : "coded"
+        for status in [QuestionnaireResponseStatus.inProgress, .completed] {
+            let refusal = #expect(throws: FHIRResponseConversionError.self) {
+                _ = try onDeepStack { try Self.export(responses, status: status) }
+            }
+            #expect(refusal?.errorDescription == "The elements of item '\(innermost)' nest deeper than the 64 levels FHIRModels reads")
         }
-        #expect(refusal?.errorDescription == "The answers written for 'coded' nest elements deeper than \(maximum) levels")
+        written.item?[0].answer = [answer(refused)]
+        #expect(throws: DecodingError.self) {
+            _ = try readAgain(written)
+        }
     }
 
-    /// An answer writer whose items fan out and nest without bound is refused at the first level too deep, without walking
-    /// the rest: each of 40 levels holds the level before it twice.
+    /// An answer writer whose items fan out is refused at the first item beyond the response's 12 levels, counting the
+    /// question, before its elements are walked: twelve generated levels, each holding the level before it ten times, would
+    /// be a trillion items walked in full.
     @Test(.timeLimit(.minutes(1)))
     func answersThatFanOutBeyondTheLimitAreRefusedEarly() throws {
         var level = QuestionnaireResponseItem(linkId: "leaf".asFHIRStringPrimitive())
-        for _ in 0..<40 {
+        for _ in 0..<11 {
             var next = QuestionnaireResponseItem(linkId: "level".asFHIRStringPrimitive())
-            next.item = [level, level]
+            next.item = Array(repeating: level, count: 10)
             level = next
         }
         var answer = QuestionnaireResponseItemAnswer(value: .string("entry"))
@@ -337,13 +399,16 @@ struct QuestionnaireWritingRefusalTests {
             .init(id: "wide", title: "Wide", kind: .custom(PlainKind.self, config: .init()))
         ]))
         responses.responses["wide"] = .init(value: .custom(WrittenAnswers([answer])))
-        #expect(throws: FHIRResponseConversionError.self) {
+        let error = #expect(throws: FHIRResponseConversionError.self) {
             _ = try Self.export(responses, status: .inProgress)
         }
+        #expect(error?.errorDescription == "The answers of section 'entry' nest items deeper than 12 levels")
     }
 
-    /// The subject, author, source and identifier a caller states may nest elements at most eight deep too, with or
-    /// without an expression engine; deeper ones are refused before the response is encoded.
+    /// The subject, author, source and identifier a caller states may reach the 64 coding-path components FHIRModels reads
+    /// too, with or without an expression engine: an extension chain on the subject starts at component 3 (`subject`,
+    /// `extension`, index) and adds two per extension, so 31 end at 63 and 32 at 65. Deeper ones are refused before the
+    /// response is encoded, and so is an identifier whose assigners nest without bound.
     @Test(arguments: [false, true])
     func callerElementsNestedTooDeeplyAreRefused(hasEngine: Bool) throws {
         var questionnaire = Self.questionnaire([.init(id: "flag", title: "Flag", kind: .boolean)])
@@ -352,30 +417,33 @@ struct QuestionnaireWritingRefusalTests {
         }
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["flag"] = .init(value: .bool(true))
-        let maximum = FHIRElementNesting.maximumDepth
-        func export(subject: Reference? = nil, identifier: Identifier? = nil, status: QuestionnaireResponseStatus) throws {
-            _ = try ModelsR4.QuestionnaireResponse(
-                responses,
-                subject: subject,
-                status: status,
-                identifier: identifier,
-                repositoryID: nil,
-                renderedIn: questionnaireResponseTestLocale,
-                authored: questionnaireResponseTestAuthoredAt,
-                authoredTimeZone: questionnaireResponseTestTimeZone,
-                writerContext: nil
-            )
+        func export(subject: Reference? = nil, identifier: Identifier? = nil, status: QuestionnaireResponseStatus) throws
+            -> ModelsR4.QuestionnaireResponse {
+            try onDeepStack {
+                try ModelsR4.QuestionnaireResponse(
+                    responses,
+                    subject: subject,
+                    status: status,
+                    identifier: identifier,
+                    repositoryID: nil,
+                    renderedIn: questionnaireResponseTestLocale,
+                    authored: questionnaireResponseTestAuthoredAt,
+                    authoredTimeZone: questionnaireResponseTestTimeZone,
+                    writerContext: nil
+                )
+            }
         }
-        try export(subject: Reference(extension: [nestedExtension(maximum - 1)], reference: "Patient/1"), status: .completed)
-        let subject = Reference(extension: [nestedExtension(maximum)], reference: "Patient/1")
-        let reason = "The subject, author, source or identifier nests elements deeper than \(maximum) levels"
+        let written = try readAgain(export(subject: Reference(extension: [nestedExtension(31)], reference: "Patient/1"), status: .completed))
+        #expect(chainLength(written.subject?.extension ?? []) == 31)
+        let subject = Reference(extension: [nestedExtension(32)], reference: "Patient/1")
+        let reason = "The elements of the response outside its items nest deeper than the 64 levels FHIRModels reads"
         for status in [QuestionnaireResponseStatus.completed, .amended] {
             let error = #expect(throws: FHIRResponseConversionError.self) {
                 try export(subject: subject, status: status)
             }
             #expect(error?.errorDescription == reason)
             let chained = #expect(throws: FHIRResponseConversionError.self) {
-                try export(identifier: Identifier(assigner: nestedReference(maximum)), status: status)
+                try export(identifier: nestedIdentifier(40), status: status)
             }
             #expect(chained?.errorDescription == reason)
         }
