@@ -33,10 +33,10 @@ extension GroveQuestionnaire.QuestionnaireResponses {
         /// - returns: An array of `ModelsR4.QuestionnaireResponseItemAnswer` objects, which will be inserted into the `ModelsR4.QuestionnaireResponse` to which this response belongs.
         ///     In most cases this array should contain only a single element, but if the custom response represents multiple actual responses, it should contain one element per response.
         ///
-        /// The items beneath an answer nest no deeper than ``GroveQuestionnaire/Questionnaire/maximumItemNesting`` levels
-        /// in the response, and no element lies deeper than the 64 coding-path components FHIRModels reads by default
-        /// (`JSONDecoder.fhirModelsDefaultMaxDepth`), counted from the response; the export refuses a response with deeper
-        /// ones, in any status.
+        /// Elements in an answer, primitives with extensions included, may enclose each other at most eight deep, not
+        /// counting response items and answers, and the items beneath an answer nest no deeper than
+        /// ``GroveQuestionnaire/Questionnaire/maximumItemNesting`` levels in the response; the export refuses a response with
+        /// deeper ones, in any status.
         func toFHIR(
             for task: GroveQuestionnaire.Questionnaire.Task
         ) throws -> [ModelsR4.QuestionnaireResponseItemAnswer]

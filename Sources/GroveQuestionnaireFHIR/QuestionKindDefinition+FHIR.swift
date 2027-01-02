@@ -49,16 +49,16 @@ public protocol QuestionKindDefinitionWithFHIREncodingSupport: QuestionKindDefin
     /// Typically the `questionnaire-itemControl` extension the kind is recognized by, and for a `quantity` item the
     /// `questionnaire-unitOption` naming its unit. The default implementation adds none.
     ///
-    /// The export refuses a questionnaire in which an element of the extensions lies deeper than the 64 coding-path
-    /// components FHIRModels reads by default (`JSONDecoder.fhirModelsDefaultMaxDepth`), counted from the questionnaire.
+    /// Elements in the extensions, the extensions and primitives with extensions included, may enclose each other at most
+    /// eight deep; the export refuses a questionnaire with deeper ones.
     static func fhirItemExtensions(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [ModelsR4.Extension]
 
     /// Converts a response collected for a question of this question kind to a FHIR `QuestionnaireResponseItemAnswer`.
     ///
-    /// The items beneath an answer nest no deeper than ``GroveQuestionnaire/Questionnaire/maximumItemNesting`` levels in
-    /// the response, and no element lies deeper than the 64 coding-path components FHIRModels reads by default
-    /// (`JSONDecoder.fhirModelsDefaultMaxDepth`), counted from the response; the export refuses a response with deeper ones,
-    /// in any status.
+    /// Elements in an answer, primitives with extensions included, may enclose each other at most eight deep, not counting
+    /// response items and answers, and the items beneath an answer nest no deeper than
+    /// ``GroveQuestionnaire/Questionnaire/maximumItemNesting`` levels in the response; the export refuses a response with
+    /// deeper ones, in any status.
     static func toFHIR(
         _ response: QuestionnaireResponses.Response,
         for task: GroveQuestionnaire.Questionnaire.Task

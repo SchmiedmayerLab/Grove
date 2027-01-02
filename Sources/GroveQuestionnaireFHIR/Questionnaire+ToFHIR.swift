@@ -195,9 +195,7 @@ extension ModelsR4.Questionnaire {
         self.item = items
         // Custom kinds write extensions as they choose; the questionnaire stays one that FHIRModels reads.
         if let tooDeep = FHIRElementNesting.firstTooDeep(in: self) {
-            throw ExportError(
-                "The elements of item '\(tooDeep.linkId ?? "")' nest deeper than the \(FHIRElementNesting.maximumDepth) levels FHIRModels reads"
-            )
+            throw ExportError(FHIRElementNesting.refusal(tooDeep, outsideItems: "the questionnaire outside its items"))
         }
     }
 
