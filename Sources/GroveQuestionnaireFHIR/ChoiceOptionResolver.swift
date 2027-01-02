@@ -31,7 +31,7 @@ enum ChoiceOptionResolver {
         }
     }
 
-    /// The options of one item indexed by their codings, built once for every coding resolved against them.
+    /// The options of one item indexed by their codings, built once per option list for every coding resolved against it.
     struct Codings {
         private let options: [Option]
         private let tokens: ChoiceOptionTokens
@@ -40,7 +40,7 @@ enum ChoiceOptionResolver {
         /// The position of the first option without a coding or an answer value with each id.
         private let plain: [ExactText: Int]
 
-        init(_ options: [Option], tokens: ChoiceOptionTokens? = nil) {
+        init(_ options: [Option]) {
             var coded: [URL?: [ExactText: Int]] = [:]
             var plain: [ExactText: Int] = [:]
             for (position, option) in options.enumerated() {
@@ -52,7 +52,7 @@ enum ChoiceOptionResolver {
                 }
             }
             self.options = options
-            self.tokens = tokens ?? ChoiceOptionTokens(options)
+            self.tokens = ChoiceOptionTokens(options)
             self.coded = coded
             self.plain = plain
         }
