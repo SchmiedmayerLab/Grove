@@ -306,7 +306,26 @@ struct EnablementConsistencyTests {
         #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.state) == [.enabled, .disabled])
         let responses = QuestionnaireResponses(questionnaire: try Self.form(items))
         responses.responses["moment"] = .init(value: .choice(.init(selectedOptions: ["time|12:00:00"])))
-        #expect(!responses.shouldEnable(task: try #require(responses.questionnaire.sections.flatMap(\.tasks).last)))
+        #expect(responses.evaluateEnablement().states == [.enabled, .disabled])
+        #expect(responses.firstUndecidedItem() == nil)
+    }
+
+    /// A native time whose second is absent and whose nanosecond states a fraction is the first second of its minute with
+    /// that fraction, as the export writes it.
+    @Test
+    func aTimeWithoutItsSecondKeepsItsNanosecond() throws {
+        let items = [Self.item("start", "time"), Self.item("later", "string", when: Self.equals("start", "answerTime", "11:59:59", operation: ">"))]
+        let responses = QuestionnaireResponses(questionnaire: try Self.form(items))
+        responses.responses["start"] = .init(value: .date(DateComponents(hour: 12, minute: 0, nanosecond: 500_000_000)))
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled])
+        let written = try ModelsR4.QuestionnaireResponse(
+            responses,
+            status: .inProgress,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        #expect(written.item?.first?.answer?.first?.value == .time(FHIRPrimitive(try FHIRTime("12:00:00.5"))))
     }
 
     /// An integer beyond 32 bits is no FHIR integer, so no condition compares with it.

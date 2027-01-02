@@ -414,6 +414,38 @@ struct FHIRExpressionTests {
         }
     }
 
+    /// A dateTime an initial expression copies from another item's initial value keeps its text as written, the digits of
+    /// its fraction and its offset, so a condition on that text is met.
+    @Test
+    func anExpressionCopiesADateTimeAsWritten() throws {
+        let written = "2026-12-03T09:30:00.000+09:00"
+        var seed = ModelsR4.QuestionnaireItem(linkId: "seed".asFHIRStringPrimitive(), type: .init(.dateTime))
+        seed.text = "seed".asFHIRStringPrimitive()
+        seed.initial = [QuestionnaireItemInitial(value: .dateTime(FHIRPrimitive(try DateTime(written))))]
+        var copy = ModelsR4.QuestionnaireItem(linkId: "copy".asFHIRStringPrimitive(), type: .init(.dateTime))
+        copy.text = "copy".asFHIRStringPrimitive()
+        copy.extension = [
+            Extension(
+                url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+                value: .expression(fhirPath("%questionnaire.item.where(linkId = 'seed').initial.value"))
+            )
+        ]
+        var check = ModelsR4.QuestionnaireItem(linkId: "check".asFHIRStringPrimitive(), type: .init(.boolean))
+        check.text = "check".asFHIRStringPrimitive()
+        check.enableWhen = [
+            QuestionnaireItemEnableWhen(
+                answer: .dateTime(FHIRPrimitive(try DateTime(written))),
+                operator: FHIRPrimitive(QuestionnaireItemOperator.equal),
+                question: "copy".asFHIRStringPrimitive()
+            )
+        ]
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [seed, copy, check]), clock: questionnaireResponseTestClock)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let components = DateComponents(timeZone: TimeZone(secondsFromGMT: 9 * 3_600), year: 2026, month: 12, day: 3, hour: 9, minute: 30, second: 0)
+        #expect(responses.responses["copy"].value == .date(components, secondFraction: "000"))
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled, .enabled])
+    }
+
     // MARK: launchContext + initialExpression
 
     @Test

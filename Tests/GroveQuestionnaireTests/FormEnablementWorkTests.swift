@@ -486,6 +486,20 @@ struct FormEnablementWorkTests {
         #expect(steps(prefix) - steps("") == 2 * 1_000 * (3 + 1 + 1))
     }
 
+    /// The digits of a stored fraction are checked when the answer is read, so each 64 bytes are paid for, also on a question
+    /// no condition reads.
+    @Test
+    func longSecondFractionsArePaidFor() {
+        func steps(_ fraction: String) -> Int {
+            let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+                .init(id: "at", title: "", kind: .dateTime(.init(style: .timeOnly)))
+            ]))
+            responses.responses["at"] = .init(value: .date(DateComponents(hour: 12, minute: 0, second: 0), secondFraction: fraction))
+            return responses.evaluateEnablement().spentSteps
+        }
+        #expect(steps(String(repeating: "0", count: 64_000)) - steps("0") == 1_000)
+    }
+
     /// A selected option is hashed by its id before it is found, so each 64 bytes of the id is paid for, also without a
     /// follow-up whose path would pay for it.
     @Test

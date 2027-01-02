@@ -252,10 +252,10 @@ extension DateComponents {
         return String(padded.reversed().drop { $0 == "0" }.reversed())
     }
 
-    /// Whether `fraction` can be the digits after the decimal point of the second: none, or ASCII digits of a stated second
-    /// other than a leap second.
+    /// Whether `fraction` can be the digits after the decimal point of the second: none, or ASCII digits of a second other
+    /// than a leap second; an absent second is the first of its minute.
     package func admitsSecondFraction(_ fraction: String) -> Bool {
-        fraction.isEmpty || (second != nil && second != 60 && fraction.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) })
+        fraction.isEmpty || (second != 60 && fraction.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) })
     }
 
     /// The digits after the decimal point of the second: `secondFraction` as written, or else those of the nanosecond.

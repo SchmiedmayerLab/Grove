@@ -73,6 +73,28 @@ enum FHIRTemporalValue {
     }
 }
 
+extension FHIRTemporalValue {
+    /// The value `text` writes as a FHIR dateTime (with `T`), time (with `:`) or date; `nil` if it writes none.
+    init?(writingAs text: String) {
+        if text.contains("T") {
+            guard let dateTime = try? DateTime(text) else {
+                return nil
+            }
+            self = .dateTime(dateTime)
+        } else if text.contains(":") {
+            guard let time = try? FHIRTime(text) else {
+                return nil
+            }
+            self = .time(time)
+        } else {
+            guard let date = try? FHIRDate(text) else {
+                return nil
+            }
+            self = .date(date)
+        }
+    }
+}
+
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
@@ -94,6 +116,10 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
     /// and time with a time of day states the offset it was given in; one without names the device's wall clock. Returns
     /// `nil` when a date lacks its year.
     func fhirValue(of components: DateComponents, secondFraction: String = "") throws -> FHIRTemporalValue? {
+        // Digits given for the fraction belong to a stated second, also where the value is written without a time.
+        guard secondFraction.isEmpty || (components.second != nil && components.admitsSecondFraction(secondFraction)) else {
+            throw FHIRResponseConversionError("The digits '\(secondFraction)' are no fraction of a second of the value")
+        }
         switch self {
         case .dateOnly:
             return Self.fhirDate(of: components).map(FHIRTemporalValue.date)

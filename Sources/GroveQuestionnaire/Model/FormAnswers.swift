@@ -196,7 +196,12 @@ struct FormAnswers: EnablementAnswers {
             // A unit is looked up by its code.
             try budget.spend(steps: 1 + (response.value.quantityValue?.unitCode.utf8.count ?? 0) / 64)
             return ([], [])
-        case .instructional, .boolean, .freeText, .dateTime:
+        case .dateTime:
+            // The digits of the fraction are checked, a step for each 64 bytes.
+            let fraction = if case let .date(_, secondFraction) = response.value { secondFraction.utf8.count } else { 0 }
+            try budget.spend(steps: 1 + fraction / 64)
+            return ([], [])
+        case .instructional, .boolean, .freeText:
             try budget.spend()
             return ([], [])
         }

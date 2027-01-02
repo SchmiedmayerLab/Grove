@@ -50,10 +50,19 @@ extension Quantity {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRTime {
-    /// The whole seconds of the time, from the text as written if it was read from text: FHIRModels adds up the digits of
-    /// a long fraction in 64 bits, which wraps and changes the whole second of its value.
+    /// The seconds as written, or `nil` for a time not read from text or whose seconds were set since: FHIRModels writes
+    /// the text it read until the seconds change, as its description shows.
+    private var writtenSeconds: String? {
+        guard let written = originalSecondsString, description == String(format: "%02d:%02d:", hour, minute) + written else {
+            return nil
+        }
+        return written
+    }
+
+    /// The whole seconds of the time, from the text as written if it still is: FHIRModels adds up the digits of a long
+    /// fraction in 64 bits, which wraps and changes the whole second of its value.
     var wholeSeconds: Int {
-        if let written = originalSecondsString, let whole = Int(written.prefix { $0 != "." }) {
+        if let written = writtenSeconds, let whole = Int(written.prefix { $0 != "." }) {
             return whole
         }
         var seconds = second
@@ -62,9 +71,10 @@ extension FHIRTime {
         return NSDecimalNumber(decimal: whole).intValue
     }
 
-    /// The digits after the decimal point of the second as written, or those of the value for a time not read from text.
+    /// The digits after the decimal point of the second as written, or those of the value for a time not read from text
+    /// or whose seconds were set since.
     var secondFraction: String {
-        let seconds = originalSecondsString ?? "\(second)"
+        let seconds = writtenSeconds ?? "\(second)"
         return seconds.firstIndex(of: ".").map { String(seconds[seconds.index(after: $0)...]) } ?? ""
     }
 

@@ -161,12 +161,21 @@ extension DateTimeLiteralParser {
     }
     
     
+    /// Refuses text after a complete literal.
+    private func expectEnd() throws(ParseError) {
+        guard isAtEnd else {
+            throw .invalidInput(reason: "Unexpected text after the date or time")
+        }
+    }
+
+
     /// Implements parsing of the `DATE` and `TIME` rules defined in the grammar.
     consuming private func run() throws(ParseError) -> (Result, TimeZone?) {
         try expectAndConsume("@")
         if current == "T" {
             consume()
             let time = try parseTimeFormat()
+            try expectEnd()
             return (.time(time), nil)
         } else {
             let date = try parseDateFormat()
@@ -189,6 +198,7 @@ extension DateTimeLiteralParser {
                     } else {
                         // ...and also specifies a time zone.
                         let timeZone = try parseTimeZoneOffsetFormat()
+                        try expectEnd()
                         return (.dateTime(dateTime), timeZone)
                     }
                 }

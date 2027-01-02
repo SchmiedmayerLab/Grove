@@ -192,7 +192,7 @@ struct FHIRPathEvaluatorTests {
 
     /// FHIRPath takes the seconds and their fraction as one value: a fraction of zeros only reads as the whole second, and
     /// other fractions stay unsupported. Only a fraction of the seconds is dropped: a point elsewhere leaves the text
-    /// unreadable, and so does an offset beyond 14 hours, however many digits its hours have.
+    /// unreadable, and so do an offset beyond 14 hours, however many digits its hours have, and text after the value.
     @Test
     func aFractionOfZerosIsTheWholeSecond() throws {
         let time = try #require(FHIRPathValue.parseTemporal("12:00:00.000"))
@@ -214,6 +214,9 @@ struct FHIRPathEvaluatorTests {
         #expect(FHIRPathValue.parseTemporal("2026-01-01T12:30.0Z") == nil)
         #expect(FHIRPathValue.parseTemporal("2026-01-01T00:00:00.000+9223372036854775807:00") == nil)
         #expect(FHIRPathValue.parseTemporal("2026-01-01T00:00:00+00:9223372036854775807") == nil)
+        #expect(FHIRPathValue.parseTemporal("12:00:00.000pm") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T12:00:00.0Zjunk") == nil)
+        #expect(FHIRPathValue.parseTemporal("0012-01-01T00:00:00.000+9223372036854775807:00") == nil)
         #expect(try evaluate("@T12:00:00.000 = @T12:00:00") == [.boolean(true)])
         #expect(try evaluate("@2026-08-29T18:00:00.000+02:00 = @2026-08-29T16:00:00Z") == [.boolean(true)])
     }

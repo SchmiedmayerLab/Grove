@@ -397,7 +397,9 @@ struct FHIRDateExportTests {
                 [
                     "linkId": "later", "text": "Later", "type": "boolean",
                     "enableWhen": [["question": "long", "operator": ">", "answerTime": "12:00:10"]]
-                ]
+                ],
+                ["linkId": "exact", "text": "Exact", "type": "boolean", "enableWhen": [["question": "slot", "operator": "=", "answerTime": "08:00:00.50"]]],
+                ["linkId": "coarser", "text": "Coarser", "type": "boolean", "enableWhen": [["question": "slot", "operator": "=", "answerTime": "08:00:00.5"]]]
             ] as [JSONObject]
         ]
         let fhir = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: resource))
@@ -417,12 +419,18 @@ struct FHIRDateExportTests {
         #expect(responses.responses["long"].value == .date(DateComponents(hour: 12, minute: 0, second: 20), secondFraction: longFraction))
         let later = try #require(questionnaire.allTasks.first { $0.id == "later" })
         #expect(responses.shouldEnable(task: later))
+        // The selected `.50` meets a condition on `.50`; one on `.5` states another precision, so it is unknown.
+        let exact = try #require(questionnaire.allTasks.first { $0.id == "exact" })
+        #expect(responses.shouldEnable(task: exact))
+        #expect(responses.firstUndecidedItem()?.id == "coarser")
 
         let draft = try JSONDecoder().decode(QuestionnaireResponses.Draft.self, from: JSONEncoder().encode(responses.draft()))
         let resumed = try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
         for id in ["woke-at", "measured-at", "slot", "long"] {
             #expect(resumed.responses[id] == responses.responses[id], "\(id)")
         }
+        #expect(resumed.shouldEnable(task: exact))
+        #expect(resumed.firstUndecidedItem()?.id == "coarser")
 
         let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(ModelsR4.Questionnaire(questionnaire))) as? JSONObject)
         #expect(Self.initial("woke-at", in: json) == ["valueTime": "07:30:00.000"])
@@ -432,9 +440,10 @@ struct FHIRDateExportTests {
         #expect(options?.map { $0["initialSelected"] as? Bool } == [nil, true])
         #expect(Self.initial("long", in: json) == ["valueTime": "12:00:20.\(longFraction)"])
 
-        // The resumed answers are exported, as a resumed form exports them.
+        // The resumed answers are exported, as a resumed form exports them, in progress while `coarser` is undecided.
         let response = try ModelsR4.QuestionnaireResponse(
             resumed,
+            status: .inProgress,
             renderedIn: questionnaireResponseTestLocale,
             authored: questionnaireResponseTestAuthoredAt,
             authoredTimeZone: questionnaireResponseTestTimeZone
@@ -448,6 +457,52 @@ struct FHIRDateExportTests {
         #expect(answer("slot", "valueTime") == "08:00:00.50")
         #expect((Self.item("slot", in: answers)?["answer"] as? [JSONObject])?.count == 1)
         #expect(answer("long", "valueTime") == "12:00:20.\(longFraction)")
+    }
+
+    /// A time whose seconds were set after it was read is imported with the seconds it now writes, also a whole second.
+    @Test(arguments: [("08:00:05.50", Decimal(string: "7.25")!, 7, "25"), ("08:00:05", Decimal(7), 7, "")]) // swiftlint:disable:this force_unwrapping
+    func anEditedTimeIsImportedAsItNowReads(text: String, second: Decimal, whole: Int, fraction: String) throws {
+        var time = try FHIRTime(text)
+        time.second = second
+        var start = ModelsR4.QuestionnaireItem(linkId: "start", type: FHIRPrimitive(.time))
+        start.text = "Start"
+        start.initial = [QuestionnaireItemInitial(value: .time(FHIRPrimitive(time)))]
+        var later = ModelsR4.QuestionnaireItem(linkId: "later", type: FHIRPrimitive(.boolean))
+        later.text = "Later"
+        later.enableWhen = [
+            QuestionnaireItemEnableWhen(answer: .time(FHIRPrimitive(FHIRTime("08:00:06"))), operator: FHIRPrimitive(.greaterThan), question: "start")
+        ]
+        var fhir = ModelsR4.Questionnaire(status: FHIRPrimitive(.active))
+        fhir.url = "https://example.org/fhir/Questionnaire/edited"
+        fhir.version = "1.0.0"
+        fhir.language = "en-US"
+        fhir.item = [start, later]
+        let questionnaire = try GroveQuestionnaire.Questionnaire(fhir, clock: .fixed(at: questionnaireResponseTestAuthoredAt, in: Self.berlin))
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        #expect(responses.responses["start"].value == .date(DateComponents(hour: 8, minute: 0, second: whole), secondFraction: fraction))
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled])
+    }
+
+    /// Digits of a fraction given for a value without a second, such as a date, are refused by the export.
+    @Test
+    func aFractionWithoutItsSecondIsRefused() throws {
+        let questionnaire = try Self.questionnaire {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "day", title: "Day", kind: .dateTime(.init(style: .dateOnly)))
+            ])
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["day"] = .init(value: .date(DateComponents(year: 2026, month: 12, day: 3), secondFraction: "5"))
+        let error = #expect(throws: FHIRResponseConversionError.self) {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: .inProgress,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        #expect(error?.errorDescription == "The digits '5' are no fraction of a second of the value")
     }
 
     /// A native fraction that is not ASCII digits, or the fraction of a leap second, is no value: a comparison with it is
@@ -472,7 +527,7 @@ struct FHIRDateExportTests {
                 authoredTimeZone: questionnaireResponseTestTimeZone
             )
         }
-        #expect(error?.errorDescription == "The fraction '\(fraction)' of the second 23:59:\(second) cannot be written")
+        #expect(error?.errorDescription == "The digits '\(fraction)' are no fraction of a second of the value")
     }
 
     @Test

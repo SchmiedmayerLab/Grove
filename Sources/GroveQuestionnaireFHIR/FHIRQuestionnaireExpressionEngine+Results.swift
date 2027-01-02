@@ -79,6 +79,10 @@ extension FHIRQuestionnaireExpressionEngine {
         case .date(let components), .dateTime(let components), .time(let components):
             return .date(components)
         case .string(let string):
+            // A FHIR date, time or dateTime keeps its text as written, its offset and the digits of its fraction.
+            if let written = FHIRTemporalValue(writingAs: string)?.asWritten {
+                return .date(written.components, secondFraction: written.secondFraction)
+            }
             switch FHIRPathValue.parseTemporal(string) {
             case .date(let components), .dateTime(let components):
                 return .date(components)
