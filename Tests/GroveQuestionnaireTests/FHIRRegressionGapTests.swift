@@ -221,44 +221,74 @@ struct FHIRRegressionGapTests {
 
     // MARK: Answer-type details
 
-    /// An answer of another kind than its question's is refused by the export, in progress as well, since the written item
-    /// would not accept it and the written response would read the question as unanswered while the form counts the answer.
-    @Test
-    func anAnswerOfAnotherKindIsNotExported() throws {
+    /// The completed export evaluates the response as written: an answer the written item does not count, other text of a
+    /// closed choice or a second selection of a single choice, leaves the section gated on it enabled in the written response,
+    /// where an expression nobody evaluates leaves an item undecided, so the response is refused although the form counts
+    /// the answer and decides every item. Without the answer the written item does not count, it is exported.
+    @Test(arguments: ["other", "second"])
+    func aChoiceAnswerTheWrittenItemDoesNotCountRefusesTheCompletedResponse(answer: String) throws {
+        typealias Condition = GroveQuestionnaire.Questionnaire.Condition
+        let gate: Condition = answer == "other"
+            ? .not(.hasResponse(taskId: "color"))
+            : .responseValueComparison(taskId: "color", operator: .notEqual, value: .SCMCOption(id: "urn:colors|b"))
+        let options = ["a", "b"].map { code in
+            GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option(
+                id: "urn:colors|\(code)",
+                title: .init(code),
+                fhirCoding: .init(system: URL(string: "urn:colors"), code: code)
+            )
+        }
         let questionnaire = GroveQuestionnaire.Questionnaire(
-            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/mismatched")),
-            version: "1.0.0",
-            language: "en-US",
-            title: "Mismatched"
-        ) {
-            GroveQuestionnaire.Questionnaire.Section(id: "s1", tasks: [
-                .init(id: "source", title: "Source", kind: .freeText(.init()), isOptional: true),
-                .init(id: "flag", title: "Flag", kind: .boolean, isOptional: true),
-                .init(id: "amount", title: "Amount", kind: .numeric(.init(inputMode: .numberPad(.decimal))), isOptional: true)
-            ])
-        }
-        let mismatched: [(String, QuestionnaireResponses.Response.Value)] = [
-            ("source", .bool(true)),
-            ("flag", .string("yes")),
-            ("amount", .quantity(2, unitCode: "kg")),
-            ("source", .attachments([]))
-        ]
-        for (taskId, value) in mismatched {
-            let responses = QuestionnaireResponses(questionnaire: questionnaire)
-            responses.responses[taskId] = .init(value: value)
-            for status in [QuestionnaireResponseStatus.inProgress, .completed] {
-                let error = #expect(throws: FHIRResponseConversionError.self) {
-                    _ = try ModelsR4.QuestionnaireResponse(
-                        responses,
-                        status: status,
-                        renderedIn: questionnaireResponseTestLocale,
-                        authored: questionnaireResponseTestAuthoredAt,
-                        authoredTimeZone: questionnaireResponseTestTimeZone
+            metadata: .init(
+                id: "https://example.org/fhir/Questionnaire/written-choice",
+                url: URL(string: "https://example.org/fhir/Questionnaire/written-choice"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Written choice",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "entry", tasks: [
+                    .init(
+                        id: "color",
+                        title: "Color",
+                        kind: .choice(.init(options: options, allowsMultipleSelection: false)),
+                        isOptional: true
                     )
-                }
-                #expect(error?.errorDescription == "The answer of '\(taskId)' does not fit the kind of its question")
-            }
+                ]),
+                .init(id: "later", enabledCondition: gate, tasks: [
+                    .init(id: "note", title: "Note", kind: .boolean, isOptional: true, enabledCondition: .expression("true"))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let written: QuestionnaireResponses.ChoiceResponse = answer == "other"
+            ? .init(selectedOptions: [], freeTextOtherResponse: "blue")
+            : .init(selectedOptions: ["urn:colors|a", "urn:colors|b"])
+        responses.responses["color"] = .init(value: .choice(written))
+        // The form counts the answer: the section is disabled, and no item is undecided.
+        let later = try #require(questionnaire.sections.last?.tasks.first)
+        #expect(!responses.shouldEnable(task: later))
+        #expect(responses.firstUndecidedItem() == nil)
+        func export(status: QuestionnaireResponseStatus) throws -> ModelsR4.QuestionnaireResponse {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: status,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
         }
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
+                _ = try export(status: status)
+            }
+            #expect(error?.errorDescription == "Whether item 'note' is enabled cannot be decided, so the response cannot be \(status.rawValue).")
+        }
+        #expect(try export(status: .inProgress).item?.first?.answer?.count == (answer == "other" ? 1 : 2))
+        // With one selection, which the written item counts, the section is disabled in the written response as well.
+        responses.responses["color"] = .init(value: .choice(.init(selectedOptions: ["urn:colors|b"])))
+        #expect(try export(status: .completed).item?.map(\.linkId.value?.string) == ["color"])
     }
 
     @Test

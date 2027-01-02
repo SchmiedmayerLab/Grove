@@ -403,17 +403,45 @@ extension Questionnaire.Task.Kind.ChoiceConfig.Option {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire.Task.Group {
     /// Whether `other` declares the group with the same characters as this declaration wherever the export writes them: its
-    /// id, titles and codes. Its condition is stored by canonical equivalence, and the form and the export both read the
-    /// first declaration's.
+    /// id, titles, codes and observation extraction. Its condition compares the text it holds exactly already.
     fileprivate func isDeclaredAlike(_ other: Self) -> Bool {
         id.utf8.elementsEqual(other.id.utf8)
             && title.isWrittenAlike(other.title)
             && Questionnaire.LocalizedText.isWrittenAlike(shortTitle, other.shortTitle)
-            && codes.count == other.codes.count
-            && zip(codes, other.codes).allSatisfy { lhs, rhs in
-                FHIRComparison.isSameText(lhs.system?.absoluteString, rhs.system?.absoluteString)
-                    && lhs.code.utf8.elementsEqual(rhs.code.utf8)
-                    && Questionnaire.LocalizedText.isWrittenAlike(lhs.display, rhs.display)
+            && Questionnaire.Task.Code.areWrittenAlike(codes, other.codes)
+            && Questionnaire.ObservationExtraction.isWrittenAlike(observationExtraction, other.observationExtraction)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension Questionnaire.Task.Code {
+    /// Whether both lists have the same codes, in order, each with the same system, code and display as written.
+    fileprivate static func areWrittenAlike(_ lhs: [Self], _ rhs: [Self]) -> Bool {
+        lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { lhs, rhs in
+            FHIRComparison.isSameText(lhs.system?.absoluteString, rhs.system?.absoluteString)
+                && lhs.code.utf8.elementsEqual(rhs.code.utf8)
+                && Questionnaire.LocalizedText.isWrittenAlike(lhs.display, rhs.display)
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension Questionnaire.ObservationExtraction {
+    /// Whether both are absent, or both have the same marking and categories as written.
+    fileprivate static func isWrittenAlike(_ lhs: Self?, _ rhs: Self?) -> Bool {
+        guard let lhs, let rhs else {
+            return lhs == nil && rhs == nil
+        }
+        let isSameMarking = switch (lhs.marking, rhs.marking) {
+        case let (.relation(lhs)?, .relation(rhs)?): lhs.utf8.elementsEqual(rhs.utf8)
+        default: lhs.marking == rhs.marking
+        }
+        return isSameMarking && lhs.categories.count == rhs.categories.count
+            && zip(lhs.categories, rhs.categories).allSatisfy { lhs, rhs in
+                Questionnaire.Task.Code.areWrittenAlike(lhs.codes, rhs.codes)
+                    && Questionnaire.LocalizedText.isWrittenAlike(lhs.text, rhs.text)
             }
     }
 }

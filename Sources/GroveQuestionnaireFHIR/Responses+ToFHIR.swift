@@ -461,36 +461,39 @@ extension GroveQuestionnaire.QuestionnaireResponses {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ModelsR4.QuestionnaireResponse {
-    /// The result of an enablement expression; only the outcome is read, as describing a thrown error could take any time.
-    static func enablementResult(of run: () throws -> Bool?) -> EnablementExpressionResult { // swiftlint:disable:this discouraged_optional_boolean
-        do {
-            return try run().map { .value($0) } ?? .empty
-        } catch {
-            return .failed(reason: nil)
-        }
-    }
-
-    /// Refuses the response while the enablement of an item is unknown. Its expressions read this response, with its status,
-    /// `authored` and everything else it states; only the FHIRPath engine can read it, so with another engine, or none, every
-    /// expression is unknown.
+    /// Refuses the response while the enablement of an item is unknown in the pair it forms with the exported questionnaire.
+    /// The pair rules evaluate exactly what is written: the questionnaire's JSON, and this response with its status,
+    /// `authored` and everything else it states. Only the FHIRPath engine can read expressions, so with another engine, or
+    /// none, every expression is unknown. A questionnaire that cannot be exported leaves the enablement unknown. An answer
+    /// with its own FHIR encoding that the form reads otherwise is refused first.
     private func refuseUndecidedEnablement(
         of responses: GroveQuestionnaire.QuestionnaireResponses,
         status: QuestionnaireResponseStatus
     ) throws {
-        let expression: (String, String) -> EnablementExpressionResult
-        if let engine = responses.questionnaire.expressionEngine as? FHIRQuestionnaireExpressionEngine {
-            let evaluator = try engine.pairEvaluator(response: self)
-            expression = { text, itemId in
-                Self.enablementResult { try evaluator.evaluate(text, path: itemId, scope: .item(itemId)) }
-            }
-        } else {
-            expression = { _, _ in .unavailable }
-        }
-        if let item = responses.firstUndecidedItem(evaluatingExpressionsWith: expression) {
+        try refuseEncodedAnswersTheFormDoesNotRead(in: responses, status: status)
+        let questionnaire: ModelsR4.Questionnaire
+        do {
+            questionnaire = try ModelsR4.Questionnaire(responses.questionnaire)
+        } catch {
+            let reason = (error as? any LocalizedError)?.errorDescription ?? String(describing: error)
             throw FHIRResponseConversionError(
-                "Whether item '\(item.id)' is enabled cannot be decided, so the response cannot be \(status.rawValue)."
+                "The questionnaire cannot be written as FHIR (\(reason)), so whether its items are enabled cannot be decided "
+                    + "and the response cannot be \(status.rawValue)."
             )
         }
-        try refuseEncodedAnswersTheFormDoesNotRead(in: responses, status: status)
+        let evaluator = try (responses.questionnaire.expressionEngine as? FHIRQuestionnaireExpressionEngine)?
+            .pairEvaluator(response: self)
+            .undescribingErrors()
+        let undecided = try PairRules.undecidedItems(questionnaire: questionnaire, response: self, expressionEvaluator: evaluator)
+        guard !undecided.isBeyondLimit else {
+            throw FHIRResponseConversionError(
+                "Evaluating whether the items are enabled takes too much work, so the response cannot be \(status.rawValue)."
+            )
+        }
+        if let linkId = undecided.linkIDs.first {
+            throw FHIRResponseConversionError(
+                "Whether item '\(linkId)' is enabled cannot be decided, so the response cannot be \(status.rawValue)."
+            )
+        }
     }
 }

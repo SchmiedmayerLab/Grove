@@ -216,3 +216,26 @@ extension PairExpressionEvaluator {
         return try engine.pairEvaluator(response: response)
     }
 }
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension PairExpressionEvaluator {
+    /// An expression that throws, with an error that tells nothing more; only the outcome is read.
+    struct UndescribedFailure: Error, CustomStringConvertible {
+        var description: String {
+            "The expression failed."
+        }
+    }
+
+    /// This evaluator, with every thrown error replaced by ``UndescribedFailure``: the pair rules describe a failure, and
+    /// describing the error an expression threw could take any time.
+    func undescribingErrors() -> Self {
+        Self(scopedEvaluation: { expression, path, scope in
+            do {
+                return try evaluate(expression, path: path, scope: scope)
+            } catch {
+                throw UndescribedFailure()
+            }
+        })
+    }
+}

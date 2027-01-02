@@ -116,14 +116,14 @@ struct FormEnablementTests {
         )
     }
 
-    /// Makes the evaluations a successful submission makes: the check for an undecided item, which finds none, the removal
-    /// of the answers of disabled questions, and the check again, which finds none either. Returns how many evaluations it
-    /// made.
-    private static func countSubmissionEvaluations(_ responses: QuestionnaireResponses) -> Int {
+    /// Makes the evaluations a submission makes: the check for an undecided item, which finds none, the removal of the
+    /// answers of disabled questions, and the check again, which finds `undecided` after the removal, none for a successful
+    /// submission. Returns how many evaluations it made.
+    private static func countSubmissionEvaluations(_ responses: QuestionnaireResponses, undecided: String? = nil) -> Int {
         let evaluations = responses.enablementCache.evaluationCount
         #expect(responses.firstUndecidedItem() == nil)
         #expect(responses.purgeResponsesToDisabledTasks())
-        #expect(responses.firstUndecidedItem() == nil)
+        #expect(responses.firstUndecidedItem()?.id == undecided)
         return responses.enablementCache.evaluationCount - evaluations
     }
 
@@ -279,7 +279,7 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
         // The evaluation the lookups made, one after each of the two removals, and none for the checks around them.
         #expect(responses.enablementCache.evaluationCount == 1)
-        #expect(Self.countSubmissionEvaluations(responses) == 2)
+        #expect(Self.countSubmissionEvaluations(responses, undecided: "undecided") == 2)
         #expect(responses.responses["removed"].value == .none)
         #expect(responses.responses["present"].value == .none)
         #expect(try responses.shouldEnable(task: Self.task("absent-before", in: responses)))
@@ -1113,10 +1113,10 @@ struct FormEnablementTests {
         #expect(try responses.shouldEnable(task: Self.task("gated", in: responses)))
     }
 
-    /// The completed export reads only the outcome of an expression: one that throws fails without a reason, and its error
-    /// is not described; one true and an empty result are read as they are.
+    /// The completed export reads only the outcome of an expression: the error one throws is replaced before the pair rules
+    /// describe the failure, so it is not described; true and an empty result are read as they are.
     @Test
-    func theExportDoesNotDescribeAThrownError() {
+    func theExportDoesNotDescribeAThrownError() throws {
         final class Descriptions: @unchecked Sendable {
             var made = 0
         }
@@ -1128,17 +1128,22 @@ struct FormEnablementTests {
             }
         }
         let descriptions = Descriptions()
-        let thrown = ModelsR4.QuestionnaireResponse.enablementResult { throw CountedError(descriptions: descriptions) }
-        guard case .failed(reason: nil) = thrown else {
-            Issue.record("A thrown error is a failure without a reason")
-            return
+        let evaluator = PairExpressionEvaluator { expression, _ in
+            switch expression {
+            case "true": true
+            case "empty": nil
+            default: throw CountedError(descriptions: descriptions)
+            }
+        }.undescribingErrors()
+        do {
+            _ = try evaluator.evaluate("throws", path: "QuestionnaireResponse")
+            Issue.record("The expression fails")
+        } catch {
+            #expect("\(error)" == "The expression failed.")
         }
         #expect(descriptions.made < 1)
-        guard case .value(true) = ModelsR4.QuestionnaireResponse.enablementResult(of: { true }),
-              case .empty = ModelsR4.QuestionnaireResponse.enablementResult(of: { nil }) else {
-            Issue.record("A value and an empty result are read as they are")
-            return
-        }
+        #expect(try evaluator.evaluate("true", path: "QuestionnaireResponse") == true)
+        #expect(try evaluator.evaluate("empty", path: "QuestionnaireResponse") == nil)
     }
 
     /// An option whose id is any text, also one that looks like an internal name, holds its own follow-up answers: the

@@ -566,17 +566,29 @@ struct InstrumentDeclarationTests {
         #expect(thrown.map { String(describing: $0).utf8.elementsEqual("Multiple items for group id 'e\u{301}'".utf8) } == true)
     }
 
-    /// Every task that names a group declares it with the same characters wherever the export writes them: a code or a title
-    /// in another Unicode normalization would be dropped with the later declaration, so it is refused.
-    @Test(arguments: ["same", "code", "title"])
+    /// Every task that names a group declares it with the same characters wherever the export writes them: a code, a title,
+    /// an observation category or a relation in another Unicode normalization would be dropped with the later declaration,
+    /// so it is refused.
+    @Test(arguments: ["same", "code", "title", "category", "relation"])
     func aGroupDeclaredInOtherCharactersIsRefused(difference: String) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "groups", url: nil, title: "Groups", explainer: "")
-        func group(code: String, title: String) -> Task.Group {
-            Task.Group(id: "g", title: .init(title), codes: [.init(system: URL(string: "urn:panels"), code: code)])
+        func group(_ kind: String) -> Task.Group {
+            func text(_ written: String) -> String {
+                kind == written ? "\u{212A}" : "K"
+            }
+            return Task.Group(
+                id: "g",
+                title: .init(text("title")),
+                codes: [.init(system: URL(string: "urn:panels"), code: text("code"))],
+                observationExtraction: .init(
+                    marking: .relation(text("relation")),
+                    categories: [.init(codes: [.init(system: URL(string: "urn:categories"), code: text("category"))])]
+                )
+            )
         }
-        let first = group(code: "K", title: "K")
-        let second = group(code: difference == "code" ? "\u{212A}" : "K", title: difference == "title" ? "\u{212A}" : "K")
+        let first = group("same")
+        let second = group(difference)
         #expect(first == second)
         let tasks = [
             Task(id: "a", title: "", kind: .boolean, groupPath: [first]),

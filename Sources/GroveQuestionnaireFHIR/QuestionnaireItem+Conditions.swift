@@ -75,7 +75,14 @@ extension ModelsR4.QuestionnaireItem {
         case .SCMCOption(let optionId):
             return try enableWhenAnswer(forOption: optionId, ofTaskWithId: taskId, using: context)
         case let .coding(system, code):
-            return .coding(Coding(code: code.asFHIRStringPrimitive(), system: system.map { FHIRPrimitive(FHIRURI(stringLiteral: $0)) }))
+            // The system is written as stated; one that is no URI, or that a URI would write otherwise, names no other system.
+            let uri = try system.map { system in
+                guard let url = URL(string: system), url.absoluteString.utf8.elementsEqual(system.utf8) else {
+                    throw ExportError("A condition on the answer of '\(taskId)' names the coding system '\(system)', which is not a URI as written")
+                }
+                return FHIRPrimitive(FHIRURI(url))
+            }
+            return .coding(Coding(code: code.asFHIRStringPrimitive(), system: uri))
         }
     }
 

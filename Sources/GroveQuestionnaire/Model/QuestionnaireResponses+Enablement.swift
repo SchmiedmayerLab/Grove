@@ -43,6 +43,7 @@ extension QuestionnaireResponses {
     /// Evaluates the answers once, with the questionnaire's engine or `expression`.
     ///
     /// - parameter answers: Answers to evaluate instead of the stored ones, in a form without expressions.
+    /// - parameter expression: Evaluates the expressions instead of the questionnaire's engine, as the tests of the work do.
     func evaluateEnablement(
         answers: Responses? = nil,
         expression: ((String, String) -> EnablementExpressionResult)? = nil
@@ -54,19 +55,16 @@ extension QuestionnaireResponses {
         return evaluation
     }
 
-    /// Evaluates `answers`, or the stored answers with `expression`, as ``keptEnablement(observing:)`` does, without keeping
-    /// the result: `nil` while another evaluation is being made, or if the answers changed meanwhile.
-    private func guardedEnablement(
-        answers: Responses? = nil,
-        expression: ((String, String) -> EnablementExpressionResult)? = nil
-    ) -> FormEnablement? {
+    /// Evaluates `answers` as ``keptEnablement(observing:)`` does, without keeping the result: `nil` while another
+    /// evaluation is being made, or if the answers changed meanwhile.
+    private func guardedEnablement(answers: Responses) -> FormEnablement? {
         let root = root
         let revision = root.revision
         guard !root.enablementCache.isEvaluating else {
             return nil
         }
         root.enablementCache.isEvaluating = true
-        let evaluation = root.evaluateEnablement(answers: answers, expression: expression)
+        let evaluation = root.evaluateEnablement(answers: answers)
         root.enablementCache.isEvaluating = false
         return root.revision == revision ? evaluation : nil
     }
@@ -74,7 +72,7 @@ extension QuestionnaireResponses {
     /// The result of an expression of the item with the id in the container at the path: from `expression`, or from the
     /// questionnaire's engine, which records a failure.
     private func expression(
-        _ expression: ((String, String) -> EnablementExpressionResult)?
+        _ expression: ((String, String) -> EnablementExpressionResult)? = nil
     ) -> (String, String, ResponsesPath) -> EnablementExpressionResult {
         { [root] text, itemId, scope in
             if let expression {
@@ -122,7 +120,7 @@ extension QuestionnaireResponses {
                 beneath: observed.owner.occurrence,
                 observing: observed.path,
                 form: enablementRules,
-                expression: root.expression(nil)
+                expression: root.expression()
             )
         } else {
             root.evaluateEnablement()
@@ -189,19 +187,13 @@ extension QuestionnaireResponses {
 
     /// The first item, in document order, whose enablement is unknown; the first item of the questionnaire when the
     /// evaluation exceeds a limit. The responses cannot be submitted while there is one.
-    ///
-    /// - parameter expression: Evaluates the expressions instead of the questionnaire's engine, such as over the exported
-    ///   response.
-    package func firstUndecidedItem(
-        evaluatingExpressionsWith expression: ((String, String) -> EnablementExpressionResult)? = nil
-    ) -> (id: String, title: Questionnaire.LocalizedText)? {
+    package func firstUndecidedItem() -> (id: String, title: Questionnaire.LocalizedText)? {
         // While an evaluation is being made, the first task stands for every item.
         guard !root.enablementCache.isEvaluating else {
             return root.enablementCache.firstTask
         }
         let form = enablementRules
-        let enablement = if let expression { root.guardedEnablement(expression: expression) } else { keptEnablement() }
-        guard let enablement else {
+        guard let enablement = keptEnablement() else {
             return form.items.first.map { ($0.id, $0.title) }
         }
         if enablement.isBeyondLimit {

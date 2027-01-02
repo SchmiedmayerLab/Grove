@@ -163,13 +163,27 @@ enum PairRules {
     }
 
     // Validation is accumulated before one deterministic sort so callers can compare reports.
-    // swiftlint:disable:next function_body_length
     private static func issues(
         questionnaire: FHIRJSONObject,
         response: FHIRJSONObject,
         valueSets: [FHIRJSONObject],
         expressionEvaluator: PairExpressionEvaluator?
     ) -> [ValidationIssue] {
+        validated(questionnaire: questionnaire, response: response, valueSets: valueSets, expressionEvaluator: expressionEvaluator)
+            .issues
+            .sorted {
+                ($0.path, $0.code.rawValue, $0.severity.rawValue, $0.message)
+                    < ($1.path, $1.code.rawValue, $1.severity.rawValue, $1.message)
+            }
+    }
+
+    /// The pair's checks, with their issues in the order they were found.
+    static func validated( // swiftlint:disable:this function_body_length
+        questionnaire: FHIRJSONObject,
+        response: FHIRJSONObject,
+        valueSets: [FHIRJSONObject],
+        expressionEvaluator: PairExpressionEvaluator?
+    ) -> PairContext {
         var issues: [ValidationIssue] = []
         validateProfile(
             in: questionnaire,
@@ -274,10 +288,7 @@ enum PairRules {
                 path: "QuestionnaireResponse"
             )
         }
-        return context.issues.sorted {
-            ($0.path, $0.code.rawValue, $0.severity.rawValue, $0.message)
-                < ($1.path, $1.code.rawValue, $1.severity.rawValue, $1.message)
-        }
+        return context
     }
 }
 
@@ -291,6 +302,8 @@ struct PairContext {
     let completed: Bool
     let expressionEvaluator: PairExpressionEvaluator?
     var issues: [ValidationIssue]
+    /// The linkIds of the items reported as undecidable, in the order they were checked.
+    var undecided: [String] = []
 
     // The explicit recursion mirrors QuestionnaireResponse's group and answer contexts.
     /// - parameter place: The occurrence and answer the items lie beneath; `nil` where they are not evaluated, such as

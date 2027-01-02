@@ -133,4 +133,39 @@ struct ConditionExportTests {
         let original = try GroveQuestionnaire.Questionnaire(source, clock: questionnaireResponseTestClock)
         #expect(imported.sections.flatMap(\.tasks).map(\.enabledCondition) == original.sections.flatMap(\.tasks).map(\.enabledCondition))
     }
+
+    /// A coding condition writes its system as stated: one that is a URI as written is exported with the same characters,
+    /// and one that is not, which the export would otherwise write as another system, is refused.
+    @Test(arguments: ["urn:colors", "https://example.org/colors", "http://[", "urn:colors with space"])
+    func aCodingConditionWritesItsSystemAsStated(system: String) throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/coding-system")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Coding system"
+        ) {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "color", title: "Color", kind: .choice(.init(
+                    options: [.init(id: "red", title: "Red", fhirCoding: .init(system: URL(string: "urn:colors"), code: "red"))],
+                    allowsMultipleSelection: false
+                ))),
+                .init(id: "shade", title: "Shade", kind: .boolean, isOptional: true, enabledCondition: .responseValueComparison(
+                    taskId: "color", operator: .equal, value: .coding(system: system, code: "red")
+                ))
+            ])
+        }
+        guard !system.contains("[") && !system.contains(" ") else {
+            let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
+            #expect(error?.errorDescription == "A condition on the answer of 'color' names the coding system '\(system)', which is not a URI as written")
+            return
+        }
+        let exported = try ModelsR4.Questionnaire(questionnaire)
+        let condition = try #require(exported.item?.last?.enableWhen?.first)
+        guard case .coding(let coding) = condition.answer else {
+            Issue.record("The condition is written as a coding")
+            return
+        }
+        #expect(coding.system?.value?.url.absoluteString.utf8.elementsEqual(system.utf8) == true)
+        #expect(coding.code?.value?.string == "red")
+    }
 }

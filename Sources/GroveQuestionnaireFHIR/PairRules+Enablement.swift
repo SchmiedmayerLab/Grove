@@ -8,10 +8,27 @@
 
 import Foundation
 import GroveQuestionnaire
+import ModelsR4
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension PairRules {
+    /// The linkIds of the items whose enablement the pair rules leave undecided for the response, in the order the rules
+    /// check them, and whether evaluating the enablement takes too much work. Only a completed or amended response has any.
+    static func undecidedItems(
+        questionnaire: ModelsR4.Questionnaire,
+        response: ModelsR4.QuestionnaireResponse,
+        expressionEvaluator: PairExpressionEvaluator?
+    ) throws -> (linkIDs: [String], isBeyondLimit: Bool) {
+        let context = validated(
+            questionnaire: try object(questionnaire),
+            response: try object(response),
+            valueSets: [],
+            expressionEvaluator: expressionEvaluator
+        )
+        return (context.undecided, context.occurrences.limit != nil)
+    }
+
     /// The result of an item's `enableWhenExpression` at the path `path` writes; the path is written only for an evaluation.
     static func expressionResult(
         of item: PairEnableWhenRules.Item,
@@ -75,6 +92,7 @@ extension PairContext {
         }
         if isUndecidable {
             issues.append(.init(code: .enableWhenEvaluation, path: path, message: "Cannot evaluate enableWhen for '\(linkID)'."))
+            undecided.append(linkID)
         }
         if reportsMissing, isRequired, entries.isEmpty, occurrences.state(of: first) == .enabled {
             issues.append(.init(code: .requiredItem, path: path, message: "Required enabled item '\(linkID)' is missing."))

@@ -692,9 +692,10 @@ struct FHIRConversionCustomTasksTests {
         #expect(try export(status: .inProgress).item?.first?.answer?.count == 2)
     }
 
-    /// An answer whose kind writes no FHIR answer with a value for it, or one with a value its item does not accept, while the
-    /// form counts it as an answer, refuses a completed or amended response when a condition reads it; one in progress is
-    /// exported without an answer the item accepts.
+    /// The completed export evaluates the response as written: an answer whose kind writes no FHIR answer for it, or one
+    /// with a value its item does not accept, leaves the section gated on its absence enabled in the written response, where
+    /// an expression nobody evaluates leaves an item undecided, so a completed or amended response is refused although the
+    /// form counts the answer; one in progress is exported as the kind writes it.
     @Test(arguments: [false, true])
     func anAnswerWrittenWithoutAValueRefusesTheCompletedResponse(writesText: Bool) throws {
         let questionnaire = GroveQuestionnaire.Questionnaire(
@@ -704,16 +705,17 @@ struct FHIRConversionCustomTasksTests {
             title: "Unwritten"
         ) {
             GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
-                .init(id: "height", title: "Height", kind: .custom(FeetAndInchesQuestionKind.self, config: .init())),
-                .init(id: "unmeasured", title: "Unmeasured", kind: .boolean, isOptional: true, enabledCondition: .not(.hasResponse(taskId: "height")))
+                .init(id: "height", title: "Height", kind: .custom(FeetAndInchesQuestionKind.self, config: .init()))
+            ])
+            GroveQuestionnaire.Questionnaire.Section(id: "unmeasured", enabledCondition: .not(.hasResponse(taskId: "height")), tasks: [
+                .init(id: "note", title: "Note", kind: .boolean, isOptional: true, enabledCondition: .expression("true"))
             ])
         }
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["height"] = .init(value: writesText ? .string("70") : .quantity(70, unitCode: "[in_i]"))
-        // The form counts the answer: the question reading its absence is disabled.
-        let tasks = questionnaire.sections.flatMap(\.tasks)
-        #expect(responses.shouldEnable(task: try #require(tasks.first { $0.id == "height" })))
-        #expect(!responses.shouldEnable(task: try #require(tasks.first { $0.id == "unmeasured" })))
+        // The form counts the answer: the section reading its absence is disabled, and no item is undecided.
+        let note = try #require(questionnaire.sections.last?.tasks.first)
+        #expect(!responses.shouldEnable(task: note))
         #expect(responses.firstUndecidedItem() == nil)
         func export(status: QuestionnaireResponseStatus) throws -> ModelsR4.QuestionnaireResponse {
             try ModelsR4.QuestionnaireResponse(
@@ -728,18 +730,26 @@ struct FHIRConversionCustomTasksTests {
             let error = #expect(throws: FHIRResponseConversionError.self) {
                 _ = try export(status: status)
             }
-            #expect(error?.errorDescription?.hasPrefix("The condition of 'unmeasured' reads the answer of 'height'") == true)
+            #expect(error?.errorDescription == "Whether item 'note' is enabled cannot be decided, so the response cannot be \(status.rawValue).")
         }
         let height = try export(status: .inProgress).item?.first { $0.linkId.value?.string == "height" }
-        #expect(height?.answer?.contains { answer in
-            if case .quantity = answer.value { true } else { false }
-        } != true)
+        if writesText {
+            #expect(height?.answer?.map(\.value) == [.string("70")])
+        } else {
+            #expect(height?.answer?.isEmpty != false)
+        }
+        // Written with a value the item accepts, the section is disabled in the written response as well.
+        responses.responses["height"] = .init(value: .number(70))
+        #expect(try export(status: .completed).item?.map(\.linkId.value?.string) == ["height"])
     }
 
-    /// Each answer the form counts is checked on its own: an answer written with a value in one place does not stand in for
-    /// one written without a value in another, in either order.
+    /// Each answer is evaluated where it is written: an answer written with a value in one place does not stand in for one
+    /// written without a value in another, in either order, so the group gated on its absence beneath that answer is enabled
+    /// in the written response and its undecided item refuses the completed response.
     @Test(arguments: [false, true])
     func anAnswerWrittenWithoutAValueInOnePlaceRefusesTheCompletedResponse(isReversed: Bool) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let unmeasured = Task.Group(id: "unmeasured", condition: .not(.hasResponse(taskId: "height")))
         let questionnaire = GroveQuestionnaire.Questionnaire(
             url: URL(string: "https://example.org/fhir/Questionnaire/unwritten-places")!,
             version: "1.0.0",
@@ -748,17 +758,11 @@ struct FHIRConversionCustomTasksTests {
         ) {
             GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
                 .init(id: "sizes", title: "Sizes", kind: .choice(.init(
-                    options: ["a", "b"].map { GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option(id: $0, title: .init($0), fhirCoding: .init(system: URL(string: "urn:sizes"), code: $0)) },
+                    options: ["a", "b"].map { Task.Kind.ChoiceConfig.Option(id: $0, title: .init($0), fhirCoding: .init(system: URL(string: "urn:sizes"), code: $0)) },
                     allowsMultipleSelection: true,
                     followUpTasks: [
                         .init(id: "height", title: "Height", kind: .custom(FeetAndInchesQuestionKind.self, config: .init())),
-                        .init(
-                            id: "unmeasured",
-                            title: "Unmeasured",
-                            kind: .boolean,
-                            isOptional: true,
-                            enabledCondition: .not(.hasResponse(taskId: "height"))
-                        )
+                        .init(id: "note", title: "Note", kind: .boolean, isOptional: true, enabledCondition: .expression("true"), groupPath: [unmeasured])
                     ]
                 )))
             ])
@@ -766,10 +770,15 @@ struct FHIRConversionCustomTasksTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["sizes"] = .init(value: .choice(.init(selectedOptions: ["a", "b"])))
         let heights: [QuestionnaireResponses.Response.Value] = [.number(70), .quantity(70, unitCode: "[in_i]")]
-        for (option, height) in zip(["a", "b"], isReversed ? heights.reversed() : heights) {
-            var container = QuestionnaireResponses.Responses()
-            container["height"] = .init(value: height)
-            responses.responses["sizes"].nestedResponses[.choiceOption(option)] = container
+        let stored = Dictionary(uniqueKeysWithValues: zip(["a", "b"], isReversed ? heights.reversed() : heights))
+        for (option, height) in stored {
+            responses.view(appending: .init().appending(taskId: "sizes").appending(choiceOption: option)).responses["height"] = .init(value: height)
+        }
+        // The form counts both answers: in each place, the group is disabled, and no item is undecided.
+        let sizes = try #require(questionnaire.sections.first?.tasks.first)
+        let note = try #require(questionnaire.followUpTasks(of: sizes).last)
+        for option in ["a", "b"] {
+            #expect(!responses.view(appending: .init().appending(taskId: "sizes").appending(choiceOption: option)).shouldEnable(task: note))
         }
         #expect(responses.firstUndecidedItem() == nil)
         func export(status: QuestionnaireResponseStatus) throws -> ModelsR4.QuestionnaireResponse {
@@ -785,13 +794,64 @@ struct FHIRConversionCustomTasksTests {
             let error = #expect(throws: FHIRResponseConversionError.self) {
                 _ = try export(status: status)
             }
-            #expect(error?.errorDescription?.hasPrefix("The condition of 'unmeasured' reads the answer of 'height'") == true)
+            #expect(error?.errorDescription == "Whether item 'note' is enabled cannot be decided, so the response cannot be \(status.rawValue).")
         }
-        // Written with a value in both places, the response is exported.
-        var container = QuestionnaireResponses.Responses()
-        container["height"] = .init(value: .number(70))
-        responses.responses["sizes"].nestedResponses[.choiceOption(isReversed ? "a" : "b")] = container
-        #expect(try export(status: .completed).item?.first?.answer?.count == 2)
+        /// The quantities written beneath the answer with each code.
+        func writtenHeights(_ response: ModelsR4.QuestionnaireResponse) -> [String: [Decimal]] {
+            var heights: [String: [Decimal]] = [:]
+            for answer in response.item?.first?.answer ?? [] {
+                guard case .coding(let coding)? = answer.value, let code = coding.code?.value?.string else {
+                    continue
+                }
+                heights[code] = (answer.item ?? []).filter { $0.linkId.value?.string == "height" }.flatMap { $0.answer ?? [] }.compactMap { answer in
+                    if case .quantity(let quantity)? = answer.value { quantity.value?.value?.decimal } else { nil }
+                }
+            }
+            return heights
+        }
+        let written = isReversed ? "b" : "a"
+        #expect(writtenHeights(try export(status: .inProgress)) == [written: [70], isReversed ? "a" : "b": []])
+        // Written with a value in both places, the response is exported with a quantity beneath each answer.
+        responses.view(appending: .init().appending(taskId: "sizes").appending(choiceOption: isReversed ? "a" : "b")).responses["height"] =
+            .init(value: .number(70))
+        #expect(writtenHeights(try export(status: .completed)) == ["a": [70], "b": [70]])
+    }
+
+    /// A questionnaire with a custom kind that states no FHIR item type cannot be written as FHIR, so whether its items are
+    /// enabled cannot be decided for a completed or amended response, which is refused, naming the task; one in progress is
+    /// exported.
+    @Test
+    func aKindWithoutAnItemTypeRefusesTheCompletedResponse() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: URL(string: "https://example.org/fhir/Questionnaire/answer-only")!,
+            version: "1.0.0",
+            language: "en-US",
+            title: "Answer only"
+        ) {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "seen", title: "Seen", kind: .boolean),
+                .init(id: "answer-only", title: "Answer only", kind: .custom(AnswerOnlyQuestionKind.self, config: .init()), isOptional: true)
+            ])
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["seen"] = .init(value: .bool(true))
+        func export(status: QuestionnaireResponseStatus) throws -> ModelsR4.QuestionnaireResponse {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: status,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
+                _ = try export(status: status)
+            }
+            #expect(error?.errorDescription == "The questionnaire cannot be written as FHIR (Custom question kind on 'answer-only' has no "
+                + "FHIR item type), so whether its items are enabled cannot be decided and the response cannot be \(status.rawValue).")
+        }
+        #expect(try export(status: .inProgress).item?.map(\.linkId.value?.string) == ["seen"])
     }
 
     /// A view of follow-up answers is written as the whole response it belongs to, which the completed check reads: the
