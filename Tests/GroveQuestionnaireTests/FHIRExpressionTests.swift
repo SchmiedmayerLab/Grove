@@ -447,25 +447,86 @@ struct FHIRExpressionTests {
         ]
         var note = ModelsR4.QuestionnaireItem(linkId: "note".asFHIRStringPrimitive(), type: .init(.string))
         note.text = "note".asFHIRStringPrimitive()
+        let ambiguity = "Code-only choice '50%25' is ambiguous across options: urn:s|50%2525, urn:t|50%2525."
         if place == "initial", isShared {
-            #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+            let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
                 try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [pick, more, note]), clock: questionnaireResponseTestClock)
             }
+            guard case .other(let message)? = error else {
+                Issue.record("The import refuses the initial expression")
+                return
+            }
+            #expect(message.hasPrefix("initialExpression on item 'pick' failed: "))
+            #expect(message.contains(ambiguity))
             return
         }
         let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [pick, more, note]), clock: questionnaireResponseTestClock)
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["note"] = .init(value: .string("Written"))
         let moreTask = try #require(questionnaire.allTasks.first { $0.id == "more" })
+        let written = try ModelsR4.QuestionnaireResponse(
+            responses,
+            status: .inProgress,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let answers = written.item?.first { $0.linkId.value?.string == "pick" }?.answer
         if isShared {
             #expect(responses.responses["pick"].value == .none)
-            #expect(responses.expressionFailures.map(\.taskId) == ["pick"])
-            #expect(!responses.shouldEnable(task: moreTask))
+            #expect(responses.expressionFailures.count == 1)
+            #expect(responses.expressionFailures.first?.taskId == "pick")
+            #expect(responses.expressionFailures.first?.expression == "'50%25'")
+            #expect(responses.expressionFailures.first?.reason.contains(ambiguity) == true)
+            #expect(responses.evaluateEnablement().states == [.enabled, .disabled, .enabled])
+            #expect(responses.firstUndecidedItem() == nil)
+            #expect(answers == nil)
         } else {
             #expect(responses.responses["pick"].value == .choice(.init(selectedOptions: ["urn:s|50%2525"])))
             #expect(responses.expressionFailures.isEmpty)
             #expect(responses.shouldEnable(task: moreTask))
+            #expect(answers?.count == 1)
+            guard case .coding(let coding)? = answers?.first?.value else {
+                Issue.record("The selection is written as a coding")
+                return
+            }
+            #expect(coding.system?.value?.url.absoluteString == "urn:s")
+            #expect(coding.code?.value?.string == "50%25")
         }
+    }
+
+    /// A code string an expression gives names no option when two options with different ids have that coding, whatever
+    /// their order; one answer listed twice with the same id is its first listing.
+    @Test(arguments: [(["a", "b"], Set<String>()), (["b", "a"], Set<String>()), (["a", "a"], Set(["a"]))])
+    func anExpressionCodeOfTwoOptionsIsAmbiguous(ids: [String], selected: Set<String>) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let coding = Task.Kind.ChoiceConfig.Option.FHIRCoding(system: URL(string: "urn:s"), code: "red")
+        let form = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    Task(
+                        id: "pick",
+                        title: "Pick",
+                        kind: .choice(.init(
+                            options: ids.map { Task.Kind.ChoiceConfig.Option(id: $0, title: "Option", fhirCoding: coding) },
+                            allowsMultipleSelection: false
+                        )),
+                        calculatedExpression: "'red'"
+                    ),
+                    Task(id: "note", title: "Note", kind: .freeText(.init()), isOptional: true),
+                    Task(id: "more", title: "More", kind: .boolean, enabledCondition: .hasResponse(taskId: "pick"))
+                ])
+            ]
+        )
+        let questionnaire = try form.withExpressionEngine(clock: questionnaireResponseTestClock)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["note"] = .init(value: .string("Written"))
+        let expected: QuestionnaireResponses.Response.Value = selected.isEmpty ? .none : .choice(.init(selectedOptions: selected))
+        #expect(responses.responses["pick"].value == expected)
+        #expect(responses.expressionFailures.map(\.taskId) == (selected.isEmpty ? ["pick"] : []))
+        let moreState: EnablementEvaluation.State = selected.isEmpty ? .disabled : .enabled
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled, moreState])
     }
 
     /// A dateTime an initial expression copies from another item's initial value keeps its text as written, the digits of

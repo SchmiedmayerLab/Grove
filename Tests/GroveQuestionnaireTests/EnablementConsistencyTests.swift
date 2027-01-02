@@ -294,20 +294,20 @@ struct EnablementConsistencyTests {
         #expect(EnablementValue.test(.equal, expected: .number(1), answers: [.string("Other")]) == .notMet)
     }
 
-    /// A choice can offer dates and times. A time is no date, so a condition on a date is not met by it, in the form and in
-    /// the pair rules.
-    @Test(arguments: ["=", ">"])
-    func aTimeSatisfiesNoConditionOnADate(operation: String) throws {
+    /// A choice can offer dates and times. A time is no date, so it does not equal a date, and it has no order to one, in
+    /// the form and in the pair rules, as the guide's case `a-time-option-has-no-order-to-a-date` states.
+    @Test(arguments: [("=", EnablementEvaluation.State.disabled), (">", .unknown), (">=", .unknown)])
+    func aTimeSatisfiesNoConditionOnADate(operation: String, state: EnablementEvaluation.State) throws {
         let items = [
             Self.item("moment", "choice", adding: ["answerOption": [["valueDate": "2026-01-01"], ["valueTime": "12:00:00"]]]),
             Self.item("more", "string", when: Self.equals("moment", "answerDate", "2026-01-01", operation: operation))
         ]
         let answers: [JSONObject] = [["linkId": "moment", "answer": [["valueTime": "12:00:00"]]]]
-        #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.state) == [.enabled, .disabled])
+        #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.state) == [.enabled, state == .unknown ? .unknown : .disabled])
         let responses = QuestionnaireResponses(questionnaire: try Self.form(items))
         responses.responses["moment"] = .init(value: .choice(.init(selectedOptions: ["time|12:00:00"])))
-        #expect(responses.evaluateEnablement().states == [.enabled, .disabled])
-        #expect(responses.firstUndecidedItem() == nil)
+        #expect(responses.evaluateEnablement().states == [.enabled, state])
+        #expect((responses.firstUndecidedItem()?.id) == (state == .unknown ? "more" : nil))
     }
 
     /// A native time whose second is absent is the first second of its minute, with the fraction its digits or else its

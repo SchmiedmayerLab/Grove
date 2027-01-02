@@ -177,6 +177,10 @@ package enum EnablementValue: Sendable {
         }
     }
 
+    private var isTemporal: Bool {
+        if case .temporal = self { true } else { false }
+    }
+
     package static func order<Value: Comparable>(_ left: Value, _ right: Value) -> ComparisonResult {
         left < right ? .orderedAscending : left > right ? .orderedDescending : .orderedSame
     }
@@ -228,6 +232,8 @@ package enum EnablementValue: Sendable {
                 switch answer.order(comparedTo: expected) {
                 case .ordered(let order): .init(operation.holds(for: order))
                 case .unknown: .unknown
+                // A time has no order to a date, which the guide leaves open.
+                case .incomparable where answer.isTemporal && expected.isTemporal: .unknown
                 // Such as an open choice's free text, which is neither above nor below the number its condition states.
                 case .incomparable: .notMet
                 }
