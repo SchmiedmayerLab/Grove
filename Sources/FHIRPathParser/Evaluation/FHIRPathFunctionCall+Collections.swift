@@ -7,6 +7,79 @@
 //
 
 import Antlr4
+import Foundation
+
+
+/// Limits repeat work and subsequent collection/string expansion to one million
+/// units in a top-level evaluation. A first repeat activates the shared budget
+/// for all evaluator copies. Other expression evaluation and the complexity of
+/// structural equality retain their existing limits.
+final class FHIRPathRepeatBudget {
+    // Full Unicode case mappings emit at most three scalars of four UTF-8 bytes each.
+    static let caseMappingExpansion = 12
+
+    private(set) var isActive = false
+    private var remaining = 1_000_000
+
+    func activate() {
+        isActive = true
+    }
+
+    func charge(_ units: Int = 1) throws {
+        guard units >= 0, units <= remaining else {
+            throw FHIRPathEvaluationError.unsupported("repeat() work limit exceeded")
+        }
+        remaining -= units
+    }
+
+    func chargeProduct(_ count: Int, _ size: Int) throws {
+        let product = count.multipliedReportingOverflow(by: size)
+        guard !product.overflow else {
+            throw FHIRPathEvaluationError.unsupported("repeat() work limit exceeded")
+        }
+        try charge(product.partialValue)
+    }
+
+    /// Charge an upper bound on the replacement bytes before Foundation allocates the result.
+    /// Match non-overlapping ranges with the same default Foundation search options.
+    func chargeReplacement(_ value: String, pattern: String, substitution: String) throws {
+        try charge(value.utf8.count)
+        try charge(pattern.utf8.count)
+        let bytes = substitution.utf8.count
+        if pattern.isEmpty {
+            try chargeProduct(value.utf16.count, bytes)
+            try charge(bytes)
+            return
+        }
+        let source = value as NSString
+        var offset = 0
+        while offset < source.length {
+            let range = source.range(of: pattern, options: [], range: NSRange(location: offset, length: source.length - offset))
+            guard range.location != NSNotFound else {
+                break
+            }
+            guard range.length > 0 else {
+                throw FHIRPathEvaluationError.unsupported("repeat() work limit exceeded")
+            }
+            try charge()
+            try charge(bytes)
+            offset = NSMaxRange(range)
+        }
+    }
+
+    func chargeValues(_ values: [FHIRPathValue]) throws {
+        try charge(values.count)
+        for value in values {
+            try chargeString(value)
+        }
+    }
+
+    func chargeString(_ value: FHIRPathValue) throws {
+        if case .string(let string) = value {
+            try charge(string.utf8.count)
+        }
+    }
+}
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -54,17 +127,15 @@ extension FHIRPathFunctionCall {
             try requireParams(0...0)
             return [.integer(input.count)]
         case "distinct":
-            var seen: [FHIRPathValue] = []
-            for value in input where !seen.contains(value) {
-                seen.append(value)
-            }
-            return seen
+            return try evaluator.union([], input)
         case "isDistinct":
             var seen: [FHIRPathValue] = []
             for value in input {
-                if seen.contains(value) {
+                try evaluator.activeRepeatBudget?.charge()
+                if try evaluator.collectionContains(seen, matching: { $0 == value }) {
                     return [.boolean(false)]
                 }
+                try evaluator.activeRepeatBudget?.chargeString(value)
                 seen.append(value)
             }
             return [.boolean(true)]
@@ -155,6 +226,9 @@ extension FHIRPathFunctionCall {
                 }
                 return node.allChildren.map(FHIRPathValue.init(node:))
             }
+        case "repeat":
+            try requireParams(1...1)
+            return try evaluateRepeat()
         case "descendants":
             return input.flatMap { value -> [FHIRPathValue] in
                 guard case .object(let node) = value else {
@@ -162,18 +236,71 @@ extension FHIRPathFunctionCall {
                 }
                 return node.allDescendants.map(FHIRPathValue.init(node:))
             }
+        case "intersect":
+            try requireParams(1...1)
+            return try intersect(param(0))
         case "combine":
             try requireParams(1...1)
-            return try input + param(0)
+            let other = try param(0)
+            try evaluator.activeRepeatBudget?.chargeValues(input)
+            try evaluator.activeRepeatBudget?.chargeValues(other)
+            return input + other
         case "union":
             try requireParams(1...1)
-            var result = input
-            for value in try param(0) where !result.contains(value) {
-                result.append(value)
-            }
-            return result
+            return try evaluator.union(input, param(0))
         default:
             return try evaluateConversion()
         }
+    }
+
+    private func intersect(_ other: [FHIRPathValue]) throws -> [FHIRPathValue] {
+        guard !input.isEmpty, !other.isEmpty else {
+            return []
+        }
+        let budget = evaluator.activeRepeatBudget
+        try budget?.chargeValues(input)
+        try budget?.chargeValues(other)
+        var result: [FHIRPathValue] = []
+        for candidate in input {
+            let matches = { (value: FHIRPathValue) in candidate.fhirEquals(value) == .true }
+            if try evaluator.collectionContains(other, matching: matches),
+               try !evaluator.collectionContains(result, matching: matches) {
+                result.append(candidate)
+            }
+        }
+        return result
+    }
+
+    /// Projects each frontier item, expanding only newly discovered results. Input items
+    /// are not part of the result unless a projection produces them.
+    private func evaluateRepeat() throws -> [FHIRPathValue] {
+        let budget = evaluator.repeatBudget
+        budget.activate()
+        var itemEvaluator = evaluator
+        var frontier = input
+        var result: [FHIRPathValue] = []
+        while !frontier.isEmpty {
+            var next: [FHIRPathValue] = []
+            for (index, item) in frontier.enumerated() {
+                try budget.charge()
+                try budget.chargeString(item)
+                itemEvaluator.iterationIndex = index
+                let projected = try itemEvaluator.evaluate(params[0], focus: [item])
+                try budget.charge(projected.count)
+                for candidate in projected {
+                    try budget.chargeString(candidate)
+                    let seen = try result.contains { known in
+                        try budget.charge()
+                        return known.fhirEquals(candidate) == .true
+                    }
+                    if !seen {
+                        result.append(candidate)
+                        next.append(candidate)
+                    }
+                }
+            }
+            frontier = next
+        }
+        return result
     }
 }

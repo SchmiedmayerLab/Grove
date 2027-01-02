@@ -14,6 +14,12 @@ struct FHIRPathEvaluator {
     let context: FHIRPathEvaluationContext
     /// The `$index` within the innermost iteration function, if any.
     var iterationIndex: Int?
+    /// Shared by every evaluator copy in one top-level evaluation.
+    let repeatBudget = FHIRPathRepeatBudget()
+
+    var activeRepeatBudget: FHIRPathRepeatBudget? {
+        repeatBudget.isActive ? repeatBudget : nil
+    }
 
     func evaluate(_ ctx: FHIRPathParser.ExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
         switch ctx {
