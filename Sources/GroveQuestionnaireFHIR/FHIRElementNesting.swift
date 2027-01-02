@@ -25,7 +25,7 @@ enum FHIRElementNesting {
     }
 
     /// An element beyond ``maximumDepth``.
-    struct TooDeep: Equatable {
+    struct TooDeep {
         /// The linkId of the innermost item that holds the element, or `nil` for one outside the items.
         let linkId: String?
     }

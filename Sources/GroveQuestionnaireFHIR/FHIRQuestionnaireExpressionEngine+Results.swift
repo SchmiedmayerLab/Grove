@@ -90,14 +90,14 @@ extension FHIRQuestionnaireExpressionEngine {
         }
     }
 
-    /// Codings (or code strings) select the options they match.
+    /// Codings select the options they match, and a code string selects the option a coding with that code and no
+    /// system selects.
     private static func choiceValue(
         from result: [FHIRPathValue],
         options: [GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option]
     ) throws -> QuestionnaireResponses.Response.Value? {
         var selected: Set<String> = []
-        let tokens = ChoiceOptionTokens(options)
-        let codings = ChoiceOptionResolver.Codings(options, tokens: tokens)
+        let codings = ChoiceOptionResolver.Codings(options)
         for value in result {
             switch value {
             case .object(let node):
@@ -112,8 +112,11 @@ extension FHIRQuestionnaireExpressionEngine {
                     selected.insert(match.id)
                 }
             case .string(let string):
-                if let position = try ChoiceOptionResolver.position(of: string, in: tokens, options: options) {
-                    selected.insert(options[position].id)
+                // A string is a code, as a coding without a system states it, and not a stored option id: the id of an
+                // imported option writes its code percent-encoded, so `50%25` is the code of one option and the id of
+                // another.
+                if let match = try codings.option(system: nil, code: string) {
+                    selected.insert(match.id)
                 }
             default:
                 continue

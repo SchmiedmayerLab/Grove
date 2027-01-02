@@ -333,6 +333,61 @@ struct FHIRExpressionTests {
         #expect(responses.expressionFailures.isEmpty)
     }
 
+    /// A code string an initial or calculated expression gives selects the option with that code, also where the id of
+    /// another option has the same characters: the imported id of code `50%` is `50%25`. With `50%` and `50%25` offered,
+    /// `'50%25'` selects `50%25`, the question enabled by it is enabled, and the export writes that code; with only `50%`
+    /// offered, it selects nothing.
+    @Test(arguments: [("initial", true), ("initial", false), ("calculated", true), ("calculated", false)])
+    func expressionCodeStringsSelectTheOptionWithThatCode(place: String, offersBoth: Bool) throws {
+        var pick = ModelsR4.QuestionnaireItem(linkId: "pick".asFHIRStringPrimitive(), type: .init(.choice))
+        pick.text = "pick".asFHIRStringPrimitive()
+        pick.answerOption = (offersBoth ? ["50%", "50%25"] : ["50%"]).map {
+            QuestionnaireItemAnswerOption(value: .coding(Coding(code: $0.asFHIRStringPrimitive())))
+        }
+        pick.extension = [
+            Extension(
+                url: place == "initial"
+                    ? "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression"
+                    : "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression",
+                value: .expression(fhirPath("'50%25'"))
+            )
+        ]
+        if place == "calculated" {
+            pick.readOnly = FHIRPrimitive(FHIRBool(true))
+        }
+        var more = ModelsR4.QuestionnaireItem(linkId: "more".asFHIRStringPrimitive(), type: .init(.string))
+        more.text = "more".asFHIRStringPrimitive()
+        more.enableWhen = [
+            QuestionnaireItemEnableWhen(
+                answer: .coding(Coding(code: (offersBoth ? "50%25" : "50%").asFHIRStringPrimitive())),
+                operator: FHIRPrimitive(QuestionnaireItemOperator.equal),
+                question: "pick".asFHIRStringPrimitive()
+            )
+        ]
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [pick, more]), clock: questionnaireResponseTestClock)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let moreTask = try #require(questionnaire.allTasks.first { $0.id == "more" })
+        let exported = try ModelsR4.QuestionnaireResponse(
+            responses,
+            status: .inProgress,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let codes = exported.item?.first { $0.linkId.value?.string == "pick" }?.answer?.compactMap { answer -> String? in
+            if case .coding(let coding) = answer.value { coding.code?.value?.string } else { nil }
+        }
+        if offersBoth {
+            #expect(responses.responses["pick"].value.choiceValue.selectedOptions == ["50%2525"])
+            #expect(responses.shouldEnable(task: moreTask))
+            #expect(codes == ["50%25"])
+        } else {
+            #expect(responses.responses["pick"].value.choiceValue.selectedOptions.isEmpty)
+            #expect(!responses.shouldEnable(task: moreTask))
+            #expect(codes == nil)
+        }
+    }
+
     // MARK: launchContext + initialExpression
 
     @Test

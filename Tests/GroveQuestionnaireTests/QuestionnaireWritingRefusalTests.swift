@@ -377,7 +377,7 @@ struct QuestionnaireWritingRefusalTests {
 
     /// An answer whose writer replaces its stored value with a string while it writes is walked as written: on a
     /// free-text question with no subject, author, source or identifier, a string with eight elements is written in
-    /// progress and one with nine is refused, in progress and in the snapshot expressions read.
+    /// progress and in the snapshot expressions read, and one with nine is refused in both.
     @Test
     func answersReplacedWhileWrittenAreWalkedAsWritten() throws {
         func answer(_ levels: Int) -> QuestionnaireResponseItemAnswer {
@@ -392,6 +392,10 @@ struct QuestionnaireWritingRefusalTests {
         responses.responses["coded"] = .init(value: .custom(ReplacedWhileWritten([answer(7)])))
         let written = try onThread { try Self.export(responses, status: .inProgress) }
         #expect(written.item?.first?.answer == [answer(7)])
+        #expect(responses.responses["coded"].value == .string("Changed"))
+        responses.responses["coded"] = .init(value: .custom(ReplacedWhileWritten([answer(7)])))
+        let snapshot = try onThread { try ModelsR4.QuestionnaireResponse(evaluating: responses) }
+        #expect(snapshot.item?.first?.answer == [answer(7)])
         #expect(responses.responses["coded"].value == .string("Changed"))
         let reason = "The elements of item 'coded' nest more than 8 elements within each other"
         responses.responses["coded"] = .init(value: .custom(ReplacedWhileWritten([answer(8)])))
