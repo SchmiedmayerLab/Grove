@@ -80,15 +80,21 @@ extension FHIRQuestionnaireExpressionEngine {
             return .date(components)
         case .string(let string):
             // A FHIR dateTime (with `T`), time (with `:`) or date, read as answers are, keeps its offset and the digits of
-            // its fraction; other text is no date. A time answers only a time question, and only a time does.
-            let isTime = !string.contains("T") && string.contains(":")
-            guard isTime == (kind == .time) else {
+            // its fraction; other text is no date. A time question takes the clock of a time or of a dateTime with one, and
+            // a date question takes no bare time. The value must then be one the question's answers can hold.
+            let type: GroveQuestionnaire.Questionnaire.Condition.TemporalType =
+                string.contains("T") ? .dateTime : string.contains(":") ? .time : .date
+            guard let temporal = GroveQuestionnaire.Questionnaire.Condition.Temporal(fhir: string, type: type),
+                  kind == .time ? temporal.components.hour != nil : type != .time else {
                 return nil
             }
-            let type: GroveQuestionnaire.Questionnaire.Condition.TemporalType =
-                string.contains("T") ? .dateTime : isTime ? .time : .date
-            return GroveQuestionnaire.Questionnaire.Condition.Temporal(fhir: string, type: type)
-                .map { .date($0.components, secondFraction: $0.secondFraction) }
+            let components = kind == .time
+                ? DateComponents(hour: temporal.components.hour, minute: temporal.components.minute, second: temporal.components.second)
+                : temporal.components
+            guard EnablementTemporal(components, fraction: temporal.secondFraction, kind: kind) != nil else {
+                return nil
+            }
+            return .date(components, secondFraction: temporal.secondFraction)
         default:
             return nil
         }

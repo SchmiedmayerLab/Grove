@@ -17,6 +17,29 @@ import Testing
 /// variable, launchContext + initialExpression, and targetConstraint.
 @Suite
 struct FHIRExpressionTests {
+    /// Temporal text an expression gives, the style of the question it answers, and the answer it gives there, if any.
+    struct TemporalText: Sendable {
+        let text: String
+        let style: GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style
+        let answer: DateComponents?
+    }
+
+
+    static let temporalTexts: [TemporalText] = {
+        let clock = DateComponents(hour: 12, minute: 30, second: 0)
+        let instant = DateComponents(timeZone: TimeZone(secondsFromGMT: 0), year: 2026, month: 12, day: 3, hour: 12, minute: 30, second: 0)
+        return [
+            TemporalText(text: "12:30:00.50", style: .timeOnly, answer: clock),
+            TemporalText(text: "12:30:00.50", style: .dateOnly, answer: nil),
+            TemporalText(text: "12:30:00.50", style: .dateAndTime, answer: nil),
+            TemporalText(text: "2026-12-03T12:30:00.50Z", style: .timeOnly, answer: clock),
+            TemporalText(text: "2026-12-03T12:30:00.50Z", style: .dateAndTime, answer: instant),
+            TemporalText(text: "2026-12-03T12:30:00.50Z", style: .dateOnly, answer: nil),
+            TemporalText(text: "2026-12-03T12:30:00Z", style: .dateOnly, answer: instant),
+            TemporalText(text: "2026-12-03", style: .timeOnly, answer: nil)
+        ]
+    }()
+
     private func fhirPath(_ expression: String) -> ModelsR4.Expression {
         ModelsR4.Expression(
             expression: expression.asFHIRStringPrimitive(),
@@ -576,15 +599,48 @@ struct FHIRExpressionTests {
         #expect(responses.evaluateEnablement().states == [.enabled, .enabled, moreState])
     }
 
-    /// A time an expression gives as text answers a time question, with the digits of its fraction, and no date question.
-    @Test(arguments: [(GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.timeOnly, true), (.dateOnly, false), (.dateAndTime, false)])
-    func anExpressionTimeAnswersOnlyATimeQuestion(style: GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style, isAnswered: Bool) throws {
+    /// A time question takes the clock of a time or of a dateTime an initial or calculated expression gives as text, with
+    /// the digits of its fraction. A date question takes no bare time, and a date-only question no fraction of a second:
+    /// the import refuses such an initial expression, and such a calculated one answers nothing.
+    @Test(arguments: temporalTexts, [false, true])
+    func anExpressionTemporalTextAnswersQuestionsThatHoldIt(_ temporal: TemporalText, isInitial: Bool) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let text = temporal.text
+        let expected: QuestionnaireResponses.Response.Value? = temporal.answer.map { .date($0, secondFraction: text.contains(".") ? "50" : "") }
+        if isInitial {
+            let type: QuestionnaireItemType = switch temporal.style {
+            case .dateOnly: .date
+            case .timeOnly: .time
+            case .dateAndTime: .dateTime
+            }
+            var item = ModelsR4.QuestionnaireItem(linkId: "at".asFHIRStringPrimitive(), type: .init(type))
+            item.text = "at".asFHIRStringPrimitive()
+            item.extension = [
+                Extension(
+                    url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+                    value: .expression(fhirPath("'\(text)'"))
+                )
+            ]
+            guard let expected else {
+                let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+                    try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [item]), clock: questionnaireResponseTestClock)
+                }
+                guard case .other(let message)? = error else {
+                    Issue.record("The import refuses the initial expression")
+                    return
+                }
+                #expect(message.hasPrefix("initialExpression on item 'at' failed: "))
+                return
+            }
+            let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [item]), clock: questionnaireResponseTestClock)
+            #expect(questionnaire.allTasks.first?.initialValue == expected)
+            return
+        }
         let form = GroveQuestionnaire.Questionnaire(
             metadata: .init(id: "", url: nil, title: "", explainer: ""),
             sections: [
                 .init(id: "section", tasks: [
-                    Task(id: "at", title: "At", kind: .dateTime(.init(style: style)), calculatedExpression: "'12:30:00.50'"),
+                    Task(id: "at", title: "At", kind: .dateTime(.init(style: temporal.style)), calculatedExpression: "'\(text)'"),
                     Task(id: "note", title: "Note", kind: .freeText(.init()), isOptional: true),
                     Task(id: "more", title: "More", kind: .boolean, enabledCondition: .hasResponse(taskId: "at"))
                 ])
@@ -592,10 +648,13 @@ struct FHIRExpressionTests {
         )
         let responses = QuestionnaireResponses(questionnaire: try form.withExpressionEngine(clock: questionnaireResponseTestClock))
         responses.responses["note"] = .init(value: .string("Written"))
-        let time: QuestionnaireResponses.Response.Value = .date(DateComponents(hour: 12, minute: 30, second: 0), secondFraction: "50")
-        #expect(responses.responses["at"].value == (isAnswered ? time : .none))
-        #expect(responses.expressionFailures.map(\.taskId) == (isAnswered ? [] : ["at"]))
-        let moreState: EnablementEvaluation.State = isAnswered ? .enabled : .disabled
+        #expect(responses.responses["at"].value == (expected ?? .none))
+        #expect(responses.expressionFailures.map(\.taskId) == (expected == nil ? ["at"] : []))
+        if expected == nil {
+            #expect(responses.expressionFailures.first?.expression == "'\(text)'")
+            #expect(responses.expressionFailures.first?.reason.contains("as a response for task 'at'") == true)
+        }
+        let moreState: EnablementEvaluation.State = expected == nil ? .disabled : .enabled
         #expect(responses.evaluateEnablement().states == [.enabled, .enabled, moreState])
     }
 
