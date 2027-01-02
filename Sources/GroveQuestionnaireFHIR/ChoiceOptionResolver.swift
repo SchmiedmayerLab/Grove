@@ -78,6 +78,20 @@ enum ChoiceOptionResolver {
             }
             return options[position]
         }
+
+        /// The option a code string of an expression names: the option whose coding has no system and that code, else the
+        /// option without a coding with that id, or otherwise the one option whose coding has that code, whatever its
+        /// system. Only codes count here, since an expression states a code and never an option id.
+        func option(expressionCode code: String) throws -> Option? {
+            if let position = coded[nil]?[ExactText(code)] ?? plain[ExactText(code)] {
+                return options[position]
+            }
+            let candidates = coded.values.compactMap { $0[ExactText(code)] }.sorted()
+            guard candidates.count <= 1 else {
+                throw ResolutionError.ambiguousCode(code: code, optionIDs: candidates.map { options[$0].id }.sorted())
+            }
+            return candidates.first.map { options[$0] }
+        }
     }
 
     /// Resolves a native option token as the form does, with the tokens of `options`, compiled once for all the tokens of a

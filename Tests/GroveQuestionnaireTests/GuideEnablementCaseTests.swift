@@ -48,7 +48,8 @@ struct GuideEnablementCaseTests {
             let answers = try JSONSerialization.data(withJSONObject: try #require(entry["responseItems"]))
             let occurrences = try enablement.evaluate(answers: answers).occurrences
             let expected = try #require(entry["enabled"] as? JSONObject)
-            #expect(occurrences.count == expected.count, "\(id)")
+            let linkIds = try occurrences.map { try #require(enablement[$0.itemID].linkID) }
+            #expect(linkIds.sorted() == expected.keys.sorted(), "\(id)")
             for occurrence in occurrences {
                 let linkId = try #require(enablement[occurrence.itemID].linkID)
                 #expect(occurrence.isEnabled == expected[linkId] as? Bool, "\(id) \(linkId)")

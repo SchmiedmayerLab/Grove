@@ -414,6 +414,60 @@ struct FHIRExpressionTests {
         }
     }
 
+    /// A code string an expression gives counts codes only: beside a code `50%` without a system, whose imported id is
+    /// `50%25`, the string `'50%25'` selects the one option with that code, in `urn:s`. Two options in different systems
+    /// with that code make it ambiguous: the import refuses the initial expression, and the calculation selects nothing.
+    @Test(arguments: [("initial", false), ("initial", true), ("calculated", false), ("calculated", true)])
+    func expressionCodeStringsCountCodesAcrossSystems(place: String, isShared: Bool) throws {
+        var pick = ModelsR4.QuestionnaireItem(linkId: "pick".asFHIRStringPrimitive(), type: .init(.choice))
+        pick.text = "pick".asFHIRStringPrimitive()
+        let codings = isShared
+            ? [Coding(code: "50%25", system: "urn:s"), Coding(code: "50%25", system: "urn:t")]
+            : [Coding(code: "50%"), Coding(code: "50%25", system: "urn:s")]
+        pick.answerOption = codings.map { QuestionnaireItemAnswerOption(value: .coding($0)) }
+        pick.extension = [
+            Extension(
+                url: place == "initial"
+                    ? "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression"
+                    : "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression",
+                value: .expression(fhirPath("'50%25'"))
+            )
+        ]
+        if place == "calculated" {
+            pick.readOnly = FHIRPrimitive(FHIRBool(true))
+        }
+        var more = ModelsR4.QuestionnaireItem(linkId: "more".asFHIRStringPrimitive(), type: .init(.string))
+        more.text = "more".asFHIRStringPrimitive()
+        more.enableWhen = [
+            QuestionnaireItemEnableWhen(
+                answer: .coding(Coding(code: "50%25", system: "urn:s")),
+                operator: FHIRPrimitive(QuestionnaireItemOperator.equal),
+                question: "pick".asFHIRStringPrimitive()
+            )
+        ]
+        var note = ModelsR4.QuestionnaireItem(linkId: "note".asFHIRStringPrimitive(), type: .init(.string))
+        note.text = "note".asFHIRStringPrimitive()
+        if place == "initial", isShared {
+            #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+                try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [pick, more, note]), clock: questionnaireResponseTestClock)
+            }
+            return
+        }
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [pick, more, note]), clock: questionnaireResponseTestClock)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["note"] = .init(value: .string("Written"))
+        let moreTask = try #require(questionnaire.allTasks.first { $0.id == "more" })
+        if isShared {
+            #expect(responses.responses["pick"].value == .none)
+            #expect(responses.expressionFailures.map(\.taskId) == ["pick"])
+            #expect(!responses.shouldEnable(task: moreTask))
+        } else {
+            #expect(responses.responses["pick"].value == .choice(.init(selectedOptions: ["urn:s|50%2525"])))
+            #expect(responses.expressionFailures.isEmpty)
+            #expect(responses.shouldEnable(task: moreTask))
+        }
+    }
+
     /// A dateTime an initial expression copies from another item's initial value keeps its text as written, the digits of
     /// its fraction and its offset, so a condition on that text is met.
     @Test
