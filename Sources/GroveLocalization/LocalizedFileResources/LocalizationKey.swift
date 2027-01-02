@@ -56,8 +56,10 @@ public struct LocalizationKey: Sendable {
     public let region: Locale.Region
 
     /// Creates a new Localization Key
+    ///
+    /// A region that `language` contains is replaced by `region`. The script of the language is kept.
     public init(language: Locale.Language, region: Locale.Region) {
-        self.language = language
+        self.language = language.withRegion(nil)
         self.region = region
     }
 
@@ -69,8 +71,7 @@ public struct LocalizationKey: Sendable {
             // this should be exceedingly unlikely to happen: https://stackoverflow.com/a/74563008
             return nil
         }
-        // we need to reset the region that's embedded in the language (if any), bc we otherwise have that twice.
-        self.init(language: locale.language.withRegion(nil), region: region)
+        self.init(language: locale.language, region: region)
     }
 
     /// Creates a new Localization Key by extracting a localization suffix from a filename
@@ -160,8 +161,18 @@ extension LocalizationKey: Hashable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension LocalizationKey: LosslessStringConvertible {
+    /// The language and region, such as `en-US`, with the script where the region does not imply it, such as `zh-Hans-HK`.
+    ///
+    /// Creating a key from its description results in an equal key.
     public var description: String {
-        language.minimalIdentifier + "-" + region.identifier
+        // The minimal identifier of a language can contain a region: `zh-Hant` becomes `zh-TW`.
+        let complete = language.withRegion(region)
+        guard let code = complete.languageCode?.identifier, let script = complete.script?.identifier else {
+            return language.minimalIdentifier + "-" + region.identifier
+        }
+        let short = "\(code)-\(region.identifier)"
+        let impliesScript = Locale.Language(identifier: short).maximalIdentifier == complete.maximalIdentifier
+        return impliesScript ? short : "\(code)-\(script)-\(region.identifier)"
     }
 
     /// Attempts to create a Localization Key, by parsing the input.
