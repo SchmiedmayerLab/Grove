@@ -75,11 +75,11 @@ struct FormEnablementTests {
         ["enableWhen": [["question": question, "operator": operation, key: value] as JSONObject]]
     }
 
-    private static func questionnaire(_ items: [JSONObject]) throws -> GroveQuestionnaire.Questionnaire {
-        let resource: JSONObject = [
+    private static func questionnaire(_ items: [JSONObject], adding members: JSONObject = [:]) throws -> GroveQuestionnaire.Questionnaire {
+        let resource: JSONObject = members.merging([
             "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/form-enablement", "version": "1.0.0",
             "status": "active", "language": "en-US", "item": items
-        ]
+        ]) { $1 }
         let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: resource))
         return try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
     }
@@ -1227,6 +1227,24 @@ struct FormEnablementTests {
         #expect(try !responses.shouldEnable(task: Self.task("target", in: responses)))
         _ = try Self.export(responses, status: .inProgress)
         // The group is enabled; only the question inside it is undecided.
+        #expect(Self.isUndecided("target", Self.refusal { try Self.export(responses) }))
+        #expect(Self.isUndecided("target", Self.refusal { try Self.export(responses, status: .amended) }))
+    }
+
+    /// The completed export evaluates the questionnaire it exports: the imported one has the id `source` and no profile,
+    /// the exported one has no id and the Grove profile, so these expressions enable the group around a question whose
+    /// enablement is unknown in the exported pair, which the export refuses, although the form keeps the group disabled.
+    @Test(arguments: ["%questionnaire.id.empty()", "%questionnaire.meta.profile.exists()"])
+    func theCompletedExportEvaluatesTheQuestionnaireItExports(expression: String) throws {
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("day", "date", adding: ["initial": [["valueDate": "2026-08"]]]),
+            Self.item("group", "group", adding: Self.expression(expression).merging([
+                "item": [Self.item("target", "string", adding: Self.when("day", "<", "answerDate", "2026-08-15"))]
+            ]) { $1 })
+        ], adding: ["id": "source"]))
+        #expect(responses.firstUndecidedItem() == nil)
+        #expect(try !responses.shouldEnable(task: Self.task("target", in: responses)))
+        _ = try Self.export(responses, status: .inProgress)
         #expect(Self.isUndecided("target", Self.refusal { try Self.export(responses) }))
         #expect(Self.isUndecided("target", Self.refusal { try Self.export(responses, status: .amended) }))
     }

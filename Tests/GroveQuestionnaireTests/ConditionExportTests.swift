@@ -63,9 +63,7 @@ struct ConditionExportTests {
             """#.utf8))
     }
 
-    /// Whether each question and display is enabled, by its linkId, once the questions `answered` are answered with yes.
-    ///
-    /// Groups are left out: a group and its only question can exchange their conditions.
+    /// Whether each item is enabled, by its linkId, once the questions `answered` are answered with yes.
     private static func enabled(in questionnaire: ModelsR4.Questionnaire, answered: Set<String>) throws -> [String: Bool] {
         let enablement = try QuestionnaireEnablement(questionnaire: JSONEncoder().encode(questionnaire))
         func answers(_ items: [QuestionnaireItem]) -> [[String: Any]] {
@@ -85,9 +83,8 @@ struct ConditionExportTests {
             }
         }
         let evaluation = try enablement.evaluate(answers: JSONSerialization.data(withJSONObject: answers(questionnaire.item ?? [])))
-        return try Dictionary(uniqueKeysWithValues: evaluation.occurrences.compactMap { occurrence in
-            let item = enablement[occurrence.itemID]
-            return item.type == "group" ? nil : (try #require(item.linkID), try #require(occurrence.isEnabled))
+        return try Dictionary(uniqueKeysWithValues: evaluation.occurrences.map { occurrence in
+            (try #require(enablement[occurrence.itemID].linkID), try #require(occurrence.isEnabled))
         })
     }
 
@@ -132,10 +129,16 @@ struct ConditionExportTests {
         let imported = try GroveQuestionnaire.Questionnaire(exported, clock: questionnaireResponseTestClock)
         let original = try GroveQuestionnaire.Questionnaire(source, clock: questionnaireResponseTestClock)
         #expect(imported.sections.flatMap(\.tasks).map(\.enabledCondition) == original.sections.flatMap(\.tasks).map(\.enabledCondition))
+        #expect(imported.sections.map(\.enabledCondition) == original.sections.map(\.enabledCondition))
+        #expect(
+            imported.sections.flatMap(\.tasks).map { $0.groupPath.map(\.condition) }
+                == original.sections.flatMap(\.tasks).map { $0.groupPath.map(\.condition) }
+        )
     }
 
     /// A coding condition writes its system as stated: one that is a URI as written is exported with the same characters,
-    /// and one that is not, which the export would otherwise write as another system, is refused.
+    /// and one that is not, which the export would otherwise write as another system, is refused, naming the item whose
+    /// condition it is.
     @Test(arguments: ["urn:colors", "https://example.org/colors", "http://[", "urn:colors with space"])
     func aCodingConditionWritesItsSystemAsStated(system: String) throws {
         let questionnaire = GroveQuestionnaire.Questionnaire(
@@ -156,7 +159,8 @@ struct ConditionExportTests {
         }
         guard !system.contains("[") && !system.contains(" ") else {
             let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
-            #expect(error?.errorDescription == "A condition on the answer of 'color' names the coding system '\(system)', which is not a URI as written")
+            #expect(error?.errorDescription == "The condition of 'shade' cannot be written: A condition on the answer of 'color' names the coding "
+                + "system '\(system)', which is not a URI as written")
             return
         }
         let exported = try ModelsR4.Questionnaire(questionnaire)

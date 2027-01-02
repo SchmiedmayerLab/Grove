@@ -232,6 +232,17 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
         return isEnabled
     }
 
+    /// An engine for `questionnaire`, with this engine's launch context and clock: `%questionnaire`, `%qitem` and the
+    /// questionnaire's variables are read from it.
+    func reading(_ questionnaire: ModelsR4.Questionnaire) throws -> FHIRQuestionnaireExpressionEngine {
+        try FHIRQuestionnaireExpressionEngine(
+            questionnaire: questionnaire,
+            variables: GroveQuestionnaire.Questionnaire.expressionUsage(of: questionnaire).variables,
+            launchContext: launchContext,
+            clock: clock
+        )
+    }
+
     /// The same engine reading another clock; what depends on the questionnaire alone is shared.
     func reading(_ clock: QuestionnaireClock) -> FHIRQuestionnaireExpressionEngine {
         FHIRQuestionnaireExpressionEngine(self, clock: clock)

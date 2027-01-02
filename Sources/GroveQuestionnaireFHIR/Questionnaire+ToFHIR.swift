@@ -19,6 +19,20 @@ public struct ExportError: LocalizedError {
     init(_ message: String) {
         errorDescription = message
     }
+
+    /// Runs `body`, whose error is described with the item `linkId` it concerns: as it is when the description names the
+    /// item already, and otherwise after `label` and the item, such as "Item 'gate' cannot be written: ...".
+    static func naming<Result>(_ linkId: String, as label: String = "Item", _ body: () throws -> Result) throws -> Result {
+        do {
+            return try body()
+        } catch {
+            let reason = (error as? any LocalizedError)?.errorDescription ?? String(describing: error)
+            guard !reason.contains("'\(linkId)'") else {
+                throw error
+            }
+            throw ExportError("\(label) '\(linkId)' cannot be written: \(reason)")
+        }
+    }
 }
 
 

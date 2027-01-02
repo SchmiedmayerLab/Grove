@@ -42,7 +42,7 @@ extension ModelsR4.QuestionnaireItem {
         case .custom(let questionKind, config: _):
             // `itemType(for:)` already refused a kind without FHIR encoding support.
             if let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type {
-                extensions += try questionKind.fhirItemExtensions(for: task)
+                extensions += try ExportError.naming(task.id) { try questionKind.fhirItemExtensions(for: task) }
             }
         case .instructional, .boolean:
             break
@@ -119,7 +119,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
                 value: .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: maxDecimalPlaces))))
             ))
         }
-        extensions += boundExtensions(forTaskWithId: taskId, using: context)
+        extensions += try boundExtensions(forTaskWithId: taskId, using: context)
         if case .slider(let step) = inputMode {
             extensions.append(Extension(
                 url: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
@@ -132,7 +132,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
             ))
             extensions.append(Extension(
                 url: "http://hl7.org/fhir/StructureDefinition/questionnaire-sliderStepValue",
-                value: .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: Int(step)))))
+                value: .integer(FHIRPrimitive(FHIRInteger(try Int32(exporting: step, of: "slider step", onTaskWithId: taskId))))
             ))
         }
         return extensions + (try unitExtensions(forTaskWithId: taskId))
@@ -141,15 +141,15 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
     private func boundExtensions(
         forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID,
         using context: FHIRExportContext
-    ) -> [Extension] {
+    ) throws -> [Extension] {
         // A bound must be typed like the answer it bounds: a decimal bound on an
         // integer item fails validation, and only SDC's min/maxQuantity carries a unit.
-        func boundExtension(_ value: Double, core: String, quantity: String) -> Extension {
+        func boundExtension(_ value: Double, core: String, quantity: String) throws -> Extension {
             switch valueKind {
             case .integer:
                 Extension(
                     url: FHIRPrimitive(FHIRURI(stringLiteral: core)),
-                    value: .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: Int(value)))))
+                    value: .integer(FHIRPrimitive(FHIRInteger(try Int32(exporting: value, of: "bound", onTaskWithId: taskId))))
                 )
             case .decimal:
                 Extension(
@@ -170,14 +170,14 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
         }
         var extensions: [Extension] = []
         if let minimum {
-            extensions.append(boundExtension(
+            extensions.append(try boundExtension(
                 minimum,
                 core: "http://hl7.org/fhir/StructureDefinition/minValue",
                 quantity: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-minQuantity"
             ))
         }
         if let maximum {
-            extensions.append(boundExtension(
+            extensions.append(try boundExtension(
                 maximum,
                 core: "http://hl7.org/fhir/StructureDefinition/maxValue",
                 quantity: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-maxQuantity"
@@ -411,5 +411,16 @@ extension DateComponents {
             return nil
         }
         return FHIRDate(year: year, month: UInt8(month), day: day.map { UInt8($0) })
+    }
+}
+
+
+extension Int32 {
+    /// The integer part of `value`, as an integer item writes it; a value without one in this range is refused.
+    init(exporting value: Double, of name: String, onTaskWithId taskId: String) throws {
+        guard let integer = Int32(exactly: value.rounded(.towardZero)) else {
+            throw ExportError("The \(name) \(value) of '\(taskId)' is not an integer FHIR can write")
+        }
+        self = integer
     }
 }

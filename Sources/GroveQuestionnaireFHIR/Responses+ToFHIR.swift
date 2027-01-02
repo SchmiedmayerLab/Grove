@@ -124,8 +124,11 @@ extension ModelsR4.QuestionnaireResponse {
         }
         // The calculated answers are settled once, for the items and for the check. A view of follow-up answers is written
         // as the whole response it belongs to, which the check reads.
-        let settled = other.root.settled(status: status, authored: authored, in: authoredTimeZone)
-        // A custom kind's encoder may change the answers while they are written; the check then reads other answers.
+        let source = other.root
+        let sourceRevision = source.revision
+        let settled = source.settled(status: status, authored: authored, in: authoredTimeZone)
+        // A custom kind's encoder, or its questionnaire item, may change the answers while they are written; the check then
+        // reads other answers. The settled answers may be a copy, so both are checked.
         let revision = settled.revision
         try self.init(
             settled,
@@ -145,12 +148,16 @@ extension ModelsR4.QuestionnaireResponse {
             apply(writerContext: writerContext)
         }
         if [.completed, .amended].contains(status) {
-            try refuseUndecidedEnablement(of: settled, status: status)
-            guard settled.revision == revision else {
-                throw FHIRResponseConversionError(
-                    "The answers changed while the response was built, so the response cannot be \(status.rawValue)."
-                )
+            func refuseChangedAnswers() throws {
+                guard settled.revision == revision, source.revision == sourceRevision else {
+                    throw FHIRResponseConversionError(
+                        "The answers changed while the response was built, so the response cannot be \(status.rawValue)."
+                    )
+                }
             }
+            try refuseChangedAnswers()
+            try refuseUndecidedEnablement(of: settled, status: status)
+            try refuseChangedAnswers()
         }
     }
 
@@ -241,6 +248,18 @@ extension ModelsR4.QuestionnaireResponse {
         self.item = items.isEmpty ? nil : items
     }
 
+    /// The deepest level of `items`, the first level being 1, counting items beneath items and beneath answers.
+    private static func deepestLevel(of items: [QuestionnaireResponseItem]) -> Int {
+        var deepest = 0
+        var pending = items.map { ($0, 1) }
+        while let (item, level) = pending.popLast() {
+            deepest = max(deepest, level)
+            pending += (item.item ?? []).map { ($0, level + 1) }
+            pending += (item.answer ?? []).flatMap { $0.item ?? [] }.map { ($0, level + 1) }
+        }
+        return deepest
+    }
+
     /// The response items for the questionnaire's sections, in section order.
     private static func items(
         for other: GroveQuestionnaire.QuestionnaireResponses,
@@ -257,6 +276,14 @@ extension ModelsR4.QuestionnaireResponse {
             )
             guard !sectionItems.isEmpty else {
                 continue
+            }
+            // An answer writer may nest items beneath its answers; the response nests no deeper than a questionnaire.
+            let groupLevels = section.fhirGroupId == nil ? 0 : 1
+            guard groupLevels + Self.deepestLevel(of: sectionItems) <= GroveQuestionnaire.Questionnaire.maximumItemNesting else {
+                throw FHIRResponseConversionError(
+                    "The answers of section '\(section.id)' nest items deeper than "
+                        + "\(GroveQuestionnaire.Questionnaire.maximumItemNesting) levels"
+                )
             }
             if let groupId = section.fhirGroupId {
                 // The section mirrors a FHIR group: wrap its answers in the group's item.
@@ -455,45 +482,5 @@ extension GroveQuestionnaire.QuestionnaireResponses {
         let settled = GroveQuestionnaire.QuestionnaireResponses(id: id, questionnaire: questionnaire)
         settled.responses = responses
         return settled
-    }
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension ModelsR4.QuestionnaireResponse {
-    /// Refuses the response while the enablement of an item is unknown in the pair it forms with the exported questionnaire.
-    /// The pair rules evaluate exactly what is written: the questionnaire's JSON, and this response with its status,
-    /// `authored` and everything else it states. Only the FHIRPath engine can read expressions, so with another engine, or
-    /// none, every expression is unknown. A questionnaire that cannot be exported leaves the enablement unknown. An answer
-    /// with its own FHIR encoding that the form reads otherwise is refused first.
-    private func refuseUndecidedEnablement(
-        of responses: GroveQuestionnaire.QuestionnaireResponses,
-        status: QuestionnaireResponseStatus
-    ) throws {
-        try refuseEncodedAnswersTheFormDoesNotRead(in: responses, status: status)
-        let questionnaire: ModelsR4.Questionnaire
-        do {
-            questionnaire = try ModelsR4.Questionnaire(responses.questionnaire)
-        } catch {
-            let reason = (error as? any LocalizedError)?.errorDescription ?? String(describing: error)
-            throw FHIRResponseConversionError(
-                "The questionnaire cannot be written as FHIR (\(reason)), so whether its items are enabled cannot be decided "
-                    + "and the response cannot be \(status.rawValue)."
-            )
-        }
-        let evaluator = try (responses.questionnaire.expressionEngine as? FHIRQuestionnaireExpressionEngine)?
-            .pairEvaluator(response: self)
-            .undescribingErrors()
-        let undecided = try PairRules.undecidedItems(questionnaire: questionnaire, response: self, expressionEvaluator: evaluator)
-        guard !undecided.isBeyondLimit else {
-            throw FHIRResponseConversionError(
-                "Evaluating whether the items are enabled takes too much work, so the response cannot be \(status.rawValue)."
-            )
-        }
-        if let linkId = undecided.linkIDs.first {
-            throw FHIRResponseConversionError(
-                "Whether item '\(linkId)' is enabled cannot be decided, so the response cannot be \(status.rawValue)."
-            )
-        }
     }
 }

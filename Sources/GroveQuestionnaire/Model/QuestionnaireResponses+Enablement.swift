@@ -40,17 +40,13 @@ extension QuestionnaireResponses {
         return form
     }
 
-    /// Evaluates the answers once, with the questionnaire's engine or `expression`.
+    /// Evaluates the answers once, with the questionnaire's engine.
     ///
     /// - parameter answers: Answers to evaluate instead of the stored ones, in a form without expressions.
-    /// - parameter expression: Evaluates the expressions instead of the questionnaire's engine, as the tests of the work do.
-    func evaluateEnablement(
-        answers: Responses? = nil,
-        expression: ((String, String) -> EnablementExpressionResult)? = nil
-    ) -> FormEnablement {
+    func evaluateEnablement(answers: Responses? = nil) -> FormEnablement {
         let root = root
         root.enablementCache.evaluationCount += 1
-        let evaluation = FormEnablement(form: enablementRules, responses: answers ?? root.responses, expression: root.expression(expression))
+        let evaluation = FormEnablement(form: enablementRules, responses: answers ?? root.responses, expression: root.expression())
         root.describeExpressionFailures()
         return evaluation
     }
@@ -69,15 +65,10 @@ extension QuestionnaireResponses {
         return root.revision == revision ? evaluation : nil
     }
 
-    /// The result of an expression of the item with the id in the container at the path: from `expression`, or from the
-    /// questionnaire's engine, which records a failure.
-    private func expression(
-        _ expression: ((String, String) -> EnablementExpressionResult)? = nil
-    ) -> (String, String, ResponsesPath) -> EnablementExpressionResult {
+    /// The result of an expression of the item with the id in the container at the path, from the questionnaire's engine,
+    /// which records a failure.
+    private func expression() -> (String, String, ResponsesPath) -> EnablementExpressionResult {
         { [root] text, itemId, scope in
-            if let expression {
-                return expression(text, itemId)
-            }
             guard let engine = root.questionnaire.expressionEngine else {
                 return .unavailable
             }

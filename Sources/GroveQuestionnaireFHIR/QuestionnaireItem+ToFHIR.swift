@@ -137,7 +137,7 @@ extension ModelsR4.QuestionnaireItem {
             guard let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type else {
                 throw ExportError("Custom question kind on '\(task.id)' has no FHIR export")
             }
-            return try questionKind.fhirItemType(for: task)
+            return try ExportError.naming(task.id) { try questionKind.fhirItemType(for: task) }
         }
     }
 
@@ -277,7 +277,7 @@ extension ModelsR4.QuestionnaireItem {
         case .string(let string):
             return QuestionnaireItemInitial(value: .string(string.asFHIRStringPrimitive()))
         case .number(let number):
-            return initialNumber(number, for: task)
+            return try initialNumber(number, for: task)
         case let .quantity(number, unitCode):
             return QuestionnaireItemInitial(value: .quantity(
                 context.quantity(number, unitCode: unitCode, forTaskWithId: task.id)
@@ -295,9 +295,10 @@ extension ModelsR4.QuestionnaireItem {
     private static func initialNumber(
         _ number: Double,
         for task: GroveQuestionnaire.Questionnaire.Task
-    ) -> QuestionnaireItemInitial {
+    ) throws -> QuestionnaireItemInitial {
         if case .numeric(let config) = task.kind.variant, config.valueKind == .integer {
-            return QuestionnaireItemInitial(value: .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: Int(number))))))
+            let integer = try Int32(exporting: number, of: "initial value", onTaskWithId: task.id)
+            return QuestionnaireItemInitial(value: .integer(FHIRPrimitive(FHIRInteger(integer))))
         }
         return QuestionnaireItemInitial(value: .decimal(number.shortestFHIRDecimal))
     }

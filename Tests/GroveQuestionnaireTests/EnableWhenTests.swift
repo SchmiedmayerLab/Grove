@@ -619,6 +619,43 @@ struct EnableWhenTests {
         #expect(!empty.shouldEnable(task: bonus))
     }
 
+    /// Known limit: an empty container of a custom kind inside another one is not evaluated as a scope of its own. Beneath
+    /// the enabled, unanswered custom follow-up `inner` in the empty container of `outer`, the display `help` holds no
+    /// occurrence and is not enabled, which the guide allows for a display beneath an unanswered question.
+    @Test
+    func knownLimitADisplayInANestedEmptyCustomContainerIsNotEnabled() throws {
+        struct Config: QuestionKindConfig {
+            let followUpTasks: [GroveQuestionnaire.Questionnaire.Task]
+        }
+        struct FollowUpKind: QuestionKindDefinition {
+            static func validate(
+                response: QuestionnaireResponses.Response,
+                for config: Config
+            ) -> QuestionnaireResponses.ResponseValidationResult {
+                .ok
+            }
+        }
+        let help = GroveQuestionnaire.Questionnaire.Task(id: "help", title: "", kind: .instructional("Help"))
+        let questionnaire = Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "outer", title: "", kind: .custom(FollowUpKind.self, config: Config(followUpTasks: [
+                        .init(id: "inner", title: "", kind: .custom(FollowUpKind.self, config: Config(followUpTasks: [help])))
+                    ])))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["outer"] = .init(value: .string("entry"))
+        let outer = responses.view(appending: .init().appending(taskId: "outer").appending(choiceOption: "a"))
+        let inner = try #require(questionnaire.task(at: ["outer", "inner"]))
+        let nestedHelp = try #require(questionnaire.task(at: ["outer", "inner", "help"]))
+        #expect(outer.shouldEnable(task: inner))
+        let nested = outer.view(appending: .init().appending(taskId: "inner").appending(choiceOption: "b"))
+        #expect(!nested.shouldEnable(task: nestedHelp))
+    }
+
     /// A condition that cannot be evaluated satisfies no operator, `!=` included, as the pair rules report it;
     /// `any` and `all` still decide where the other conditions suffice.
     @Test

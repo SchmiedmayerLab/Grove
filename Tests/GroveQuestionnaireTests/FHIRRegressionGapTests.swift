@@ -285,10 +285,27 @@ struct FHIRRegressionGapTests {
             }
             #expect(error?.errorDescription == "Whether item 'note' is enabled cannot be decided, so the response cannot be \(status.rawValue).")
         }
-        #expect(try export(status: .inProgress).item?.first?.answer?.count == (answer == "other" ? 1 : 2))
+        /// Each written answer of `color`: its text, or the system and code of its coding.
+        func writtenAnswers(_ response: ModelsR4.QuestionnaireResponse) -> [String?] {
+            (response.item?.first?.answer ?? []).map { answer in
+                switch answer.value {
+                case .string(let text):
+                    text.value?.string
+                case .coding(let coding):
+                    "\(coding.system?.value?.url.absoluteString ?? "")|\(coding.code?.value?.string ?? "")"
+                default:
+                    nil
+                }
+            }
+        }
+        let inProgress = try export(status: .inProgress)
+        #expect(inProgress.item?.map(\.linkId.value?.string) == ["color"])
+        #expect(writtenAnswers(inProgress) == (answer == "other" ? ["blue"] : ["urn:colors|a", "urn:colors|b"]))
         // With one selection, which the written item counts, the section is disabled in the written response as well.
         responses.responses["color"] = .init(value: .choice(.init(selectedOptions: ["urn:colors|b"])))
-        #expect(try export(status: .completed).item?.map(\.linkId.value?.string) == ["color"])
+        let completed = try export(status: .completed)
+        #expect(completed.item?.map(\.linkId.value?.string) == ["color"])
+        #expect(writtenAnswers(completed) == ["urn:colors|b"])
     }
 
     @Test

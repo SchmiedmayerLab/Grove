@@ -11,6 +11,45 @@ import Foundation
 import Testing
 
 
+/// An engine whose `enableWhenExpression` results `result` gives for each text; `nil` stands for a failure.
+private final class ScriptedEngine: QuestionnaireExpressionEngine {
+    struct Refused: Error {}
+
+    let result: @Sendable (String) -> Bool?? // swiftlint:disable:this discouraged_optional_boolean
+
+    init(_ result: @escaping @Sendable (String) -> Bool??) { // swiftlint:disable:this discouraged_optional_boolean
+        self.result = result
+    }
+
+    func evaluateBoolean(
+        _ expression: String,
+        scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+        in responses: QuestionnaireResponses
+    ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+        throw Refused()
+    }
+
+    func evaluateValue(
+        _ expression: String,
+        for task: GroveQuestionnaire.Questionnaire.Task,
+        in responses: QuestionnaireResponses
+    ) throws -> QuestionnaireResponses.Response.Value? {
+        throw Refused()
+    }
+
+    func evaluateEnablement(
+        _ expression: String,
+        scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+        in responses: QuestionnaireResponses
+    ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        guard let result = result(expression) else {
+            throw Refused()
+        }
+        return result
+    }
+}
+
+
 /// The work of the form's translation of its answers and rules: what the response holds is paid for before it is read, the
 /// options of a choice are compiled once, and deep structures are added without recursion.
 @Suite(.timeLimit(.minutes(2)))
@@ -526,10 +565,11 @@ struct FormEnablementWorkTests {
     @Test
     func longExpressionsArePaidFor() {
         func steps(_ expression: String) -> Int {
-            let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            var questionnaire = Self.questionnaire([
                 .init(id: "asked", title: "", kind: .boolean, enabledCondition: .expression(expression))
-            ]))
-            return responses.evaluateEnablement { _, _ in .failed(reason: "Refused") }.spentSteps
+            ])
+            questionnaire.expressionEngine = ScriptedEngine { _ in nil }
+            return QuestionnaireResponses(questionnaire: questionnaire).evaluateEnablement().spentSteps
         }
         #expect(steps(String(repeating: "e", count: 64_000)) - steps("e") == 1_000)
     }
@@ -662,13 +702,12 @@ struct FormEnablementWorkTests {
     /// A settled expression that does not hold settles a conjunction, also beside an expression with an empty result.
     @Test
     func anEmptyExpressionLeavesOnlyItsOwnPartUnsettled() throws {
-        let questionnaire = Self.questionnaire([
+        var questionnaire = Self.questionnaire([
             .init(id: "target", title: "", kind: .boolean, enabledCondition: .all([.expression("false"), .expression("empty")]))
         ])
+        questionnaire.expressionEngine = ScriptedEngine { text in text == "false" ? false : .some(nil) }
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        let evaluation = responses.evaluateEnablement { text, _ in
-            text == "false" ? .value(false) : .empty
-        }
+        let evaluation = responses.evaluateEnablement()
         #expect(evaluation.states == [.disabled])
         #expect(evaluation.settled == [true])
     }

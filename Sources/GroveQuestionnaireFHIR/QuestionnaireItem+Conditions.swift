@@ -143,7 +143,18 @@ extension ModelsR4.QuestionnaireItem {
         using context: FHIRExportContext,
         extensions: inout [Extension]
     ) throws {
-        switch condition.simplified() {
+        let owner = linkId.value?.string ?? ""
+        try ExportError.naming(owner, as: "The condition of") {
+            try applySimplifiedCondition(condition.simplified(), using: context, extensions: &extensions)
+        }
+    }
+
+    private mutating func applySimplifiedCondition(
+        _ condition: GroveQuestionnaire.Questionnaire.Condition,
+        using context: FHIRExportContext,
+        extensions: inout [Extension]
+    ) throws {
+        switch condition {
         case true:
             return
         case .expression(let expression):
