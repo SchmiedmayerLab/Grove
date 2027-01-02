@@ -32,3 +32,15 @@ extension EnablementOutcome {
         }
     }
 }
+
+
+extension QuestionnaireEnablement.Condition.Outcome {
+    /// The outcome as the fixtures of the guide write it: `nil` when it is unknown.
+    var holds: Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        switch self {
+        case .met: true
+        case .notMet: false
+        case .unknown: nil
+        }
+    }
+}

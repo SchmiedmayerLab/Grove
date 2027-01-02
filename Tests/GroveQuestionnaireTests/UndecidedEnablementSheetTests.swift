@@ -180,4 +180,28 @@ struct UndecidedEnablementSheetTests {
         #expect(responses.responses["D"].value == .string("D"))
         #expect(responses.firstUndecidedItem() == nil)
     }
+
+    /// A hidden time question, which no section's validation checks, holding an answer FHIR cannot write, here restored
+    /// from a draft, keeps the responses from the result handler; a whole leap second is submitted.
+    @Test
+    @MainActor
+    func anAskedAnswerFHIRCannotWriteIsRefused() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "visible", tasks: [.init(id: "seen", title: "Seen", kind: .boolean)]),
+                .init(id: "private", tasks: [.init(id: "at", title: "At", kind: .dateTime(.init(style: .timeOnly)))], isHidden: true)
+            ]
+        )
+        for (secondFraction, isRefused) in [("5", true), ("", false)] {
+            let answered = QuestionnaireResponses(questionnaire: questionnaire)
+            answered.responses["seen"] = .init(value: .bool(true))
+            answered.responses["at"] = .init(value: .date(DateComponents(hour: 23, minute: 59, second: 60), secondFraction: secondFraction))
+            let responses = try QuestionnaireResponses(questionnaire: questionnaire, resuming: answered.draft())
+            let refusal = Self.refusal(of: responses)
+            #expect(refusal?.reason == (isRefused ? .unwritableAnswer : nil))
+            #expect(refusal?.explanation == (isRefused ? "“At” holds a date or time that cannot be saved, so the questionnaire cannot be submitted." : nil))
+            #expect(responses.responses["at"].value == .date(DateComponents(hour: 23, minute: 59, second: 60), secondFraction: secondFraction))
+        }
+    }
 }

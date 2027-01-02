@@ -464,7 +464,8 @@ extension QuestionnaireResponseItemAnswer {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension GroveQuestionnaire.QuestionnaireResponses {
     /// The answers as a completed or amended response states them: every calculated item recomputed at `authored`, in
-    /// its zone, so evaluating the response again later on any device yields the same values.
+    /// the offset the written `authored` carries, so evaluating the response again later on any device, as pair
+    /// validation does, yields the same values.
     fileprivate func settled(
         status: QuestionnaireResponseStatus,
         authored: Date?,
@@ -475,7 +476,7 @@ extension GroveQuestionnaire.QuestionnaireResponses {
             return self
         }
         var questionnaire = questionnaire
-        questionnaire.expressionEngine = engine.reading(.fixed(at: authored, in: timeZone))
+        questionnaire.expressionEngine = engine.reading(.fixed(at: authored, in: timeZone.fixedOffset(at: authored)))
         let settled = GroveQuestionnaire.QuestionnaireResponses(id: id, questionnaire: questionnaire)
         settled.responses = responses
         return settled

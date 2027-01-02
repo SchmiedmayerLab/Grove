@@ -153,8 +153,8 @@ extension Questionnaire {
             /// The digits after the second's decimal point as written; empty for a whole second.
             public let secondFraction: String
 
-            /// A value of `type` with the fraction `secondFraction` states, or else the nanosecond of `components`;
-            /// `nil` when it cannot be one:
+            /// A value of `type` with the fraction `secondFraction` states, or else the nanosecond of `components` when
+            /// they state a time of day; `nil` when it cannot be one:
             /// - `secondFraction` is not ASCII digits;
             /// - a leap second has a fraction or a nanosecond, or a value without a time of day has a fraction;
             /// - the components do not fit the type: a date without a year or with a time of day, a time with a date or
@@ -163,7 +163,8 @@ extension Questionnaire {
                 guard components.second != 60 || (components.nanosecond ?? 0) == 0 else {
                     return nil
                 }
-                let secondFraction = secondFraction ?? components.fractionDigits
+                // A nanosecond counts only where a time of day is stated, as in answers and options.
+                let secondFraction = secondFraction ?? (components.hour == nil ? "" : components.fractionDigits)
                 var components = components
                 components.nanosecond = nil
                 let hasDate = components.year != nil
@@ -183,13 +184,14 @@ extension Questionnaire {
                 self.secondFraction = secondFraction
             }
 
-            /// A value of the type the question's answers have, with the fraction `nanosecond` states.
+            /// A value of the type the question's answers have, with the fraction `nanosecond` states; a value without a
+            /// time of day has none.
             public init(_ components: DateComponents) {
                 var whole = components
                 whole.nanosecond = nil
                 self.type = nil
                 self.components = whole
-                self.secondFraction = components.fractionDigits
+                self.secondFraction = components.hour == nil ? "" : components.fractionDigits
             }
         }
 

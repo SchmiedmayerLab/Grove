@@ -76,6 +76,32 @@ struct QuestionnaireClockTests {
         #expect(replayed.responses["new-year"].value == .bool(false))
     }
 
+    /// A completed response settles its calculations in the offset `authored` is written with, as pair validation reads
+    /// it again: one calendar day after a Los Angeles evening before the spring change is 24 hours later at -08:00.
+    @Test
+    func settlingUsesTheWrittenOffsetAcrossADaylightSavingChange() throws {
+        var source = Self.source
+        source.item = [
+            try #require(source.item?.first),
+            Self.calculated("tomorrow", .dateTime, "now() + 1 day")
+        ]
+        let authored = Date(timeIntervalSince1970: 1_772_913_600) // 2026-03-07T20:00:00Z, noon at -08:00
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let questionnaire = try GroveQuestionnaire.Questionnaire(source, clock: .fixed(at: authored, in: zone))
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["answered"] = .init(value: .bool(true))
+
+        let exported = try ModelsR4.QuestionnaireResponse(
+            responses, status: .completed, renderedIn: questionnaireResponseTestLocale, authored: authored, authoredTimeZone: zone
+        )
+        let tomorrow = exported.item?.first { $0.linkId.value?.string == "tomorrow" }
+        guard case let .dateTime(value) = tomorrow?.answer?.first?.value else {
+            Issue.record("no date and time answer")
+            return
+        }
+        #expect(try value.value?.asNSDate() == authored.addingTimeInterval(24 * 3600))
+    }
+
     @Test
     func liveClockMovesWithTheAnswers() throws {
         let reads = Mutex(0)

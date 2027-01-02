@@ -10,11 +10,12 @@ private import GroveViews
 public import SwiftUI
 
 
-/// The responses cannot be submitted, because whether an item is asked cannot be decided, or the answers changed while
-/// the answers of disabled questions were removed.
+/// The responses cannot be submitted, because whether an item is asked cannot be decided, a question holds a date or time
+/// FHIR cannot write, or the answers changed while the answers of disabled questions were removed.
 struct UndecidedEnablementError: LocalizedError {
     enum Reason: Equatable {
         case undecided
+        case unwritableAnswer
         case answersChanged
     }
 
@@ -224,7 +225,8 @@ extension QuestionnaireSheet {
     }
 
     /// Prepares the responses for the result handler: removes the answers of disabled questions and, for a completed
-    /// questionnaire, refuses the responses while whether an item is asked cannot be decided, before and after the removal,
+    /// questionnaire, refuses the responses while whether an item is asked cannot be decided or a question that is asked
+    /// holds a date or time FHIR cannot write, before and after the removal,
     /// or if the removal stopped because the answers changed meanwhile. The explanation is in `language`.
     nonisolated static func prepare(_ result: Result, of responses: QuestionnaireResponses, in language: String?) throws {
         guard case .completed = result else {
@@ -242,10 +244,19 @@ extension QuestionnaireSheet {
         try refuseUndecidedEnablement(of: responses, in: language)
     }
 
-    /// Refuses to submit the responses while whether an item is asked cannot be decided, naming the first such item.
+    /// Refuses to submit the responses while whether an item is asked cannot be decided, or while a question that is asked
+    /// holds a date or time FHIR cannot write, naming the first such item.
     nonisolated private static func refuseUndecidedEnablement(of responses: QuestionnaireResponses, in language: String?) throws {
         if let explanation = undecidedExplanation(for: responses, in: language) {
             throw UndecidedEnablementError(reason: .undecided, errorDescription: explanation)
+        }
+        if let item = responses.firstUnwritableItem() {
+            let title = item.title.resolved(in: language)
+            let name = title.isEmpty ? item.id : title
+            throw UndecidedEnablementError(reason: .unwritableAnswer, errorDescription: String(
+                localized: "“\(name)” holds a date or time that cannot be saved, so the questionnaire cannot be submitted.",
+                bundle: .module
+            ))
         }
     }
 }

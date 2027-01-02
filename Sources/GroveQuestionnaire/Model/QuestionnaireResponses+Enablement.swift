@@ -202,6 +202,16 @@ extension QuestionnaireResponses {
         return enablement.firstUnknown.map { form.items[enablement.items[$0]] }.map { ($0.id, $0.title) }
     }
 
+    /// The first date or time question that is not disabled and holds an answer FHIR cannot write, such as one set in code
+    /// or restored from a draft for a hidden question, whose answer no section's validation checks; `nil` when there is
+    /// none, or while the enablement is not evaluated, which ``firstUndecidedItem()`` reports.
+    package func firstUnwritableItem() -> (id: String, title: Questionnaire.LocalizedText)? {
+        guard !root.enablementCache.isEvaluating, let enablement = keptEnablement(), !enablement.isBeyondLimit else {
+            return nil
+        }
+        return enablement.firstUnwritable.map { enablementRules.items[enablement.items[$0]] }.map { ($0.id, $0.title) }
+    }
+
     /// Removes the answers of the tasks that are disabled, and the containers of options that are no longer selected.
     ///
     /// When collecting responses to a questionnaire, whether a task `Y` is enabled or disabled can change even after a response has already been collected for that task,

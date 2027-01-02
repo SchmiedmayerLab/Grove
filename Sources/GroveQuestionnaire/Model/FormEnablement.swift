@@ -140,6 +140,9 @@ struct FormEnablement {
     let settled: [Bool]
     let storage: [QuestionnaireResponses.ResponsesPath?]
     let lookup: [FormAnswers.Key: Int]
+    /// The stored occurrences of date and time questions whose answer is no value FHIR can write; none in the evaluation of
+    /// an empty container, which takes no part in completion.
+    private(set) var unwritable: [Int] = []
     /// Whether the evaluation exceeded a limit, which leaves every enablement unknown.
     let isBeyondLimit: Bool
     /// The steps the evaluation spent.
@@ -150,6 +153,11 @@ struct FormEnablement {
     /// The first occurrence whose enablement is unknown, in document order.
     var firstUnknown: Int? {
         isBeyondLimit ? nil : states.firstIndex(of: .unknown)
+    }
+
+    /// The first occurrence of a date or time question that is not disabled and whose answer is no value FHIR can write.
+    var firstUnwritable: Int? {
+        unwritable.first { states[$0] != .disabled }
     }
 
     /// Evaluates the answers once.
@@ -186,6 +194,7 @@ struct FormEnablement {
             settled = Self.settledness(of: evaluation, placement: placement, rules: form.rules, emptyExpressions: tests.emptyExpressions)
             storage = answers.storage
             lookup = answers.lookup
+            unwritable = answers.unwritable
             isBeyondLimit = false
             kept = Kept(placement: placement, evaluation: evaluation, answers: answers)
         } catch {

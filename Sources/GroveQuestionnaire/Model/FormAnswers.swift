@@ -49,9 +49,29 @@ struct FormAnswers: EnablementAnswers {
         var scope: QuestionnaireResponses.ResponsesPath
     }
 
+    /// A stored task, hashed once when it is made, where its placement charges the hashing, so that growing a dictionary
+    /// of keys does not read their text again.
     struct Key: Hashable {
         let path: QuestionnaireResponses.ResponsesPath
         let taskId: Questionnaire.Task.ID
+        private let hash: Int
+
+        init(path: QuestionnaireResponses.ResponsesPath, taskId: Questionnaire.Task.ID) {
+            self.path = path
+            self.taskId = taskId
+            var hasher = Hasher()
+            hasher.combine(path)
+            hasher.combine(taskId)
+            hash = hasher.finalize()
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.hash == rhs.hash && lhs.taskId == rhs.taskId && lhs.path == rhs.path
+        }
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(hash)
+        }
     }
 
     let form: FormEnablementRules
@@ -63,6 +83,8 @@ struct FormAnswers: EnablementAnswers {
     private(set) var lookup: [Key: Int] = [:]
     /// The response of each stored occurrence of a custom kind, which compares its own answers.
     private(set) var customResponses: [Int: QuestionnaireResponses.Response.Value] = [:]
+    /// The stored occurrences of date and time questions whose answer is no value FHIR can write, in document order.
+    private(set) var unwritable: [Int] = []
 
     init(form: FormEnablementRules) {
         self.form = form
@@ -116,6 +138,9 @@ struct FormAnswers: EnablementAnswers {
         }
         let (selected, options) = try read(response, of: task, item: item, budget: &budget)
         let values = EnablementValue.answers(of: response.value, for: task, selected: selected, units: form.units[item] ?? [:])
+        if case .dateTime = task.kind.variant, values.contains(where: { if case .other = $0 { true } else { false } }) {
+            unwritable.append(storage.count - 1)
+        }
         let isAnswered = if case .instructional = task.kind.variant { true } else { response.value != .none }
         var containers: [Questionnaire.Task.Kind.ChoiceConfig.Option.ID?] = options
         if case .custom = task.kind.variant {

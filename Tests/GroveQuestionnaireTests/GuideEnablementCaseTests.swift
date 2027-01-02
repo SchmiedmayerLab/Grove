@@ -16,6 +16,21 @@ import Testing
 struct GuideEnablementCaseTests {
     private typealias JSONObject = [String: Any]
 
+    /// The cases whose condition or source answer cannot be read, with what the evaluation reports; every other case reads
+    /// both and compares them.
+    private static let routes: [String: (condition: [QuestionnaireEnablement.Condition.Problem], answers: [QuestionnaireEnablement.AnswerProblem.Kind])] = [
+        "date-and-date-time-are-not-interchangeable": ([.answerTypeMismatch], []),
+        "strings-do-not-use-lexical-order": ([.answerUnordered], []),
+        "fractional-leap-second-is-not-admitted": ([.answerUnreadable], [.valueInvalid]),
+        "invalid-calendar-date-is-indeterminate": ([.answerUnreadable], [.valueInvalid]),
+        "leap-second-with-zero-fraction-is-invalid": ([.answerUnreadable], [.valueInvalid]),
+        "malformed-temporal-answer-keeps-inequality-indeterminate": ([], [.valueInvalid]),
+        "quantity-comparator-condition-is-indeterminate": ([.answerWithComparator], []),
+        "quantity-comparator-condition-order-is-indeterminate": ([.answerWithComparator], []),
+        "quantity-condition-without-system-is-indeterminate": ([.answerUnitWithoutSystem], []),
+        "quantity-condition-without-system-order-is-indeterminate": ([.answerUnitWithoutSystem], [])
+    ]
+
     private static func cases(_ section: String) throws -> [JSONObject] {
         let url = try #require(Bundle.module.url(forResource: "GuideEnablementCases", withExtension: "json"))
         let fixture = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? JSONObject)
@@ -62,8 +77,20 @@ struct GuideEnablementCaseTests {
             ]
             let enablement = try QuestionnaireEnablement(questionnaire: JSONSerialization.data(withJSONObject: resource))
             let response = try JSONSerialization.data(withJSONObject: [["linkId": "source", "answer": answers] as JSONObject])
-            let target = try #require(try enablement.evaluate(answers: response).occurrences.last)
+            let evaluation = try enablement.evaluate(answers: response)
+            #expect(evaluation.occurrences.count == 2, "\(id)")
+            let sourceOccurrence = try #require(evaluation.occurrences.first { enablement[$0.itemID].linkID == "source" }, "\(id)")
+            let target = try #require(evaluation.occurrences.first { enablement[$0.itemID].linkID == "target" }, "\(id)")
+            let expected = Self.routes[id] ?? (condition: [], answers: [])
+            let problems = try #require(enablement[target.itemID].conditions.first).problems
+            #expect(problems == expected.condition, "\(id)")
+            #expect(evaluation.answerProblems.map(\.kind) == expected.answers, "\(id)")
+            let result = try #require(target.conditions.first, "\(id)")
+            #expect(result.outcome.holds == entry["expected"] as? Bool, "\(id)")
             #expect(target.isEnabled == entry["expected"] as? Bool, "\(id)")
+            if problems.isEmpty {
+                #expect(result.sourceID == sourceOccurrence.id, "\(id)")
+            }
         }
     }
 }

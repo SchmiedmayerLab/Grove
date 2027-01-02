@@ -74,7 +74,8 @@ public struct Questionnaire: Hashable, Identifiable, Sendable {
     /// Creates a questionnaire that is known to pass the integrity check.
     ///
     /// The check covers unique identifiers, the placement of nested and follow-up tasks, the nesting limit
-    /// ``maximumItemNesting`` and conditions on instructional tasks; a questionnaire that fails it is a programmer error
+    /// ``maximumItemNesting``, conditions on instructional tasks, and date and time options and initial values FHIR can
+    /// write; a questionnaire that fails it is a programmer error
     /// and traps. Use ``validated(metadata:sections:)`` for content assembled from data, such as an imported FHIR resource,
     /// which reports each ``IntegrityError`` instead.
     public init(metadata: Metadata, sections: [Section]) {

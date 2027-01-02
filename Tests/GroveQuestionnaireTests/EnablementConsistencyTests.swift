@@ -376,6 +376,36 @@ struct EnablementConsistencyTests {
         }
     }
 
+    /// A nanosecond on a date condition is left out, as on a date answer: the condition compares the day and is written
+    /// as `answerDate`.
+    @Test(arguments: [-1, 500_000_000])
+    func aDateConditionLeavesOutItsNanosecond(nanosecond: Int) throws {
+        let day = DateComponents(year: 2026, month: 3, day: 1, nanosecond: nanosecond)
+        #expect(Condition.Temporal(day).secondFraction.isEmpty)
+        #expect(try #require(Condition.Temporal(type: .date, components: day)).secondFraction.isEmpty)
+        let url = try #require(URL(string: "https://example.org/fhir/Questionnaire/day"))
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: url, version: "1.0.0", language: "en-US", title: "Day", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "day", title: "Day", kind: .dateTime(.init(style: .dateOnly))),
+                    .init(
+                        id: "same",
+                        title: "Same",
+                        kind: .boolean,
+                        enabledCondition: .responseValueComparison(taskId: "day", operator: .equal, value: .date(day))
+                    )
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["day"] = .init(value: .date(DateComponents(year: 2026, month: 3, day: 1)))
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled])
+        let written = try ModelsR4.Questionnaire(questionnaire)
+        let same = written.item?.first { $0.linkId.value?.string == "same" }
+        #expect(same?.enableWhen?.first?.answer == .date(FHIRPrimitive(try FHIRDate("2026-03-01"))))
+    }
+
     /// An integer beyond 32 bits is no FHIR integer, so no condition compares with it.
     @Test
     func anInvalidIntegerIsNotCompared() throws {
@@ -522,9 +552,17 @@ struct EnablementConsistencyTests {
             return
         }
         let validated = try questionnaire()
-        _ = try ModelsR4.Questionnaire(validated)
-        // Without an answer, the answer is not the option.
-        #expect(QuestionnaireResponses(questionnaire: validated).shouldEnable(task: try #require(validated.task(withId: "gated"))))
+        let written = try ModelsR4.Questionnaire(validated)
+        let leapDay = ModelsR4.QuestionnaireItemAnswerOption.ValueX.date(FHIRPrimitive(FHIRDate("2024-02-29")))
+        #expect(written.item?.first { $0.linkId.value?.string == "day" }?.answerOption?.map(\.value) == [leapDay])
+        let condition = written.item?.first { $0.linkId.value?.string == "gated" }?.enableWhen?.first?.answer
+        #expect(condition == .date(FHIRPrimitive(try FHIRDate("2024-02-29"))))
+        // Without an answer, the answer is not the option; with the option selected, it is.
+        let gated = try #require(validated.task(withId: "gated"))
+        let responses = QuestionnaireResponses(questionnaire: validated)
+        #expect(responses.shouldEnable(task: gated))
+        responses.responses["day"] = .init(value: .choice(.init(selectedOptions: ["d"])))
+        #expect(!responses.shouldEnable(task: gated))
     }
 
     /// The follow-up tasks a custom kind computes after validation are never asked for: the export writes what validation

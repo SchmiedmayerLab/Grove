@@ -1107,6 +1107,22 @@
           }
         }
       }
+    },
+    "“%@” holds a date or time that cannot be saved, so the questionnaire cannot be submitted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ enthält ein Datum oder eine Uhrzeit, die sich nicht speichern lässt, daher kann der Fragebogen nicht abgeschickt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» contiene una fecha u hora que no se puede guardar, por lo que el cuestionario no se puede enviar."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
