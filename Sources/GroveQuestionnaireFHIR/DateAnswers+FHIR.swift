@@ -108,14 +108,18 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
 
 
 extension DateComponents {
-    /// The time zone of these components, the current one without, as the fixed offset it has at their whole second.
+    /// The time zone of these components, the current one without, as the fixed offset it has at their whole second; a
+    /// leap second takes the offset of its minute.
     ///
     /// FHIRModels finds the offset of a named zone from a floating-point `Date` that includes the fraction, which can
-    /// round onto the other side of a daylight saving change.
+    /// round onto the other side of a daylight saving change, and Foundation moves second 60 into the next minute.
     var fixedOffsetZone: TimeZone {
         let zone = timeZone ?? .current
         var whole = self
         whole.nanosecond = nil
+        if whole.second == 60 {
+            whole.second = 59
+        }
         return Calendar.dateAnswers(in: zone).date(from: whole).flatMap { TimeZone(secondsFromGMT: zone.secondsFromGMT(for: $0)) } ?? zone
     }
 }

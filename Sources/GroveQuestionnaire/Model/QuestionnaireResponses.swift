@@ -244,8 +244,8 @@ public final class QuestionnaireResponses: Identifiable {
         // the engine derived from the answers, and one per calculated item made an answer cost as many encodings.
         // A calculated item that reads another settles in the next pass, a chain of them in as many passes as it
         // is long; what has not settled by then is a cycle and stays as it is.
-        // A pass may deselect an option that a later pass selects again, so its follow-up answers come from the answers
-        // before the recalculation.
+        // A pass may deselect an option, or empty a value, that a later pass restores, so nested answers come from the
+        // answers before the recalculation as well.
         let original = responses
         for _ in calculatedTasks.indices {
             let start = revision
@@ -264,7 +264,7 @@ public final class QuestionnaireResponses: Identifiable {
     }
 
     /// The answers with the value of every calculated task computed against the current answers, and whether one changed;
-    /// a changed choice keeps the follow-up answers of its selected options, also those `original` held.
+    /// a changed value keeps the nested answers `original` held, of a choice those of its selected options.
     private func calculatedValues(
         of calculatedTasks: some Sequence<Questionnaire.Task>,
         keeping original: Responses,
@@ -284,8 +284,8 @@ public final class QuestionnaireResponses: Identifiable {
                     // The follow-up answers of a choice option, stored under its id, stay while any token selects it; the
                     // containers of a custom kind name no option and stay, until sanitizing takes those of an empty value.
                     var kept = updated[task.id].nestedResponses
+                    kept.merge(original[task.id].nestedResponses) { current, _ in current }
                     if case .choice(let config) = task.kind.variant {
-                        kept.merge(original[task.id].nestedResponses) { current, _ in current }
                         let (tokens, selected) = ChoiceOptionTokens.selection(of: value, options: config.options)
                         kept = kept.filter { identifier, _ in
                             switch identifier {

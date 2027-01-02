@@ -599,9 +599,9 @@ struct FHIRDateExportTests {
     }
 
     /// The offset of a named zone is the one at the answer's whole second, also when its fraction ends a hair before a
-    /// daylight saving change.
-    @Test
-    func aFractionBeforeADaylightSavingChangeKeepsItsOffset() throws {
+    /// daylight saving change; a leap second keeps the offset of its minute.
+    @Test(arguments: [(59, "9999999999", "2026-03-08T01:59:59.9999999999-08:00"), (60, "", "2026-03-08T01:59:60-08:00")])
+    func aFractionBeforeADaylightSavingChangeKeepsItsOffset(second: Int, fraction: String, expected: String) throws {
         let questionnaire = try Self.questionnaire {
             GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
                 .init(id: "at", title: "At", kind: .dateTime(.init(style: .dateAndTime)))
@@ -609,8 +609,8 @@ struct FHIRDateExportTests {
         }
         let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        let answer = DateComponents(timeZone: zone, year: 2026, month: 3, day: 8, hour: 1, minute: 59, second: 59)
-        responses.responses["at"] = .init(value: .date(answer, secondFraction: "9999999999"))
+        let answer = DateComponents(timeZone: zone, year: 2026, month: 3, day: 8, hour: 1, minute: 59, second: second)
+        responses.responses["at"] = .init(value: .date(answer, secondFraction: fraction))
         let response = try ModelsR4.QuestionnaireResponse(
             responses,
             status: .inProgress,
@@ -620,7 +620,7 @@ struct FHIRDateExportTests {
         )
         let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(response)) as? JSONObject)
         let written = (Self.item("at", in: json)?["answer"] as? [JSONObject])?.first?["valueDateTime"] as? String
-        #expect(written == "2026-03-08T01:59:59.9999999999-08:00")
+        #expect(written == expected)
     }
 
     /// A native fraction that is not ASCII digits, or the fraction of a leap second, is no value: a comparison with it is

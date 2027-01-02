@@ -563,6 +563,7 @@ struct EnablementConsistencyTests {
         let responses = QuestionnaireResponses(questionnaire: validated)
         #expect(responses.shouldEnable(task: gated))
         responses.responses["day"] = .init(value: .choice(.init(selectedOptions: ["d"])))
+        #expect(!responses.shouldEnable(task: gated))
         #expect(responses.evaluateEnablement().states == [.disabled, .enabled])
         #expect(responses.firstUndecidedItem() == nil)
     }

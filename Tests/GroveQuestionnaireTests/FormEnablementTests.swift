@@ -532,6 +532,65 @@ struct FormEnablementTests {
         #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)))
     }
 
+    /// A calculated answer of a custom kind that one pass empties and the next restores keeps its containers: `copy`
+    /// follows `source` one pass late, and the answer is there while both agree. A change that ends empty removes them.
+    @Test(arguments: [(QuestionnaireResponses.Response.Value.bool(false), true), (QuestionnaireResponses.Response.Value.none, false)])
+    func aRecalculatedCustomAnswerThatReturnsKeepsItsContainers(newSource: QuestionnaireResponses.Response.Value, isKept: Bool) throws {
+        final class LateEngine: QuestionnaireExpressionEngine {
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                let source = responses.responses["source"].value
+                guard expression == "custom" else {
+                    return source
+                }
+                return source != .none && source == responses.responses["copy"].value ? .string("Present") : QuestionnaireResponses.Response.Value.none
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                nil
+            }
+        }
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "source", title: "", kind: .boolean),
+                    .init(id: "copy", title: "", kind: .boolean, calculatedExpression: "copy"),
+                    .init(
+                        id: "custom",
+                        title: "",
+                        kind: .custom(FollowUpKind.self, config: FollowUpConfig(followUpTasks: [.init(id: "played", title: "", kind: .boolean)])),
+                        calculatedExpression: "custom"
+                    )
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = LateEngine()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["source"] = .init(value: .bool(true))
+        #expect(responses.responses["custom"].value == .string("Present"))
+        let container = responses.view(appending: .init().appending(taskId: "custom").appending(choiceOption: "a"))
+        container.responses["played"] = .init(value: .bool(true))
+        responses.responses["source"] = .init(value: newSource)
+        #expect(responses.responses["custom"].value == (isKept ? .string("Present") : .none))
+        #expect(container.responses["played"].value == (isKept ? .bool(true) : .none))
+    }
+
     /// A calculated answer of a custom kind that changes, also only in its Unicode normalization, keeps the containers
     /// stored beneath it, which name no option; the removal that recalculates it keeps them too.
     @Test
