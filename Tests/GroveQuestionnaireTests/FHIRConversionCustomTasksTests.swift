@@ -244,7 +244,8 @@ struct FHIRConversionCustomTasksTests {
         switch value {
         case .quantity(let quantity):
             let unit = "\(quantity.system?.value?.url.absoluteString ?? "")|\(quantity.code?.value?.string ?? "")"
-            return "quantity \(quantity.value?.value?.decimal.description ?? "") \(unit) \(quantity.unit?.value?.string ?? "")"
+            let comparator = quantity.comparator?.value?.rawValue ?? "exactly"
+            return "quantity \(comparator) \(quantity.value?.value?.decimal.description ?? "") \(unit) \(quantity.unit?.value?.string ?? "")"
         case .date(let date):
             return "date \(date.value?.description ?? "")"
         case .string(let text):
@@ -900,7 +901,7 @@ struct FHIRConversionCustomTasksTests {
             }
         }
         let month = "day: date 2026-08"
-        let inches = "height: quantity 70 http://unitsofmeasure.org|[in_i] in"
+        let inches = "height: quantity exactly 70 http://unitsofmeasure.org|[in_i] in"
         let writtenHeights = [written: inches, unwritten: "height: "]
         #expect(try writtenAnswers(export(status: .inProgress)) == ["a", "b"].map { "urn:sizes|\($0) \(writtenHeights[$0] ?? ""); \(month)" })
         // Written with a value in both places, the response is exported with one quantity of 70 inches beneath each answer.

@@ -109,8 +109,8 @@ public struct DynamicChoiceQuestion: TypedQuestion {
     /// every choice with it is the same coding, listed again. A code of different codings, such as in two systems, or of
     /// none is kept as it is, so the form reads it as a token that names no option for certain, leaves the enablement of a
     /// condition on it unknown, and the export refuses it; if an option has it as its id, also in another Unicode
-    /// normalization, it is kept behind a NUL character, which no id or FHIR code contains, so that it selects no other
-    /// answer and names no option in other characters. The codes are indexed once.
+    /// normalization, it is kept behind as many NUL characters as it takes to be neither an option's id nor a declared code,
+    /// so that it selects no other answer and names no option in other characters. The codes are indexed once.
     func optionIds(for codes: [String]) -> [Questionnaire.Task.Kind.ChoiceConfig.Option.ID] {
         let options = options
         var positions: [ExactText: [Int]] = [:]
@@ -124,7 +124,15 @@ public struct DynamicChoiceQuestion: TypedQuestion {
                matching.allSatisfy({ options[$0].fhirCoding == options[first].fhirCoding }) {
                 return options[first].id
             }
-            return ids.contains(code) ? "\u{0}\(code)" : code
+            guard ids.contains(code) else {
+                return code
+            }
+            // Each NUL makes the token longer than the one before, so the ids and codes it could meet run out.
+            var token = "\u{0}\(code)"
+            while ids.contains(token) || positions[ExactText(token)] != nil {
+                token = "\u{0}\(token)"
+            }
+            return token
         }
     }
 

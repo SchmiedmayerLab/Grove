@@ -24,6 +24,7 @@ extension PairContext {
     ) {
         let expectedTypes = PairRules.answerTypes(of: definition)
         var selectedOptions: [FHIRJSONObject] = []
+        let inlineOptions = PairRules.InlineOptions(definition)
         for (index, answer) in answers.enumerated() {
             let answerPath = "\(path).answer[\(index)]"
             guard let answerValue = PairRules.answerValue(answer),
@@ -48,10 +49,7 @@ extension PairContext {
             if !options.isEmpty,
                ["valueCoding", "valueString", "valueInteger", "valueDate", "valueTime"]
                 .contains(answerValue.key) {
-                let selected = PairRules.selectedInlineOption(
-                    definition,
-                    value: answerValue.value
-                )
+                let selected = inlineOptions.selected(answerValue.value)
                 let isOpenText = definition["type"] as? String == "open-choice"
                     && answerValue.key == "valueString"
                 if selected == nil, !isOpenText {

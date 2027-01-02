@@ -20,6 +20,14 @@ private enum OneChangeOutcome {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireResponses {
+    /// What removing the unused containers and the answers of instructional tasks before a removal did.
+    private enum ContainerCleanup {
+        case unchanged
+        case removed
+        /// The containers came back, by a calculation, or the answers changed meanwhile.
+        case stopped
+    }
+
     /// The occurrence of a custom kind in an evaluation of the answers.
     private struct Owner {
         let enablement: FormEnablement
@@ -238,7 +246,7 @@ extension QuestionnaireResponses {
 
     /// Removes the answers of the disabled tasks one at a time, as ``purgeResponsesToDisabledTasks()`` describes for a form
     /// with an expression.
-    private func purgeOneAtATime(form: FormEnablementRules) -> Bool {
+    private func purgeOneAtATime(form: FormEnablementRules) -> Bool { // swiftlint:disable:this cyclomatic_complexity
         let root = self
         // A calculated answer can come back once it is removed; it is not removed twice.
         var removed: Set<ResponsePath> = []
@@ -255,6 +263,18 @@ extension QuestionnaireResponses {
                 return true
             }
             let revision = root.revision
+            // The unused containers and the answers of instructional tasks go before any answer is chosen: an answer of a
+            // display can be all that keeps a container, whose occurrences a condition reads.
+            if position == 0, !removesInThisVisit {
+                switch root.removeUnusedContainersFirst(at: revision, removesOnlyContainers: &removesOnlyContainers) {
+                case .unchanged:
+                    break
+                case .removed:
+                    continue
+                case .stopped:
+                    return false
+                }
+            }
             let removals = Self.disabledAnswers(in: enablement, form: form, responses: root.responses, from: position)
                 .filter { !removed.contains($0.path) }
             if removals.isEmpty, removesInThisVisit {
@@ -286,6 +306,19 @@ extension QuestionnaireResponses {
             position = continuesVisit ? removal?.occurrence ?? 0 : 0
             removesInThisVisit = continuesVisit
         }
+    }
+
+    /// Removes the unused containers and the answers of instructional tasks from the answers at `revision`. A cleanup right
+    /// after another one without a removal between them stops: a calculation made the containers again.
+    private func removeUnusedContainersFirst(at revision: Revision, removesOnlyContainers: inout Bool) -> ContainerCleanup {
+        guard let (cleaned, _) = Self.removing(nil, from: responses, of: questionnaire) else {
+            return .unchanged
+        }
+        guard !removesOnlyContainers else {
+            return .stopped
+        }
+        removesOnlyContainers = true
+        return assign(cleaned, at: revision) == .interrupted ? .stopped : .removed
     }
 
     /// Stores `updated`, made from the answers at `before`, as the answers, which recalculates the calculated answers;

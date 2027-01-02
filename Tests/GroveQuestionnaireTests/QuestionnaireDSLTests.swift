@@ -450,6 +450,33 @@ struct QuestionnaireDSLTests {
         }
     }
 
+    /// A typed answer that is no declared code but an option's id selects no option, also when the id behind a NUL is
+    /// another option's code: `%25` is the id of `%`, and `\u{0}%25` is a declared code.
+    @Test
+    func anUndeclaredCodeThatIsAnIdSelectsNoOption() throws {
+        let codes = ["%", "\u{0}%25"]
+        let single = DynamicChoiceQuestion("single", "Single", choices: codes.map { Choice($0, $0) })
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/undeclared")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Undeclared"
+        ) {
+            Section("s1") {
+                single
+                TextQuestion("on-second", "On second").enabledWhen(single.selected(codes[1])).optional()
+            }
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses[single] = "%25"
+        let stored = responses.responses["single"].value.choiceValue.selectedOptions
+        #expect(stored == ["\u{0}\u{0}%25"])
+        let onSecond = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "on-second" })
+        #expect(!responses.shouldEnable(task: onSecond))
+        // A token that names no option for certain leaves the condition on it unknown.
+        #expect(responses.firstUndecidedItem()?.id == "on-second")
+    }
+
     /// A typed code selects only a choice with that code: one of different codings, or one no choice has, selects no other
     /// answer through an id with its characters, also canonically, so a condition on it stays unknown and the export refuses
     /// it; the same coding listed again selects its first choice.

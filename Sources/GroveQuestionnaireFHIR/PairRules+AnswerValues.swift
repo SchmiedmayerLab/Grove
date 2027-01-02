@@ -92,18 +92,6 @@ extension PairRules {
         }
     }
 
-    static func selectedInlineOption(
-        _ item: FHIRJSONObject,
-        value: Any
-    ) -> FHIRJSONObject? {
-        (item["answerOption"] as? [FHIRJSONObject] ?? []).first { option in
-            guard let candidate = extensionValue(option)?.value else {
-                return false
-            }
-            return valuesEqual(value, candidate)
-        }
-    }
-
     static func valuesEqual(_ left: Any, _ right: Any) -> Bool {
         if let leftQuantity = comparableQuantity(left),
            let rightQuantity = comparableQuantity(right) {
@@ -243,5 +231,73 @@ extension PairRules {
             return nil
         }
         return QuantityIdentity(value: value, system: system, code: code)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension PairRules {
+    /// The inline options of an item, indexed once by the value each states, so that each answer finds the first option
+    /// equal to it, by ``valuesEqual(_:_:)``, without comparing it with every option.
+    struct InlineOptions {
+        /// A value as ``valuesEqual(_:_:)`` compares it, for the values it compares by one property: a coding by its system and
+        /// code, a number by its value, and text.
+        private enum Key: Hashable {
+            case coding(system: String?, code: String)
+            case number(String)
+            case text(String)
+        }
+
+        private let options: [(option: FHIRJSONObject, value: Any)]
+        /// The position of the first option with each key.
+        private let first: [Key: Int]
+        /// The positions of the options whose value has no key, which an answer is compared with one by one.
+        private let unkeyed: [Int]
+
+        init(_ item: FHIRJSONObject) {
+            let options = (item["answerOption"] as? [FHIRJSONObject] ?? []).compactMap { option in
+                extensionValue(option).map { (option: option, value: $0.value) }
+            }
+            var first: [Key: Int] = [:]
+            var unkeyed: [Int] = []
+            for (position, option) in options.enumerated() {
+                if let key = Self.key(option.value) {
+                    if first[key] == nil {
+                        first[key] = position
+                    }
+                } else {
+                    unkeyed.append(position)
+                }
+            }
+            self.options = options
+            self.first = first
+            self.unkeyed = unkeyed
+        }
+
+        /// The key of a value that ``valuesEqual(_:_:)`` compares by one property, tried in its order; a quantity has none.
+        private static func key(_ value: Any) -> Key? {
+            if comparableQuantity(value) != nil {
+                return nil
+            }
+            if let coding = codingKey(value) {
+                return .coding(system: coding.system, code: coding.code)
+            }
+            if let number = decimal(value) {
+                return .number(NSDecimalNumber(decimal: number).stringValue)
+            }
+            return (value as? String).map(Key.text)
+        }
+
+        /// The first option whose value equals `value`.
+        func selected(_ value: Any) -> FHIRJSONObject? {
+            guard let key = Self.key(value) else {
+                return options.first { valuesEqual(value, $0.value) }?.option
+            }
+            let keyed = first[key]
+            let earlier = unkeyed.first { position in
+                position < (keyed ?? options.count) && valuesEqual(value, options[position].value)
+            }
+            return (earlier ?? keyed).map { options[$0].option }
+        }
     }
 }

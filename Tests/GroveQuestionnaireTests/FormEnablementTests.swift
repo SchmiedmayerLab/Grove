@@ -435,6 +435,69 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
     }
 
+    /// On the one-at-a-time removal, which a calculation or an expression selects, the displays' answers also go before the
+    /// first disabled answer: `summary` is disabled only while the answer of `heading` keeps the container `b`, and keeps
+    /// its answer.
+    @Test(arguments: ["calculation", "expression"])
+    func aDisplaysAnswerGoesFirstInTheOneAtATimeRemoval(selectedBy trigger: String) throws {
+        final class ConstantEngine: QuestionnaireExpressionEngine {
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .true
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                .bool(true)
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                true
+            }
+        }
+        let unrelated: GroveQuestionnaire.Questionnaire.Task = trigger == "calculation"
+            ? .init(id: "total", title: "", kind: .boolean, isOptional: true, calculatedExpression: "true")
+            : .init(id: "extra", title: "", kind: .boolean, isOptional: true, enabledCondition: .expression("true"))
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "custom", title: "", kind: .custom(FollowUpKind.self, config: FollowUpConfig(followUpTasks: [
+                        .init(id: "played", title: "", kind: .boolean),
+                        .init(id: "detail", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "played")),
+                        .init(id: "heading", title: "", kind: .instructional(""))
+                    ]))),
+                    .init(id: "summary", title: "", kind: .freeText(.init()), enabledCondition: .hasResponse(taskId: "played")),
+                    unrelated
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = ConstantEngine()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["custom"] = .init(value: .string("entries"))
+        let container = { (id: String) in
+            responses.view(appending: .init().appending(taskId: "custom").appending(choiceOption: id))
+        }
+        container("a").responses["played"] = .init(value: .bool(true))
+        container("b").responses["heading"] = .init(value: .string("Old heading"))
+        responses.responses["summary"] = .init(value: .string("Summary"))
+        #expect(try !responses.shouldEnable(task: Self.task("summary", in: responses)))
+        #expect(responses.purgeResponsesToDisabledTasks())
+        #expect(responses.responses["custom"].nestedResponses.keys.map(\.self) == [.choiceOption("a")])
+        #expect(responses.responses["summary"].value == .string("Summary"))
+        #expect(try responses.shouldEnable(task: Self.task("summary", in: responses)))
+    }
+
     /// A calculated answer of a custom kind that changes, also only in its Unicode normalization, keeps the containers
     /// stored beneath it, which name no option; the removal that recalculates it keeps them too.
     @Test
