@@ -14,8 +14,8 @@ import ModelsR4
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension PairRules {
     /// The linkId of the first item whose enablement the pair rules leave undecided for the response, in the order the
-    /// rules check them, or whether evaluating the enablement takes too much work. Only a completed or amended response has
-    /// one. Every occurrence the evaluation leaves unknown counts, also one the report does not visit, such as a question
+    /// rules check them, or whether evaluating the enablement takes too much work; the completed and amended exports refuse
+    /// a response with either. Every occurrence the evaluation leaves unknown counts, also one the report does not visit, such as a question
     /// beneath an answer that does not count; the occurrences are read by position, and only the linkId returned is read.
     static func firstUndecidedItem(
         questionnaire: ModelsR4.Questionnaire,

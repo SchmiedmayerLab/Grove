@@ -422,7 +422,7 @@ struct PairContext {
                 message: "A \(itemType) item cannot carry answers."
             ))
         } else if PairRules.answerTypes[itemType] != nil {
-            validateAnswerConstraints(definition: definition, inlineOptions: inlineOptions(of: item), answers: answers, path: path)
+            validateAnswerConstraints(of: item, answers: answers, path: path)
             if completed,
                definition["required"] as? Bool == true,
                isEnabled,

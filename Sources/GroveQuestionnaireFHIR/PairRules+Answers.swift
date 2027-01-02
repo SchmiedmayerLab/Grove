@@ -28,12 +28,14 @@ extension PairContext {
     // Every family in the IG's deterministic answer checker is handled in one pass.
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     mutating func validateAnswerConstraints(
-        definition: FHIRJSONObject,
-        inlineOptions: PairRules.InlineOptions,
+        of item: Int,
         answers: [FHIRJSONObject],
         path: String
     ) {
-        let expectedTypes = PairRules.answerTypes(of: definition)
+        // The answer types and options are read once per item, also for an item repeated beneath many answers.
+        let definition = rules.items[item].definition
+        let expectedTypes = rules.items[item].answerKeys
+        let optionIndex = inlineOptions(of: item)
         var selectedOptions: [FHIRJSONObject] = []
         for (index, answer) in answers.enumerated() {
             let answerPath = "\(path).answer[\(index)]"
@@ -55,10 +57,10 @@ extension PairContext {
                 ))
                 continue
             }
-            if inlineOptions.isDeclared,
+            if optionIndex.isDeclared,
                ["valueCoding", "valueString", "valueInteger", "valueDate", "valueTime"]
                 .contains(answerValue.key) {
-                let selected = inlineOptions.selected(answerValue.value)
+                let selected = optionIndex.selected(answerValue.value)
                 let isOpenText = definition["type"] as? String == "open-choice"
                     && answerValue.key == "valueString"
                 if selected == nil, !isOpenText {

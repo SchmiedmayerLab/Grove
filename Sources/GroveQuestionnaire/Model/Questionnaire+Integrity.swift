@@ -27,6 +27,8 @@ extension Questionnaire {
         case groupedFollowUpTask(taskId: String, groupId: String)
         /// A task lies deeper than ``Questionnaire/maximumItemNesting`` levels of items.
         case taskNestedTooDeeply(taskId: String)
+        /// A task is nested beneath an instructional task; a display holds no items.
+        case taskBeneathInstructionalTask(taskId: String, parentId: String)
         /// An instructional task has a calculated expression; a display holds no answer.
         case calculatedInstructionalTask(taskId: String)
         /// A condition asks whether an instructional task has a response; a display holds no answer, and FHIR's `exists`
@@ -63,6 +65,8 @@ extension Questionnaire {
                 "Follow-up task '\(taskId)' is placed in group '\(groupId)'; the tasks of a follow-up list are not grouped"
             case .taskNestedTooDeeply(let taskId):
                 "Task '\(taskId)' lies deeper than \(Questionnaire.maximumItemNesting) levels of items"
+            case let .taskBeneathInstructionalTask(taskId, parentId):
+                "Task '\(taskId)' is nested beneath instructional task '\(parentId)', but a display holds no items"
             case .calculatedInstructionalTask(let taskId):
                 "Instructional task '\(taskId)' has a calculated expression, but a display holds no answer"
             case let .responseOfInstructionalTask(taskId, conditionOn):
@@ -103,8 +107,11 @@ extension Questionnaire {
     }
 
     /// The level of `child`, nested beneath `parent` at `parentLevel`: the form places it inside the parent's groups, so the
-    /// groups its path starts with are those, and each further group adds a level.
+    /// groups its path starts with are those, and each further group adds a level. An instructional task holds no task.
     private static func level(of child: Task, beneath parent: Task, at parentLevel: Int) throws(IntegrityError) -> Int {
+        if case .instructional = parent.kind.variant {
+            throw .taskBeneathInstructionalTask(taskId: child.id, parentId: parent.id)
+        }
         guard child.groupPath.isEmpty || child.groupPath.starts(with: parent.groupPath, by: { $0 == $1 && $0.isDeclaredAlike($1) }) else {
             throw .groupPathOutsideParent(taskId: child.id, parentId: parent.id)
         }

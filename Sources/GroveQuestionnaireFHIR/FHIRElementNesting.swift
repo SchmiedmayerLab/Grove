@@ -74,6 +74,27 @@ enum FHIRElementNesting {
         }
         return nil
     }
+
+    /// Whether `items` nest deeper than `levels` levels, the first level being 1, counting items beneath items and beneath
+    /// answers. The walk is depth first and stops at the first item beyond the limit.
+    static func nest(_ items: [QuestionnaireResponseItem], deeperThan levels: Int) -> Bool {
+        var pending = items.map { ($0, 1) }
+        while let (item, level) = pending.popLast() {
+            let answers = item.answer ?? []
+            guard level < levels else {
+                // At the deepest level, any item beneath this one is too deep.
+                if !(item.item ?? []).isEmpty || answers.contains(where: { !($0.item ?? []).isEmpty }) {
+                    return true
+                }
+                continue
+            }
+            pending += (item.item ?? []).map { ($0, level + 1) }
+            for answer in answers {
+                pending += (answer.item ?? []).map { ($0, level + 1) }
+            }
+        }
+        return false
+    }
 }
 
 

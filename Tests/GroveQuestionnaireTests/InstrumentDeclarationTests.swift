@@ -193,6 +193,24 @@ struct InstrumentDeclarationTests {
         try validate([.init(id: "a", tasks: [valid, nested])])
     }
 
+    /// A display holds no items, so a task nested beneath an instructional task is refused with both named; an instructional
+    /// task beneath a question stays valid.
+    @Test
+    func tasksBeneathAnInstructionalTaskAreRefused() throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        typealias IntegrityError = GroveQuestionnaire.Questionnaire.IntegrityError
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "displays", url: nil, title: "Displays", explainer: "")
+        func validate(_ tasks: [Task]) throws {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "a", tasks: tasks)])
+        }
+        let display = Task(id: "d", title: "Note", kind: .instructional(""))
+        #expect(throws: IntegrityError.taskBeneathInstructionalTask(taskId: "c", parentId: "d")) {
+            try validate([display, Task(id: "c", title: "Confirm", kind: .boolean, parentTaskId: "d")])
+        }
+        let question = Task(id: "q", title: "Question", kind: .boolean, isOptional: true)
+        try validate([question, Task(id: "help", title: "Help", kind: .instructional(""), parentTaskId: "q")])
+    }
+
     /// The tasks of a follow-up list are not nested beneath each other, so such a questionnaire is refused with the task
     /// named.
     @Test

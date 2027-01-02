@@ -257,20 +257,6 @@ extension ModelsR4.QuestionnaireResponse {
         self.item = items.isEmpty ? nil : items
     }
 
-    /// Whether `items` nest deeper than `levels` levels, the first level being 1, counting items beneath items and beneath
-    /// answers. The walk is depth first and stops at the first item beyond the limit.
-    private static func nest(_ items: [QuestionnaireResponseItem], deeperThan levels: Int) -> Bool {
-        var pending = items.map { ($0, 1) }
-        while let (item, level) = pending.popLast() {
-            guard level <= levels else {
-                return true
-            }
-            pending += (item.item ?? []).map { ($0, level + 1) }
-            pending += (item.answer ?? []).flatMap { $0.item ?? [] }.map { ($0, level + 1) }
-        }
-        return false
-    }
-
     /// The response items for the questionnaire's sections, in section order.
     private static func items(
         for other: GroveQuestionnaire.QuestionnaireResponses,
@@ -290,7 +276,7 @@ extension ModelsR4.QuestionnaireResponse {
             }
             // An answer writer may nest items beneath its answers; the response nests no deeper than a questionnaire.
             let groupLevels = section.fhirGroupId == nil ? 0 : 1
-            guard !Self.nest(sectionItems, deeperThan: GroveQuestionnaire.Questionnaire.maximumItemNesting - groupLevels) else {
+            guard !FHIRElementNesting.nest(sectionItems, deeperThan: GroveQuestionnaire.Questionnaire.maximumItemNesting - groupLevels) else {
                 throw FHIRResponseConversionError(
                     "The answers of section '\(section.id)' nest items deeper than "
                         + "\(GroveQuestionnaire.Questionnaire.maximumItemNesting) levels"
