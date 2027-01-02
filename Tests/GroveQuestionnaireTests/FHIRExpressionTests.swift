@@ -463,6 +463,7 @@ struct FHIRExpressionTests {
         }
         let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) { try questionnaire("2026-02-29") }
         #expect(error?.errorDescription?.hasPrefix("initialExpression on item 'day' failed") == true)
+        #expect(error?.errorDescription?.contains("Cannot express string(\"2026-02-29\") as a response for task 'day'") == true)
         let responses = QuestionnaireResponses(questionnaire: try questionnaire("2024-02-29"))
         #expect(responses.responses["day"].value == .date(DateComponents(year: 2024, month: 2, day: 29)))
     }

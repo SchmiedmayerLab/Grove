@@ -219,6 +219,7 @@ extension EnablementTemporal {
               (0..<24).contains(components.hour ?? 0),
               (0..<60).contains(components.minute ?? 0),
               (0...60).contains(components.second ?? 0),
+              (0..<1_000_000_000).contains(components.nanosecond ?? 0),
               components.admitsSecondFraction(fraction, as: kind) else {
             return nil
         }

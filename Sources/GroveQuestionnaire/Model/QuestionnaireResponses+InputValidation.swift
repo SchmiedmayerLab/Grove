@@ -97,11 +97,15 @@ extension QuestionnaireResponses {
     
     /// The order of two dates or dates and times by the components they state, as the guide compares them.
     ///
-    /// Two values with a time of day compare as instants. Otherwise they compare as far as both state year, month and
-    /// day, so a day without a time equals any time on that day, and values that agree that far at different precision,
-    /// such as 2026-08 and 2026-08-15, have no order.
-    private static func order(_ left: DateComponents, _ right: DateComponents) -> ComparisonResult? {
-        if left.hour != nil, right.hour != nil {
+    /// Two values of a date and time with a time of day compare as instants, by whole seconds and fraction digits.
+    /// Otherwise they compare as far as both state year, month and day, so a day without a time equals any time on that
+    /// day, and values that agree that far at different precision, such as 2026-08 and 2026-08-15, have no order.
+    private static func order(
+        _ left: DateComponents,
+        _ right: DateComponents,
+        style: Questionnaire.Task.Kind.DateTimeConfig.Style
+    ) -> ComparisonResult? {
+        if style == .dateAndTime, left.hour != nil, right.hour != nil {
             // By whole seconds and the digits of the fraction, as the pair rules compare them: a `Date` is too coarse.
             guard let leftValue = EnablementTemporal(left, fraction: left.fractionDigits, kind: .dateTime),
                   let rightValue = EnablementTemporal(right, fraction: right.fractionDigits, kind: .dateTime) else {
@@ -241,9 +245,16 @@ extension QuestionnaireResponses {
         case .dateTime(let config):
             // Answers and bounds are Gregorian; the device's calendar only shows them.
             let cal = Calendar.dateAnswers(in: .current)
-            guard let response = responses[task.id].value.dateValue else {
+            guard case let .date(components, secondFraction) = responses[task.id].value else {
                 return .ok
             }
+            // A value FHIR cannot write, such as a day the calendar does not have, is refused by the rule the export uses.
+            let kind = config.style.temporalKind
+            let fraction = components.fractionDigits(writtenAs: secondFraction, as: kind)
+            guard EnablementTemporal(components, fraction: fraction, kind: kind) != nil else {
+                return .invalid(message: "This isn't in the format this question expects", bundle: .module)
+            }
+            let response = components.withNanosecond(of: secondFraction)
             switch config.style {
             case .timeOnly:
                 let response = (response.hour ?? 0, response.minute ?? 0, response.second ?? 0)
@@ -262,10 +273,12 @@ extension QuestionnaireResponses {
                 return .ok
             case .dateOnly, .dateAndTime:
                 // A bound holds only when the answer provably lies within it, as in the pair rules.
-                if let minValue = config.minValue, Self.order(minValue, response).map({ $0 == .orderedDescending }) ?? true {
+                if let minValue = config.minValue,
+                   Self.order(minValue, response, style: config.style).map({ $0 == .orderedDescending }) ?? true {
                     return .invalid(message: "Must be after \(Self.formattedDate(minValue, in: cal))", bundle: .module)
                 }
-                if let maxValue = config.maxValue, Self.order(response, maxValue).map({ $0 == .orderedDescending }) ?? true {
+                if let maxValue = config.maxValue,
+                   Self.order(response, maxValue, style: config.style).map({ $0 == .orderedDescending }) ?? true {
                     return .invalid(message: "Must be before \(Self.formattedDate(maxValue, in: cal))", bundle: .module)
                 }
                 return .ok

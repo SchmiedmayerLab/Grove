@@ -332,9 +332,13 @@ extension QuestionnaireItem {
     /// The time of day a bound writes, with the nanosecond of the first nine digits of its fraction, as answers are
     /// compared with bounds. The second comes from the text: FHIRModels adds up the digits of a long fraction in 64 bits,
     /// which wraps and can change the whole second of its value.
-    private static func clock(writtenBy time: FHIRTime) -> DateComponents {
+    private static func clock(writtenBy time: FHIRTime, url: String) throws -> DateComponents {
         let fields = time.description.split(separator: ":")
         let seconds = fields.count == 3 ? fields[2].split(separator: ".", maxSplits: 1) : []
+        // The guide admits a leap second only as a whole second.
+        guard seconds.first != "60" || seconds.count == 1 else {
+            throw QuestionnaireItemBoundError.unsupportedValue(url: url)
+        }
         let digits = seconds.dropFirst().first?.prefix(9) ?? ""
         return DateComponents(
             hour: Int(time.hour),
@@ -363,14 +367,14 @@ extension QuestionnaireItem {
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            return Self.clock(writtenBy: value)
+            return try Self.clock(writtenBy: value, url: url)
         case .dateTime(let value):
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
             var components = value.dateComponents(missingDateComponentFallback: nil)
             if let time = value.time {
-                let clock = Self.clock(writtenBy: time)
+                let clock = try Self.clock(writtenBy: time, url: url)
                 (components.second, components.nanosecond) = (clock.second, clock.nanosecond)
             }
             return components

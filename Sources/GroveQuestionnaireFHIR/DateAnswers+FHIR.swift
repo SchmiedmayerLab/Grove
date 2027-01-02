@@ -101,7 +101,21 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
             // Without a zone, FHIRModels serializes a DateTime as date-only, silently dropping
             // the time of day; R4 also requires an offset whenever a time is present.
             let time = try FHIRTime(timeOf: components, secondFraction: secondFraction)
-            return .dateTime(DateTime(date: date, time: time, timezone: components.timeZone ?? .current))
+            return .dateTime(DateTime(date: date, time: time, timezone: components.fixedOffsetZone))
         }
+    }
+}
+
+
+extension DateComponents {
+    /// The time zone of these components, the current one without, as the fixed offset it has at their whole second.
+    ///
+    /// FHIRModels finds the offset of a named zone from a floating-point `Date` that includes the fraction, which can
+    /// round onto the other side of a daylight saving change.
+    var fixedOffsetZone: TimeZone {
+        let zone = timeZone ?? .current
+        var whole = self
+        whole.nanosecond = nil
+        return Calendar.dateAnswers(in: zone).date(from: whole).flatMap { TimeZone(secondsFromGMT: zone.secondsFromGMT(for: $0)) } ?? zone
     }
 }

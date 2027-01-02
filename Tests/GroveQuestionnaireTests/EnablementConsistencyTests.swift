@@ -336,12 +336,14 @@ struct EnablementConsistencyTests {
 
     /// A native value FHIR cannot write is no answer: the form compares it with nothing, and the export refuses it, by the
     /// same rule. Digits of a fraction need a time of day, which a date, a date and time without a full date, and a time
-    /// without an hour lack; a day the calendar does not have is refused as well. A nanosecond on a date is left out.
+    /// without an hour lack; a day the calendar does not have and a nanosecond beyond a second are refused as well. A
+    /// nanosecond on a date is left out.
     @Test(arguments: [
         ("date", "answerDate", "2026-12-03", DateComponents(year: 2026, month: 12, day: 3, second: 0), "5", false),
         ("dateTime", "answerDateTime", "2026-12", DateComponents(year: 2026, month: 12, second: 0), "5", false),
         ("dateTime", "answerDateTime", "2026-02", DateComponents(timeZone: .gmt, year: 2026, month: 2, day: 32, hour: 9, minute: 30, second: 0), "50", false),
         ("time", "answerTime", "00:00:00.5", DateComponents(minute: 0), "5", false),
+        ("time", "answerTime", "12:00:00.1", DateComponents(hour: 12, minute: 0, second: 0, nanosecond: 1_000_000_000), "", false),
         ("date", "answerDate", "2026-12-03", DateComponents(year: 2026, month: 12, day: 3, nanosecond: 500_000_000), "", true)
     ])
     func aValueFHIRCannotWriteIsNoAnswer( // swiftlint:disable:this function_parameter_count
@@ -370,7 +372,7 @@ struct EnablementConsistencyTests {
             #expect(written.item?.first?.answer?.first?.value == .date(FHIRPrimitive(try FHIRDate(expected))))
         } else {
             let error = #expect(throws: FHIRResponseConversionError.self) { try export() }
-            #expect(error?.errorDescription == "The date or time with the fraction '\(fraction)' is no value FHIR can write")
+            #expect(error?.errorDescription?.hasSuffix("is no value FHIR can write") == true)
         }
     }
 

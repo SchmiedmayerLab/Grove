@@ -518,6 +518,90 @@ struct FHIRDateExportTests {
         #expect(error?.errorDescription?.contains("inf of 'weight' is not a decimal FHIR can write") == true)
     }
 
+    /// A native condition on a day the calendar does not have is refused by the export, as the form compares it with
+    /// nothing; FHIRModels would write 2026-02-32 as 2026-02.
+    @Test
+    func aConditionOnADayTheCalendarLacksIsRefused() throws {
+        let questionnaire = try Self.questionnaire {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "born", title: "Born", kind: .dateTime(.init(style: .dateOnly))),
+                .init(
+                    id: "note",
+                    title: "Note",
+                    kind: .freeText(.init()),
+                    enabledCondition: .responseValueComparison(taskId: "born", operator: .equal, value: .date(DateComponents(year: 2026, month: 2, day: 32)))
+                )
+            ])
+        }
+        let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
+        #expect(error?.errorDescription?.contains("enableWhen condition is no value FHIR can write") == true)
+    }
+
+    /// The form refuses a native answer FHIR cannot write also when no condition reads it, by the rule of the export: a
+    /// fractional leap second and a day the calendar does not have. A date's bound compares dates, so a nanosecond left out
+    /// of both does not count.
+    @Test
+    func theFormRefusesADateOrTimeFHIRCannotWrite() throws {
+        let bound = DateComponents(timeZone: .gmt, year: 2026, month: 12, day: 3, hour: 9, minute: 30, second: 0, nanosecond: 250_000_000)
+        let questionnaire = try Self.questionnaire {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "at", title: "At", kind: .dateTime(.init(style: .timeOnly))),
+                .init(id: "day", title: "Day", kind: .dateTime(.init(style: .dateOnly, maxValue: bound)))
+            ])
+        }
+        let tasks = questionnaire.sections.flatMap(\.tasks)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["at"] = .init(value: .date(DateComponents(hour: 12, minute: 0, second: 60), secondFraction: "0"))
+        responses.responses["day"] = .init(value: .date(DateComponents(year: 2026, month: 2, day: 29)))
+        #expect(responses.validateResponse(for: tasks[0]).isInvalid)
+        #expect(responses.validateResponse(for: tasks[1]).isInvalid)
+        var sameDay = bound
+        sameDay.nanosecond = 250_000_001
+        responses.responses["day"] = .init(value: .date(sameDay))
+        #expect(responses.validateResponse(for: tasks[1]).isOk)
+    }
+
+    /// A date and time bound with a fractional leap second is refused at import, as the guide admits only whole ones.
+    @Test(arguments: ["2016-12-31T23:59:60.0Z", "2016-12-31T23:59:60.5Z"])
+    func aFractionalLeapSecondBoundIsRefused(bound: String) throws {
+        var at = ModelsR4.QuestionnaireItem(linkId: "at", type: FHIRPrimitive(.dateTime))
+        at.text = "At"
+        at.extension = [Extension(url: "http://hl7.org/fhir/StructureDefinition/maxValue", value: .dateTime(FHIRPrimitive(try DateTime(bound))))]
+        var fhir = ModelsR4.Questionnaire(status: FHIRPrimitive(.active))
+        fhir.url = "https://example.org/fhir/Questionnaire/leap"
+        fhir.version = "1.0.0"
+        fhir.language = "en-US"
+        fhir.item = [at]
+        #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+            try GroveQuestionnaire.Questionnaire(fhir, clock: .fixed(at: questionnaireResponseTestAuthoredAt, in: Self.berlin))
+        }
+    }
+
+    /// The offset of a named zone is the one at the answer's whole second, also when its fraction ends a hair before a
+    /// daylight saving change.
+    @Test
+    func aFractionBeforeADaylightSavingChangeKeepsItsOffset() throws {
+        let questionnaire = try Self.questionnaire {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "at", title: "At", kind: .dateTime(.init(style: .dateAndTime)))
+            ])
+        }
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let answer = DateComponents(timeZone: zone, year: 2026, month: 3, day: 8, hour: 1, minute: 59, second: 59)
+        responses.responses["at"] = .init(value: .date(answer, secondFraction: "9999999999"))
+        let response = try ModelsR4.QuestionnaireResponse(
+            responses,
+            status: .inProgress,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(response)) as? JSONObject)
+        let written = (Self.item("at", in: json)?["answer"] as? [JSONObject])?.first?["valueDateTime"] as? String
+        #expect(written == "2026-03-08T01:59:59.9999999999-08:00")
+    }
+
     /// A native fraction that is not ASCII digits, or the fraction of a leap second, is no value: a comparison with it is
     /// unknown, and the export refuses the answer.
     @Test(arguments: [(59, "x"), (60, "0")])

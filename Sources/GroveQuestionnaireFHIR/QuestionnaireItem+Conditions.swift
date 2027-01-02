@@ -93,11 +93,18 @@ extension ModelsR4.QuestionnaireItem {
         isDateTime: Bool
     ) throws -> QuestionnaireItemEnableWhen.AnswerX {
         let components = value.components
+        let isDateTime = value.type.map { $0 == .dateTime } ?? isDateTime
+        // A condition the form reads as no value, such as a day the calendar does not have, is not written.
+        let kind: EnablementTemporal.Kind = components.year == nil || value.type == .time
+            ? .time
+            : isDateTime || components.hour != nil ? .dateTime : .date
+        guard EnablementTemporal(components, fraction: value.secondFraction, kind: kind) != nil else {
+            throw ExportError("The date or time of an enableWhen condition is no value FHIR can write")
+        }
         let time = try FHIRTime(timeOf: components, secondFraction: value.secondFraction)
         guard let year = components.year, value.type != .time else {
             return .time(FHIRPrimitive(time))
         }
-        let isDateTime = value.type.map { $0 == .dateTime } ?? isDateTime
         let date = FHIRDate(
             year: year,
             month: components.month.map { UInt8(clamping: $0) },
@@ -107,10 +114,10 @@ extension ModelsR4.QuestionnaireItem {
             return isDateTime ? .dateTime(FHIRPrimitive(DateTime(date: date))) : .date(FHIRPrimitive(date))
         }
         // R4 gives a dateTime with a time an offset; without one, the instant the condition names is open.
-        guard let timeZone = components.timeZone else {
+        guard components.timeZone != nil else {
             throw ExportError("A dateTime enableWhen condition with a time of day needs a time zone")
         }
-        return .dateTime(FHIRPrimitive(DateTime(date: date, time: time, timezone: timeZone)))
+        return .dateTime(FHIRPrimitive(DateTime(date: date, time: time, timezone: components.fixedOffsetZone)))
     }
 
     /// The value of the option, as the exported response states it when the option is selected.
