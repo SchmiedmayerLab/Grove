@@ -74,6 +74,65 @@ private struct NestingValue: QuestionnaireResponses.CustomResponseValueProtocolW
     }
 }
 
+/// An extension with `levels` extensions nested in it, itself included.
+private func nestedExtension(_ levels: Int) -> Extension {
+    var innermost = Extension(url: "https://example.org/fhir/StructureDefinition/level", value: .string("innermost"))
+    for _ in 1..<max(levels, 1) {
+        innermost = Extension(extension: [innermost], url: "https://example.org/fhir/StructureDefinition/level")
+    }
+    return innermost
+}
+
+/// A kind whose questionnaire item carries an extension nested `DeepExtensionKind.levels` elements deep.
+private struct DeepExtensionKind: QuestionKindDefinitionWithFHIREncodingSupport {
+    nonisolated(unsafe) static var levels = 1
+
+    static func validate(
+        response: QuestionnaireResponses.Response,
+        for config: EmptyQuestionKindConfig
+    ) -> QuestionnaireResponses.ResponseValidationResult {
+        .ok
+    }
+
+    static func fhirItemType(for task: GroveQuestionnaire.Questionnaire.Task) throws -> QuestionnaireItemType {
+        .string
+    }
+
+    static func fhirItemExtensions(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [Extension] {
+        [nestedExtension(levels)]
+    }
+
+    static func toFHIR(
+        _ response: QuestionnaireResponses.Response,
+        for task: GroveQuestionnaire.Questionnaire.Task
+    ) throws -> [QuestionnaireResponseItemAnswer] {
+        [.init(value: .string("entry"))]
+    }
+}
+
+/// A custom value that writes a coding whose elements nest `levels` deep, the coding included.
+private struct DeepCoding: QuestionnaireResponses.CustomResponseValueProtocolWithFHIRSupport {
+    var levels = 0
+
+    var isEmpty: Bool {
+        levels == 0
+    }
+
+    init() {}
+
+    init(levels: Int) {
+        self.levels = levels
+    }
+
+    func toFHIR(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [QuestionnaireResponseItemAnswer] {
+        let coding = Coding(code: "deep".asFHIRStringPrimitive(), system: "urn:deep".asFHIRURIPrimitive())
+        if levels > 1 {
+            coding.extension = [nestedExtension(levels - 1)]
+        }
+        return [.init(value: .coding(coding))]
+    }
+}
+
 /// A kind that says nothing about FHIR; its answers are custom values that write themselves.
 private struct PlainKind: QuestionKindDefinition {
     static func validate(
@@ -168,7 +227,7 @@ struct QuestionnaireWritingRefusalTests {
 
     /// An answer writer, of a kind or of a custom value, may nest items beneath its answer; a response nesting items
     /// deeper than a questionnaire may is refused, in progress too, and one exactly as deep is written.
-    @Test(arguments: [false, true])
+    @Test(.serialized, arguments: [false, true])
     func answersNestedDeeperThanAQuestionnaireAreRefused(isCustomValue: Bool) throws {
         let kind: GroveQuestionnaire.Questionnaire.Task.Kind = isCustomValue
             ? .custom(PlainKind.self, config: .init())
@@ -195,6 +254,34 @@ struct QuestionnaireWritingRefusalTests {
             _ = try write(levels: maximum + 1)
         }
         #expect(error?.errorDescription == "The answers of section 'entry' nest items deeper than \(maximum) levels")
+    }
+
+    /// Elements that custom code writes, an item's extensions or an answer, may nest at most eight deep: one nested
+    /// deeper is refused before anything encodes it, and one exactly as deep is written.
+    @Test(.serialized)
+    func elementsCustomCodeNestsTooDeeplyAreRefused() throws {
+        defer {
+            DeepExtensionKind.levels = 1
+        }
+        let maximum = FHIRElementNesting.maximumDepth
+        let extended = Self.questionnaire([.init(id: "deep", title: "Deep", kind: .custom(DeepExtensionKind.self, config: .init()))])
+        DeepExtensionKind.levels = maximum
+        _ = try ModelsR4.Questionnaire(extended)
+        DeepExtensionKind.levels = maximum + 1
+        let error = #expect(throws: ExportError.self) {
+            try ModelsR4.Questionnaire(extended)
+        }
+        #expect(error?.errorDescription == "The extensions of 'deep' nest elements deeper than \(maximum) levels")
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            .init(id: "coded", title: "Coded", kind: .custom(PlainKind.self, config: .init()))
+        ]))
+        responses.responses["coded"] = .init(value: .custom(DeepCoding(levels: maximum)))
+        #expect(try Self.export(responses, status: .inProgress).item?.first?.answer?.count == 1)
+        responses.responses["coded"] = .init(value: .custom(DeepCoding(levels: maximum + 1)))
+        let refusal = #expect(throws: FHIRResponseConversionError.self) {
+            _ = try Self.export(responses, status: .inProgress)
+        }
+        #expect(refusal?.errorDescription == "The answers written for 'coded' nest elements deeper than \(maximum) levels")
     }
 
     /// A condition the export cannot write is refused with the item whose condition it is, and so is an item type a kind

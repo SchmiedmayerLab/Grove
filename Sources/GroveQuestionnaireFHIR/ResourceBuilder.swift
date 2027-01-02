@@ -108,18 +108,20 @@ public struct ResourceBuilder: Sendable {
             from: source.questionnaire,
             repositoryID: questionnaireRepositoryID
         )
-        let response = try response(
-            from: source,
+        // The response's completion check evaluates this questionnaire, the one the pair holds.
+        let response = try ModelsR4.QuestionnaireResponse(
+            source,
             subject: subject,
             author: author,
             source: responseSource,
-            writerContext: writerContext,
             status: status,
             identifier: identifier,
             repositoryID: responseRepositoryID,
             renderedIn: locale,
             authored: authored,
-            authoredTimeZone: authoredTimeZone
+            authoredTimeZone: authoredTimeZone,
+            writerContext: writerContext,
+            exportedQuestionnaire: questionnaire
         )
         let evaluator = try PairExpressionEvaluator.fhirPath(questionnaire: questionnaire, response: response)
         return try ResourcePair(

@@ -1249,6 +1249,36 @@ struct FormEnablementTests {
         #expect(Self.isUndecided("target", Self.refusal { try Self.export(responses, status: .amended) }))
     }
 
+    /// A pair is checked against the questionnaire it holds: with the repository id `source`, `%questionnaire.id.empty()`
+    /// disables the group, so the completed and amended pair is built, which the response alone, written beside a
+    /// questionnaire without an id, is not.
+    @Test
+    func thePairIsCheckedAgainstTheQuestionnaireItHolds() throws {
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("day", "date", adding: ["initial": [["valueDate": "2026-08"]]]),
+            Self.item("group", "group", adding: Self.expression("%questionnaire.id.empty()").merging([
+                "item": [Self.item("target", "string", adding: Self.when("day", "<", "answerDate", "2026-08-15"))]
+            ]) { $1 })
+        ]))
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            #expect(Self.isUndecided("target", Self.refusal { try Self.export(responses, status: status) }))
+            func pair(repositoryID: RepositoryID?) throws -> ResourcePair {
+                try ResourceBuilder().pair(
+                    from: responses,
+                    status: status,
+                    questionnaireRepositoryID: repositoryID,
+                    renderedIn: questionnaireResponseTestLocale,
+                    authored: questionnaireResponseTestAuthoredAt,
+                    authoredTimeZone: questionnaireResponseTestTimeZone
+                )
+            }
+            let built = try pair(repositoryID: RepositoryID("source"))
+            #expect(built.questionnaire.id?.value?.string == "source")
+            #expect(built.response.status.value == status)
+            #expect(Self.isUndecided("target", Self.refusal { try pair(repositoryID: nil) }))
+        }
+    }
+
     /// Only the FHIRPath engine reads the exported response, so the completed export counts an expression evaluated by
     /// another engine as unknown, also one that passes every call on to the FHIRPath engine.
     @Test

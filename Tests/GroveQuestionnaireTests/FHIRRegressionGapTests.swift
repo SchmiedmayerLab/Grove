@@ -285,27 +285,27 @@ struct FHIRRegressionGapTests {
             }
             #expect(error?.errorDescription == "Whether item 'note' is enabled cannot be decided, so the response cannot be \(status.rawValue).")
         }
-        /// Each written answer of `color`: its text, or the system and code of its coding.
-        func writtenAnswers(_ response: ModelsR4.QuestionnaireResponse) -> [String?] {
+        /// Each written answer of `color`, with its type: its text, or the system and code of its coding.
+        func writtenAnswers(_ response: ModelsR4.QuestionnaireResponse) -> [String] {
             (response.item?.first?.answer ?? []).map { answer in
                 switch answer.value {
                 case .string(let text):
-                    text.value?.string
+                    "string \(text.value?.string ?? "")"
                 case .coding(let coding):
-                    "\(coding.system?.value?.url.absoluteString ?? "")|\(coding.code?.value?.string ?? "")"
+                    "coding \(coding.system?.value?.url.absoluteString ?? "")|\(coding.code?.value?.string ?? "")"
                 default:
-                    nil
+                    "other \(String(describing: answer.value))"
                 }
             }
         }
         let inProgress = try export(status: .inProgress)
         #expect(inProgress.item?.map(\.linkId.value?.string) == ["color"])
-        #expect(writtenAnswers(inProgress) == (answer == "other" ? ["blue"] : ["urn:colors|a", "urn:colors|b"]))
+        #expect(writtenAnswers(inProgress) == (answer == "other" ? ["string blue"] : ["coding urn:colors|a", "coding urn:colors|b"]))
         // With one selection, which the written item counts, the section is disabled in the written response as well.
         responses.responses["color"] = .init(value: .choice(.init(selectedOptions: ["urn:colors|b"])))
         let completed = try export(status: .completed)
         #expect(completed.item?.map(\.linkId.value?.string) == ["color"])
-        #expect(writtenAnswers(completed) == ["urn:colors|b"])
+        #expect(writtenAnswers(completed) == ["coding urn:colors|b"])
     }
 
     @Test

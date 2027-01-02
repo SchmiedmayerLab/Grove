@@ -455,10 +455,10 @@ struct EnablementConsistencyTests {
             // Without an answer, the answer is not the option.
             #expect(responses.shouldEnable(task: gated))
         } else {
-            let error = #expect(throws: FHIRResponseConversionError.self) {
+            let error = #expect(throws: ExportError.self) {
                 try ModelsR4.Questionnaire(questionnaire)
             }
-            #expect(error?.errorDescription == "Date answer option is missing a year or is not a date of the calendar")
+            #expect(error?.errorDescription == "The condition of 'gated' cannot be written: Date answer option is missing a year or is not a date of the calendar")
             #expect(responses.firstUndecidedItem()?.id == "gated")
         }
     }

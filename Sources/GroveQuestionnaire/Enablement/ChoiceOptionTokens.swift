@@ -27,7 +27,8 @@ package struct ChoiceOptionTokens: Sendable {
 
     /// The position of the first option with each id.
     private let ids: [ExactText: Int]
-    /// The positions of the options with each code, or with it as their id.
+    /// The positions of the options with each code, or with it as their id. An option whose id an earlier option has is
+    /// left out: validation accepts such an option only as the same answer listed again, which the first one stands for.
     private let codes: [ExactText: [Int]]
 
     package init(_ options: [Questionnaire.Task.Kind.ChoiceConfig.Option]) {
@@ -35,9 +36,10 @@ package struct ChoiceOptionTokens: Sendable {
         var codes: [ExactText: [Int]] = [:]
         for (position, option) in options.enumerated() {
             let id = ExactText(option.id)
-            if ids[id] == nil {
-                ids[id] = position
+            guard ids[id] == nil else {
+                continue
             }
+            ids[id] = position
             codes[id, default: []].append(position)
             if let code = option.fhirCoding.map({ ExactText($0.code) }), code != id {
                 codes[code, default: []].append(position)

@@ -621,7 +621,8 @@ struct EnableWhenTests {
 
     /// Known limit: an empty container of a custom kind inside another one is not evaluated as a scope of its own. Beneath
     /// the enabled, unanswered custom follow-up `inner` in the empty container of `outer`, the display `help` holds no
-    /// occurrence and is not enabled, which the guide allows for a display beneath an unanswered question.
+    /// occurrence and is not enabled. An empty container has no FHIR response item, so the guide does not cover it; for a
+    /// display beneath an enabled question it says the display is enabled.
     @Test
     func knownLimitADisplayInANestedEmptyCustomContainerIsNotEnabled() throws {
         struct Config: QuestionKindConfig {

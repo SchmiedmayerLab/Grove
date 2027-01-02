@@ -78,14 +78,18 @@ extension ModelsR4.QuestionnaireResponse {
     /// `authored` and everything else it states. Only the FHIRPath engine can read expressions, so with another engine, or
     /// none, every expression is unknown. A questionnaire that cannot be exported leaves the enablement unknown. An answer
     /// with its own FHIR encoding that the form reads otherwise is refused first.
+    ///
+    /// - parameter exported: The questionnaire written beside the response; without one, the questionnaire is written
+    ///   without a repository id.
     func refuseUndecidedEnablement(
         of responses: GroveQuestionnaire.QuestionnaireResponses,
+        in exported: ModelsR4.Questionnaire?,
         status: QuestionnaireResponseStatus
     ) throws {
         try refuseEncodedAnswersTheFormDoesNotRead(in: responses, status: status)
         let questionnaire: ModelsR4.Questionnaire
         do {
-            questionnaire = try ModelsR4.Questionnaire(responses.questionnaire)
+            questionnaire = try exported ?? ModelsR4.Questionnaire(responses.questionnaire)
         } catch {
             let reason = (error as? any LocalizedError)?.errorDescription ?? String(describing: error)
             throw FHIRResponseConversionError(

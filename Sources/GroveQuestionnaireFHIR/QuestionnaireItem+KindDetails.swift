@@ -42,7 +42,7 @@ extension ModelsR4.QuestionnaireItem {
         case .custom(let questionKind, config: _):
             // `itemType(for:)` already refused a kind without FHIR encoding support.
             if let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type {
-                extensions += try ExportError.naming(task.id) { try questionKind.fhirItemExtensions(for: task) }
+                extensions += try Self.itemExtensions(of: questionKind, for: task)
             }
         case .instructional, .boolean:
             break
@@ -422,5 +422,22 @@ extension Int32 {
             throw ExportError("The \(name) \(value) of '\(taskId)' is not an integer FHIR can write")
         }
         self = integer
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension ModelsR4.QuestionnaireItem {
+    /// The extensions a custom kind writes on its question, refused when their elements nest deeper than
+    /// ``FHIRElementNesting/maximumDepth``.
+    fileprivate static func itemExtensions(
+        of questionKind: any QuestionKindDefinitionWithFHIREncodingSupport.Type,
+        for task: GroveQuestionnaire.Questionnaire.Task
+    ) throws -> [Extension] {
+        let written = try ExportError.naming(task.id) { try questionKind.fhirItemExtensions(for: task) }
+        guard !FHIRElementNesting.isTooDeep(written) else {
+            throw ExportError("The extensions of '\(task.id)' nest elements deeper than \(FHIRElementNesting.maximumDepth) levels")
+        }
+        return written
     }
 }

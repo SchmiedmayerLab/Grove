@@ -239,6 +239,25 @@ struct FHIRConversionCustomTasksTests {
         )
     }
 
+    /// An answer value as the tests compare it: its type and what it states.
+    private static func described(_ value: QuestionnaireResponseItemAnswer.ValueX?) -> String {
+        switch value {
+        case .quantity(let quantity):
+            let unit = "\(quantity.system?.value?.url.absoluteString ?? "")|\(quantity.code?.value?.string ?? "")"
+            return "quantity \(quantity.value?.value?.decimal.description ?? "") \(unit) \(quantity.unit?.value?.string ?? "")"
+        case .date(let date):
+            return "date \(date.value?.description ?? "")"
+        case .string(let text):
+            return "string \(text.value?.string ?? "")"
+        case .coding(let coding):
+            return "coding \(coding.system?.value?.url.absoluteString ?? "")|\(coding.code?.value?.string ?? "")"
+        case .boolean(let flag):
+            return "boolean \(flag.value?.bool.description ?? "")"
+        default:
+            return "other \(String(describing: value))"
+        }
+    }
+
     @Test
     func simpleCustomTask() throws {
         struct Config: QuestionKindConfig {
@@ -602,7 +621,7 @@ struct FHIRConversionCustomTasksTests {
     /// Answers that an answer writer, or the writing of a question's item, changes while the response is built are not the
     /// answers the completed check reads, so a completed or amended response is refused, also when the FHIRPath engine
     /// settles the answers in a copy; one in progress is exported, and so is one whose answers stay as they are.
-    @Test(arguments: [("answer", false), ("answer", true), ("item", false), ("item", true)])
+    @Test(.serialized, arguments: [("answer", false), ("answer", true), ("item", false), ("item", true)])
     func answersChangedWhileTheResponseIsBuiltRefuseTheCompletedResponse(place: String, hasEngine: Bool) throws {
         var questionnaire = GroveQuestionnaire.Questionnaire(
             url: URL(string: "https://example.org/fhir/Questionnaire/editing")!,
@@ -774,11 +793,13 @@ struct FHIRConversionCustomTasksTests {
             }
             #expect(error?.errorDescription == "Whether item 'note' is enabled cannot be decided, so the response cannot be \(status.rawValue).")
         }
-        let written = try export(status: .inProgress).item?.first { $0.linkId.value?.string == "height" }
+        let inProgress = try export(status: .inProgress)
+        #expect(inProgress.item?.map(\.linkId.value?.string) == ["height"])
+        let written = try #require(inProgress.item?.first)
         if writesText {
-            #expect(written?.answer?.map(\.value) == [.string("70")])
+            #expect(written.answer?.map(\.value) == [.string("70")])
         } else {
-            #expect(written?.answer?.isEmpty != false)
+            #expect(written.answer?.isEmpty != false)
         }
         // Written with a value the item accepts, the section is disabled in the written response as well.
         responses.responses["height"] = .init(value: .number(70))
@@ -861,24 +882,30 @@ struct FHIRConversionCustomTasksTests {
             }
             #expect(error?.errorDescription == "Whether item 'note' is enabled cannot be decided, so the response cannot be \(status.rawValue).")
         }
-        /// The code of each written answer, in order, with the answers of the height beneath it.
-        func writtenHeights(_ response: ModelsR4.QuestionnaireResponse) -> [(code: String?, heights: [[QuestionnaireResponseItemAnswer.ValueX?]])] {
-            (response.item?.first?.answer ?? []).map { answer in
-                let code = if case .coding(let coding)? = answer.value { coding.code?.value?.string } else { String?.none }
-                let heights = (answer.item ?? []).filter { $0.linkId.value?.string == "height" }.map { ($0.answer ?? []).map(\.value) }
-                return (code, heights)
+        /// Each written answer of `sizes`, in order, as its coding's system and code, with each item beneath it and the
+        /// values of that item's answers.
+        func writtenAnswers(_ response: ModelsR4.QuestionnaireResponse) throws -> [String] {
+            #expect(response.item?.map(\.linkId.value?.string) == ["sizes"])
+            let sizes = try #require(response.item?.first)
+            return (sizes.answer ?? []).map { answer in
+                let coding = if case .coding(let coding)? = answer.value {
+                    "\(coding.system?.value?.url.absoluteString ?? "none")|\(coding.code?.value?.string ?? "none")"
+                } else {
+                    "not a coding"
+                }
+                let items = (answer.item ?? []).map { item in
+                    "\(item.linkId.value?.string ?? "none"): \((item.answer ?? []).map { Self.described($0.value) }.joined(separator: ", "))"
+                }
+                return "\(coding) \(items.joined(separator: "; "))"
             }
         }
-        let inProgress = writtenHeights(try export(status: .inProgress))
-        #expect(inProgress.map(\.code) == ["a", "b"])
-        for (code, heights) in inProgress {
-            #expect(heights == (code == written ? [[.quantity(Self.inches(70))]] : [[]]), "\(code ?? "none")")
-        }
+        let month = "day: date 2026-08"
+        let inches = "height: quantity 70 http://unitsofmeasure.org|[in_i] in"
+        let heights = [written: inches, unwritten: "height: "]
+        #expect(try writtenAnswers(export(status: .inProgress)) == ["a", "b"].map { "urn:sizes|\($0) \(heights[$0] ?? ""); \(month)" })
         // Written with a value in both places, the response is exported with one quantity of 70 inches beneath each answer.
         view(unwritten).responses["height"] = .init(value: .number(70))
-        let completed = writtenHeights(try export(status: .completed))
-        #expect(completed.map(\.code) == ["a", "b"])
-        #expect(completed.allSatisfy { $0.heights == [[.quantity(Self.inches(70))]] })
+        #expect(try writtenAnswers(export(status: .completed)) == ["a", "b"].map { "urn:sizes|\($0) \(inches); \(month)" })
     }
 
     /// A questionnaire with a custom kind that states no FHIR item type cannot be written as FHIR, so whether its items are
@@ -912,8 +939,9 @@ struct FHIRConversionCustomTasksTests {
             let error = #expect(throws: FHIRResponseConversionError.self) {
                 _ = try export(status: status)
             }
-            #expect(error?.errorDescription == "The questionnaire cannot be written as FHIR (Custom question kind on 'answer-only' has no "
-                + "FHIR item type), so whether its items are enabled cannot be decided and the response cannot be \(status.rawValue).")
+            #expect(error?.errorDescription == "The questionnaire cannot be written as FHIR (Item 'answer-only' cannot be written: The custom "
+                + "question kind states no FHIR item type), so whether its items are enabled cannot be decided and the response cannot be "
+                + "\(status.rawValue).")
         }
         #expect(try export(status: .inProgress).item?.map(\.linkId.value?.string) == ["seen"])
     }

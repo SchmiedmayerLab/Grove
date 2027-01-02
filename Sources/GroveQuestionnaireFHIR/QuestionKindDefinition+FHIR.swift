@@ -62,7 +62,7 @@ public protocol QuestionKindDefinitionWithFHIREncodingSupport: QuestionKindDefin
 extension QuestionKindDefinitionWithFHIREncodingSupport {
     /// Throws: the kind writes its responses, but not its questions.
     public static func fhirItemType(for task: GroveQuestionnaire.Questionnaire.Task) throws -> ModelsR4.QuestionnaireItemType {
-        throw ExportError("Custom question kind on '\(task.id)' has no FHIR item type")
+        throw ExportError("The custom question kind states no FHIR item type")
     }
 
     /// No extensions beyond those every question carries.

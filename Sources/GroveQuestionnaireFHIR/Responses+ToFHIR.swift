@@ -104,7 +104,8 @@ extension ModelsR4.QuestionnaireResponse {
     }
 
     /// The response with `writerContext` applied, as ``ResourceBuilder`` exports it. A completed or amended response is checked
-    /// once it is complete, so that its expressions read every element it states.
+    /// once it is complete, so that its expressions read every element it states, against `exportedQuestionnaire`, the
+    /// questionnaire written beside it, or else the questionnaire written without a repository id.
     init( // swiftlint:disable:this function_default_parameter_at_end
         _ other: GroveQuestionnaire.QuestionnaireResponses,
         subject: Reference? = nil,
@@ -116,7 +117,8 @@ extension ModelsR4.QuestionnaireResponse {
         renderedIn locale: Locale,
         authored: Date,
         authoredTimeZone: TimeZone,
-        writerContext: QuestionnaireWriterContext?
+        writerContext: QuestionnaireWriterContext?,
+        exportedQuestionnaire: ModelsR4.Questionnaire? = nil
     ) throws {
         guard let baseLanguage = other.questionnaire.metadata.language,
               let language = other.questionnaire.renderingLanguage(for: locale) else {
@@ -156,7 +158,7 @@ extension ModelsR4.QuestionnaireResponse {
                 }
             }
             try refuseChangedAnswers()
-            try refuseUndecidedEnablement(of: settled, status: status)
+            try refuseUndecidedEnablement(of: settled, in: exportedQuestionnaire, status: status)
             try refuseChangedAnswers()
         }
     }

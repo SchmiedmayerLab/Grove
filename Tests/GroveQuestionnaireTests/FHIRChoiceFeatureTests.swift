@@ -323,6 +323,74 @@ struct FHIRChoiceFeatureTests {
         #expect(try choiceConfig(of: reimported).options == options)
     }
 
+    /// One answer listed twice is one option also for a selection by its code: the form enables the follow-up beneath it and
+    /// keeps its answer, and the export writes the coding once with the follow-up answer. A code of two different options
+    /// stays ambiguous.
+    @Test
+    func aCodeOfOneAnswerListedTwiceSelectsItsFirstOption() throws {
+        typealias Option = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option
+        func responses(_ systems: [String]) throws -> QuestionnaireResponses {
+            let options = try systems.map { system in
+                Option(id: "\(system)|red", title: "Red", fhirCoding: .init(system: try #require(URL(string: system)), code: "red"))
+            }
+            let questionnaire = GroveQuestionnaire.Questionnaire(
+                metadata: .init(
+                    id: "https://example.org/fhir/Questionnaire/twice",
+                    url: URL(string: "https://example.org/fhir/Questionnaire/twice"),
+                    version: "1.0.0",
+                    language: "en-US",
+                    title: "Twice",
+                    explainer: ""
+                ),
+                sections: [
+                    .init(id: "section", tasks: [
+                        .init(id: "pick", title: "Pick", kind: .choice(.init(
+                            options: options,
+                            allowsMultipleSelection: false,
+                            followUpTasks: [.init(id: "detail", title: "Detail", kind: .freeText(.init()), isOptional: true)]
+                        )))
+                    ])
+                ]
+            )
+            let responses = QuestionnaireResponses(questionnaire: questionnaire)
+            responses.responses["pick"] = .init(value: .choice(.init(selectedOptions: ["red"])))
+            responses.view(appending: .init().appending(taskId: "pick").appending(choiceOption: "\(systems[0])|red"))
+                .responses["detail"] = .init(value: .string("Keep"))
+            return responses
+        }
+        func export(_ responses: QuestionnaireResponses) throws -> ModelsR4.QuestionnaireResponse {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: .completed,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        let twice = try responses(["urn:s", "urn:s"])
+        let container = twice.view(appending: .init().appending(taskId: "pick").appending(choiceOption: "urn:s|red"))
+        let pick = try #require(twice.questionnaire.sections.first?.tasks.first)
+        let detail = try #require(twice.questionnaire.followUpTasks(of: pick).first)
+        #expect(container.shouldEnable(task: detail))
+        _ = twice.purgeResponsesToDisabledTasks()
+        #expect(container.responses["detail"].value == .string("Keep"))
+        let answers = try export(twice).item?.first?.answer ?? []
+        #expect(answers.count == 1)
+        guard case .coding(let coding)? = answers.first?.value else {
+            Issue.record("The selection is written as a coding")
+            return
+        }
+        #expect(coding.system?.value?.url.absoluteString == "urn:s")
+        #expect(coding.code?.value?.string == "red")
+        #expect(answers.first?.item?.map(\.linkId.value?.string) == ["detail"])
+        #expect(answers.first?.item?.first?.answer?.map(\.value) == [.string("Keep")])
+        // Two options of different systems share the code, which selects neither.
+        let shared = try responses(["urn:a", "urn:b"])
+        #expect(throws: (any Error).self) { try export(shared) }
+        let sharedContainer = shared.view(appending: .init().appending(taskId: "pick").appending(choiceOption: "urn:a|red"))
+        #expect(!sharedContainer.shouldEnable(task: detail))
+    }
+
     /// Native options whose codings an import would give one id, such as a code with a system and its `system|code` token
     /// as a code without one, are refused by the export; one answer listed twice is written twice.
     @Test
