@@ -137,6 +137,11 @@ struct ExchangeInstantTests {
             == "2026-08-28T08:32:05-07:00")
         #expect(try ExchangeInstant.fhirDateTime(Date(timeIntervalSince1970: 1_767_225_600), offsetIn: losAngeles).description
             == "2025-12-31T16:00:00-08:00")
+        // 0.25 ms before the clocks go back, which rounds to the change itself.
+        #expect(try ExchangeInstant.fhirDateTime(Date(timeIntervalSince1970: 1_793_523_599.999_75), offsetIn: losAngeles).description
+            == "2026-11-01T01:00:00-08:00")
+        #expect(try ExchangeInstant.fhirDateTime(Date(timeIntervalSince1970: 1_793_523_599.999), offsetIn: losAngeles).description
+            == "2026-11-01T01:59:59.999-07:00")
         let subMinute = try #require(TimeZone(secondsFromGMT: 3_630))
         let dateTime = try ExchangeInstant.fhirDateTime(Date(timeIntervalSince1970: 1_787_931_125), offsetIn: subMinute)
         #expect(dateTime.description == "2026-08-28T16:32:05+01:00")

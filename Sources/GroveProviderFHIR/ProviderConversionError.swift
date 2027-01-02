@@ -12,6 +12,8 @@ public enum ProviderConversionError: Error, Equatable, Sendable {
     case invalidSourceType
     /// The scope is not the provider's: an account for Withings and Google Health, the global one for Oura.
     case invalidScope
+    /// The source time zone name is not in the IANA database.
+    case invalidTimeZone(String)
     /// The native identifier is empty.
     case invalidNativeIdentifier
     /// An interval's end is not after its start.

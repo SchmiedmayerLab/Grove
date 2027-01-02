@@ -21,16 +21,15 @@ enum ProviderObservation {
         case timestamp(ProviderTimestamp)
         case providerInterval(ProviderInterval)
 
-        /// - parameter statesZoneName: Whether the source states `timeZone` by its IANA name, which then travels as the
-        ///     `timezone` extension of each endpoint. A fixed offset has no such name.
-        func value(timeZone: TimeZone, statesZoneName: Bool) throws -> Observation.EffectiveX {
+        /// - parameter zoneName: The IANA name by which the source states `timeZone`, if any, which then travels as the
+        ///     `timezone` extension of each endpoint.
+        func value(timeZone: TimeZone, zoneName: String?) throws -> Observation.EffectiveX {
             func dateTime(_ date: Date) throws -> FHIRPrimitive<DateTime> {
                 let value = try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)
-                let identifier = timeZone.identifier
-                guard statesZoneName, identifier != "GMT", TimeZone.knownTimeZoneIdentifiers.contains(identifier) else {
+                guard let zoneName else {
                     return FHIRPrimitive(value)
                 }
-                return FHIRPrimitive(value, extension: [Extension(url: Canonicals.timezone, value: .code(identifier.asFHIRStringPrimitive()))])
+                return FHIRPrimitive(value, extension: [Extension(url: Canonicals.timezone, value: .code(zoneName.asFHIRStringPrimitive()))])
             }
             switch self {
             case .timestamp(let timestamp):
@@ -112,7 +111,7 @@ enum ProviderObservation {
         // Withings states an IANA zone with its records. Oura states only offsets, which name no zone.
         observation.effective = try effective.value(
             timeZone: context.sourceTimeZone,
-            statesZoneName: adapter == Profile.withingsObservation
+            zoneName: adapter == Profile.withingsObservation ? context.sourceTimeZoneName : nil
         )
         observation.category = contract.category.map { [CodeableConcept(coding: [coding($0)])] }
         if let fixed = contract.method {
