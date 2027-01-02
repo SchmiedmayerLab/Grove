@@ -105,7 +105,7 @@ extension Questionnaire {
     /// The level of `child`, nested beneath `parent` at `parentLevel`: the form places it inside the parent's groups, so the
     /// groups its path starts with are those, and each further group adds a level.
     private static func level(of child: Task, beneath parent: Task, at parentLevel: Int) throws(IntegrityError) -> Int {
-        guard child.groupPath.isEmpty || child.groupPath.starts(with: parent.groupPath) else {
+        guard child.groupPath.isEmpty || child.groupPath.starts(with: parent.groupPath, by: { $0 == $1 && $0.isDeclaredAlike($1) }) else {
             throw .groupPathOutsideParent(taskId: child.id, parentId: parent.id)
         }
         return parentLevel + max(0, child.groupPath.count - parent.groupPath.count) + 1
@@ -238,7 +238,7 @@ extension Questionnaire {
     private func validateGroups(in tasks: [Task]) throws(IntegrityError) {
         var definitions: [String: Task.Group] = [:]
         for group in tasks.lazy.flatMap(\.groupPath) {
-            if let definition = definitions[group.id], definition != group || !definition.id.utf8.elementsEqual(group.id.utf8) {
+            if let definition = definitions[group.id], definition != group || !definition.isDeclaredAlike(group) {
                 throw .duplicateGroup(id: group.id)
             }
             definitions[group.id] = group
@@ -396,5 +396,44 @@ extension Questionnaire.Task.Kind.ChoiceConfig.Option {
         case let (.string(lhs)?, .string(rhs)?): lhs.utf8.elementsEqual(rhs.utf8)
         default: answerValue == other.answerValue
         }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension Questionnaire.Task.Group {
+    /// Whether `other` declares the group with the same characters as this declaration wherever the export writes them: its
+    /// id, titles and codes. Its condition is stored by canonical equivalence, and the form and the export both read the
+    /// first declaration's.
+    fileprivate func isDeclaredAlike(_ other: Self) -> Bool {
+        id.utf8.elementsEqual(other.id.utf8)
+            && title.isWrittenAlike(other.title)
+            && Questionnaire.LocalizedText.isWrittenAlike(shortTitle, other.shortTitle)
+            && codes.count == other.codes.count
+            && zip(codes, other.codes).allSatisfy { lhs, rhs in
+                FHIRComparison.isSameText(lhs.system?.absoluteString, rhs.system?.absoluteString)
+                    && lhs.code.utf8.elementsEqual(rhs.code.utf8)
+                    && Questionnaire.LocalizedText.isWrittenAlike(lhs.display, rhs.display)
+            }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension Questionnaire.LocalizedText {
+    /// Whether both texts are absent, or both have the same base text and translations, each with the same characters.
+    fileprivate static func isWrittenAlike(_ lhs: Self?, _ rhs: Self?) -> Bool {
+        switch (lhs, rhs) {
+        case (nil, nil): true
+        case let (lhs?, rhs?): lhs.isWrittenAlike(rhs)
+        default: false
+        }
+    }
+
+    /// Whether `other` has the same base text and translations, each with the same characters.
+    fileprivate func isWrittenAlike(_ other: Self) -> Bool {
+        base.utf8.elementsEqual(other.base.utf8)
+            && Set(translations.map { [ExactText($0.key), ExactText($0.value)] })
+                == Set(other.translations.map { [ExactText($0.key), ExactText($0.value)] })
     }
 }

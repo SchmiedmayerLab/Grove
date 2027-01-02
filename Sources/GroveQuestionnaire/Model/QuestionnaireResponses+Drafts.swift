@@ -47,8 +47,8 @@ extension QuestionnaireResponses {
         /// The draft names a task with characters that are canonically equivalent to its id but not the same, which the
         /// responses could not hold apart from it.
         case differentlyWrittenTaskId(String)
-        /// The draft holds follow-up responses under two keys that are canonically equivalent but not the same once each
-        /// is read as the option it names, which the responses could not hold apart.
+        /// The draft holds two selected tokens, or follow-up responses under two keys, that are canonically equivalent but
+        /// not the same once each is read as the option it names, which the responses could not hold apart.
         case differentlyWrittenOptionKey(String)
     }
 
@@ -59,8 +59,8 @@ extension QuestionnaireResponses {
     ///     any questionnaire can, and ``DraftError/conflictingFollowUpResponses(optionId:)`` when it holds follow-up
     ///     answers to the same question under an option's id and under its code,
     ///     ``DraftError/differentlyWrittenTaskId(_:)`` when it names a task in other characters than its id, and
-    ///     ``DraftError/differentlyWrittenOptionKey(_:)`` when two keys of follow-up responses differ only in their Unicode
-    ///     normalization once read as options.
+    ///     ``DraftError/differentlyWrittenOptionKey(_:)`` when two selected tokens of a choice, or two keys of follow-up
+    ///     responses, differ only in their Unicode normalization once read as options.
     public convenience init(questionnaire: Questionnaire, resuming draft: Draft) throws {
         // The id and the version as written: in other characters they name another questionnaire.
         guard FHIRComparison.isSameText(draft.questionnaireId, questionnaire.id),
@@ -169,6 +169,23 @@ extension QuestionnaireResponses {
             }
         }
 
+        /// The selected tokens, each as the id of the option it names. The selection holds tokens by canonical equivalence, so
+        /// two that read as tokens in other characters, which it would hold as one, are refused.
+        private static func restoredSelection(_ tokens: [String], id: (String) -> String) throws -> Set<String> {
+            var selected: [String: ExactText] = [:]
+            for token in tokens {
+                let optionId = id(token)
+                if let earlier = selected[optionId] {
+                    guard earlier == ExactText(optionId) else {
+                        throw DraftError.differentlyWrittenOptionKey(optionId)
+                    }
+                } else {
+                    selected[optionId] = ExactText(optionId)
+                }
+            }
+            return Set(selected.keys)
+        }
+
         /// The response of `task` at `level`, the top level being the first.
         ///
         /// A selected token that names exactly one option, such as its code, and a container keyed by one, are restored as
@@ -203,7 +220,7 @@ extension QuestionnaireResponses {
                 restoredValue = .quantity(number, unitCode: unitCode)
             case let .choice(selectedOptions, freeTextOtherResponse):
                 restoredValue = .choice(.init(
-                    selectedOptions: Set(selectedOptions.map(id(of:))),
+                    selectedOptions: try Self.restoredSelection(selectedOptions, id: id(of:)),
                     freeTextOtherResponse: freeTextOtherResponse
                 ))
             case .attachments(let urls):

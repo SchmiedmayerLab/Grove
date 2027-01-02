@@ -711,6 +711,16 @@ struct FHIRChoiceFeatureTests {
             #expect(nested.map(\.linkId.value?.string) == ["hint"])
             #expect(nested.first?.text?.value?.string == "Count every drink.")
             #expect(nested.first?.type.value == .display)
+            // Across the whole export, every item is written once, with its own characters.
+            var linkIds: [[UInt8]] = []
+            var pending = fhir.item ?? []
+            while let item = pending.popLast() {
+                linkIds.append(Array((item.linkId.value?.string ?? "").utf8))
+                pending += item.item ?? []
+            }
+            #expect(linkIds.sorted { $0.lexicographicallyPrecedes($1) }
+                == [questionId, otherId, "hint"].map { Array($0.utf8) }.sorted { $0.lexicographicallyPrecedes($1) })
+            #expect(Set(linkIds.map { String(decoding: $0, as: UTF8.self) }).count == 3)
         }
     }
 }

@@ -65,6 +65,10 @@ private struct FeetAndInchesQuestionKind: QuestionKindDefinitionWithFHIRSupport 
         _ response: QuestionnaireResponses.Response,
         for task: GroveQuestionnaire.Questionnaire.Task
     ) throws -> [QuestionnaireResponseItemAnswer] {
+        if case .string(let text) = response.value {
+            // A height entered as text is written as text, which a quantity item does not accept.
+            return [.init(value: .string(text.asFHIRStringPrimitive()))]
+        }
         guard case .number(let inches) = response.value else {
             return []
         }
@@ -688,10 +692,11 @@ struct FHIRConversionCustomTasksTests {
         #expect(try export(status: .inProgress).item?.first?.answer?.count == 2)
     }
 
-    /// An answer whose kind writes no FHIR answer with a value for it, while the form counts it as an answer, refuses a
-    /// completed or amended response when a condition reads it; one in progress is exported without it.
-    @Test
-    func anAnswerWrittenWithoutAValueRefusesTheCompletedResponse() throws {
+    /// An answer whose kind writes no FHIR answer with a value for it, or one with a value its item does not accept, while the
+    /// form counts it as an answer, refuses a completed or amended response when a condition reads it; one in progress is
+    /// exported without an answer the item accepts.
+    @Test(arguments: [false, true])
+    func anAnswerWrittenWithoutAValueRefusesTheCompletedResponse(writesText: Bool) throws {
         let questionnaire = GroveQuestionnaire.Questionnaire(
             url: URL(string: "https://example.org/fhir/Questionnaire/unwritten")!,
             version: "1.0.0",
@@ -704,7 +709,11 @@ struct FHIRConversionCustomTasksTests {
             ])
         }
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        responses.responses["height"] = .init(value: .quantity(70, unitCode: "[in_i]"))
+        responses.responses["height"] = .init(value: writesText ? .string("70") : .quantity(70, unitCode: "[in_i]"))
+        // The form counts the answer: the question reading its absence is disabled.
+        let tasks = questionnaire.sections.flatMap(\.tasks)
+        #expect(responses.shouldEnable(task: try #require(tasks.first { $0.id == "height" })))
+        #expect(!responses.shouldEnable(task: try #require(tasks.first { $0.id == "unmeasured" })))
         #expect(responses.firstUndecidedItem() == nil)
         func export(status: QuestionnaireResponseStatus) throws -> ModelsR4.QuestionnaireResponse {
             try ModelsR4.QuestionnaireResponse(
@@ -721,7 +730,68 @@ struct FHIRConversionCustomTasksTests {
             }
             #expect(error?.errorDescription?.hasPrefix("The condition of 'unmeasured' reads the answer of 'height'") == true)
         }
-        #expect(try export(status: .inProgress).item?.contains { $0.linkId.value?.string == "height" && $0.answer?.isEmpty == false } != true)
+        let height = try export(status: .inProgress).item?.first { $0.linkId.value?.string == "height" }
+        #expect(height?.answer?.contains { answer in
+            if case .quantity = answer.value { true } else { false }
+        } != true)
+    }
+
+    /// Each answer the form counts is checked on its own: an answer written with a value in one place does not stand in for
+    /// one written without a value in another, in either order.
+    @Test(arguments: [false, true])
+    func anAnswerWrittenWithoutAValueInOnePlaceRefusesTheCompletedResponse(isReversed: Bool) throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: URL(string: "https://example.org/fhir/Questionnaire/unwritten-places")!,
+            version: "1.0.0",
+            language: "en-US",
+            title: "Unwritten places"
+        ) {
+            GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
+                .init(id: "sizes", title: "Sizes", kind: .choice(.init(
+                    options: ["a", "b"].map { GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option(id: $0, title: .init($0), fhirCoding: .init(system: URL(string: "urn:sizes"), code: $0)) },
+                    allowsMultipleSelection: true,
+                    followUpTasks: [
+                        .init(id: "height", title: "Height", kind: .custom(FeetAndInchesQuestionKind.self, config: .init())),
+                        .init(
+                            id: "unmeasured",
+                            title: "Unmeasured",
+                            kind: .boolean,
+                            isOptional: true,
+                            enabledCondition: .not(.hasResponse(taskId: "height"))
+                        )
+                    ]
+                )))
+            ])
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["sizes"] = .init(value: .choice(.init(selectedOptions: ["a", "b"])))
+        let heights: [QuestionnaireResponses.Response.Value] = [.number(70), .quantity(70, unitCode: "[in_i]")]
+        for (option, height) in zip(["a", "b"], isReversed ? heights.reversed() : heights) {
+            var container = QuestionnaireResponses.Responses()
+            container["height"] = .init(value: height)
+            responses.responses["sizes"].nestedResponses[.choiceOption(option)] = container
+        }
+        #expect(responses.firstUndecidedItem() == nil)
+        func export(status: QuestionnaireResponseStatus) throws -> ModelsR4.QuestionnaireResponse {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: status,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            let error = #expect(throws: FHIRResponseConversionError.self) {
+                _ = try export(status: status)
+            }
+            #expect(error?.errorDescription?.hasPrefix("The condition of 'unmeasured' reads the answer of 'height'") == true)
+        }
+        // Written with a value in both places, the response is exported.
+        var container = QuestionnaireResponses.Responses()
+        container["height"] = .init(value: .number(70))
+        responses.responses["sizes"].nestedResponses[.choiceOption(isReversed ? "a" : "b")] = container
+        #expect(try export(status: .completed).item?.first?.answer?.count == 2)
     }
 
     /// A view of follow-up answers is written as the whole response it belongs to, which the completed check reads: the
@@ -776,6 +846,15 @@ struct FHIRConversionCustomTasksTests {
         let detail = try #require(rounds.first?.item)
         #expect(detail.map(\.linkId.value?.string) == ["detail"])
         #expect(detail.first?.answer?.map(\.value) == [.string("Detail")])
+        // The whole response holds these items alone: the disabled question is written nowhere.
+        var linkIds: [String] = []
+        var pending = items
+        while let item = pending.popLast() {
+            linkIds.append(item.linkId.value?.string ?? "")
+            pending += item.item ?? []
+            pending += (item.answer ?? []).flatMap { $0.item ?? [] }
+        }
+        #expect(linkIds.sorted() == ["detail", "gate", "rounds"])
     }
 
     /// A kind that doesn't say how its questions are written into FHIR still can't be exported, as before.

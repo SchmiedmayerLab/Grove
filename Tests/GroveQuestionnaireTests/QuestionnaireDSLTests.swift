@@ -513,6 +513,8 @@ struct QuestionnaireDSLTests {
                     continue
                 }
                 #expect(coding.system == nil && coding.code?.value?.string == "50%25")
+                // The first choice listed with the coding is selected, and written with its display.
+                #expect(coding.display?.value?.string == "Quarter")
             }
             return
         }

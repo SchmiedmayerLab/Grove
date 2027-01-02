@@ -385,7 +385,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
         case .time(let components):
             return .time(FHIRPrimitive(FHIRTime(timeOf: components)))
         case nil:
-            throw ExportError("Choice option '\(id)' on '\(taskId)' has no coding; declare a system")
+            throw ExportError("Choice option '\(id)' on '\(taskId)' has neither a coding nor another answer value")
         }
     }
 }

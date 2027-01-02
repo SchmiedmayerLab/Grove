@@ -117,7 +117,7 @@ extension ModelsR4.QuestionnaireItem {
 
     // MARK: Item Type
 
-    private static func itemType(for task: GroveQuestionnaire.Questionnaire.Task) throws -> QuestionnaireItemType {
+    static func itemType(for task: GroveQuestionnaire.Questionnaire.Task) throws -> QuestionnaireItemType {
         switch task.kind.variant {
         case .instructional:
             return .display

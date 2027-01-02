@@ -435,9 +435,15 @@ struct InstrumentDeclarationTests {
             Task(id: "\u{e9}", title: "Heading", kind: .instructional("")),
             Task(id: "asked", title: "", kind: .boolean, enabledCondition: .hasResponse(taskId: "e\u{301}"))
         ]
-        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.differentlyWrittenReference(reference: "e\u{301}", conditionOn: "asked")) {
+        let error = #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.self) {
             _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
         }
+        // The error names the reference as the condition writes it.
+        guard case let .differentlyWrittenReference(reference, owner)? = error else {
+            Issue.record("The reference is refused as written otherwise")
+            return
+        }
+        #expect(reference.utf8.elementsEqual("e\u{301}".utf8) && owner == "asked")
         #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.responseOfInstructionalTask(taskId: "\u{e9}", conditionOn: "asked")) {
             let asked = Task(id: "asked", title: "", kind: .boolean, enabledCondition: .hasResponse(taskId: "\u{e9}"))
             _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: [tasks[0], asked])])
@@ -558,6 +564,31 @@ struct InstrumentDeclarationTests {
             try validate(groupId: "e\u{301}")
         }
         #expect(thrown.map { String(describing: $0).utf8.elementsEqual("Multiple items for group id 'e\u{301}'".utf8) } == true)
+    }
+
+    /// Every task that names a group declares it with the same characters wherever the export writes them: a code or a title
+    /// in another Unicode normalization would be dropped with the later declaration, so it is refused.
+    @Test(arguments: ["same", "code", "title"])
+    func aGroupDeclaredInOtherCharactersIsRefused(difference: String) throws {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        let metadata = GroveQuestionnaire.Questionnaire.Metadata(id: "groups", url: nil, title: "Groups", explainer: "")
+        func group(code: String, title: String) -> Task.Group {
+            Task.Group(id: "g", title: .init(title), codes: [.init(system: URL(string: "urn:panels"), code: code)])
+        }
+        let first = group(code: "K", title: "K")
+        let second = group(code: difference == "code" ? "\u{212A}" : "K", title: difference == "title" ? "\u{212A}" : "K")
+        #expect(first == second)
+        let tasks = [
+            Task(id: "a", title: "", kind: .boolean, groupPath: [first]),
+            Task(id: "b", title: "", kind: .boolean, groupPath: [second])
+        ]
+        guard difference != "same" else {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
+            return
+        }
+        #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.duplicateGroup(id: "g")) {
+            _ = try GroveQuestionnaire.Questionnaire.validated(metadata: metadata, sections: [.init(id: "section", tasks: tasks)])
+        }
     }
 
     /// A display holds no answer: an instructional task cannot be calculated, and no condition, also one nested in others,

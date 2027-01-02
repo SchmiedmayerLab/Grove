@@ -221,6 +221,46 @@ struct FHIRRegressionGapTests {
 
     // MARK: Answer-type details
 
+    /// An answer of another kind than its question's is refused by the export, in progress as well, since the written item
+    /// would not accept it and the written response would read the question as unanswered while the form counts the answer.
+    @Test
+    func anAnswerOfAnotherKindIsNotExported() throws {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/mismatched")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Mismatched"
+        ) {
+            GroveQuestionnaire.Questionnaire.Section(id: "s1", tasks: [
+                .init(id: "source", title: "Source", kind: .freeText(.init()), isOptional: true),
+                .init(id: "flag", title: "Flag", kind: .boolean, isOptional: true),
+                .init(id: "amount", title: "Amount", kind: .numeric(.init(inputMode: .numberPad(.decimal))), isOptional: true)
+            ])
+        }
+        let mismatched: [(String, QuestionnaireResponses.Response.Value)] = [
+            ("source", .bool(true)),
+            ("flag", .string("yes")),
+            ("amount", .quantity(2, unitCode: "kg")),
+            ("source", .attachments([]))
+        ]
+        for (taskId, value) in mismatched {
+            let responses = QuestionnaireResponses(questionnaire: questionnaire)
+            responses.responses[taskId] = .init(value: value)
+            for status in [QuestionnaireResponseStatus.inProgress, .completed] {
+                let error = #expect(throws: FHIRResponseConversionError.self) {
+                    _ = try ModelsR4.QuestionnaireResponse(
+                        responses,
+                        status: status,
+                        renderedIn: questionnaireResponseTestLocale,
+                        authored: questionnaireResponseTestAuthoredAt,
+                        authoredTimeZone: questionnaireResponseTestTimeZone
+                    )
+                }
+                #expect(error?.errorDescription == "The answer of '\(taskId)' does not fit the kind of its question")
+            }
+        }
+    }
+
     @Test
     func decimalItemDoesNotChangeItsAnswerTypeBecauseOfAUnitHint() throws {
         var decimal = ModelsR4.QuestionnaireItem(linkId: "weight".asFHIRStringPrimitive(), type: .init(.decimal))

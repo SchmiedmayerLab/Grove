@@ -22,6 +22,12 @@ extension QuestionnaireResponses.Response {
         let inBaseLanguage: Bool
     }
 
+    /// The error for an answer of another kind than its question's, which the written item would not accept, so the written
+    /// response would read the question as unanswered while the form counts its answer.
+    private static func mismatchedAnswer(of task: GroveQuestionnaire.Questionnaire.Task) -> FHIRResponseConversionError {
+        FHIRResponseConversionError("The answer of '\(task.id)' does not fit the kind of its question")
+    }
+
     func toFHIR( // swiftlint:disable:this function_body_length cyclomatic_complexity
         using context: FHIRConversionContext
     ) throws -> QuestionnaireResponseItem? {
@@ -65,7 +71,10 @@ extension QuestionnaireResponses.Response {
             }
             return nil
         case .string(let response):
-            if case .freeText(let config) = task.kind.variant, config.expectsURL {
+            guard case .freeText(let config) = task.kind.variant else {
+                throw Self.mismatchedAnswer(of: task)
+            }
+            if config.expectsURL {
                 // FHIR pairs item type `url` with valueUri.
                 guard let url = URL(string: response) else {
                     throw FHIRResponseConversionError("Response to url item '\(task.id)' is not a valid URI")
@@ -77,6 +86,9 @@ extension QuestionnaireResponses.Response {
                 ]
             }
         case .bool(let response):
+            guard case .boolean = task.kind.variant else {
+                throw Self.mismatchedAnswer(of: task)
+            }
             responseItem.answer = [
                 .init(value: .boolean(response.asPrimitive()))
             ]
@@ -102,8 +114,8 @@ extension QuestionnaireResponses.Response {
             }
             responseItem.answer = [.init(value: value)]
         case let .quantity(response, unitCode):
-            guard case .numeric(let config) = task.kind.variant else {
-                throw FHIRResponseConversionError("Invalid Input")
+            guard case .numeric(let config) = task.kind.variant, config.valueKind == .quantity else {
+                throw Self.mismatchedAnswer(of: task)
             }
             // The participant chose the unit (questionnaire-unitOption).
             responseItem.answer = [
@@ -131,6 +143,9 @@ extension QuestionnaireResponses.Response {
             }
             responseItem.answer = answers
         case .attachments(let responses):
+            guard case .fileAttachment = task.kind.variant else {
+                throw Self.mismatchedAnswer(of: task)
+            }
             responseItem.answer = try responses.map { attachment in
                 try .init(attachment)
             }

@@ -153,9 +153,15 @@ struct DraftLifecycleTests {
             let resumed = try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
             #expect(resumed.responses["\u{e9}"].value == .bool(true))
         } else {
-            #expect(throws: QuestionnaireResponses.DraftError.differentlyWrittenTaskId(key)) {
+            let error = #expect(throws: QuestionnaireResponses.DraftError.self) {
                 try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
             }
+            // The error names the task as the draft writes it.
+            guard case .differentlyWrittenTaskId(let written)? = error else {
+                Issue.record("The draft is refused for naming the task otherwise")
+                return
+            }
+            #expect(written.utf8.elementsEqual(key.utf8))
         }
     }
 
@@ -299,6 +305,44 @@ struct DraftLifecycleTests {
             return
         }
         #expect(key.utf8.elementsEqual(kelvin.utf8) || key.utf8.elementsEqual("K".utf8))
+    }
+
+    /// Two selected tokens that read as ids canonically equivalent, but written otherwise, are refused, as the selection could
+    /// hold only one of them: a draft selecting `K` and the code of the option with the Kelvin sign as its id loses neither
+    /// the unresolved token nor the option's follow-up answer.
+    @Test
+    func selectionsReadAsAnIdWrittenOtherwiseAreNotCombined() throws {
+        let kelvin = "\u{212A}"
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "codes", url: nil, version: "1.0.0", title: "Codes", explainer: ""),
+            sections: [
+                .init(id: "s1", tasks: [
+                    .init(id: "color", title: "Color", kind: .choice(.init(
+                        options: [.init(id: kelvin, title: "Red", fhirCoding: .init(system: URL(string: "https://example.org/colors"), code: "red"))],
+                        allowsMultipleSelection: true,
+                        followUpTasks: [.init(id: "detail", title: "Detail", kind: .freeText(.init()))]
+                    )))
+                ])
+            ]
+        )
+        var byCode = QuestionnaireResponses.Responses()
+        byCode["detail"] = QuestionnaireResponses.Response(value: .string("Keep"))
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["color"] = QuestionnaireResponses.Response(
+            value: .choice(.init(selectedOptions: ["K", "red"])),
+            nestedResponses: [QuestionnaireResponses.Response.NestedResponseIdentifier.choiceOption("red"): byCode]
+        )
+        #expect(responses.responses["color"].value.choiceValue.selectedOptions.count == 2)
+        let draft = try responses.draft()
+        let error = #expect(throws: QuestionnaireResponses.DraftError.self) {
+            try QuestionnaireResponses(questionnaire: questionnaire, resuming: draft)
+        }
+        guard case .differentlyWrittenOptionKey(let key)? = error else {
+            Issue.record("The draft is refused for the selection written otherwise")
+            return
+        }
+        // The tokens are restored in order, so the option's id, read from its code, meets the token `K`.
+        #expect(key.utf8.elementsEqual(kelvin.utf8))
     }
 
     @Test
