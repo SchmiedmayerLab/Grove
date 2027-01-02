@@ -176,10 +176,7 @@ extension EnablementValue {
     }
 
     private static func temporal(_ components: DateComponents, _ kind: EnablementTemporal.Kind, secondFraction: String = "") -> Self {
-        guard components.admitsSecondFraction(secondFraction, as: kind) else {
-            return .other
-        }
-        return EnablementTemporal(components, fraction: components.fractionDigits(writtenAs: secondFraction), kind: kind)
+        EnablementTemporal(components, fraction: components.fractionDigits(writtenAs: secondFraction, as: kind), kind: kind)
             .map { .temporal($0, kind: kind) } ?? .other
     }
 

@@ -194,6 +194,9 @@ extension QuestionnaireResponses {
             ///
             /// `secondFraction` holds the digits after the second's decimal point as written, trailing zeros included,
             /// as a FHIR answer states them; when it is empty, the nanosecond of the components states the fraction.
+            /// Only a value with a time of day has a fraction: a time with an hour, or a date and time with a full date
+            /// and an hour. Digits given for another value make it no answer FHIR can write; a nanosecond there is left
+            /// out.
             case date(DateComponents, secondFraction: String = "")
             case number(Double)
             /// A number paired with the participant-chosen unit code (FHIR `unitOption`).

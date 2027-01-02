@@ -540,7 +540,7 @@ struct FHIRDateExportTests {
                 authoredTimeZone: questionnaireResponseTestTimeZone
             )
         }
-        #expect(error?.errorDescription == "The digits '\(fraction)' are no fraction of a second of the value")
+        #expect(error?.errorDescription == "The date or time with the fraction '\(fraction)' is no value FHIR can write")
     }
 
     @Test

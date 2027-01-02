@@ -447,20 +447,24 @@ struct FHIRExpressionTests {
     }
 
     /// A date an initial expression gives as text is read as answers in FHIR JSON are: a day the calendar does not have,
-    /// 2026-02-29, gives no answer, and 2024-02-29 does.
-    @Test(arguments: [("2026-02-29", nil), ("2024-02-29", DateComponents(year: 2024, month: 2, day: 29))])
-    func anExpressionGivesNoDayTheCalendarLacks(text: String, expected: DateComponents?) throws {
-        var day = ModelsR4.QuestionnaireItem(linkId: "day".asFHIRStringPrimitive(), type: .init(.date))
-        day.text = "day".asFHIRStringPrimitive()
-        day.extension = [
-            Extension(
-                url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
-                value: .expression(fhirPath("'\(text)'"))
-            )
-        ]
-        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [day]), clock: questionnaireResponseTestClock)
-        let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        #expect(responses.responses["day"].value.dateValue == expected)
+    /// 2026-02-29, is refused with the expression's item, and 2024-02-29 is the answer.
+    @Test
+    func anExpressionGivesNoDayTheCalendarLacks() throws {
+        func questionnaire(_ text: String) throws -> GroveQuestionnaire.Questionnaire {
+            var day = ModelsR4.QuestionnaireItem(linkId: "day".asFHIRStringPrimitive(), type: .init(.date))
+            day.text = "day".asFHIRStringPrimitive()
+            day.extension = [
+                Extension(
+                    url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+                    value: .expression(fhirPath("'\(text)'"))
+                )
+            ]
+            return try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [day]), clock: questionnaireResponseTestClock)
+        }
+        let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) { try questionnaire("2026-02-29") }
+        #expect(error?.errorDescription?.hasPrefix("initialExpression on item 'day' failed") == true)
+        let responses = QuestionnaireResponses(questionnaire: try questionnaire("2024-02-29"))
+        #expect(responses.responses["day"].value == .date(DateComponents(year: 2024, month: 2, day: 29)))
     }
 
     // MARK: launchContext + initialExpression

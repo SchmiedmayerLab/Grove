@@ -79,18 +79,12 @@ extension FHIRQuestionnaireExpressionEngine {
         case .date(let components), .dateTime(let components), .time(let components):
             return .date(components)
         case .string(let string):
-            // A FHIR dateTime (with `T`), time (with `:`) or date keeps its offset and the digits of its fraction.
+            // A FHIR dateTime (with `T`), time (with `:`) or date, read as answers are, keeps its offset and the digits of
+            // its fraction; other text is no date.
             let type: GroveQuestionnaire.Questionnaire.Condition.TemporalType =
                 string.contains("T") ? .dateTime : string.contains(":") ? .time : .date
-            if let written = GroveQuestionnaire.Questionnaire.Condition.Temporal(fhir: string, type: type) {
-                return .date(written.components, secondFraction: written.secondFraction)
-            }
-            switch FHIRPathValue.parseTemporal(string) {
-            case .date(let components), .dateTime(let components):
-                return .date(components)
-            default:
-                return nil
-            }
+            return GroveQuestionnaire.Questionnaire.Condition.Temporal(fhir: string, type: type)
+                .map { .date($0.components, secondFraction: $0.secondFraction) }
         default:
             return nil
         }

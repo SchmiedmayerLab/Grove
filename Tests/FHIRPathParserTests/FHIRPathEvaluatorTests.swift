@@ -220,6 +220,8 @@ struct FHIRPathEvaluatorTests {
         #expect(FHIRPathValue.parseTemporal("0012-01-01T00:00:00.000+9223372036854775807:00") == nil)
         #expect(FHIRPathValue.parseTemporal("012:00:00.000") == nil)
         #expect(FHIRPathValue.parseTemporal("2026-01-01T012:00:00.000Z") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T12:00:00.000+001:00") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-1-01T12:00:00.000Z") == nil)
         #expect(try evaluate("@T12:00:00.000 = @T12:00:00") == [.boolean(true)])
         #expect(try evaluate("@2026-08-29T18:00:00.000+02:00 = @2026-08-29T16:00:00Z") == [.boolean(true)])
     }

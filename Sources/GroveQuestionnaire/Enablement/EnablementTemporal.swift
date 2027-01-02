@@ -219,7 +219,7 @@ extension EnablementTemporal {
               (0..<24).contains(components.hour ?? 0),
               (0..<60).contains(components.minute ?? 0),
               (0...60).contains(components.second ?? 0),
-              components.admitsSecondFraction(fraction) else {
+              components.admitsSecondFraction(fraction, as: kind) else {
             return nil
         }
         let isLeapSecond = components.second == 60
@@ -252,23 +252,22 @@ extension DateComponents {
         return String(padded.reversed().drop { $0 == "0" }.reversed())
     }
 
-    /// Whether `fraction` can be the digits after the decimal point of the second: none, or ASCII digits of a second other
-    /// than a leap second; an absent second is the first of its minute.
-    package func admitsSecondFraction(_ fraction: String) -> Bool {
-        fraction.isEmpty || (second != 60 && fraction.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) })
+    /// Whether a value of `kind` with these components can have `fraction` as the digits after its second's decimal
+    /// point: none, or ASCII digits of a second other than a leap second in a value with a time of day, that is a time
+    /// with an hour, or a date and time with a full date and an hour. An absent second is the first of its minute.
+    func admitsSecondFraction(_ fraction: String, as kind: EnablementTemporal.Kind) -> Bool {
+        fraction.isEmpty
+            || (hasTimeOfDay(as: kind) && second != 60 && fraction.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) })
     }
 
-    /// Whether an answer of `kind` with these components can carry `secondFraction`, the digits given for its second:
-    /// none, or digits ``admitsSecondFraction(_:)`` admits in a value written with a time of day, that is a time, or a
-    /// date and time with a full date and an hour. The form and the response writer both decide by this.
-    package func admitsSecondFraction(_ secondFraction: String, as kind: EnablementTemporal.Kind) -> Bool {
-        let writesTime = kind == .time || (kind == .dateTime && year != nil && month != nil && day != nil && hour != nil)
-        return secondFraction.isEmpty || (writesTime && admitsSecondFraction(secondFraction))
+    /// The digits after the decimal point of the second of a value of `kind`: `secondFraction` as written, or else those of
+    /// the nanosecond where the value has a time of day. Elsewhere the nanosecond is left out, as no second is written.
+    package func fractionDigits(writtenAs secondFraction: String, as kind: EnablementTemporal.Kind) -> String {
+        !secondFraction.isEmpty ? secondFraction : hasTimeOfDay(as: kind) ? fractionDigits : ""
     }
 
-    /// The digits after the decimal point of the second: `secondFraction` as written, or else those of the nanosecond.
-    package func fractionDigits(writtenAs secondFraction: String) -> String {
-        secondFraction.isEmpty ? fractionDigits : secondFraction
+    private func hasTimeOfDay(as kind: EnablementTemporal.Kind) -> Bool {
+        hour != nil && (kind == .time || (kind == .dateTime && year != nil && month != nil && day != nil))
     }
 
     /// These components with the nanosecond the digits `secondFraction` state, finer digits left out; unchanged when it

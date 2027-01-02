@@ -334,18 +334,29 @@ struct EnablementConsistencyTests {
         #expect((start?["answer"] as? [JSONObject])?.first?["valueTime"] as? String == "12:00:00.5")
     }
 
-    /// Digits of a fraction given for a value written without a time of day, a date or a date and time without a full date
-    /// and an hour, are no answer: the form compares them with nothing, and the export refuses them.
+    /// A native value FHIR cannot write is no answer: the form compares it with nothing, and the export refuses it, by the
+    /// same rule. Digits of a fraction need a time of day, which a date, a date and time without a full date, and a time
+    /// without an hour lack; a day the calendar does not have is refused as well. A nanosecond on a date is left out.
     @Test(arguments: [
-        ("date", "answerDate", "2026-12-03", DateComponents(year: 2026, month: 12, day: 3, second: 0)),
-        ("dateTime", "answerDateTime", "2026-12", DateComponents(year: 2026, month: 12, second: 0))
+        ("date", "answerDate", "2026-12-03", DateComponents(year: 2026, month: 12, day: 3, second: 0), "5", false),
+        ("dateTime", "answerDateTime", "2026-12", DateComponents(year: 2026, month: 12, second: 0), "5", false),
+        ("dateTime", "answerDateTime", "2026-02", DateComponents(timeZone: .gmt, year: 2026, month: 2, day: 32, hour: 9, minute: 30, second: 0), "50", false),
+        ("time", "answerTime", "00:00:00.5", DateComponents(minute: 0), "5", false),
+        ("date", "answerDate", "2026-12-03", DateComponents(year: 2026, month: 12, day: 3, nanosecond: 500_000_000), "", true)
     ])
-    func aFractionWithoutATimeOfDayIsNoAnswer(type: String, key: String, expected: String, components: DateComponents) throws {
+    func aValueFHIRCannotWriteIsNoAnswer( // swiftlint:disable:this function_parameter_count
+        type: String,
+        key: String,
+        expected: String,
+        components: DateComponents,
+        fraction: String,
+        isWritten: Bool
+    ) throws {
         let items = [Self.item("start", type), Self.item("same", "string", when: Self.equals("start", key, expected))]
         let responses = QuestionnaireResponses(questionnaire: try Self.form(items))
-        responses.responses["start"] = .init(value: .date(components, secondFraction: "5"))
-        #expect(responses.evaluateEnablement().states == [.enabled, .unknown])
-        let error = #expect(throws: FHIRResponseConversionError.self) {
+        responses.responses["start"] = .init(value: .date(components, secondFraction: fraction))
+        #expect(responses.evaluateEnablement().states == [.enabled, isWritten ? .enabled : .unknown])
+        func export() throws -> ModelsR4.QuestionnaireResponse {
             try ModelsR4.QuestionnaireResponse(
                 responses,
                 status: .inProgress,
@@ -354,7 +365,13 @@ struct EnablementConsistencyTests {
                 authoredTimeZone: questionnaireResponseTestTimeZone
             )
         }
-        #expect(error?.errorDescription == "The digits '5' are no fraction of a second of the value")
+        if isWritten {
+            let written = try export()
+            #expect(written.item?.first?.answer?.first?.value == .date(FHIRPrimitive(try FHIRDate(expected))))
+        } else {
+            let error = #expect(throws: FHIRResponseConversionError.self) { try export() }
+            #expect(error?.errorDescription == "The date or time with the fraction '\(fraction)' is no value FHIR can write")
+        }
     }
 
     /// An integer beyond 32 bits is no FHIR integer, so no condition compares with it.

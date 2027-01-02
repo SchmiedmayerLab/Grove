@@ -273,26 +273,43 @@ struct FHIRFoundationFixesTests {
         #expect(responses.validateResponse(for: task).isOk)
     }
 
-    /// The maximum of a dateTime keeps the fraction of its second, so an initial value equal to it lies within it and a
-    /// later one does not.
-    @Test
-    func aDateTimeEqualToItsFractionalMaximumIsValid() throws {
+    /// The maximum of a dateTime keeps its second as written and the first nine digits of its fraction, so an initial value
+    /// equal to it lies within it, and one a nanosecond later does not. FHIRModels' own value of the 18-digit second wraps.
+    @Test(arguments: [
+        ("2026-12-03T09:30:00.25Z", 0, "25", 250_000_000, "250000001"),
+        ("2026-12-03T09:30:20.000000000000000000Z", 20, "000000000000000000", nil, "000000001")
+    ])
+    func aDateTimeEqualToItsFractionalMaximumIsValid( // swiftlint:disable:this function_parameter_count
+        written: String,
+        second: Int,
+        fraction: String,
+        nanosecond: Int?,
+        later: String
+    ) throws {
         var measured = ModelsR4.QuestionnaireItem(linkId: "measured".asFHIRStringPrimitive(), type: .init(.dateTime))
         measured.text = "measured".asFHIRStringPrimitive()
         measured.readOnly = true
-        measured.initial = [QuestionnaireItemInitial(value: .dateTime(FHIRPrimitive(DateTime("2026-12-03T09:30:00.25Z"))))]
+        measured.initial = [QuestionnaireItemInitial(value: .dateTime(FHIRPrimitive(try DateTime(written))))]
         measured.extension = [
-            Extension(
-                url: "http://hl7.org/fhir/StructureDefinition/maxValue",
-                value: .dateTime(FHIRPrimitive(DateTime("2026-12-03T09:30:00.25Z")))
-            )
+            Extension(url: "http://hl7.org/fhir/StructureDefinition/maxValue", value: .dateTime(FHIRPrimitive(try DateTime(written))))
         ]
         let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [measured]), clock: questionnaireResponseTestClock)
         let task = try #require(questionnaire.sections.flatMap(\.tasks).first)
+        guard case .dateTime(let config) = task.kind.variant, let maximum = config.maxValue else {
+            Issue.record("The question is a dateTime with a maximum")
+            return
+        }
+        #expect([maximum.year, maximum.month, maximum.day, maximum.hour, maximum.minute, maximum.second] == [2026, 12, 3, 9, 30, second])
+        #expect(maximum.nanosecond == nanosecond)
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        guard case let .date(initial, initialFraction) = responses.responses["measured"].value else {
+            Issue.record("The initial value is the answer")
+            return
+        }
+        #expect(initial.second == second)
+        #expect(initialFraction == fraction)
         #expect(responses.validateResponse(for: task).isOk)
-        let later = DateComponents(timeZone: .gmt, year: 2026, month: 12, day: 3, hour: 9, minute: 30, second: 0)
-        responses.responses["measured"] = .init(value: .date(later, secondFraction: "26"))
+        responses.responses["measured"] = .init(value: .date(initial, secondFraction: later))
         #expect(responses.validateResponse(for: task).isInvalid)
     }
 }

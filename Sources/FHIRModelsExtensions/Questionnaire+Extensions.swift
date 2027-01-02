@@ -329,6 +329,21 @@ extension QuestionnaireItem {
         }
     }
     
+    /// The time of day a bound writes, with the nanosecond of the first nine digits of its fraction, as answers are
+    /// compared with bounds. The second comes from the text: FHIRModels adds up the digits of a long fraction in 64 bits,
+    /// which wraps and can change the whole second of its value.
+    private static func clock(writtenBy time: FHIRTime) -> DateComponents {
+        let fields = time.description.split(separator: ":")
+        let seconds = fields.count == 3 ? fields[2].split(separator: ".", maxSplits: 1) : []
+        let digits = seconds.dropFirst().first?.prefix(9) ?? ""
+        return DateComponents(
+            hour: Int(time.hour),
+            minute: Int(time.minute),
+            second: seconds.first.flatMap { Int($0) },
+            nanosecond: Int(digits + String(repeating: "0", count: 9 - digits.count)).flatMap { $0 == 0 ? nil : $0 }
+        )
+    }
+
     // swiftlint:disable:next cyclomatic_complexity
     private func dateMinMaxValue(
         url: String,
@@ -348,17 +363,16 @@ extension QuestionnaireItem {
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            return value.dateComponents()
+            return Self.clock(writtenBy: value)
         case .dateTime(let value):
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            // The fraction of the second counts as the answer's does, in its first nine digits, so that an answer equal to
-            // the bound lies within it.
             var components = value.dateComponents(missingDateComponentFallback: nil)
-            let fraction = value.time?.description.split(separator: ".").dropFirst().first?.prefix { $0.isASCII && $0.isNumber } ?? ""
-            let digits = fraction.prefix(9)
-            components.nanosecond = Int(digits + String(repeating: "0", count: 9 - digits.count)).flatMap { $0 == 0 ? nil : $0 }
+            if let time = value.time {
+                let clock = Self.clock(writtenBy: time)
+                (components.second, components.nanosecond) = (clock.second, clock.nanosecond)
+            }
             return components
         case .string(let value):
             guard let expression = value.value?.string else {

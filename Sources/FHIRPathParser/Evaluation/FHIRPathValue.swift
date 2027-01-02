@@ -147,21 +147,21 @@ public enum FHIRPathValue: Hashable, Sendable {
         }
     }
 
-    /// `string` without the fraction of its seconds if that fraction has only zeros: the point follows a time of day with
-    /// seconds, `hh:mm:ss`, that begins the string or follows its `T`.
+    /// `string` without the fraction of its seconds if that fraction has only zeros and the rest is a time `hh:mm:ss` or a
+    /// dateTime `YYYY-MM-DDThh:mm:ss` with an optional offset, each field of its full width.
     private static func withoutZeroFraction(_ string: String) -> String {
-        let characters = Array(string)
-        guard let point = characters.firstIndex(of: "."), point == 8 || (point > 8 && characters[point - 9] == "T"),
-              characters[(point - 8)..<point].enumerated().allSatisfy({ offset, character in
-                  offset == 2 || offset == 5 ? character == ":" : character.isASCIIDigit
-              }) else {
+        guard let point = string.firstIndex(of: ".") else {
             return string
         }
-        let rest = characters[(point + 1)...].drop { $0 == "0" }
-        guard rest.startIndex > point + 1, !(rest.first?.isASCIIDigit ?? false) else {
+        let digits = string[string.index(after: point)...].prefix { $0.isASCIIDigit }
+        let candidate = String(string[..<point] + string[digits.endIndex...])
+        let shape = String(candidate.drop { $0 == "@" }.map { $0.isASCIIDigit ? "9" : $0 })
+        let isClock = ["99:99:99", "T99:99:99"].contains(shape)
+            || ["", "Z", "+99:99", "-99:99"].contains { shape == "9999-99-99T99:99:99" + $0 }
+        guard !digits.isEmpty, digits.allSatisfy({ $0 == "0" }), isClock else {
             return string
         }
-        return String(characters[..<point] + rest)
+        return candidate
     }
 }
 

@@ -100,9 +100,14 @@ extension QuestionnaireResponses {
     /// Two values with a time of day compare as instants. Otherwise they compare as far as both state year, month and
     /// day, so a day without a time equals any time on that day, and values that agree that far at different precision,
     /// such as 2026-08 and 2026-08-15, have no order.
-    private static func order(_ left: DateComponents, _ right: DateComponents, in calendar: Calendar) -> ComparisonResult? {
-        if left.hour != nil, right.hour != nil, let leftDate = calendar.date(from: left), let rightDate = calendar.date(from: right) {
-            return leftDate < rightDate ? .orderedAscending : leftDate > rightDate ? .orderedDescending : .orderedSame
+    private static func order(_ left: DateComponents, _ right: DateComponents) -> ComparisonResult? {
+        if left.hour != nil, right.hour != nil {
+            // By whole seconds and the digits of the fraction, as the pair rules compare them: a `Date` is too coarse.
+            guard let leftValue = EnablementTemporal(left, fraction: left.fractionDigits, kind: .dateTime),
+                  let rightValue = EnablementTemporal(right, fraction: right.fractionDigits, kind: .dateTime) else {
+                return nil
+            }
+            return leftValue.compareAsBound(to: rightValue)
         }
         let leftDay = [left.year, left.month, left.day].prefix { $0 != nil }.compactMap(\.self)
         let rightDay = [right.year, right.month, right.day].prefix { $0 != nil }.compactMap(\.self)
@@ -257,10 +262,10 @@ extension QuestionnaireResponses {
                 return .ok
             case .dateOnly, .dateAndTime:
                 // A bound holds only when the answer provably lies within it, as in the pair rules.
-                if let minValue = config.minValue, Self.order(minValue, response, in: cal).map({ $0 == .orderedDescending }) ?? true {
+                if let minValue = config.minValue, Self.order(minValue, response).map({ $0 == .orderedDescending }) ?? true {
                     return .invalid(message: "Must be after \(Self.formattedDate(minValue, in: cal))", bundle: .module)
                 }
-                if let maxValue = config.maxValue, Self.order(response, maxValue, in: cal).map({ $0 == .orderedDescending }) ?? true {
+                if let maxValue = config.maxValue, Self.order(response, maxValue).map({ $0 == .orderedDescending }) ?? true {
                     return .invalid(message: "Must be before \(Self.formattedDate(maxValue, in: cal))", bundle: .module)
                 }
                 return .ok

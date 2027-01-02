@@ -61,8 +61,8 @@ extension FHIRTime {
         let clock = [components.hour, components.minute, components.second]
             .map { String(repeating: "0", count: max(0, 2 - String($0 ?? 0).count)) + String($0 ?? 0) }
             .joined(separator: ":")
-        let fraction = components.fractionDigits(writtenAs: secondFraction)
-        guard components.admitsSecondFraction(fraction) else {
+        let fraction = components.fractionDigits(writtenAs: secondFraction, as: .time)
+        guard EnablementTemporal(components, fraction: fraction, kind: .time) != nil else {
             throw FHIRResponseConversionError("The fraction '\(fraction)' of the second \(clock) cannot be written")
         }
         try self.init(fraction.isEmpty ? clock : "\(clock).\(fraction)")

@@ -75,9 +75,14 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
     /// and time with a time of day states the offset it was given in; one without names the device's wall clock. Returns
     /// `nil` when a date lacks its year.
     func fhirValue(of components: DateComponents, secondFraction: String = "") throws -> FHIRTemporalValue? {
-        // Digits given for the fraction belong to a value written with a time of day, as the form reads them.
-        guard components.admitsSecondFraction(secondFraction, as: temporalKind) else {
-            throw FHIRResponseConversionError("The digits '\(secondFraction)' are no fraction of a second of the value")
+        // The form reads a value by the same rules, so a value it compares with nothing is refused here: a day the calendar
+        // does not have, a time outside a day, or digits of a fraction without a time of day or on a leap second.
+        guard self == .timeOnly || components.year != nil else {
+            return nil
+        }
+        let fraction = components.fractionDigits(writtenAs: secondFraction, as: temporalKind)
+        guard EnablementTemporal(components, fraction: fraction, kind: temporalKind) != nil else {
+            throw FHIRResponseConversionError("The date or time with the fraction '\(fraction)' is no value FHIR can write")
         }
         switch self {
         case .dateOnly:
