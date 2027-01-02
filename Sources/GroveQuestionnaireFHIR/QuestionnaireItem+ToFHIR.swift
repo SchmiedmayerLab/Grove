@@ -283,7 +283,7 @@ extension ModelsR4.QuestionnaireItem {
                 context.quantity(number, unitCode: unitCode, forTaskWithId: task.id)
             ))
         case let .date(components, secondFraction):
-            return try initialDate(components, secondFraction: secondFraction, for: task)
+            return try ExportError.naming(task.id) { try initialDate(components, secondFraction: secondFraction, for: task) }
         case .choice:
             // A choice with options writes its initial selection on them; one without has no option to select.
             throw ExportError("Initial choice on '\(task.id)' selects no option of its question")

@@ -191,14 +191,31 @@ struct FHIRPathEvaluatorTests {
     }
 
     /// FHIRPath takes the seconds and their fraction as one value: a fraction of zeros only reads as the whole second, and
-    /// other fractions stay unsupported.
+    /// other fractions stay unsupported. Only a fraction of the seconds is dropped: a point elsewhere leaves the text
+    /// unreadable, and so does an offset beyond 14 hours, however many digits its hours have.
     @Test
     func aFractionOfZerosIsTheWholeSecond() throws {
-        #expect(FHIRPathValue.parseTemporal("12:00:00.000") == FHIRPathValue.parseTemporal("12:00:00"))
-        #expect(FHIRPathValue.parseTemporal("2026-08-29T18:00:00.0+02:00") == FHIRPathValue.parseTemporal("2026-08-29T18:00:00+02:00"))
+        let time = try #require(FHIRPathValue.parseTemporal("12:00:00.000"))
+        #expect(time == FHIRPathValue.parseTemporal("12:00:00"))
+        guard case .time = time else {
+            Issue.record("A time of day reads as a time")
+            return
+        }
+        let dateTime = try #require(FHIRPathValue.parseTemporal("2026-08-29T18:00:00.0+02:00"))
+        #expect(dateTime == FHIRPathValue.parseTemporal("2026-08-29T18:00:00+02:00"))
+        guard case .dateTime(let components) = dateTime else {
+            Issue.record("A date with a time reads as a dateTime")
+            return
+        }
+        #expect(components.timeZone?.secondsFromGMT() == 2 * 3_600)
         #expect(FHIRPathValue.parseTemporal("12:00:00.001") == nil)
         #expect(FHIRPathValue.parseTemporal("12:00:00.100") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026.0") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T12:30.0Z") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T00:00:00.000+9223372036854775807:00") == nil)
+        #expect(FHIRPathValue.parseTemporal("2026-01-01T00:00:00+00:9223372036854775807") == nil)
         #expect(try evaluate("@T12:00:00.000 = @T12:00:00") == [.boolean(true)])
+        #expect(try evaluate("@2026-08-29T18:00:00.000+02:00 = @2026-08-29T16:00:00Z") == [.boolean(true)])
     }
 
     @Test

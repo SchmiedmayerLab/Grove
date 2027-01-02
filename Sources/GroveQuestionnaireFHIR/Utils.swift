@@ -50,8 +50,12 @@ extension Quantity {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRTime {
-    /// The whole seconds of the time.
+    /// The whole seconds of the time, from the text as written if it was read from text: FHIRModels adds up the digits of
+    /// a long fraction in 64 bits, which wraps and changes the whole second of its value.
     var wholeSeconds: Int {
+        if let written = originalSecondsString, let whole = Int(written.prefix { $0 != "." }) {
+            return whole
+        }
         var seconds = second
         var whole = Decimal()
         NSDecimalRound(&whole, &seconds, 0, .down)
@@ -71,6 +75,9 @@ extension FHIRTime {
             .map { String(repeating: "0", count: max(0, 2 - String($0 ?? 0).count)) + String($0 ?? 0) }
             .joined(separator: ":")
         let fraction = components.fractionDigits(writtenAs: secondFraction)
+        guard components.admitsSecondFraction(fraction) else {
+            throw FHIRResponseConversionError("The fraction '\(fraction)' of the second \(clock) cannot be written")
+        }
         try self.init(fraction.isEmpty ? clock : "\(clock).\(fraction)")
     }
 }

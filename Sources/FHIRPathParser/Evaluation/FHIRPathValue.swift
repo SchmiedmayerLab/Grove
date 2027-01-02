@@ -147,16 +147,21 @@ public enum FHIRPathValue: Hashable, Sendable {
         }
     }
 
-    /// `string` without the fraction of its seconds if that fraction has only zeros.
+    /// `string` without the fraction of its seconds if that fraction has only zeros: the point follows a time of day with
+    /// seconds, `hh:mm:ss`.
     private static func withoutZeroFraction(_ string: String) -> String {
-        guard let point = string.firstIndex(of: ".") else {
+        let characters = Array(string)
+        guard let point = characters.firstIndex(of: "."), point >= 8,
+              characters[(point - 8)..<point].enumerated().allSatisfy({ offset, character in
+                  offset == 2 || offset == 5 ? character == ":" : character.isASCIIDigit
+              }) else {
             return string
         }
-        let rest = string[string.index(after: point)...].drop { $0 == "0" }
-        guard rest.startIndex > string.index(after: point), !(rest.first?.isNumber ?? false) else {
+        let rest = characters[(point + 1)...].drop { $0 == "0" }
+        guard rest.startIndex > point + 1, !(rest.first?.isASCIIDigit ?? false) else {
             return string
         }
-        return String(string[..<point] + rest)
+        return String(characters[..<point] + rest)
     }
 }
 
@@ -295,5 +300,13 @@ extension [FHIRPathValue] {
                 throw FHIRPathEvaluationError.typeMismatch("Expected a single value, got \(count)")
             }
         }
+    }
+}
+
+
+extension Character {
+    /// Whether the character is one of the ASCII digits 0 to 9.
+    fileprivate var isASCIIDigit: Bool {
+        isASCII && isNumber
     }
 }

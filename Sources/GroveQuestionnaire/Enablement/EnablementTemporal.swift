@@ -219,7 +219,7 @@ extension EnablementTemporal {
               (0..<24).contains(components.hour ?? 0),
               (0..<60).contains(components.minute ?? 0),
               (0...60).contains(components.second ?? 0),
-              components.second != 60 || fraction.isEmpty else {
+              components.admitsSecondFraction(fraction) else {
             return nil
         }
         let isLeapSecond = components.second == 60
@@ -250,6 +250,12 @@ extension DateComponents {
         let digits = String(nanosecond)
         let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
         return String(padded.reversed().drop { $0 == "0" }.reversed())
+    }
+
+    /// Whether `fraction` can be the digits after the decimal point of the second: none, or ASCII digits of a stated second
+    /// other than a leap second.
+    package func admitsSecondFraction(_ fraction: String) -> Bool {
+        fraction.isEmpty || (second != nil && second != 60 && fraction.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) })
     }
 
     /// The digits after the decimal point of the second: `secondFraction` as written, or else those of the nanosecond.

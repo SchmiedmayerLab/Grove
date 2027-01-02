@@ -208,6 +208,21 @@ struct FormEnablementTests {
         }
     }
 
+    /// Known limit: an expression that compares two time answers with each other compares their text, as FHIRPath reads
+    /// an answer's value as a string; `12:00:00.000` and `12:00:00` differ, so the target is disabled. Core conditions
+    /// compare the answers by value. Recorded in M3.1.
+    @Test
+    func knownLimitAnExpressionComparesTwoTimeAnswersAsText() throws {
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("first", "time", adding: ["initial": [["valueTime": "12:00:00.000"]]]),
+            Self.item("second", "time", adding: ["initial": [["valueTime": "12:00:00"]]]),
+            Self.item("target", "boolean", adding: Self.expression(
+                "%resource.item.where(linkId = 'first').answer.value = %resource.item.where(linkId = 'second').answer.value"
+            ))
+        ]))
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled, .disabled])
+    }
+
     /// An expression reads an answer whose fraction has only zeros as the whole second, since FHIRPath takes the seconds
     /// and their fraction as one value; the answer keeps its digits.
     @Test(arguments: [
