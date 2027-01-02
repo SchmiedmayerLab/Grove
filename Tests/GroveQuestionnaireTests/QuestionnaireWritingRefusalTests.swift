@@ -146,6 +146,27 @@ private struct WrittenAnswers: QuestionnaireResponses.CustomResponseValueProtoco
     }
 }
 
+/// A custom value that writes `answers` and, while it writes them, replaces its own stored answer in `target` with a string.
+private struct ReplacedWhileWritten: QuestionnaireResponses.CustomResponseValueProtocolWithFHIRSupport, @unchecked Sendable {
+    nonisolated(unsafe) static weak var target: QuestionnaireResponses?
+    var answers: [QuestionnaireResponseItemAnswer] = []
+
+    var isEmpty: Bool {
+        answers.isEmpty
+    }
+
+    init() {}
+
+    init(_ answers: [QuestionnaireResponseItemAnswer]) {
+        self.answers = answers
+    }
+
+    func toFHIR(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [QuestionnaireResponseItemAnswer] {
+        Self.target?.responses[task.id] = .init(value: .string("Changed"))
+        return answers
+    }
+}
+
 /// A kind that says nothing about FHIR; its answers are custom values that write themselves.
 private struct PlainKind: QuestionKindDefinition {
     static func validate(
@@ -352,6 +373,37 @@ struct QuestionnaireWritingRefusalTests {
             }
             #expect(refusal?.errorDescription == "The elements of item '\(innermost)' nest more than 8 elements within each other")
         }
+    }
+
+    /// An answer whose writer replaces its stored value with a string while it writes is walked as written: on a
+    /// free-text question with no subject, author, source or identifier, a string with eight elements is written in
+    /// progress and one with nine is refused, in progress and in the snapshot expressions read.
+    @Test
+    func answersReplacedWhileWrittenAreWalkedAsWritten() throws {
+        func answer(_ levels: Int) -> QuestionnaireResponseItemAnswer {
+            var string = FHIRPrimitive(FHIRString("deep"))
+            string.extension = [nestedExtension(levels)]
+            return QuestionnaireResponseItemAnswer(value: .string(string))
+        }
+        let responses = QuestionnaireResponses(questionnaire: Self.questionnaire([
+            .init(id: "coded", title: "Coded", kind: .freeText(.init()))
+        ]))
+        ReplacedWhileWritten.target = responses
+        responses.responses["coded"] = .init(value: .custom(ReplacedWhileWritten([answer(7)])))
+        let written = try onThread { try Self.export(responses, status: .inProgress) }
+        #expect(written.item?.first?.answer == [answer(7)])
+        #expect(responses.responses["coded"].value == .string("Changed"))
+        let reason = "The elements of item 'coded' nest more than 8 elements within each other"
+        responses.responses["coded"] = .init(value: .custom(ReplacedWhileWritten([answer(8)])))
+        let refusal = #expect(throws: FHIRResponseConversionError.self) {
+            _ = try onThread { try Self.export(responses, status: .inProgress) }
+        }
+        #expect(refusal?.errorDescription == reason)
+        responses.responses["coded"] = .init(value: .custom(ReplacedWhileWritten([answer(8)])))
+        let snapshotRefusal = #expect(throws: FHIRResponseConversionError.self) {
+            _ = try onThread { try ModelsR4.QuestionnaireResponse(evaluating: responses) }
+        }
+        #expect(snapshotRefusal?.errorDescription == reason)
     }
 
     /// An answer writer whose items fan out is refused at the first item beyond the response's 12 levels, counting the
