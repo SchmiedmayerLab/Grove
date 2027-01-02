@@ -26,6 +26,15 @@ def _interrupt(signum, _frame):
     raise Interrupted(signum)
 
 
+def _group_alive(pgid):
+    # macOS answers EPERM for a group whose remaining members are unreaped zombies.
+    try:
+        os.killpg(pgid, 0)
+    except (ProcessLookupError, PermissionError):
+        return False
+    return True
+
+
 def _stop_processes(processes):
     # Each pipeline stage has its own process group, including any tools it launches. Signal the
     # group even when its leader exited: compilers may still be running or holding a pipe open.
@@ -41,6 +50,11 @@ def _stop_processes(processes):
         for process in processes:
             with contextlib.suppress(subprocess.TimeoutExpired):
                 process.wait(timeout=max(0, deadline - time.monotonic()))
+        # A leader can exit on SIGTERM before the tools it launched have handled theirs. Give the
+        # rest of each group the same grace period before SIGKILL.
+        for process in processes:
+            while time.monotonic() < deadline and _group_alive(process.pid):
+                time.sleep(0.01)
         for process in processes:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(process.pid, signal.SIGKILL)
