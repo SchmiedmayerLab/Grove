@@ -420,8 +420,8 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
                 throw FHIRResponseConversionError("Date answer option is missing a year or is not a date of the calendar")
             }
             return .date(FHIRPrimitive(date))
-        case .time(let components):
-            return .time(FHIRPrimitive(FHIRTime(timeOf: components)))
+        case let .time(components, secondFraction):
+            return .time(FHIRPrimitive(try FHIRTime(timeOf: components, secondFraction: secondFraction)))
         case nil:
             return .coding(toFHIRCoding(displayed: displayed))
         }

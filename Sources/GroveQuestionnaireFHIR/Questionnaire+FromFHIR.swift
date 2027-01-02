@@ -604,7 +604,7 @@ extension ModelsR4.QuestionnaireItem {
             enabledCondition: condition,
             isReadOnly: self.readOnly?.value?.bool ?? false,
             isHidden: isHiddenDuringCapture(),
-            initialValue: try initialResponseValue(for: kind, in: context.clock.timeZone),
+            initialValue: try initialResponseValue(for: kind),
             initialExpression: try sdcExpression(SDCExpressionURLs.initial),
             calculatedExpression: try sdcExpression(SDCExpressionURLs.calculated),
             variables: try sdcVariables(),
@@ -1013,16 +1013,12 @@ extension ModelsR4.QuestionnaireItem {
                         )
                         options.append(.init(id: id, title: title(.init(date.description)), answerValue: .date(components)))
                     case .time(let value):
-                        guard let time = value.value else {
+                        guard let time = value.value, let temporal = FHIRTemporalValue.time(time).asWritten else {
                             throw .other("Invalid time value for answer option")
                         }
-                        let components = DateComponents(
-                            hour: numericCast(time.hour),
-                            minute: numericCast(time.minute),
-                            second: time.wholeSeconds,
-                            nanosecond: time.nanoseconds
-                        )
-                        options.append(.init(id: id, title: title(.init(time.description)), answerValue: .time(components)))
+                        let answerValue: GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option.AnswerValue =
+                            .time(temporal.components, secondFraction: temporal.secondFraction)
+                        options.append(.init(id: id, title: title(.init(time.description)), answerValue: answerValue))
                     case .reference:
                         throw .other("Unsupported choice option value: \(option.value).")
                     }
@@ -1174,10 +1170,9 @@ extension ModelsR4.QuestionnaireItem {
     }
 
     /// The task's pre-populated starting value: `answerOption.initialSelected` for
-    /// choice items, `item.initial` for everything else. A date and time reads in `timeZone`, the participant's.
+    /// choice items, `item.initial` for everything else.
     private func initialResponseValue(
-        for kind: GroveQuestionnaire.Questionnaire.Task.Kind,
-        in timeZone: TimeZone
+        for kind: GroveQuestionnaire.Questionnaire.Task.Kind
     ) throws(ConversionError) -> QuestionnaireResponses.Response.Value? {
         if case .choice(let config) = kind.variant {
             return try initialChoiceResponseValue(for: config)
@@ -1189,7 +1184,7 @@ extension ModelsR4.QuestionnaireItem {
         case .boolean, .integer, .decimal, .quantity, .string, .uri:
             return initial.scalarResponseValue
         case .date, .dateTime, .time:
-            return initial.dateResponseValue(in: timeZone)
+            return try initial.dateResponseValue()
         case .coding:
             // Handled in the choice branch above; a coding initial on a non-choice item is invalid.
             throw .other("initial coding on a non-choice item")
@@ -1342,45 +1337,22 @@ extension ModelsR4.QuestionnaireItemInitial.ValueX {
         }
     }
 
-    /// The response value of a `date`, `dateTime` or `time` `initial[x]`; `nil` for the other kinds.
-    ///
-    /// A date and time names an instant through its offset; the answer reads that instant in `timeZone`.
-    fileprivate func dateResponseValue(in timeZone: TimeZone) -> QuestionnaireResponses.Response.Value? {
-        switch self {
-        case .date(let value):
-            guard let date = value.value else {
-                return nil
-            }
-            return .date(DateComponents(year: date.year, month: date.month.map(numericCast), day: date.day.map(numericCast)))
-        case .dateTime(let value):
-            guard let dateTime = value.value else {
-                return nil
-            }
-            if dateTime.time != nil, dateTime.timeZone != nil, let instant = try? dateTime.asNSDate() {
-                return .date(GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.dateAndTime.answer(for: instant, in: timeZone))
-            }
-            return .date(DateComponents(
-                year: dateTime.date.year,
-                month: dateTime.date.month.map(numericCast),
-                day: dateTime.date.day.map(numericCast),
-                hour: (dateTime.time?.hour).map(numericCast),
-                minute: (dateTime.time?.minute).map(numericCast),
-                second: dateTime.time?.wholeSeconds,
-                nanosecond: dateTime.time?.nanoseconds
-            ))
-        case .time(let value):
-            guard let time = value.value else {
-                return nil
-            }
-            return .date(DateComponents(
-                hour: numericCast(time.hour),
-                minute: numericCast(time.minute),
-                second: time.wholeSeconds,
-                nanosecond: time.nanoseconds
-            ))
-        default:
+    /// The response value of a `date`, `dateTime` or `time` `initial[x]` as written, with the offset and the digits of the
+    /// fraction it states; `nil` for the other kinds.
+    fileprivate func dateResponseValue() throws(ConversionError) -> QuestionnaireResponses.Response.Value? {
+        let value: FHIRTemporalValue? = switch self {
+        case .date(let value): value.value.map(FHIRTemporalValue.date)
+        case .time(let value): value.value.map(FHIRTemporalValue.time)
+        case .dateTime(let value): value.value.map(FHIRTemporalValue.dateTime)
+        default: nil
+        }
+        guard let value else {
             return nil
         }
+        guard let temporal = value.asWritten else {
+            throw .other("An initial date or time has no supported reading")
+        }
+        return .date(temporal.components, secondFraction: temporal.secondFraction)
     }
 }
 
@@ -1603,59 +1575,16 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
 
     /// The value of a `date`, `time` or `dateTime` answer, with the digits of its fraction as written.
     private func temporalValue() throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition.Temporal {
-        typealias Temporal = GroveQuestionnaire.Questionnaire.Condition.Temporal
-        let (type, fraction): (GroveQuestionnaire.Questionnaire.Condition.TemporalType, String?) = switch self {
-        case .time(let value): (.time, value.value?.secondFraction)
-        case .dateTime(let value): (.dateTime, value.value?.time?.secondFraction)
-        default: (.date, nil)
+        let value: FHIRTemporalValue? = switch self {
+        case .date(let value): value.value.map(FHIRTemporalValue.date)
+        case .time(let value): value.value.map(FHIRTemporalValue.time)
+        case .dateTime(let value): value.value.map(FHIRTemporalValue.dateTime)
+        default: nil
         }
-        let components = try Self.unwrap(dateComponents())
-        guard let value = Temporal(type: type, components: components, secondFraction: fraction ?? "") else {
-            throw .other("The \(type) of an enableWhen condition has no supported reading")
+        guard let temporal = try Self.unwrap(value).asWritten else {
+            throw .other("The date or time of an enableWhen condition has no supported reading")
         }
-        return value
-    }
-
-    /// The components of a `date`, `time` or `dateTime` answer; `nil` for the other kinds.
-    private func dateComponents() -> DateComponents? {
-        switch self {
-        case .date(let value):
-            guard let date = value.value else {
-                return nil
-            }
-            return DateComponents(
-                year: date.year,
-                month: date.month.map(numericCast),
-                day: date.day.map(numericCast)
-            )
-        case .time(let value):
-            guard let time = value.value else {
-                return nil
-            }
-            return DateComponents(
-                hour: numericCast(time.hour),
-                minute: numericCast(time.minute),
-                second: time.wholeSeconds,
-                nanosecond: time.nanoseconds
-            )
-        case .dateTime(let value):
-            guard let value = value.value else {
-                return nil
-            }
-            // The offset keeps the compared instant the one the condition names.
-            return DateComponents(
-                timeZone: value.time == nil ? nil : value.timeZone,
-                year: value.date.year,
-                month: value.date.month.map(numericCast),
-                day: (value.date.day).map(numericCast),
-                hour: (value.time?.hour).map(numericCast),
-                minute: (value.time?.minute).map(numericCast),
-                second: value.time?.wholeSeconds,
-                nanosecond: value.time?.nanoseconds
-            )
-        default:
-            return nil
-        }
+        return temporal
     }
 }
 

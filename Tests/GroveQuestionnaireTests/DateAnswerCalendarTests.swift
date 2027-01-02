@@ -140,7 +140,7 @@ struct DateAnswerCalendarTests {
             // `dateComponents(in:from:)` names its calendar and zone.
             .range(from: japanese.dateComponents(in: Self.tokyo, from: Self.japanesePick))
         let task = try #require(question._makeTasks().first)
-        guard case .date(let initial)? = task.initialValue else {
+        guard case .date(let initial, _)? = task.initialValue else {
             Issue.record("Expected a date initial value, got \(String(describing: task.initialValue))")
             return
         }
@@ -170,8 +170,10 @@ struct DateAnswerCalendarTests {
         #expect(moment.initialValue?.dateValue?.timeZone?.secondsFromGMT() == 9 * 3600)
     }
 
+    /// An initial date and time stays as written, in its own offset, also for a participant in another zone; the picker
+    /// shows it in the device's zone.
     @Test
-    func aFHIRDateTimeInitialReadsInTheParticipantsZone() throws {
+    func aFHIRDateTimeInitialKeepsItsOffset() throws {
         var item = ModelsR4.QuestionnaireItem(linkId: "measured-at".asFHIRStringPrimitive(), type: .init(.dateTime))
         item.text = "Measured at".asFHIRStringPrimitive()
         item.initial = [QuestionnaireItemInitial(value: .dateTime(FHIRPrimitive(DateTime("2026-12-03T09:30:00+09:00"))))]
@@ -180,7 +182,8 @@ struct DateAnswerCalendarTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         let initial = responses.responses["measured-at"].value.dateValue
         #expect(Self.ymd(initial) == [2026, 12, 3])
-        #expect(Self.hms(initial) == [1, 30, 0])
+        #expect(Self.hms(initial) == [9, 30, 0])
+        #expect(initial?.timeZone?.secondsFromGMT() == 9 * 3600)
 
         let response = try ModelsR4.QuestionnaireResponse(
             responses,
@@ -192,7 +195,7 @@ struct DateAnswerCalendarTests {
             Issue.record("Expected valueDateTime")
             return
         }
-        #expect(dateTime.value?.description == "2026-12-03T01:30:00+01:00")
+        #expect(dateTime.value?.description == "2026-12-03T09:30:00+09:00")
     }
 
     @Test

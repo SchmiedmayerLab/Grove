@@ -208,6 +208,25 @@ struct FormEnablementTests {
         }
     }
 
+    /// An expression reads an answer whose fraction has only zeros as the whole second, since FHIRPath takes the seconds
+    /// and their fraction as one value; the answer keeps its digits.
+    @Test(arguments: [
+        ("time", "valueTime", "12:00:00.000", "@T12:00:00"),
+        ("dateTime", "valueDateTime", "2026-08-29T18:00:00.000+02:00", "@2026-08-29T16:00:00Z")
+    ])
+    func anExpressionReadsAFractionOfZerosAsTheWholeSecond(type: String, key: String, value: String, literal: String) throws {
+        let responses = QuestionnaireResponses(questionnaire: try Self.questionnaire([
+            Self.item("moment", type, adding: ["initial": [[key: value]]]),
+            Self.item("target", "boolean", adding: Self.expression("%resource.item.where(linkId = 'moment').answer.value = \(literal)"))
+        ]))
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled])
+        guard case .date(_, let secondFraction) = responses.responses["moment"].value else {
+            Issue.record("Expected a date answer")
+            return
+        }
+        #expect(secondFraction == "000")
+    }
+
     /// Without an engine, an expression leaves the enablement unknown, and the item keeps the responses from being submitted.
     @Test
     func anExpressionWithoutEngineIsUnknown() throws {

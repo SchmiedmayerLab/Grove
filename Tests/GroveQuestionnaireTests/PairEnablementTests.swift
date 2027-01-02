@@ -122,6 +122,21 @@ struct PairEnablementTests {
         #expect(try Self.issues(items, answers: answers).sorted() == expected)
     }
 
+    /// An expression reads an answer whose fraction has only zeros as the whole second, since FHIRPath takes the seconds
+    /// and their fraction as one value.
+    @Test(arguments: [
+        ("time", "valueTime", "12:00:00.000", "@T12:00:00"),
+        ("dateTime", "valueDateTime", "2026-08-29T18:00:00.000+02:00", "@2026-08-29T16:00:00Z")
+    ])
+    func anExpressionReadsAFractionOfZerosAsTheWholeSecond(type: String, key: String, value: String, literal: String) throws {
+        let items = [
+            Self.item("moment", type),
+            Self.item("note", "string", adding: Self.expression("%resource.item.where(linkId = 'moment').answer.value = \(literal)"))
+        ]
+        let answers: [JSONObject] = [["linkId": "moment", "answer": [[key: value]]], ["linkId": "note", "answer": [["valueString": "text"]]]]
+        #expect(try Self.issues(items, answers: answers).isEmpty)
+    }
+
     /// A boolean element with extensions and no value is no boolean.
     @Test
     func aBooleanElementWithoutValueLeavesTheEnablementUnknown() throws {

@@ -260,7 +260,9 @@ extension Questionnaire.Task.Kind.ChoiceConfig {
             case string(String)
             case integer(Int)
             case date(DateComponents)
-            case time(DateComponents)
+            /// A time of day; `secondFraction` holds the digits after the second's decimal point as written, and when it
+            /// is empty, the nanosecond of the components states the fraction.
+            case time(DateComponents, secondFraction: String = "")
         }
 
         /// The option's identifier.
