@@ -156,7 +156,7 @@ extension Questionnaire {
             /// A value of `type` with the fraction `secondFraction` states, or else the nanosecond of `components`;
             /// `nil` when it cannot be one:
             /// - `secondFraction` is not ASCII digits;
-            /// - a leap second has a fraction or a nanosecond;
+            /// - a leap second has a fraction or a nanosecond, or a value without a time of day has a fraction;
             /// - the components do not fit the type: a date without a year or with a time of day, a time with a date or
             ///   without an hour, or a date and time with a time of day but without a day.
             public init?(type: TemporalType?, components: DateComponents, secondFraction: String? = nil) {
@@ -175,7 +175,7 @@ extension Questionnaire {
                 case nil: hasDate || hasTime
                 }
                 guard isValid, secondFraction.allSatisfy({ $0.isASCII && $0.isNumber }),
-                      secondFraction.isEmpty || (components.second != nil && components.second != 60) else {
+                      secondFraction.isEmpty || (hasTime && components.second != 60) else {
                     return nil
                 }
                 self.type = type

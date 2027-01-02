@@ -272,4 +272,27 @@ struct FHIRFoundationFixesTests {
         responses.responses["website"] = .init(value: .string("https://grovealliance.org"))
         #expect(responses.validateResponse(for: task).isOk)
     }
+
+    /// The maximum of a dateTime keeps the fraction of its second, so an initial value equal to it lies within it and a
+    /// later one does not.
+    @Test
+    func aDateTimeEqualToItsFractionalMaximumIsValid() throws {
+        var measured = ModelsR4.QuestionnaireItem(linkId: "measured".asFHIRStringPrimitive(), type: .init(.dateTime))
+        measured.text = "measured".asFHIRStringPrimitive()
+        measured.readOnly = true
+        measured.initial = [QuestionnaireItemInitial(value: .dateTime(FHIRPrimitive(DateTime("2026-12-03T09:30:00.25Z"))))]
+        measured.extension = [
+            Extension(
+                url: "http://hl7.org/fhir/StructureDefinition/maxValue",
+                value: .dateTime(FHIRPrimitive(DateTime("2026-12-03T09:30:00.25Z")))
+            )
+        ]
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [measured]), clock: questionnaireResponseTestClock)
+        let task = try #require(questionnaire.sections.flatMap(\.tasks).first)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        #expect(responses.validateResponse(for: task).isOk)
+        let later = DateComponents(timeZone: .gmt, year: 2026, month: 12, day: 3, hour: 9, minute: 30, second: 0)
+        responses.responses["measured"] = .init(value: .date(later, secondFraction: "26"))
+        #expect(responses.validateResponse(for: task).isInvalid)
+    }
 }

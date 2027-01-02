@@ -310,14 +310,18 @@ struct EnablementConsistencyTests {
         #expect(responses.firstUndecidedItem() == nil)
     }
 
-    /// A native time whose second is absent and whose nanosecond states a fraction is the first second of its minute with
-    /// that fraction, as the export writes it.
-    @Test
-    func aTimeWithoutItsSecondKeepsItsNanosecond() throws {
-        let items = [Self.item("start", "time"), Self.item("later", "string", when: Self.equals("start", "answerTime", "11:59:59", operation: ">"))]
+    /// A native time whose second is absent is the first second of its minute, with the fraction its digits or else its
+    /// nanosecond state, in the form and as the export writes it.
+    @Test(arguments: [(DateComponents(hour: 12, minute: 0, nanosecond: 500_000_000), ""), (DateComponents(hour: 12, minute: 0), "5")])
+    func aTimeWithoutItsSecondKeepsItsFraction(components: DateComponents, fraction: String) throws {
+        let items = [
+            Self.item("start", "time"),
+            Self.item("same", "string", when: Self.equals("start", "answerTime", "12:00:00.5")),
+            Self.item("finer", "string", when: Self.equals("start", "answerTime", "12:00:00.50"))
+        ]
         let responses = QuestionnaireResponses(questionnaire: try Self.form(items))
-        responses.responses["start"] = .init(value: .date(DateComponents(hour: 12, minute: 0, nanosecond: 500_000_000)))
-        #expect(responses.evaluateEnablement().states == [.enabled, .enabled])
+        responses.responses["start"] = .init(value: .date(components, secondFraction: fraction))
+        #expect(responses.evaluateEnablement().states == [.enabled, .enabled, .unknown])
         let written = try ModelsR4.QuestionnaireResponse(
             responses,
             status: .inProgress,
@@ -325,7 +329,32 @@ struct EnablementConsistencyTests {
             authored: questionnaireResponseTestAuthoredAt,
             authoredTimeZone: questionnaireResponseTestTimeZone
         )
-        #expect(written.item?.first?.answer?.first?.value == .time(FHIRPrimitive(try FHIRTime("12:00:00.5"))))
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(written)) as? JSONObject)
+        let start = (json["item"] as? [JSONObject])?.first { $0["linkId"] as? String == "start" }
+        #expect((start?["answer"] as? [JSONObject])?.first?["valueTime"] as? String == "12:00:00.5")
+    }
+
+    /// Digits of a fraction given for a value written without a time of day, a date or a date and time without a full date
+    /// and an hour, are no answer: the form compares them with nothing, and the export refuses them.
+    @Test(arguments: [
+        ("date", "answerDate", "2026-12-03", DateComponents(year: 2026, month: 12, day: 3, second: 0)),
+        ("dateTime", "answerDateTime", "2026-12", DateComponents(year: 2026, month: 12, second: 0))
+    ])
+    func aFractionWithoutATimeOfDayIsNoAnswer(type: String, key: String, expected: String, components: DateComponents) throws {
+        let items = [Self.item("start", type), Self.item("same", "string", when: Self.equals("start", key, expected))]
+        let responses = QuestionnaireResponses(questionnaire: try Self.form(items))
+        responses.responses["start"] = .init(value: .date(components, secondFraction: "5"))
+        #expect(responses.evaluateEnablement().states == [.enabled, .unknown])
+        let error = #expect(throws: FHIRResponseConversionError.self) {
+            try ModelsR4.QuestionnaireResponse(
+                responses,
+                status: .inProgress,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        #expect(error?.errorDescription == "The digits '5' are no fraction of a second of the value")
     }
 
     /// An integer beyond 32 bits is no FHIR integer, so no condition compares with it.

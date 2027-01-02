@@ -459,8 +459,13 @@ struct FHIRDateExportTests {
         #expect(answer("long", "valueTime") == "12:00:20.\(longFraction)")
     }
 
-    /// A time whose seconds were set after it was read is imported with the seconds it now writes, also a whole second.
-    @Test(arguments: [("08:00:05.50", Decimal(string: "7.25")!, 7, "25"), ("08:00:05", Decimal(7), 7, "")]) // swiftlint:disable:this force_unwrapping
+    /// A time whose seconds were set after it was read is imported as it now writes them, also a whole second.
+    @Test(arguments: [ // swiftlint:disable force_unwrapping
+        ("08:00:05.50", Decimal(string: "7.25")!, 7, "25"),
+        ("08:00:05", Decimal(7), 7, ""),
+        // FHIRModels writes an edited second with at most 15 digits of its fraction, so this one reads as a whole second.
+        ("08:00:05.50", Decimal(string: "7.0000000000000001")!, 7, "")
+    ]) // swiftlint:enable force_unwrapping
     func anEditedTimeIsImportedAsItNowReads(text: String, second: Decimal, whole: Int, fraction: String) throws {
         var time = try FHIRTime(text)
         time.second = second
@@ -483,26 +488,34 @@ struct FHIRDateExportTests {
         #expect(responses.evaluateEnablement().states == [.enabled, .enabled])
     }
 
-    /// Digits of a fraction given for a value without a second, such as a date, are refused by the export.
-    @Test
-    func aFractionWithoutItsSecondIsRefused() throws {
+    /// A decimal or quantity bound that FHIR cannot write, such as infinity, is refused when the questionnaire is written,
+    /// also beside a completed or amended response whose question has no answer.
+    @Test(arguments: [
+        (GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig.ValueKind.decimal, QuestionnaireResponseStatus.completed),
+        (.quantity, .amended)
+    ])
+    func aBoundFHIRCannotWriteIsRefused(valueKind: GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig.ValueKind, status: QuestionnaireResponseStatus) throws {
         let questionnaire = try Self.questionnaire {
             GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
-                .init(id: "day", title: "Day", kind: .dateTime(.init(style: .dateOnly)))
+                .init(
+                    id: "weight",
+                    title: "Weight",
+                    kind: .numeric(.init(inputMode: .numberPad(.decimal), maximum: .infinity, unit: "kg", valueKind: valueKind))
+                )
             ])
         }
-        let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        responses.responses["day"] = .init(value: .date(DateComponents(year: 2026, month: 12, day: 3), secondFraction: "5"))
+        let refusal = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
+        #expect(refusal?.errorDescription?.contains("inf of 'weight' is not a decimal FHIR can write") == true)
         let error = #expect(throws: FHIRResponseConversionError.self) {
             try ModelsR4.QuestionnaireResponse(
-                responses,
-                status: .inProgress,
+                QuestionnaireResponses(questionnaire: questionnaire),
+                status: status,
                 renderedIn: questionnaireResponseTestLocale,
                 authored: questionnaireResponseTestAuthoredAt,
                 authoredTimeZone: questionnaireResponseTestTimeZone
             )
         }
-        #expect(error?.errorDescription == "The digits '5' are no fraction of a second of the value")
+        #expect(error?.errorDescription?.contains("inf of 'weight' is not a decimal FHIR can write") == true)
     }
 
     /// A native fraction that is not ASCII digits, or the fraction of a leap second, is no value: a comparison with it is

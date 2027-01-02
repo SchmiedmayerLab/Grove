@@ -74,8 +74,8 @@ struct FHIRExportContext {
     ///
     /// qty-3 makes a coded `Quantity` without a system an error, so a unit whose system the
     /// question does not declare is carried as display text rather than as a code.
-    func quantity(_ value: Double, unitCode: String?, forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) -> Quantity {
-        quantity(value.shortestFHIRDecimal, unitCode: unitCode, forTaskWithId: taskId)
+    func quantity(_ value: Double, unitCode: String?, forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) throws -> Quantity {
+        quantity(try value.shortestFHIRDecimal(of: "quantity", onTaskWithId: taskId), unitCode: unitCode, forTaskWithId: taskId)
     }
 
     private func quantity(

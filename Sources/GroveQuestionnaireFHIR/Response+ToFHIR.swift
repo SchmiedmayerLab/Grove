@@ -96,9 +96,9 @@ extension QuestionnaireResponses.Response {
                 }
                 value = .integer(FHIRPrimitive(FHIRInteger(integer)))
             case .quantity:
-                value = .quantity(Quantity(config.recordedUnit(ofAnswerIn: nil), value: response.shortestFHIRDecimal))
+                value = .quantity(Quantity(config.recordedUnit(ofAnswerIn: nil), value: try response.shortestFHIRDecimal(of: "answer", onTaskWithId: task.id)))
             case .decimal:
-                value = .decimal(response.shortestFHIRDecimal)
+                value = .decimal(try response.shortestFHIRDecimal(of: "answer", onTaskWithId: task.id))
             }
             responseItem.answer = [.init(value: value)]
         case let .quantity(response, unitCode):
@@ -107,7 +107,10 @@ extension QuestionnaireResponses.Response {
             }
             // The participant chose the unit (questionnaire-unitOption).
             responseItem.answer = [
-                .init(value: .quantity(Quantity(config.recordedUnit(ofAnswerIn: unitCode), value: response.shortestFHIRDecimal)))
+                .init(value: .quantity(Quantity(
+                    config.recordedUnit(ofAnswerIn: unitCode),
+                    value: try response.shortestFHIRDecimal(of: "answer", onTaskWithId: task.id)
+                )))
             ]
         case .choice(let response):
             guard case .choice(let config) = task.kind.variant else {

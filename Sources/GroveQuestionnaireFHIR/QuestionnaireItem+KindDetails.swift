@@ -154,15 +154,15 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
             case .decimal:
                 Extension(
                     url: FHIRPrimitive(FHIRURI(stringLiteral: core)),
-                    value: .decimal(value.shortestFHIRDecimal)
+                    value: .decimal(try value.shortestFHIRDecimal(of: "bound", onTaskWithId: taskId))
                 )
             case .quantity:
-                Extension(url: FHIRPrimitive(FHIRURI(stringLiteral: quantity)), value: .quantity(boundQuantity(value)))
+                Extension(url: FHIRPrimitive(FHIRURI(stringLiteral: quantity)), value: .quantity(try boundQuantity(value)))
             }
         }
         // The bound states its unit as the question displays it, in every language the question offers.
-        func boundQuantity(_ value: Double) -> Quantity {
-            var quantity = context.quantity(value, unitCode: unitCode, forTaskWithId: taskId)
+        func boundQuantity(_ value: Double) throws -> Quantity {
+            var quantity = try context.quantity(value, unitCode: unitCode, forTaskWithId: taskId)
             if !unit.base.isEmpty {
                 quantity.unit = unit.asFHIRStringPrimitive()
             }

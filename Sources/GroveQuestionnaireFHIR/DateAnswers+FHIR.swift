@@ -41,56 +41,15 @@ enum FHIRTemporalValue {
         }
     }
 
-    /// The value as written: the components its text states, the offset of a date and time with a time of day, and the
-    /// digits after the second's decimal point; `nil` when no answer can have it, such as a leap second with a fraction.
+    /// The value its FHIR text states, read as answers in FHIR JSON are: the components, the offset of a date and time
+    /// with a time of day, and the digits after the second's decimal point; `nil` for text those rules refuse, such as a
+    /// day the calendar does not have, a leap second with a fraction, or digits that are not ASCII.
     @available(iOS 18, macOS 15, watchOS 11, *)
     var asWritten: GroveQuestionnaire.Questionnaire.Condition.Temporal? {
-        typealias Temporal = GroveQuestionnaire.Questionnaire.Condition.Temporal
-        return switch self {
-        case .date(let date):
-            Temporal(type: .date, components: DateComponents(year: date.year, month: date.month.map(numericCast), day: date.day.map(numericCast)))
-        case .time(let time):
-            Temporal(
-                type: .time,
-                components: DateComponents(hour: numericCast(time.hour), minute: numericCast(time.minute), second: time.wholeSeconds),
-                secondFraction: time.secondFraction
-            )
-        case .dateTime(let value):
-            Temporal(
-                type: .dateTime,
-                components: DateComponents(
-                    timeZone: value.time == nil ? nil : value.timeZone,
-                    year: value.date.year,
-                    month: value.date.month.map(numericCast),
-                    day: value.date.day.map(numericCast),
-                    hour: (value.time?.hour).map(numericCast),
-                    minute: (value.time?.minute).map(numericCast),
-                    second: value.time?.wholeSeconds
-                ),
-                secondFraction: value.time?.secondFraction ?? ""
-            )
-        }
-    }
-}
-
-extension FHIRTemporalValue {
-    /// The value `text` writes as a FHIR dateTime (with `T`), time (with `:`) or date; `nil` if it writes none.
-    init?(writingAs text: String) {
-        if text.contains("T") {
-            guard let dateTime = try? DateTime(text) else {
-                return nil
-            }
-            self = .dateTime(dateTime)
-        } else if text.contains(":") {
-            guard let time = try? FHIRTime(text) else {
-                return nil
-            }
-            self = .time(time)
-        } else {
-            guard let date = try? FHIRDate(text) else {
-                return nil
-            }
-            self = .date(date)
+        switch self {
+        case .date(let date): .init(fhir: date.description, type: .date)
+        case .time(let time): .init(fhir: time.description, type: .time)
+        case .dateTime(let dateTime): .init(fhir: dateTime.description, type: .dateTime)
         }
     }
 }
@@ -116,8 +75,8 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
     /// and time with a time of day states the offset it was given in; one without names the device's wall clock. Returns
     /// `nil` when a date lacks its year.
     func fhirValue(of components: DateComponents, secondFraction: String = "") throws -> FHIRTemporalValue? {
-        // Digits given for the fraction belong to a stated second, also where the value is written without a time.
-        guard secondFraction.isEmpty || (components.second != nil && components.admitsSecondFraction(secondFraction)) else {
+        // Digits given for the fraction belong to a value written with a time of day, as the form reads them.
+        guard components.admitsSecondFraction(secondFraction, as: temporalKind) else {
             throw FHIRResponseConversionError("The digits '\(secondFraction)' are no fraction of a second of the value")
         }
         switch self {

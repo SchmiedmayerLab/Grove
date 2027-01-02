@@ -353,7 +353,13 @@ extension QuestionnaireItem {
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            return value.dateComponents(missingDateComponentFallback: nil)
+            // The fraction of the second counts as the answer's does, in its first nine digits, so that an answer equal to
+            // the bound lies within it.
+            var components = value.dateComponents(missingDateComponentFallback: nil)
+            let fraction = value.time?.description.split(separator: ".").dropFirst().first?.prefix { $0.isASCII && $0.isNumber } ?? ""
+            let digits = fraction.prefix(9)
+            components.nanosecond = Int(digits + String(repeating: "0", count: 9 - digits.count)).flatMap { $0 == 0 ? nil : $0 }
+            return components
         case .string(let value):
             guard let expression = value.value?.string else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)

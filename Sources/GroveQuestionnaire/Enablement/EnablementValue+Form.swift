@@ -176,7 +176,10 @@ extension EnablementValue {
     }
 
     private static func temporal(_ components: DateComponents, _ kind: EnablementTemporal.Kind, secondFraction: String = "") -> Self {
-        EnablementTemporal(components, fraction: components.fractionDigits(writtenAs: secondFraction), kind: kind)
+        guard components.admitsSecondFraction(secondFraction, as: kind) else {
+            return .other
+        }
+        return EnablementTemporal(components, fraction: components.fractionDigits(writtenAs: secondFraction), kind: kind)
             .map { .temporal($0, kind: kind) } ?? .other
     }
 
@@ -245,7 +248,8 @@ extension EnablementValue.Quantity {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire.Task.Kind.DateTimeConfig.Style {
-    fileprivate var temporalKind: EnablementTemporal.Kind {
+    /// The kind of value the answers of this style are.
+    package var temporalKind: EnablementTemporal.Kind {
         switch self {
         case .dateOnly: .date
         case .timeOnly: .time

@@ -109,7 +109,7 @@ package struct EnablementTemporal: Equatable, Sendable {
         return (whole, parts.dropFirst().first ?? "")
     }
 
-    private static func offset(_ text: String) -> Int? {
+    fileprivate static func offset(_ text: String) -> Int? {
         if text == "Z" {
             return 0
         }
@@ -258,6 +258,14 @@ extension DateComponents {
         fraction.isEmpty || (second != 60 && fraction.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) })
     }
 
+    /// Whether an answer of `kind` with these components can carry `secondFraction`, the digits given for its second:
+    /// none, or digits ``admitsSecondFraction(_:)`` admits in a value written with a time of day, that is a time, or a
+    /// date and time with a full date and an hour. The form and the response writer both decide by this.
+    package func admitsSecondFraction(_ secondFraction: String, as kind: EnablementTemporal.Kind) -> Bool {
+        let writesTime = kind == .time || (kind == .dateTime && year != nil && month != nil && day != nil && hour != nil)
+        return secondFraction.isEmpty || (writesTime && admitsSecondFraction(secondFraction))
+    }
+
     /// The digits after the decimal point of the second: `secondFraction` as written, or else those of the nanosecond.
     package func fractionDigits(writtenAs secondFraction: String) -> String {
         secondFraction.isEmpty ? fractionDigits : secondFraction
@@ -273,5 +281,43 @@ extension DateComponents {
         let digits = secondFraction.prefix(9)
         components.nanosecond = Int(digits + String(repeating: "0", count: 9 - digits.count)).flatMap { $0 == 0 ? nil : $0 }
         return components
+    }
+}
+
+
+extension Questionnaire.Condition.Temporal {
+    /// The FHIR `date`, `time` or `dateTime` that `text` writes, read by the rules that read answers in FHIR JSON: ASCII
+    /// digits of fixed width, a day the calendar has, an offset with a time of day, and no fraction on a leap second. The
+    /// digits after the second's decimal point are kept as written, and the offset becomes the time zone. `nil` for text
+    /// these rules refuse.
+    package init?(fhir text: String, type: Questionnaire.Condition.TemporalType) {
+        let isValid = switch type {
+        case .date: EnablementTemporal.date(text) != nil
+        case .time: EnablementTemporal.time(text) != nil
+        case .dateTime: EnablementTemporal.dateTime(text) != nil
+        }
+        guard isValid else {
+            return nil
+        }
+        var components = DateComponents()
+        var clock = Substring(text)
+        if type != .time {
+            let date = text.prefix { $0 != "T" }
+            let fields = date.split(separator: "-").map { Int($0) }
+            (components.year, components.month, components.day) = (fields[0], fields.dropFirst().first ?? nil, fields.dropFirst(2).first ?? nil)
+            clock = text.dropFirst(date.count + 1)
+        }
+        var fraction = ""
+        if type == .time || !clock.isEmpty {
+            let zone = clock.firstIndex { $0 == "Z" || $0 == "+" || $0 == "-" } ?? clock.endIndex
+            let fields = clock[..<zone].split(separator: ":")
+            let seconds = fields[2].split(separator: ".")
+            (components.hour, components.minute, components.second) = (Int(fields[0]), Int(fields[1]), Int(seconds[0]))
+            fraction = seconds.dropFirst().first.map(String.init) ?? ""
+            if zone < clock.endIndex {
+                components.timeZone = EnablementTemporal.offset(String(clock[zone...])).flatMap(TimeZone.init(secondsFromGMT:))
+            }
+        }
+        self.init(type: type, components: components, secondFraction: fraction)
     }
 }

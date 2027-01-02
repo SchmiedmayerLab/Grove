@@ -148,10 +148,10 @@ public enum FHIRPathValue: Hashable, Sendable {
     }
 
     /// `string` without the fraction of its seconds if that fraction has only zeros: the point follows a time of day with
-    /// seconds, `hh:mm:ss`.
+    /// seconds, `hh:mm:ss`, that begins the string or follows its `T`.
     private static func withoutZeroFraction(_ string: String) -> String {
         let characters = Array(string)
-        guard let point = characters.firstIndex(of: "."), point >= 8,
+        guard let point = characters.firstIndex(of: "."), point == 8 || (point > 8 && characters[point - 9] == "T"),
               characters[(point - 8)..<point].enumerated().allSatisfy({ offset, character in
                   offset == 2 || offset == 5 ? character == ":" : character.isASCIIDigit
               }) else {

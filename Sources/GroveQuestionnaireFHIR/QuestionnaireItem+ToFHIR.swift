@@ -280,7 +280,7 @@ extension ModelsR4.QuestionnaireItem {
             return try initialNumber(number, for: task)
         case let .quantity(number, unitCode):
             return QuestionnaireItemInitial(value: .quantity(
-                context.quantity(number, unitCode: unitCode, forTaskWithId: task.id)
+                try context.quantity(number, unitCode: unitCode, forTaskWithId: task.id)
             ))
         case let .date(components, secondFraction):
             return try ExportError.naming(task.id) { try initialDate(components, secondFraction: secondFraction, for: task) }
@@ -300,7 +300,7 @@ extension ModelsR4.QuestionnaireItem {
             let integer = try Int32(exporting: number, of: "initial value", onTaskWithId: task.id)
             return QuestionnaireItemInitial(value: .integer(FHIRPrimitive(FHIRInteger(integer))))
         }
-        return QuestionnaireItemInitial(value: .decimal(number.shortestFHIRDecimal))
+        return QuestionnaireItemInitial(value: .decimal(try number.shortestFHIRDecimal(of: "initial value", onTaskWithId: task.id)))
     }
 
     /// A date initial value, typed like the question's answers: `valueDate`, `valueTime` or `valueDateTime`.
