@@ -83,7 +83,8 @@ struct FormAnswers: EnablementAnswers {
     private(set) var lookup: [Key: Int] = [:]
     /// The response of each stored occurrence of a custom kind, which compares its own answers.
     private(set) var customResponses: [Int: QuestionnaireResponses.Response.Value] = [:]
-    /// The stored occurrences of date and time questions whose answer is no value FHIR can write, in document order.
+    /// The stored occurrences of date and time questions whose stored date or time is no value FHIR can write, in document
+    /// order; a custom value writes itself.
     private(set) var unwritable: [Int] = []
 
     init(form: FormEnablementRules) {
@@ -138,7 +139,7 @@ struct FormAnswers: EnablementAnswers {
         }
         let (selected, options) = try read(response, of: task, item: item, budget: &budget)
         let values = EnablementValue.answers(of: response.value, for: task, selected: selected, units: form.units[item] ?? [:])
-        if case .dateTime = task.kind.variant, values.contains(where: { if case .other = $0 { true } else { false } }) {
+        if case .dateTime = task.kind.variant, case .date = response.value, values.contains(where: { if case .other = $0 { true } else { false } }) {
             unwritable.append(storage.count - 1)
         }
         let isAnswered = if case .instructional = task.kind.variant { true } else { response.value != .none }

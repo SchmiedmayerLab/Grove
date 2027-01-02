@@ -230,6 +230,8 @@ struct GuideFormComparisonTests {
             let outcome = try outcome(in: responses).map(String.init) ?? "unknown"
             return .exception("\(answered.count) of \(answers.count) answers held, \(held), \(outcome)")
         }
+        // Every answer the form holds is one it can read.
+        #expect(!answered.contains { if case .other = $0 { true } else { false } }, "\(entry["id"] ?? "")")
         let outcome = try outcome(in: responses)
         return outcome == entry["expected"] as? Bool ? .evaluated : .knownLimit("", outcome: outcome)
     }

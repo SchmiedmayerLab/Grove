@@ -77,7 +77,7 @@ struct QuestionnaireClockTests {
     }
 
     /// A completed response settles its calculations in the offset `authored` is written with, as pair validation reads
-    /// it again: one calendar day after a Los Angeles evening before the spring change is 24 hours later at -08:00.
+    /// it again: one calendar day after noon in Los Angeles before the spring change is 24 hours later at -08:00.
     @Test
     func settlingUsesTheWrittenOffsetAcrossADaylightSavingChange() throws {
         var source = Self.source
@@ -100,6 +100,56 @@ struct QuestionnaireClockTests {
             return
         }
         #expect(try value.value?.asNSDate() == authored.addingTimeInterval(24 * 3600))
+    }
+
+    /// The completion check of a completed or amended response reads the written offset too: a group enabled one calendar
+    /// day after `authored` at -08:00 holds a question whose condition compares a day with a month, which is undecidable,
+    /// so the response is refused; an hour earlier the group is disabled and the response is written.
+    @Test(arguments: [("2026-03-08T20:00:00Z", true), ("2026-03-08T19:00:00Z", false)])
+    func theCompletionCheckReadsTheWrittenOffset(instant: String, isRefused: Bool) throws {
+        var day = ModelsR4.QuestionnaireItem(linkId: "day", type: .init(.date))
+        day.text = "day"
+        var child = ModelsR4.QuestionnaireItem(linkId: "child", type: .init(.string))
+        child.text = "child"
+        child.enableWhen = [
+            QuestionnaireItemEnableWhen(
+                answer: .date(FHIRPrimitive(FHIRDate("2026-03"))),
+                operator: FHIRPrimitive(.equal),
+                question: "day".asFHIRStringPrimitive()
+            )
+        ]
+        var group = ModelsR4.QuestionnaireItem(linkId: "later", type: .init(.group))
+        group.text = "later"
+        group.item = [child]
+        group.extension = [
+            Extension(
+                url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression",
+                value: .expression(ModelsR4.Expression(
+                    expression: "(now() + 1 day) = @\(instant)".asFHIRStringPrimitive(),
+                    language: FHIRPrimitive(ModelsR4.FHIRString("text/fhirpath"))
+                ))
+            )
+        ]
+        var source = Self.source
+        source.item = [day, group]
+        let authored = Date(timeIntervalSince1970: 1_772_913_600) // 2026-03-07T20:00:00Z, noon at -08:00
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let questionnaire = try GroveQuestionnaire.Questionnaire(source, clock: .fixed(at: authored, in: zone))
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["day"] = .init(value: .date(DateComponents(year: 2026, month: 3, day: 7)))
+        for status in [QuestionnaireResponseStatus.completed, .amended] {
+            func export() throws -> ModelsR4.QuestionnaireResponse {
+                try ModelsR4.QuestionnaireResponse(
+                    responses, status: status, renderedIn: questionnaireResponseTestLocale, authored: authored, authoredTimeZone: zone
+                )
+            }
+            guard isRefused else {
+                _ = try export()
+                continue
+            }
+            let error = #expect(throws: FHIRResponseConversionError.self) { try export() }
+            #expect(error?.errorDescription == "Whether item 'child' is enabled cannot be decided, so the response cannot be \(status.rawValue).")
+        }
     }
 
     @Test

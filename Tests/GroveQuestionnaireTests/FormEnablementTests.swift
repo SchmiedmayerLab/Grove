@@ -927,6 +927,71 @@ struct FormEnablementTests {
         #expect(responses.firstUndecidedItem() == nil)
     }
 
+    /// A calculation that deselects an option in one pass and selects it again in the next keeps the option's follow-up
+    /// answer: `copy` follows `source` one pass late, and `result` is `yes` while both agree. A change that ends with the
+    /// other option removes it.
+    @Test(arguments: [(QuestionnaireResponses.Response.Value.bool(false), true), (QuestionnaireResponses.Response.Value.none, false)])
+    func aRecalculationThatSelectsAnOptionAgainKeepsItsFollowUp(newSource: QuestionnaireResponses.Response.Value, isKept: Bool) throws {
+        final class LateEngine: QuestionnaireExpressionEngine {
+            func evaluateBoolean(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> GroveQuestionnaire.Questionnaire.ExpressionBoolean {
+                .false
+            }
+
+            func evaluateValue(
+                _ expression: String,
+                for task: GroveQuestionnaire.Questionnaire.Task,
+                in responses: QuestionnaireResponses
+            ) throws -> QuestionnaireResponses.Response.Value? {
+                let source = responses.responses["source"].value
+                guard expression == "result" else {
+                    return source
+                }
+                let agree = source != .none && source == responses.responses["copy"].value
+                return .choice(.init(selectedOptions: [agree ? "yes" : "no"]))
+            }
+
+            func evaluateEnablement(
+                _ expression: String,
+                scope: GroveQuestionnaire.Questionnaire.ExpressionScope,
+                in responses: QuestionnaireResponses
+            ) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+                nil
+            }
+        }
+        var questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "source", title: "", kind: .boolean),
+                    .init(id: "copy", title: "", kind: .boolean, calculatedExpression: "copy"),
+                    .init(
+                        id: "result",
+                        title: "",
+                        kind: .choice(.init(
+                            options: [.init(id: "yes", title: "Yes"), .init(id: "no", title: "No")],
+                            allowsMultipleSelection: false,
+                            followUpTasks: [.init(id: "detail", title: "", kind: .freeText(.init()), isOptional: true)]
+                        )),
+                        calculatedExpression: "result"
+                    )
+                ])
+            ]
+        )
+        questionnaire.expressionEngine = LateEngine()
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["source"] = .init(value: .bool(true))
+        #expect(responses.responses["result"].value.choiceValue.selectedOptions == ["yes"])
+        let detail = responses.view(appending: .init().appending(taskId: "result").appending(choiceOption: "yes"))
+        detail.responses["detail"] = .init(value: .string("Keep"))
+        responses.responses["source"] = .init(value: newSource)
+        #expect(responses.responses["result"].value.choiceValue.selectedOptions == (isKept ? ["yes"] : ["no"]))
+        #expect(detail.responses["detail"].value == (isKept ? .string("Keep") : .none))
+    }
+
     /// A calculated answer that changes the number of occurrences before the removed answer starts the visit again: `Q`
     /// selects three options while `B` has an answer and one otherwise, so removing `B` moves `A` to where `B` was. `A` is
     /// removed before `C`, whose expression holds again once `A` is gone, so the answer of `C` is kept, as is the follow-up

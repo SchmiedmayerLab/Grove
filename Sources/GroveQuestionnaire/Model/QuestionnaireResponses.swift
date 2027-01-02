@@ -244,9 +244,12 @@ public final class QuestionnaireResponses: Identifiable {
         // the engine derived from the answers, and one per calculated item made an answer cost as many encodings.
         // A calculated item that reads another settles in the next pass, a chain of them in as many passes as it
         // is long; what has not settled by then is a cycle and stays as it is.
+        // A pass may deselect an option that a later pass selects again, so its follow-up answers come from the answers
+        // before the recalculation.
+        let original = responses
         for _ in calculatedTasks.indices {
             let start = revision
-            let (updated, isChanged) = calculatedValues(of: calculatedTasks, with: engine)
+            let (updated, isChanged) = calculatedValues(of: calculatedTasks, keeping: original, with: engine)
             // Values computed while an expression changed the answers describe neither; storing them would also undo the change.
             guard revision == start else {
                 interruptedRecalculations += 1
@@ -260,9 +263,11 @@ public final class QuestionnaireResponses: Identifiable {
         }
     }
 
-    /// The answers with the value of every calculated task computed against the current answers, and whether one changed.
+    /// The answers with the value of every calculated task computed against the current answers, and whether one changed;
+    /// a changed choice keeps the follow-up answers of its selected options, also those `original` held.
     private func calculatedValues(
         of calculatedTasks: some Sequence<Questionnaire.Task>,
+        keeping original: Responses,
         with engine: any QuestionnaireExpressionEngine
     ) -> (responses: Responses, isChanged: Bool) {
         var updated = responses
@@ -280,6 +285,7 @@ public final class QuestionnaireResponses: Identifiable {
                     // containers of a custom kind name no option and stay, until sanitizing takes those of an empty value.
                     var kept = updated[task.id].nestedResponses
                     if case .choice(let config) = task.kind.variant {
+                        kept.merge(original[task.id].nestedResponses) { current, _ in current }
                         let (tokens, selected) = ChoiceOptionTokens.selection(of: value, options: config.options)
                         kept = kept.filter { identifier, _ in
                             switch identifier {

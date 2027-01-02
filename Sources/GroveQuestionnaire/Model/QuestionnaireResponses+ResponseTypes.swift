@@ -541,8 +541,9 @@ extension QuestionnaireResponses.Response.Value {
             string.isEmpty
         case .bool:
             false
-        case .date(let components, _):
-            [Calendar.Component.year, .month, .day, .hour, .minute, .second].allSatisfy {
+        case let .date(components, secondFraction):
+            // Digits of a fraction without any field are a value FHIR cannot write, which is refused, not dropped.
+            secondFraction.isEmpty && [Calendar.Component.year, .month, .day, .hour, .minute, .second].allSatisfy {
                 components.value(for: $0) == nil
             }
         case .number, .quantity:

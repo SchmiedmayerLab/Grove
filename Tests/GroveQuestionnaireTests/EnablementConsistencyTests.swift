@@ -343,6 +343,7 @@ struct EnablementConsistencyTests {
         ("dateTime", "answerDateTime", "2026-12", DateComponents(year: 2026, month: 12, second: 0), "5", false),
         ("dateTime", "answerDateTime", "2026-02", DateComponents(timeZone: .gmt, year: 2026, month: 2, day: 32, hour: 9, minute: 30, second: 0), "50", false),
         ("time", "answerTime", "00:00:00.5", DateComponents(minute: 0), "5", false),
+        ("time", "answerTime", "00:00:00.5", DateComponents(), "5", false),
         ("time", "answerTime", "12:00:00.1", DateComponents(hour: 12, minute: 0, second: 0, nanosecond: 1_000_000_000), "", false),
         ("date", "answerDate", "2026-12-03", DateComponents(year: 2026, month: 12, day: 3, nanosecond: 500_000_000), "", true)
     ])
@@ -562,7 +563,8 @@ struct EnablementConsistencyTests {
         let responses = QuestionnaireResponses(questionnaire: validated)
         #expect(responses.shouldEnable(task: gated))
         responses.responses["day"] = .init(value: .choice(.init(selectedOptions: ["d"])))
-        #expect(!responses.shouldEnable(task: gated))
+        #expect(responses.evaluateEnablement().states == [.disabled, .enabled])
+        #expect(responses.firstUndecidedItem() == nil)
     }
 
     /// The follow-up tasks a custom kind computes after validation are never asked for: the export writes what validation

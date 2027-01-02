@@ -62,6 +62,17 @@ struct UndecidedEnablementSheetTests {
         }
     }
 
+    /// A custom value that writes one time.
+    private struct WrittenTime: QuestionnaireResponses.CustomResponseValueProtocolWithFHIRSupport, @unchecked Sendable {
+        var isEmpty: Bool {
+            false
+        }
+
+        func toFHIR(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [QuestionnaireResponseItemAnswer] {
+            [QuestionnaireResponseItemAnswer(value: .time(FHIRPrimitive(FHIRTime("12:00:00"))))]
+        }
+    }
+
     /// A form with the question `only`, which has the expression, and, if `hasGatedQuestion`, the question `hidden`, which
     /// is disabled while `gate` has no answer.
     private static func responses(expression: String, hasGatedQuestion: Bool = false) throws -> QuestionnaireResponses {
@@ -182,7 +193,8 @@ struct UndecidedEnablementSheetTests {
     }
 
     /// A hidden time question, which no section's validation checks, holding an answer FHIR cannot write, here restored
-    /// from a draft, keeps the responses from the result handler; a whole leap second is submitted.
+    /// from a draft, keeps the responses from the result handler, also digits of a fraction without any field; a whole
+    /// leap second is submitted.
     @Test
     @MainActor
     func anAskedAnswerFHIRCannotWriteIsRefused() throws {
@@ -193,15 +205,22 @@ struct UndecidedEnablementSheetTests {
                 .init(id: "private", tasks: [.init(id: "at", title: "At", kind: .dateTime(.init(style: .timeOnly)))], isHidden: true)
             ]
         )
-        for (secondFraction, isRefused) in [("5", true), ("", false)] {
+        let leapSecond = DateComponents(hour: 23, minute: 59, second: 60)
+        for (components, secondFraction, isRefused) in [(leapSecond, "5", true), (DateComponents(), "5", true), (leapSecond, "", false)] {
             let answered = QuestionnaireResponses(questionnaire: questionnaire)
             answered.responses["seen"] = .init(value: .bool(true))
-            answered.responses["at"] = .init(value: .date(DateComponents(hour: 23, minute: 59, second: 60), secondFraction: secondFraction))
+            answered.responses["at"] = .init(value: .date(components, secondFraction: secondFraction))
             let responses = try QuestionnaireResponses(questionnaire: questionnaire, resuming: answered.draft())
             let refusal = Self.refusal(of: responses)
             #expect(refusal?.reason == (isRefused ? .unwritableAnswer : nil))
             #expect(refusal?.explanation == (isRefused ? "“At” holds a date or time that cannot be saved, so the questionnaire cannot be submitted." : nil))
-            #expect(responses.responses["at"].value == .date(DateComponents(hour: 23, minute: 59, second: 60), secondFraction: secondFraction))
+            #expect(responses.responses["at"].value == .date(components, secondFraction: secondFraction))
         }
+        // A custom value writes itself, and the export checks what it writes.
+        let custom = QuestionnaireResponses(questionnaire: questionnaire)
+        custom.responses["seen"] = .init(value: .bool(true))
+        custom.responses["at"] = .init(value: .custom(WrittenTime()))
+        #expect(custom.firstUnwritableItem() == nil)
+        #expect(Self.refusal(of: custom) == nil)
     }
 }

@@ -88,8 +88,13 @@ struct GuideEnablementCaseTests {
             let result = try #require(target.conditions.first, "\(id)")
             #expect(result.outcome.holds == entry["expected"] as? Bool, "\(id)")
             #expect(target.isEnabled == entry["expected"] as? Bool, "\(id)")
+            // Every answer counts, also one no condition can compare, and the condition reads them all.
+            let paths = answers.indices.map { "QuestionnaireResponse.item[0].answer[\($0)]" }
+            #expect(sourceOccurrence.state == .enabled, "\(id)")
+            #expect(sourceOccurrence.answers == paths, "\(id)")
             if problems.isEmpty {
                 #expect(result.sourceID == sourceOccurrence.id, "\(id)")
+                #expect(result.answers == paths, "\(id)")
             }
         }
     }
