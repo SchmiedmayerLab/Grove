@@ -94,11 +94,13 @@ extension ModelsR4.QuestionnaireItem {
     ) throws -> QuestionnaireItemEnableWhen.AnswerX {
         let components = value.components
         let isDateTime = value.type.map { $0 == .dateTime } ?? isDateTime
-        // A condition the form reads as no value, such as a day the calendar does not have, is not written.
+        // A condition the form reads as no value, such as a day the calendar does not have or a time without an hour, is
+        // not written.
         let kind: EnablementTemporal.Kind = components.year == nil || value.type == .time
             ? .time
             : isDateTime || components.hour != nil ? .dateTime : .date
-        guard EnablementTemporal(components, fraction: value.secondFraction, kind: kind) != nil else {
+        guard kind != .time || components.hour != nil,
+              EnablementTemporal(components, fraction: value.secondFraction, kind: kind) != nil else {
             throw ExportError("The date or time of an enableWhen condition is no value FHIR can write")
         }
         let time = try FHIRTime(timeOf: components, secondFraction: value.secondFraction)

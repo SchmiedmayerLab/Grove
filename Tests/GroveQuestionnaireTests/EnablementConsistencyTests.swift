@@ -481,9 +481,8 @@ struct EnablementConsistencyTests {
         }
     }
 
-    /// A date option that is not a date of the calendar is refused on export by the condition that names it, which is
-    /// written before the option's question; a leap day of a leap year is a date. In the form, the condition decides
-    /// nothing.
+    /// A date option that is not a date of the calendar is refused by validation, by the rule the form and the export
+    /// use; a leap day of a leap year is a date.
     @Test(arguments: [
         (DateComponents(year: 2026, month: -1, day: 1), false),
         (DateComponents(year: 2026, month: 2, day: 300), false),
@@ -493,7 +492,7 @@ struct EnablementConsistencyTests {
         (DateComponents(year: 2026, day: 15), false),
         (DateComponents(year: 2024, month: 2, day: 29), true)
     ])
-    func aDateOptionThatIsNoDateIsRefusedOnExport(components: DateComponents, isDate: Bool) throws {
+    func aDateOptionThatIsNoDateIsRefused(components: DateComponents, isDate: Bool) throws {
         typealias Task = GroveQuestionnaire.Questionnaire.Task
         let tasks = [
             Task(id: "gated", title: "Gated", kind: .boolean, enabledCondition: .responseValueComparison(
@@ -504,30 +503,28 @@ struct EnablementConsistencyTests {
                 allowsMultipleSelection: false
             )))
         ]
-        let questionnaire = try GroveQuestionnaire.Questionnaire.validated(
-            metadata: .init(
-                id: "https://example.org/fhir/Questionnaire/dates",
-                url: URL(string: "https://example.org/fhir/Questionnaire/dates"),
-                version: "1.0.0",
-                language: "en-US",
-                title: "Dates",
-                explainer: ""
-            ),
-            sections: [.init(id: "section", tasks: tasks)]
-        )
-        let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        let gated = try #require(questionnaire.task(withId: "gated"))
-        if isDate {
-            _ = try ModelsR4.Questionnaire(questionnaire)
-            // Without an answer, the answer is not the option.
-            #expect(responses.shouldEnable(task: gated))
-        } else {
-            let error = #expect(throws: ExportError.self) {
-                try ModelsR4.Questionnaire(questionnaire)
-            }
-            #expect(error?.errorDescription == "The condition of 'gated' cannot be written: Date answer option is missing a year or is not a date of the calendar")
-            #expect(responses.firstUndecidedItem()?.id == "gated")
+        func questionnaire() throws -> GroveQuestionnaire.Questionnaire {
+            try GroveQuestionnaire.Questionnaire.validated(
+                metadata: .init(
+                    id: "https://example.org/fhir/Questionnaire/dates",
+                    url: URL(string: "https://example.org/fhir/Questionnaire/dates"),
+                    version: "1.0.0",
+                    language: "en-US",
+                    title: "Dates",
+                    explainer: ""
+                ),
+                sections: [.init(id: "section", tasks: tasks)]
+            )
         }
+        guard isDate else {
+            let error = #expect(throws: GroveQuestionnaire.Questionnaire.IntegrityError.self) { try questionnaire() }
+            #expect(error == .unwritableDateOrTime(taskId: "day"))
+            return
+        }
+        let validated = try questionnaire()
+        _ = try ModelsR4.Questionnaire(validated)
+        // Without an answer, the answer is not the option.
+        #expect(QuestionnaireResponses(questionnaire: validated).shouldEnable(task: try #require(validated.task(withId: "gated"))))
     }
 
     /// The follow-up tasks a custom kind computes after validation are never asked for: the export writes what validation

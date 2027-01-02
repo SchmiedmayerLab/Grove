@@ -6,6 +6,8 @@
 // SPDX-License-Identifier: MIT
 //
 
+import Foundation
+
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire {
@@ -48,6 +50,9 @@ extension Questionnaire {
         /// An option states both a coding and another answer value; the export, the form and a response would each take
         /// one of them.
         case conflictingOptionValues(taskId: String, optionId: String)
+        /// An option or the initial value of a task is a date or time FHIR cannot write, such as a day the calendar does
+        /// not have, a fractional leap second, or digits of a fraction on a value without a time of day.
+        case unwritableDateOrTime(taskId: String)
 
         public var description: String {
             switch self {
@@ -81,6 +86,8 @@ extension Questionnaire {
                 "The condition of '\(conditionOn)' names '\(reference)' in other characters than its identifier"
             case let .conflictingOptionValues(taskId, optionId):
                 "Option '\(optionId)' of task '\(taskId)' states both a coding and another answer value"
+            case .unwritableDateOrTime(let taskId):
+                "An option or the initial value of task '\(taskId)' is a date or time FHIR cannot write"
             }
         }
     }
@@ -223,6 +230,7 @@ extension Questionnaire {
         try validateGroups(in: tasks)
         try validateDisplays(in: tasks)
         try validateOptions(of: tasks)
+        try validateDatesAndTimes(of: tasks)
         try validateReferences(among: tasks)
         return followUps
     }
@@ -300,6 +308,33 @@ extension Questionnaire {
                     throw .duplicateOption(taskId: task.id, optionId: option.id)
                 }
                 options[option.id] = options[option.id] ?? option
+            }
+        }
+    }
+
+    /// Date and time options and initial values are values the export can write and the form can read, by the rule both
+    /// use, so that no answer a participant cannot change is refused only when it is submitted.
+    private func validateDatesAndTimes(of tasks: [Task]) throws(IntegrityError) {
+        func isWritable(_ components: DateComponents, _ secondFraction: String, as kind: EnablementTemporal.Kind) -> Bool {
+            EnablementTemporal(components, fraction: components.fractionDigits(writtenAs: secondFraction, as: kind), kind: kind) != nil
+        }
+        for task in tasks {
+            let isValid = switch (task.kind.variant, task.initialValue) {
+            case let (.dateTime(config), .date(components, secondFraction)?):
+                isWritable(components, secondFraction, as: config.style.temporalKind)
+            case let (.choice(config), _):
+                config.options.allSatisfy { option in
+                    switch option.answerValue {
+                    case .date(let components): isWritable(components, "", as: .date)
+                    case let .time(components, secondFraction): isWritable(components, secondFraction, as: .time)
+                    case .string, .integer, nil: true
+                    }
+                }
+            default:
+                true
+            }
+            guard isValid else {
+                throw .unwritableDateOrTime(taskId: task.id)
             }
         }
     }

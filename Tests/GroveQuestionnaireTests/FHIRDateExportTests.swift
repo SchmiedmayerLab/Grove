@@ -518,23 +518,32 @@ struct FHIRDateExportTests {
         #expect(error?.errorDescription?.contains("inf of 'weight' is not a decimal FHIR can write") == true)
     }
 
-    /// A native condition on a day the calendar does not have is refused by the export, as the form compares it with
-    /// nothing; FHIRModels would write 2026-02-32 as 2026-02.
-    @Test
-    func aConditionOnADayTheCalendarLacksIsRefused() throws {
+    /// A native condition on a value FHIR cannot write is refused by the export and decides nothing in the form: a day the
+    /// calendar does not have (FHIRModels would write 2026-02-32 as 2026-02), and a nanosecond beyond a second.
+    @Test(arguments: [
+        (GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.dateOnly, DateComponents(year: 2026, month: 2, day: 32)),
+        (.timeOnly, DateComponents(hour: 12, minute: 0, second: 0, nanosecond: 1_000_000_000))
+    ])
+    func aConditionFHIRCannotWriteIsRefused(style: GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style, value: DateComponents) throws {
         let questionnaire = try Self.questionnaire {
             GroveQuestionnaire.Questionnaire.Section(id: "entry", tasks: [
-                .init(id: "born", title: "Born", kind: .dateTime(.init(style: .dateOnly))),
+                .init(id: "at", title: "At", kind: .dateTime(.init(style: style))),
                 .init(
                     id: "note",
                     title: "Note",
                     kind: .freeText(.init()),
-                    enabledCondition: .responseValueComparison(taskId: "born", operator: .equal, value: .date(DateComponents(year: 2026, month: 2, day: 32)))
+                    enabledCondition: .responseValueComparison(taskId: "at", operator: .equal, value: .date(value))
                 )
             ])
         }
         let error = #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
         #expect(error?.errorDescription?.contains("enableWhen condition is no value FHIR can write") == true)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let answer: QuestionnaireResponses.Response.Value = style == .dateOnly
+            ? .date(DateComponents(year: 2026, month: 2))
+            : .date(DateComponents(hour: 12, minute: 0, second: 0), secondFraction: "1")
+        responses.responses["at"] = .init(value: answer)
+        #expect(responses.evaluateEnablement().states == [.enabled, .unknown])
     }
 
     /// The form refuses a native answer FHIR cannot write also when no condition reads it, by the rule of the export: a
@@ -561,9 +570,10 @@ struct FHIRDateExportTests {
         #expect(responses.validateResponse(for: tasks[1]).isOk)
     }
 
-    /// A date and time bound with a fractional leap second is refused at import, as the guide admits only whole ones.
-    @Test(arguments: ["2016-12-31T23:59:60.0Z", "2016-12-31T23:59:60.5Z"])
-    func aFractionalLeapSecondBoundIsRefused(bound: String) throws {
+    /// A date and time bound with a fractional leap second is refused at import, as the guide admits only whole ones; a
+    /// whole leap second is a bound. (`60.5` already fails in FHIRModels, whose value of the second exceeds 60.)
+    @Test(arguments: [("2016-12-31T23:59:60.0Z", false), ("2016-12-31T23:59:60Z", true)])
+    func aFractionalLeapSecondBoundIsRefused(bound: String, isBound: Bool) throws {
         var at = ModelsR4.QuestionnaireItem(linkId: "at", type: FHIRPrimitive(.dateTime))
         at.text = "At"
         at.extension = [Extension(url: "http://hl7.org/fhir/StructureDefinition/maxValue", value: .dateTime(FHIRPrimitive(try DateTime(bound))))]
@@ -572,9 +582,20 @@ struct FHIRDateExportTests {
         fhir.version = "1.0.0"
         fhir.language = "en-US"
         fhir.item = [at]
-        #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+        func imported() throws -> GroveQuestionnaire.Questionnaire {
             try GroveQuestionnaire.Questionnaire(fhir, clock: .fixed(at: questionnaireResponseTestAuthoredAt, in: Self.berlin))
         }
+        guard isBound else {
+            let error = #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) { try imported() }
+            #expect(error?.errorDescription?.hasPrefix("Invalid temporal answer bound") == true)
+            return
+        }
+        let task = try #require(try imported().sections.first?.tasks.first)
+        guard case .dateTime(let config) = task.kind.variant else {
+            Issue.record("The question is a dateTime")
+            return
+        }
+        #expect(config.maxValue?.second == 60)
     }
 
     /// The offset of a named zone is the one at the answer's whole second, also when its fraction ends a hair before a

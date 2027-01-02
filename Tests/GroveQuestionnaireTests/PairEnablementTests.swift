@@ -310,8 +310,8 @@ struct PairEnablementTests {
 
     /// A variable named `resource`, which the Questionnaire must not declare, binds it for the enablement expression of its
     /// item only, so a later target constraint's `%resource` reads the response (S1 I).
-    @Test
-    func aVariableNamedResourceLeavesTargetConstraintsWithTheResponse() throws {
+    @Test(arguments: [("b", false), ("c", true)])
+    func aVariableNamedResourceLeavesTargetConstraintsWithTheResponse(target: String, isViolated: Bool) throws {
         let variable: JSONObject = [
             "url": "http://hl7.org/fhir/StructureDefinition/variable",
             "valueExpression": ["name": "resource", "language": "text/fhirpath", "expression": "%qitem"]
@@ -326,15 +326,15 @@ struct PairEnablementTests {
                 ["url": "human", "valueString": "b is present"],
                 [
                     "url": "expression",
-                    "valueExpression": ["language": "text/fhirpath", "expression": "%resource.descendants().where(linkId = 'b').exists()"]
+                    "valueExpression": ["language": "text/fhirpath", "expression": "%resource.descendants().where(linkId = '\(target)').exists()"]
                 ]
             ] as [JSONObject]
         ]
         let second = Self.item("b", "string", adding: ["extension": [constraint]])
         let answers = ["a", "b"].map { linkID -> JSONObject in ["linkId": linkID, "answer": [["valueString": "text"]]] }
         let issues = try Self.issues([first, second], answers: answers, including: [.expressionShape, .targetConstraint])
-        #expect(issues.contains { $0.hasPrefix("expressionShape ") })
-        #expect(!issues.contains { $0.hasPrefix("targetConstraint ") })
+        #expect(issues.first == "expressionShape Questionnaire.item[0].extension[1].valueExpression.name")
+        #expect(issues.dropFirst().map { $0.hasPrefix("targetConstraint ") } == (isViolated ? [true] : []))
     }
 
     /// Expressions that differ only in canonically equivalent characters are parsed separately, whichever comes first:

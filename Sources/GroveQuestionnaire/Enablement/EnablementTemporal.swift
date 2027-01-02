@@ -219,7 +219,6 @@ extension EnablementTemporal {
               (0..<24).contains(components.hour ?? 0),
               (0..<60).contains(components.minute ?? 0),
               (0...60).contains(components.second ?? 0),
-              (0..<1_000_000_000).contains(components.nanosecond ?? 0),
               components.admitsSecondFraction(fraction, as: kind) else {
             return nil
         }
@@ -243,10 +242,14 @@ extension EnablementTemporal {
 
 
 extension DateComponents {
-    /// The digits after the decimal point of the second, as the export writes them: none for a whole second.
+    /// The digits after the decimal point of the second the nanosecond states, as the export writes them: none for a
+    /// whole second. A nanosecond outside a second states no digits, so it gives `-`, which no value accepts.
     var fractionDigits: String {
-        guard let nanosecond, nanosecond > 0 else {
+        guard let nanosecond, nanosecond != 0 else {
             return ""
+        }
+        guard (1..<1_000_000_000).contains(nanosecond) else {
+            return "-"
         }
         let digits = String(nanosecond)
         let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits

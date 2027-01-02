@@ -392,25 +392,13 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
 
 
 extension DateComponents {
-    /// The FHIR date of a date answer option: its year, and its month and day if given, a date of the Gregorian calendar;
-    /// `nil` when the year is missing or outside 1 to 9999, the month or the day is not in the calendar, or a day is given
-    /// without a month.
+    /// The FHIR date of a date answer option, read by the rule of the form: a date of the Gregorian calendar with a year
+    /// from 1 to 9999, and a day only with its month; `nil` otherwise. A nanosecond on a date is left out.
     var optionFHIRDate: FHIRDate? {
-        guard let year, (1...9999).contains(year) else {
+        guard let year, EnablementTemporal(self, fraction: "", kind: .date) != nil else {
             return nil
         }
-        guard let month else {
-            return day == nil ? FHIRDate(year: year, month: nil, day: nil) : nil
-        }
-        guard (1...12).contains(month) else {
-            return nil
-        }
-        let isLeapYear = year.isMultiple(of: 4) && (!year.isMultiple(of: 100) || year.isMultiple(of: 400))
-        let days = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
-        guard day.map({ (1...days).contains($0) }) ?? true else {
-            return nil
-        }
-        return FHIRDate(year: year, month: UInt8(month), day: day.map { UInt8($0) })
+        return FHIRDate(year: year, month: month.map { UInt8($0) }, day: day.map { UInt8($0) })
     }
 }
 
