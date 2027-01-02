@@ -38,10 +38,9 @@ struct MemberFilterTests {
         )
     }
 
-    /// The parsed expression has to outlive the filter's reading of it: ANTLR's tokens read their text lazily.
     private static func filter(_ criteria: String) throws -> MemberFilter? {
         let parsed = try FHIRPathExpression.parse(criteria)
-        return withExtendedLifetime(parsed) { MemberFilter(criteria: parsed.tree) }
+        return MemberFilter(criteria: parsed.plan.root)
     }
 
     private static func linkIds(_ expression: String, cache: FHIRPathDescendantsCache? = nil) throws -> [String] {
